@@ -55,7 +55,7 @@ edit/remove buttons.
   backup, or to move your roster to another device/browser.
 - **Import**: loads a `.json` file (your own export, or one shared by someone
   else) and merges it into your current roster. Pokemon with an ID already in
-  your roster are skipped, so importing twice is safe. Entries with data the
+  your roster are only updated if you confirm, so importing twice is safe. Entries with data the
   game doesn't recognize (unknown species, skills, subskills, or ingredients,
   bad levels) are rejected, and the confirmation message tells you how many
   came in, were already owned, or were rejected and why.
@@ -116,6 +116,12 @@ in-game first, then go to Team, select both, and build.
 
 ## Session log
 
+- **2026-12-06 (live scanner, mints, new game data)**: A scanner reads Pokemon from
+  the phone mirrored in Windows Phone Link while you swipe (`npm run scan`, then
+  http://localhost:5180), so roster updates no longer need screenshots or typing.
+  Importing a file can now update Pokemon you already own, after asking first; fields
+  the file doesn't include are kept. "Mint used" on a Pokemon cancels its nature's
+  effect on scores. Game data refreshed to 253 species and 81 recipes.
 - **2026-07-06 (scoring honesty + ingredients)**: Subskill lock state is now
   derived from the Pokemon's current level instead of frozen at save time,
   so leveling past 50/70/80 immediately counts those subskills. Imports are

@@ -1,0 +1,96 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const P = require("../scripts/scan/parse.cjs");
+const game = require("../gameData.json");
+
+// Positions as read from a real page, on a 1080-px-wide screen.
+const screen = () => ({
+  header: [{ t: "6,654" }, { t: "Lv.70 Sparky-S" }],
+  lines: [
+    { t: "Every 28 mins 26 secs", x: 468, y: 380 }, { t: "57", x: 468, y: 515 },
+    { t: "Main Skill & Sub Skills", x: 107, y: 700 },
+    { t: "Lunar Blessing", x: 276, y: 870 }, { t: "Lv.6", x: 902, y: 890 }, { t: "(Energy for Everyone S)", x: 276, y: 915 },
+    { t: "Restores 11 Energy to each helper", x: 276, y: 1000 },
+    { t: "Berry Finding S", x: 180, y: 1300 }, { t: "Sleep EXP Bonus", x: 660, y: 1300 },
+    { t: "Inventory Up L", x: 180, y: 1470 }, { t: "Ingredient Finder M", x: 660, y: 1470 },
+    { t: "O Lv. 80", x: 100, y: 1590 }, { t: "Skill Trigger M", x: 180, y: 1640 },
+    { t: "Additional Stats", x: 107, y: 1827 }, { t: "Adamant", x: 200, y: 2010 },
+  ],
+});
+
+test("scanner reads every field from a full page", () => {
+  assert.deepStrictEqual(P.parseRead(screen(), game), {
+    rp: 6654, level: 70, name: "Sparky-S", frequency: "28 mins 26 secs", carryLimit: 57,
+    mainSkillLevel: 6, mainSkill: "Lunar Blessing (Energy For Everyone S)",
+    sub10: "Berry Finding S", sub25: "Sleep EXP Bonus", sub50: "Inventory Up L", sub70: "Ingredient Finder M", sub80: "Skill Trigger M", nature: "Adamant",
+  });
+});
+
+test("a missed subskill line leaves its slot empty instead of shifting the others", () => {
+  const s = screen();
+  s.lines = s.lines.filter(l => l.y !== 1300);
+  const p = P.parseRead(s, game);
+  assert.deepStrictEqual([p.sub10, p.sub25, p.sub50, p.sub80], [undefined, undefined, "Inventory Up L", "Skill Trigger M"]);
+});
+
+test("OCR typos are fixed, but S/M/L sizes are never guessed", () => {
+  const subs = Object.keys(game.subskills);
+  assert.equal(P.pick("lngredient Finder M", subs), "Ingredient Finder M");
+  assert.equal(P.pick("Helping Speed", subs), null);
+});
+
+test("hours are folded into minutes", () => assert.equal(P.parseFrequency("Every 1 hr 10 mins 5 secs"), "70 mins 5 secs"));
+
+const owned = { id: "a", name: "Cresselia", nature: "Jolly", level: 50, mainSkill: "Charge Strength S Range", ingredients: { 30: "Honey" },
+  subskills: { 10: { name: "Skill Trigger M" }, 25: { name: "Helping Bonus" }, 50: { name: "Inventory Up S" }, 70: { name: "Helping Speed S" }, 80: { name: "Berry Finding S" } } };
+const scan = { name: "Cresselia", nature: "Jolly", level: 51, mainSkill: "Charge Strength S", sub10: "Skill Trigger M", sub25: "Helping Bonus", sub50: "Inventory Up S", sub70: "Helping Speed M", sub80: "Berry Finding S" };
+
+test("same-named Pokemon are told apart, and an upgraded subskill still matches", () => {
+  const twin = { ...owned, id: "b", nature: "Bold", subskills: { 10: { name: "Inventory Up L" } } };
+  assert.equal(P.matchRoster(scan, [twin, owned]).owned.id, "a");
+});
+
+test("indistinguishable twins ask instead of guessing; strangers are new", () => {
+  assert.equal(P.matchRoster(scan, [owned, { ...owned, id: "b" }]).kind, "unsure");
+  assert.equal(P.matchRoster({ ...scan, name: "Bob", nature: "Bold", sub10: "x", sub25: "x", sub50: "x", sub80: "x" }, [owned]).kind, "new");
+});
+
+test("updates list real changes and leave unreadable fields alone", () => {
+  const patch = P.patchFrom(scan, owned);
+  assert.ok(!("mainSkill" in patch) && !("ingredients" in patch));
+  assert.deepStrictEqual(P.changes(patch, owned).map(c => c.field), ["Lv.70 subskill", "level"]);
+});
+
+test("a clipped level label still reads", () => {
+  const p = P.parseRead({ header: [{ t: "7,611" }, { t: "v. 59 Mister T." }], lines: [] }, game);
+  assert.deepStrictEqual([p.level, p.name], [59, "Mister T."]);
+});
+
+test("real-scan regressions: 'Lv.l', Lax, split names, changed nature effect", () => {
+  const s = screen();
+  s.header = [{ t: "3,601", x: 360, y: 196 }, { t: "HB -D", x: 500, y: 372 }, { t: "Lv.60 Nick", x: 82, y: 371 }];
+  s.lines.find(l => l.t === "Lv.6").t = "Lv.l";
+  s.lines.find(l => l.t === "Adamant").t = "Lax";
+  s.lines.push({ t: "no effect", x: 700, y: 2030 });
+  const p = P.parseRead(s, game);
+  assert.deepStrictEqual([p.name, p.level, p.mainSkillLevel, p.nature, p.noEffect], ["Nick HB -D", 60, 1, "Lax", true]);
+});
+
+test("a different main skill rules out look-alikes; same name and skill survives subskill fixes", () => {
+  assert.equal(P.matchRoster({ ...scan, name: "Bob", mainSkill: "Metronome" }, [owned]).kind, "new");
+  assert.equal(P.matchRoster({ ...scan, sub10: "x", sub25: "x", sub50: "x" }, [owned]).owned?.id, "a");
+});
+
+test("skill level falls back to the description, and the top of a page is ignored", () => {
+  const s = screen();
+  s.lines = s.lines.filter(l => !/^Lv\.6$|^\(Energy|^Restores/.test(l.t));
+  s.lines.find(l => l.t === "Lunar Blessing").t = "Charge Strength S";
+  s.lines.push({ t: "anywhere from 542 to 2,166.", x: 276, y: 1000 });
+  assert.equal(P.parseRead(s, game).mainSkillLevel, 4);
+  assert.deepStrictEqual(P.parseRead({ header: s.header, lines: [{ t: "Specialty", x: 700, y: 160 }] }, game), {});
+});
+
+test("a minted nature is recorded as an update", () => {
+  assert.equal(P.patchFrom({ ...scan, noEffect: true }, owned).minted, true);
+  assert.ok(!("minted" in P.patchFrom(scan, owned)));
+});

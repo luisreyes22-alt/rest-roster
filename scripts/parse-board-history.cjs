@@ -11,12 +11,17 @@
 // output (the win still happened) but with the note prefixed [unverified date] so
 // it's visible in the app, and also listed separately here for review.
 //
+// Both board/ paths are relative to ../drowsycraft-personal.
+//
 //   node scripts/parse-board-history.cjs
 
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
+// Personal data lives outside the repo so it can never be pushed.
+// Override the location with the DROWSYCRAFT_PERSONAL env var.
+const PERSONAL = process.env.DROWSYCRAFT_PERSONAL || path.join(ROOT, "..", "drowsycraft-personal");
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf-8"));
 
 const ISLAND_CODES = {
@@ -39,7 +44,7 @@ const DISH_CODES = {
 
 const PLAYERS = ["Omar", "Luis", "Jeriel"];
 
-const srcPath = path.join(ROOT, "board", "board-history-source.txt");
+const srcPath = path.join(PERSONAL, "board", "board-history-source.txt");
 const lines = fs.readFileSync(srcPath, "utf-8").split("\n");
 
 const weeks = [];
@@ -112,6 +117,6 @@ if (flagged.length) {
 }
 
 const board = { players: PLAYERS, weeks, shinyLog: [], shinyBaseCounts: {} };
-const outPath = path.join(ROOT, "board", "board-history.json");
+const outPath = path.join(PERSONAL, "board", "board-history.json");
 fs.writeFileSync(outPath, JSON.stringify(board, null, 2));
 console.log(`\nWrote ${outPath} - import it via the Board tab's IMPORT button.`);

@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DrowsyCraft Scanner</title>
+<style>
+:root{--bg:#FFF8ED;--card:#fff;--text:#3b3350;--muted:#756c88;--line:#e7dccb;--ok:#2c8a57;--warn:#a86400;--accent:#6a4fc0}
+@media(prefers-color-scheme:dark){:root{--bg:#1B1730;--card:#272142;--text:#f3edff;--muted:#afa5c8;--line:#40375f;--ok:#62d394;--warn:#f0b04f;--accent:#a994f5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:0 16px 110px}h1{font-size:20px;margin:16px 0 4px}h2{font-size:16px;margin:24px 0 8px}.muted{color:var(--muted);font-size:13px}
+#now{position:sticky;top:0;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0;box-shadow:0 4px 14px #0002}
+#now b{font-size:22px;display:block}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;display:flex;gap:12px}
+.card img{width:88px;align-self:flex-start;border-radius:8px;cursor:zoom-in}.card img.big{width:330px}.body{flex:1;min-width:0}
+input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;flex:none}.ch{font-size:13px}.ch s{color:var(--muted)}
+select,input[list],.name{font:inherit;padding:5px 8px;margin:4px 6px 0 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);max-width:100%}
+button{font:inherit;font-weight:600;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}button.main{background:var(--accent);color:#fff;border:0}@media(prefers-color-scheme:dark){button.main{color:#1B1730}}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+</style></head><body><main>
+<h1>DrowsyCraft Scanner</h1><div class="muted" id="base"></div>
+<div id="now" aria-live="polite"><b id="big">Starting…</b><span id="small"></span></div>
+<div id="list"></div></main>
+<footer><button id="toggle">Pause to review</button><button class="main" id="save" hidden></button><span id="msg" role="status"></span></footer>
+<datalist id="species"></datalist>
+<script>
+const $=id=>document.getElementById(id);let state,species={},sel={},saved={},shown="";
+const el=(t,props={},...kids)=>{const e=Object.assign(document.createElement(t),props);e.append(...kids);return e};
+const post=async(u,b)=>{const r=await fetch(u,{method:"POST",body:JSON.stringify(b||{})});const j=await r.json();if(!r.ok)throw Error(j.error||"failed");return j};
+const STATUS={starting:["Starting…",""],nowindow:["Can't see your phone","Open Phone Link's phone screen and don't minimize it."],nopage:["Waiting for a Pokémon page","Open a Pokémon. If the screen is dim, wake your phone."],paused:["Paused","Review below, then create the import file."]};
+const NAMES={rp:"RP",minted:"mint used",true:"yes",frequency:"frequency",carryLimit:"carry limit",mainSkill:"main skill",mainSkillLevel:"skill level",sub10:"Lv.10 subskill",sub25:"Lv.25 subskill",sub50:"Lv.50 subskill",sub70:"Lv.70 subskill",sub80:"Lv.80 subskill"};
+const nice=s=>s.replace(/\b(rp|minted|carryLimit|mainSkillLevel|mainSkill|sub\d\d)\b/g,m=>NAMES[m]||m);
+const S=c=>{const d=sel[c.key]??={...c.suggest,...(saved[c.key]||{})};d.as??=c.kind==="owned"?c.options[0].id:c.kind==="new"?"new":"";
+ if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new"&&!d.species&&species[c.p.name])d.species=c.p.name}return d};
+function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length?"Changed":"No changes"}
+function card(c){const d=S(c),edit=!state.running,b=el("div",{className:"body"}),redraw=()=>{d.touched=true;render(true)};
+ const opt=c.options.find(o=>o.id===d.as);
+ b.append(el("div",{},el("strong",{textContent:c.p.name}),` · Lv. ${c.p.level} · RP ${c.p.rp.toLocaleString()}`+(opt?` · ${opt.species}`:"")));
+ if(c.problems.length)b.append(el("div",{className:"ch warn",textContent:"⚠ "+nice(c.problems.join("; "))}));
+ if(opt)for(const h of opt.changes)b.append(el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
+ if(edit&&c.kind!=="owned"||edit&&c.problems.length){const s=el("select",{ariaLabel:"Who is this?",onchange:e=>{d.as=e.target.value;d.on=!!d.as;redraw()}});
+  s.append(new Option("Who is this?",""));for(const o of c.options)s.append(new Option(`${o.name} (${o.species}, Lv. ${o.level})`,o.id));s.append(new Option("New Pokémon","new"));s.value=d.as;b.append(s)}
+ if(d.as==="new"&&edit){b.append(el("input",{className:"name",value:d.name??c.p.name,ariaLabel:"Name",onchange:e=>{d.name=e.target.value;d.touched=true;keep()}}));const i=el("input",{placeholder:"Species",ariaLabel:"Species",value:d.species||"",onchange:e=>{d.species=e.target.value;d.ing30=d.ing60="";d.on=!!species[d.species];redraw()}});i.setAttribute("list","species");b.append(i);
+  const sp=species[d.species];if(sp)for(const k of["ing30","ing60"]){const s=el("select",{ariaLabel:"Ingredient "+k.slice(3),onchange:e=>{d[k]=e.target.value;d.touched=true;keep()}});s.append(new Option(`Lv.${k.slice(3)} ingredient: unknown`,""));sp[k].forEach(n=>s.append(new Option(n,n)));s.value=d[k]||"";b.append(s)}
+  const sh=el("input",{type:"checkbox",checked:!!d.isShiny,onchange:e=>{d.isShiny=e.target.checked;d.touched=true;keep()}});b.append(el("label",{style:"display:inline-flex;gap:6px;margin-top:8px"},sh,"Shiny"))}
+ const img=el("img",{src:"/frame/"+c.frame,alt:"Scan of "+c.p.name,loading:"lazy",onclick:e=>e.target.classList.toggle("big")});
+ const out=el("div",{className:"card"});if(edit){out.append(el("input",{type:"checkbox",checked:!!d.on,ariaLabel:"Include "+c.p.name,onchange:e=>{d.on=e.target.checked;redraw()}}))}out.append(img,b);return out}
+function render(force){const k=JSON.stringify([state.running,state.cards]);if(!force&&k===shown)return;shown=k;const L=$("list");L.textContent="";
+ for(const g of["Needs a look","New Pokémon","Changed","No changes"]){const cs=state.cards.filter(c=>group(c)===g);if(!cs.length)continue;const h=el("h2",{textContent:`${g} (${cs.length})`});if(!state.running&&g!=="No changes"&&g!=="Needs a look"){const all=cs.every(c=>S(c).on);h.append(" ",el("button",{style:"padding:3px 10px;font-size:13px",textContent:all?"Untick all":"Tick all",onclick:()=>{cs.forEach(c=>{const d=S(c);d.touched=true;d.on=!all&&(d.as!=="new"||!!species[d.species])});render(true)}}))}L.append(h);cs.reverse().forEach(c=>L.append(card(c)))}
+ const n=state.cards.filter(c=>S(c).on).length;$("save").hidden=state.running;$("save").textContent=`Create import file (${n})`;$("save").disabled=!n;keep()}
+// Ticks and choices survive a page reload.
+function keep(){try{localStorage.setItem("scan-"+state.session,JSON.stringify(Object.fromEntries(Object.entries(sel).filter(e=>e[1].touched))))}catch{}}
+async function tick(){try{const first=!state;state=await(await fetch("/state")).json();if(first)try{saved=JSON.parse(localStorage.getItem("scan-"+state.session))||{}}catch{}
+ $("base").textContent=`Comparing with ${state.roster} · ${state.rosterCount} Pokémon · saved ${new Date(state.rosterDate).toLocaleDateString()}`;
+ const c=state.cards.find(c=>c.key===state.current);let[a,b]=STATUS[state.status]||["Reading problem",state.status],cls="";
+ if(state.status==="ok"){if(state.hint){a=state.hint;b="";cls="warn"}else if(!c){a="Reading…";b=""}else{const bad=c.problems.length;cls=bad?"warn":"ok";a=(bad?"… ":"✓ ")+c.p.name+", Lv. "+c.p.level;b=bad?nice(c.problems.join("; ")):"Got it. Swipe to the next one."}}
+ $("big").textContent=a;$("big").className=cls;$("small").textContent=`${b}${b?" · ":""}${state.cards.length} scanned`;
+ $("toggle").textContent=state.running?"Pause to review":"Keep scanning";render()}catch(e){$("big").textContent="Scanner closed";$("small").textContent="Run npm run scan again."}setTimeout(tick,350)}
+$("toggle").onclick=()=>post(state.running?"/stop":"/start");
+$("save").onclick=async()=>{try{const r=await post("/save",state.cards.filter(c=>S(c).on).map(c=>({key:c.key,...sel[c.key]})));$("msg").className="ok";$("msg").textContent=`✓ ${r.count} saved: ${r.file}`}catch(e){$("msg").className="warn";$("msg").textContent="⚠ "+nice(e.message)}};
+fetch("/species").then(r=>r.json()).then(s=>{species=s;Object.keys(s).sort().forEach(n=>$("species").append(new Option(n,n)));tick()});
+</script></body></html>

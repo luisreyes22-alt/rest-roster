@@ -369,3 +369,14 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   then confirmed the fix resolves it) and a new regression test using
   gameData species, verified to fail against the pre-fix code and pass
   against the fix. All 32 formula tests pass.
+- 2026-12-06: data entry automated with a local scanner (scripts/scan) instead of
+  screenshots. It only views the Phone Link window; the player does the swiping, because
+  automated play could put the game account at risk. OCR is Windows' built-in engine (no
+  API cost). Subskill slots are located by distance from "Additional Stats" so a missed
+  line can't shift the rest. Nothing reaches the roster without approval on the review
+  page plus a confirm in the app's import.
+- 2026-12-06: personal data moved to ../drowsycraft-personal, outside this public repo.
+- 2026-12-06: gameData refresh is scripts/update-game-data.cjs (Neroli's Lab). Their data
+  now shares one name between "Charge Strength S" and its range variant; the app keeps
+  "... Range" because saved rosters use it. Mew's Versatile curve stays hand-made
+  (upstream only has placeholders).

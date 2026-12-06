@@ -6,7 +6,9 @@
 //
 // Inputs:  omar_roster/_extraction-progress.json (2026-07-08)
 //          gameData.json                          (validation + species facts)
-// Output:  omar_roster/omar-roster.json (gitignored - personal data)
+// Output:  omar_roster/omar-roster.json (personal data, outside the repo)
+//
+// Paths other than gameData.json are relative to ../drowsycraft-personal.
 //
 // The entry order in the extraction file is what fixes each pokemon's id
 // ("omar_<index>_<Species>"), so never reorder or delete entries in the
@@ -17,10 +19,13 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf-8"));
+// Personal data lives outside the repo so it can never be pushed.
+// Override the location with the DROWSYCRAFT_PERSONAL env var.
+const PERSONAL = process.env.DROWSYCRAFT_PERSONAL || path.join(ROOT, "..", "drowsycraft-personal");
+const read = (dir, f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8"));
 
-const allEntries = read("omar_roster/_extraction-progress.json").entries;
-const game = read("gameData.json");
+const allEntries = read(PERSONAL, "omar_roster/_extraction-progress.json").entries;
+const game = read(ROOT, "gameData.json");
 
 let bad = 0;
 
@@ -60,7 +65,7 @@ const roster = allEntries.map((e, i) => {
   };
 });
 
-fs.writeFileSync(path.join(ROOT, "omar_roster/omar-roster.json"), JSON.stringify(roster, null, 2));
+fs.writeFileSync(path.join(PERSONAL, "omar_roster/omar-roster.json"), JSON.stringify(roster, null, 2));
 
 const spread = roster.reduce((a, p) => { a[p.specialty] = (a[p.specialty] || 0) + 1; return a; }, {});
 console.log(`Wrote ${roster.length} pokemon to omar_roster/omar-roster.json`);
