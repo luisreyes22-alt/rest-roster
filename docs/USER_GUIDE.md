@@ -37,6 +37,9 @@ specific to *your* Pokemon: nickname, level, RP, nature, and subskills.
 
 ## Compare
 
+Opens with your roster: tap a species you own more than once to compare all its
+copies, or search for any Pokemon. Use Add to bring in more.
+
 Shows every Pokemon you've added to the comparison list, ranked by power: the
 berries, ingredients and main skill each really produces. Choose Now, or a level
 to see who is the better long-term investment, and whether a mint would change it. Use this before deciding
@@ -50,7 +53,7 @@ species, RP) - tap a row to expand it and see full stats, subskills, and the
 edit/remove buttons.
 
 - **Search**: filter by nickname or species as you type.
-- **Sort**: best overall (score), RP (high or low first), name (A-Z/Z-A),
+- **Sort**: power now, power at Lv. 60 (long-term potential), RP (high or low first), name (A-Z/Z-A),
   Pokédex number, level, or specialty.
 - **Export**: downloads your whole roster as a `.json` file - useful as a
   backup, or to move your roster to another device/browser.
