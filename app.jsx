@@ -208,7 +208,7 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
 
       {rank !== undefined && (
         <div style={{position:"absolute",top:-10,left:16,
-          background:rank===0?"var(--accent)":"var(--text-muted)",color:"var(--on-accent)",
+          background:rank===0?"var(--accent)":"var(--border-strong)",color:rank===0?"var(--on-accent)":"var(--text-primary)",
           fontSize:10,fontWeight:700,padding:"3px 10px",borderRadius:20}}>
           {rankLabels[rank]||`#${rank+1}`}
         </div>
@@ -247,15 +247,15 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
         <div style={{textAlign:"right",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
           <div>
             <div style={{fontSize:collapsible && !open ? 12 : 14,fontWeight:600,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-              {Math.round(power.total).toLocaleString()}
-            </div>
-            <div style={{fontSize:9,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>{!comparison && powerTarget > pokemon.level ? `AT LV.${powerTarget}` : "POWER"}</div>
-          </div>
-          <div>
-            <div className="display" style={{fontSize:collapsible && !open ? 15 : 20,fontWeight:700,color:"var(--accent)"}}>
               {(pokemon.rp||0).toLocaleString()}
             </div>
-            <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>RP</div>
+            <div style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>RP</div>
+          </div>
+          <div>
+            <div className="display" style={{fontSize:collapsible && !open ? 16 : 21,fontWeight:700,color:"var(--accent-strong)"}}>
+              {Math.round(power.total).toLocaleString()}
+            </div>
+            <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{!comparison && powerTarget > pokemon.level ? `AT LV.${powerTarget}` : "POWER"}</div>
           </div>
           {collapsible && (
             <Icon name={open?"caret-up":"caret-down"} size={16} style={{color:"var(--text-muted)"}}/>
@@ -302,7 +302,7 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
       <div style={{display:"flex",justifyContent:"space-between",marginBottom:14,
         padding:"6px 10px",background:"var(--surface-alt)",borderRadius:8}}>
         <span style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>FREQUENCY</span>
-        <span style={{fontSize:12,color:"var(--accent)",fontFamily:"'JetBrains Mono', monospace"}}>{pokemon.frequency}</span>
+        <span style={{fontSize:12,color:"var(--text-primary)",fontFamily:"'JetBrains Mono', monospace"}}>{pokemon.frequency}</span>
       </div>
 
       <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
@@ -337,8 +337,8 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
         )}
         {onEdit && (
           <button onClick={()=>onEdit(pokemon)}
-            style={{flex:1,padding:"10px",background:"var(--info-bg)",
-              border:"1px solid var(--info)",borderRadius:10,color:"var(--info)",
+            style={{flex:1,padding:"10px",background:"var(--surface-alt)",
+              border:"1px solid var(--border-strong)",borderRadius:10,color:"var(--text-primary)",
               fontSize:12,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
             <Icon name="pencil-simple" size={14}/> EDIT
           </button>
@@ -356,7 +356,7 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
             style={{flex:1,padding:"10px",
               background:confirmRemove?"var(--danger)":"var(--danger-bg)",
               border:"1px solid var(--danger)",borderRadius:10,
-              color:confirmRemove?"var(--on-accent)":"var(--danger)",
+              color:confirmRemove?"var(--on-danger)":"var(--danger)",
               fontSize:12,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
             <Icon name="trash" size={14}/> {confirmRemove ? "TAP AGAIN TO REMOVE" : "REMOVE"}
           </button>
@@ -1220,14 +1220,14 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onExpo
             </button>
           )}
           <button onClick={onExport}
-            style={{padding:"8px 12px",background:"var(--info-bg)",
-              border:"1px solid var(--info)",borderRadius:16,color:"var(--info)",
+            style={{padding:"8px 12px",background:"var(--surface-alt)",
+              border:"1px solid var(--border-strong)",borderRadius:16,color:"var(--text-primary)",
               fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
             <Icon name="download" size={13}/> EXPORT
           </button>
           <button onClick={()=>fileRef.current?.click()}
-            style={{padding:"8px 12px",background:"var(--info-bg)",
-              border:"1px solid var(--info)",borderRadius:16,color:"var(--info)",
+            style={{padding:"8px 12px",background:"var(--surface-alt)",
+              border:"1px solid var(--border-strong)",borderRadius:16,color:"var(--text-primary)",
               fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
             <Icon name="upload" size={13}/> IMPORT
           </button>
@@ -1850,7 +1850,7 @@ function TeamView({roster, onGoAdd}) {
             <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:12,fontFamily:"'JetBrains Mono', monospace"}}>
               <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--danger)"}}><Icon name="cherries" size={13}/> {result.specialties["Berries"]||0} Berries</span>
               <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--success)"}}><Icon name="bowl-food" size={13}/> {result.specialties["Ingredients"]||0} Ingredients</span>
-              <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--info)"}}><Icon name="lightning" size={13}/> {result.specialties["Skills"]||0} Skills</span>
+              <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--specialty-skills)"}}><Icon name="lightning" size={13}/> {result.specialties["Skills"]||0} Skills</span>
               {result.isExpert ? (
                 <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--text-secondary)"}}>
                   <Icon name="island" size={13}/> {result.mainMatches} main / {result.subMatches} sub favorite
@@ -1870,7 +1870,7 @@ function TeamView({roster, onGoAdd}) {
             </div>
             {result.isExpert && (
               <div style={{marginTop:8,fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-                This week's bonus: <span style={{color:"var(--accent)"}}>{EXPERT_BONUS_LABELS[result.expertSettings.randomBonus]}</span>
+                This week's bonus: <span style={{color:"var(--accent-strong)"}}>{EXPERT_BONUS_LABELS[result.expertSettings.randomBonus]}</span>
               </div>
             )}
           </div>
@@ -2123,13 +2123,13 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={onExport}
-            style={{padding:"8px 12px",background:"var(--info-bg)",border:"1px solid var(--info)",
-              borderRadius:16,color:"var(--info)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
+            style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
+              borderRadius:16,color:"var(--text-primary)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
             <Icon name="download" size={13}/> EXPORT
           </button>
           <button onClick={()=>fileRef.current?.click()}
-            style={{padding:"8px 12px",background:"var(--info-bg)",border:"1px solid var(--info)",
-              borderRadius:16,color:"var(--info)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
+            style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
+              borderRadius:16,color:"var(--text-primary)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
             <Icon name="upload" size={13}/> IMPORT
           </button>
           <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
@@ -2245,7 +2245,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
                 <div key={w.id} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"5px 0",
                   borderBottom:"1px solid var(--border)"}}>
                   <span style={{color:"var(--text-primary)"}}>{w.winners.join(" & ")} · {w.dateLabel}</span>
-                  <span style={{color:"var(--accent)",fontFamily:"'JetBrains Mono', monospace",fontWeight:600}}>{w.winnerRP.toLocaleString()} RP</span>
+                  <span style={{color:"var(--text-primary)",fontFamily:"'JetBrains Mono', monospace",fontWeight:600}}>{w.winnerRP.toLocaleString()} RP</span>
                 </div>
               ))}
             </div>
@@ -2659,13 +2659,13 @@ function App() {
 
       {toast && <Toast msg={toast}/>}
 
-      <div style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
+      <div style={{background:"var(--surface)",borderBottom:"2px solid var(--brand)",
         padding:"14px 16px",position:"sticky",top:0,zIndex:20,
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
         <div>
           <div className="display" style={{display:"flex",alignItems:"center",gap:8,fontSize:19,fontWeight:700,color:"var(--text-primary)"}}>
-            <img src="./icon-header.png" alt="" width={24} height={24}
-              style={{borderRadius:"50%",border:"1px solid var(--border)"}}/> DrowsyCraft
+            <img src="./icon-header.png" alt="" width={28} height={28}
+              style={{borderRadius:"50%",border:"2px solid var(--brand)"}}/> DrowsyCraft
           </div>
           <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",letterSpacing:"0.1em"}}>
             PWA · OFFLINE READY · v{GAME.meta.version}
@@ -2724,7 +2724,7 @@ function App() {
           <button key={n.id} data-active={view===n.id}
             onClick={()=>{ setView(n.id); if (n.id !== VIEWS.ADD) setEditTarget(null); }}
             style={{background:"transparent",border:"none",
-              color:view===n.id?"var(--accent)":"var(--text-muted)",
+              color:view===n.id?"var(--accent-strong)":"var(--text-secondary)",
               display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
             <Icon name={n.icon} size={19}/>
             <span style={{fontSize:10,fontWeight:600,letterSpacing:"0.05em"}}>{n.label}</span>
