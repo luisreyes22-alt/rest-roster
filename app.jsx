@@ -41,6 +41,16 @@ function regionFor(dexNo) {
   return REGIONS.find(r => dexNo >= r.min && dexNo <= r.max)?.name || "Other";
 }
 
+// ── Scanner connection ───────────────────────────────────────────────────────
+// Talks to DrowsyCraft Scanner when it's running on this same computer (scripts/scan).
+// Always POST, so the service worker never caches a reply.
+const CAN_SCAN = /Windows NT/.test(navigator.userAgent);
+async function askScanner(call, body, timeout = 5000) {
+  const r = await fetch("http://127.0.0.1:5180/app/" + call, {method:"POST", body:JSON.stringify(body || {}), signal:AbortSignal.timeout(timeout)});
+  if (!r.ok) throw new Error("scanner " + r.status);
+  return r.json();
+}
+
 // ── Global game data (loaded async) ──────────────────────────────────────────
 let GAME = null;
 let SPRITE_IDS = null;
@@ -1133,7 +1143,43 @@ function BulkEditTable({roster, onUpdateField}) {
   );
 }
 
-function RosterView({roster, onRemove, onEdit, onGoAdd, onExport, onImport, onUpdateIngredient, onUpdateField}) {
+const listNames = list => list.slice(0, 6).map(p => p.name).join(", ") + (list.length > 6 ? ` and ${list.length - 6} more` : "");
+
+function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
+  const button = (main) => ({padding:"9px 16px",borderRadius:"var(--radius-control)",fontSize:12,fontWeight:700,
+    background:main?"var(--accent)":"var(--surface)",color:main?"var(--on-accent)":"var(--text-secondary)",
+    border:`1px solid ${main?"var(--accent)":"var(--border)"}`});
+  const total = plan ? plan.news.length + plan.changed.length : 0;
+  return (
+    <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--accent-soft)":"var(--surface-alt)",border:`1px solid ${plan?"var(--accent)":"var(--border)"}`,
+      borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+      <Icon name={status === "on" ? "check-circle" : "magnifying-glass"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
+      <div style={{flex:1,minWidth:200}}>
+        <div style={{fontSize:15,fontWeight:700}}>
+          {plan ? (total ? "The scanner sent your Pokémon" : "Your roster already has all of it")
+            : status === "on" ? "Scanner connected" : "Looking for the scanner…"}
+        </div>
+        <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:2,lineHeight:1.5}}>
+          {plan ? (
+            <React.Fragment>
+              {plan.news.length > 0 && <div><b>{plan.news.length} new:</b> {listNames(plan.news)}</div>}
+              {plan.changed.length > 0 && <div><b>{plan.changed.length} updated:</b> {listNames(plan.changed)}</div>}
+              {plan.rejected > 0 && <div style={{color:"var(--danger)"}}>{plan.rejected} can't be added: this app doesn't know their data yet.</div>}
+            </React.Fragment>
+          ) : status === "on" ? "Scan your Pokémon, then press Send to DrowsyCraft in the scanner."
+            : "Open DrowsyCraft Scanner from your Desktop. If the browser asks to access apps or devices on this computer, choose Allow."}
+        </div>
+      </div>
+      <div style={{display:"flex",gap:8}}>
+        {plan && total > 0 && <button onClick={onAccept} style={button(true)}>Add to roster</button>}
+        {plan ? <button onClick={onDiscard} style={button(false)}>{total > 0 ? "Discard" : "OK"}</button>
+          : <button onClick={onClose} style={button(false)}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
+      </div>
+    </section>
+  );
+}
+
+function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onExport, onImport, onUpdateIngredient, onUpdateField}) {
   const fileRef = useRef();
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("score");
@@ -1165,6 +1211,14 @@ function RosterView({roster, onRemove, onEdit, onGoAdd, onExport, onImport, onUp
               </button>
             ))}
           </div>
+          {CAN_SCAN && (
+            <button onClick={onScan} aria-pressed={scanning}
+              style={{padding:"8px 12px",background:scanning?"var(--accent)":"var(--accent-soft)",
+                border:"1px solid var(--accent)",borderRadius:16,color:scanning?"var(--on-accent)":"var(--accent-strong)",
+                fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
+              <Icon name="device-mobile" size={13}/> SCAN
+            </button>
+          )}
           <button onClick={onExport}
             style={{padding:"8px 12px",background:"var(--info-bg)",
               border:"1px solid var(--info)",borderRadius:16,color:"var(--info)",
@@ -2296,6 +2350,52 @@ function App() {
     } catch { return EMPTY_BOARD; }
   });
 
+  // Scanner: "off", "looking" for it, or "on". A delivery is a scan waiting for approval here.
+  const [scan, setScan]             = useState("off");
+  const [delivery, setDelivery]     = useState(null);
+  const rosterRef = useRef(roster);
+  rosterRef.current = roster;
+  const deliveryRef = useRef(null);
+  deliveryRef.current = delivery;
+  const handledRef = useRef(null);
+
+  useEffect(() => {
+    if (scan === "off") return;
+    let stopped = false, busy = false, misses = 0, timer;
+    async function step() {
+      clearTimeout(timer);
+      if (stopped || busy) return;
+      busy = true;
+      try {
+        if (scan === "looking") {
+          // Long wait: the browser may be asking the user for permission
+          await askScanner("connect", {roster: rosterRef.current}, 30000);
+          if (!stopped) setScan("on");
+        } else {
+          const d = await askScanner("poll", {have: deliveryRef.current?.id});
+          misses = 0;
+          if (!stopped && d.id !== handledRef.current) {
+            if (!d.id) setDelivery(null); else if (d.entries) setDelivery(d);
+          }
+        }
+      } catch {
+        if (scan === "on" && ++misses >= 3 && !stopped) { setDelivery(null); setScan("looking"); }
+      }
+      busy = false;
+      if (!stopped) timer = setTimeout(step, 1500);
+    }
+    step();
+    document.addEventListener("visibilitychange", step);
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", step); };
+  }, [scan]);
+
+  // Keep the scanner comparing against the roster as it is now
+  useEffect(() => {
+    if (scan !== "on") return;
+    const t = setTimeout(() => askScanner("connect", {roster}).catch(() => {}), 800);
+    return () => clearTimeout(t);
+  }, [roster, scan]);
+
   // Load game data
   useEffect(() => {
     fetch("./gameData.json")
@@ -2415,16 +2515,45 @@ function App() {
     return null;
   }
 
+  function vetEntries(arr) {
+    const reasons = {};
+    const valid = arr.filter(p => {
+      const r = invalidReason(p);
+      if (r) { reasons[r] = (reasons[r] || 0) + 1; return false; }
+      return true;
+    });
+    return { valid, reasons };
+  }
+
+  function planDelivery() {
+    const entries = Array.isArray(delivery.entries) ? delivery.entries : [];
+    const { valid } = vetEntries(entries);
+    return { ...window.Formulas.planImport(roster, valid), rejected: entries.length - valid.length };
+  }
+
+  function finishDelivery(plan, accepted) {
+    const { id } = delivery;
+    handledRef.current = id;
+    if (accepted) {
+      setRoster(prev => plan.apply(prev, true));
+      showToast(`✓ ${plan.news.length} added · ${plan.changed.length} updated`);
+    }
+    setDelivery(null);
+    askScanner("done", {id, accepted, news: plan.news.length, updated: plan.changed.length}).catch(() => {});
+  }
+
+  function toggleScan() {
+    if (scan === "off") return setScan("looking");
+    if (scan === "on") askScanner("bye").catch(() => {});
+    setDelivery(null);
+    setScan("off");
+  }
+
   function importRoster(text) {
     try {
       const arr = JSON.parse(text);
       if (!Array.isArray(arr)) throw new Error();
-      const reasons = {};
-      const valid = arr.filter(p => {
-        const r = invalidReason(p);
-        if (r) { reasons[r] = (reasons[r] || 0) + 1; return false; }
-        return true;
-      });
+      const { valid, reasons } = vetEntries(arr);
       // Entries already in the roster update it only with an explicit OK.
       const { news, changed, apply } = window.Formulas.planImport(roster, valid);
       const applyChanges = changed.length > 0 && window.confirm(
@@ -2553,6 +2682,11 @@ function App() {
       </div>
 
       <div className="app-content">
+        {scan !== "off" && (view === VIEWS.ROSTER || delivery) && (() => {
+          const plan = delivery && planDelivery();
+          return <ScannerPanel status={scan} plan={plan} onClose={toggleScan}
+            onAccept={()=>finishDelivery(plan, true)} onDiscard={()=>finishDelivery(plan, false)}/>;
+        })()}
         {view === VIEWS.ADD && (
           <AddView
             onSave={p => { saveToRoster(p); }}
@@ -2567,7 +2701,7 @@ function App() {
             onGoAdd={()=>setView(VIEWS.ADD)}/>
         )}
         {view === VIEWS.ROSTER && (
-          <RosterView roster={roster} onRemove={removeFromRoster} onEdit={startEdit}
+          <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeFromRoster} onEdit={startEdit}
             onGoAdd={()=>setView(VIEWS.ADD)} onExport={exportRoster} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
