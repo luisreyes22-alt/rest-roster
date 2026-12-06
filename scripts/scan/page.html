@@ -25,8 +25,10 @@ const post=async(u,b)=>{const r=await fetch(u,{method:"POST",body:JSON.stringify
 const STATUS={starting:["Starting…",""],nowindow:["Can't see your phone","Open Phone Link's phone screen and don't minimize it."],nopage:["Waiting for a Pokémon page","Open a Pokémon. If the screen is dim, wake your phone."],paused:["Paused","Review below, then create the import file."]};
 const NAMES={rp:"RP",minted:"mint used",true:"yes",frequency:"frequency",carryLimit:"carry limit",mainSkill:"main skill",mainSkillLevel:"skill level",sub10:"Lv.10 subskill",sub25:"Lv.25 subskill",sub50:"Lv.50 subskill",sub70:"Lv.70 subskill",sub80:"Lv.80 subskill"};
 const nice=s=>s.replace(/\b(rp|minted|carryLimit|mainSkillLevel|mainSkill|sub\d\d)\b/g,m=>NAMES[m]||m);
-const S=c=>{const d=sel[c.key]??={...c.suggest,...(saved[c.key]||{})};d.as??=c.kind==="owned"?c.options[0].id:c.kind==="new"?"new":"";
+const S=c=>{const d=sel[c.key]??={...c.suggest,...usable(c,saved[c.key])};d.as??=c.kind==="owned"?c.options[0].id:c.kind==="new"?"new":"";
  if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new"&&!d.species&&species[c.p.name])d.species=c.p.name}return d};
+// Drop a remembered choice that no longer fits what the scan is now known to be.
+function usable(c,d){return d&&(d.as==="new"||c.options.some(o=>o.id===d.as))&&!(c.suggest?.species&&!d.species)?d:{}}
 function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length?"Changed":"No changes"}
 function card(c){const d=S(c),edit=!state.running,b=el("div",{className:"body"}),redraw=()=>{d.touched=true;render(true)};
  const opt=c.options.find(o=>o.id===d.as);

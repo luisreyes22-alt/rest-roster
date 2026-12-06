@@ -97,6 +97,20 @@
     };
   }
 
+  // Works out what importing a roster file would do. Scanner files list every Pokemon in
+  // full, with _update naming the fields to change when it's already owned ([] = none), so
+  // the same file fills an empty roster without reverting edits in an existing one.
+  function planImport(roster, entries) {
+    const owned = new Map(roster.map(p => [p.id, p]));
+    const fields = p => p._update || Object.keys(p);
+    const strip = ({ _update, ...p }) => p;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const changed = entries.filter(p => owned.has(p.id) && fields(p).some(k => !same(p[k], owned.get(p.id)[k])));
+    const news = entries.filter(p => !owned.has(p.id)).map(strip);
+    const patches = new Map(changed.map(p => [p.id, Object.fromEntries(fields(p).map(k => [k, p[k]]))]));
+    return { news, changed, apply: (list, update) => [...list.map(p => update && patches.has(p.id) ? { ...p, ...patches.get(p.id) } : p), ...news] };
+  }
+
   function totalScore(p) {
     const mods = natureMods(p.nature, p.minted);
     return scoreSubskills(p.subskills, p.level) * 2
@@ -869,7 +883,7 @@
   return {
     setGame, getGame,
     TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS,
-    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore,
+    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore, planImport,
     SKILL_FUNCTIONS, SKILL_FUNCTION_WEIGHTS, skillFunction, SKILL_TRIGGER_BONUS, skillActivationRate, cookingSkillScore,
     INGREDIENT_FINDER_BONUS, activeIngredientSlots, ingredientChance, ingredientRate, ingredientRatesByName,
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,

@@ -94,3 +94,12 @@ test("a minted nature is recorded as an update", () => {
   assert.equal(P.patchFrom({ ...scan, noEffect: true }, owned).minted, true);
   assert.ok(!("minted" in P.patchFrom(scan, owned)));
 });
+
+test("a lower-level scan never overwrites an owned Pokemon", () => {
+  assert.equal(P.matchRoster({ ...scan, level: 15 }, [owned]).kind, "new");
+});
+
+test("names may start with a digit, and a missed RP falls back to the full-screen read", () => {
+  const p = P.parseRead({ header: [{ t: "Lv.54 9Lives", x: 83, y: 380 }], lines: [{ t: "V RP 2,114", x: 229, y: 206 }] }, game);
+  assert.deepStrictEqual([p.name, p.level, p.rp], ["9Lives", 54, 2114]);
+});

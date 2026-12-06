@@ -22,10 +22,10 @@ const arg = n => { const i = process.argv.indexOf("--" + n); return i > 0 ? proc
 
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf-8"));
 
-// Newest app export (pks-roster-YYYY-MM-DD.json) if there is one, else luis-roster.json.
+// Newest of the app's exports and the last scan's complete roster, else luis-roster.json.
 function findRoster() {
   if (arg("roster")) return path.resolve(arg("roster"));
-  const exports_ = fs.readdirSync(PERSONAL).filter(f => /^pks-roster-.*\.json$/.test(f))
+  const exports_ = fs.readdirSync(PERSONAL).filter(f => /^(pks-roster-.*|drowsycraft-complete-roster)\.json$/.test(f))
     .map(f => path.join(PERSONAL, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   return exports_[0] || path.join(PERSONAL, "luis-roster.json");
 }
@@ -35,7 +35,11 @@ const roster = JSON.parse(fs.readFileSync(rosterFile, "utf-8"));
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
 const DIR = path.join(PERSONAL, "scans", stamp);
 const FRAMES = path.join(DIR, "frames");
+// Stays the same across --resume, so ticks made on the page survive a restart.
+const sessionOf = d => { try { return fs.readFileSync(path.join(d, "session.txt"), "utf-8"); } catch { return path.basename(d); } };
+const SESSION = arg("resume") ? sessionOf(path.resolve(arg("resume"))) : stamp;
 fs.mkdirSync(FRAMES, { recursive: true });
+fs.writeFileSync(path.join(DIR, "session.txt"), SESSION);
 
 // ── Scanned Pokemon ─────────────────────────────────────────────────────────
 const cards = [];
@@ -57,6 +61,8 @@ function sameIndividual(c, p) {
   const known = SUBS.filter(s => c.p[s] && p[s]);
   const off = P.distance(P.norm(c.p.name), P.norm(p.name));
   if (off > 1 || (off === 1 && (known.length < 5 || c.p.rp !== p.rp))) return false;
+  // Event Pokemon can share a name and every subskill, so RP or nature must agree too.
+  if (c.p.rp !== p.rp && c.p.nature !== p.nature) return false;
   return known.length ? known.every(s => c.p[s] === p[s]) : c.p.rp === p.rp;
 }
 
@@ -127,8 +133,8 @@ function buildImport(choices) {
       if (!o) throw new Error(`${c.p.name}: pick who this is`);
       if (used.has(o.id)) throw new Error(`Two scans are assigned to ${o.name}`);
       used.add(o.id);
-      // Only scanned fields: the app merges them, keeping ingredients, shiny, etc.
-      out.push({ id: o.id, name: o.name, species: o.species, mainSkill: o.mainSkill, ...patchFor(c, o) });
+      const patch = patchFor(c, o), kin = game.species[o.species];
+      out.push({ ...o, ...patch, specialty: kin.specialty, berry: kin.berry, _update: Object.keys(patch) });
       continue;
     }
     const sp = game.species[ch.species];
@@ -141,12 +147,15 @@ function buildImport(choices) {
       if (!sp["ingredient" + s].some(i => i.ingredient === ch["ing" + s])) throw new Error(`${c.p.name}: ${ch["ing" + s]} isn't a Lv.${s} option for ${ch.species}`);
       ingredients[s] = ch["ing" + s];
     }
-    out.push({ id: `scan_${stamp}_${c.key}_${ch.species.replace(/[^a-zA-Z0-9]/g, "")}`, name: ch.name || c.p.name, species: ch.species,
+    out.push({ id: `scan_${SESSION}_${c.key}_${ch.species.replace(/[^a-zA-Z0-9]/g, "")}`, name: ch.name || c.p.name, species: ch.species,
       specialty: sp.specialty, berry: sp.berry, ...P.patchFrom(c.p, null), mainSkill: sp.mainSkill, isShiny: !!ch.isShiny, ingredients });
   }
   if (!out.length) throw new Error("Nothing selected");
+  // The rest of the roster goes in too, for devices that don't have it yet (see planImport).
+  const all = [...roster.filter(p => !out.some(o => o.id === p.id)).map(p => ({ ...p, _update: [] })), ...out];
   const file = path.join(DIR, "drowsycraft-import.json");
-  fs.writeFileSync(file, JSON.stringify(out, null, 2));
+  fs.writeFileSync(file, JSON.stringify(all, null, 2));
+  fs.writeFileSync(path.join(PERSONAL, "drowsycraft-complete-roster.json"), JSON.stringify(all.map(({ _update, ...p }) => p), null, 2));
   return { file, count: out.length };
 }
 
@@ -187,7 +196,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET") {
     if (req.url === "/") return send(200, fs.readFileSync(path.join(__dirname, "page.html")), "text/html; charset=utf-8");
     if (req.url === "/species") return send(200, speciesInfo);
-    if (req.url === "/state") return send(200, { session: stamp, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
+    if (req.url === "/state") return send(200, { session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
     const m = req.url.match(/^\/frame\/(\d{5}\.jpg)$/);
     if (m) return fs.readFile(path.join(FRAMES, m[1]), (e, b) => e ? send(404, {}) : send(200, b, "image/jpeg"));
     return send(404, {});
