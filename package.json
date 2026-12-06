@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "scan": "node scripts/scan/scan.cjs",
+    "backup": "node scripts/backup-roster.cjs",
     "test": "node --test tests/**/*.test.cjs"
   },
   "dependencies": {

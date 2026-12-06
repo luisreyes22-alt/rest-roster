@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Refreshes gameData.json from Neroli's Lab (species, skills, recipes, ingredients, berries).
-// Hand-made data is left alone: subskills, natures, islands, dishTypes, metaTiers.
+// Refreshes gameData.json from Neroli's Lab (species, skills, natures, recipes, ingredients, berries).
+// Hand-made data is left alone: subskills, islands, dishTypes, metaTiers.
 //
 //   git clone --depth 1 https://github.com/nerolis-lab/nerolis-lab <folder outside this repo>
 //   npm install                                  (once, for esbuild)
@@ -82,9 +82,14 @@ const byName = list => Object.fromEntries(list.map(x => [x.name, x]));
   const ingredients = api.ingredient.INGREDIENTS.map(i => ({ name: i.longName, value: i.value, taxedValue: i.taxedValue }));
   const berries = api.berry.BERRIES.map(b => ({ name: title(b.name), value: b.value, type: title(b.type) }));
 
+  const STAT = { speed: "Speed of help", ingredient: "Ingredient finding", skill: "Main skill chance", energy: "Energy recovery", exp: "EXP gains" };
+  const natures = Object.fromEntries(Object.values(api.nature?.NATURES || api.nature).filter(n => n?.positiveModifier)
+    .map(n => [n.name, { buff: STAT[n.positiveModifier] || null, nerf: STAT[n.negativeModifier] || null }]));
+  if (Object.keys(natures).length !== 25) throw new Error("Expected 25 natures");
+
   const list = (o, f) => Object.values(mergeMap(byName(o), byName(f)));
   const next = { ...old, meta: { ...old.meta, updated: new Date().toISOString().slice(0, 10) },
-    species: mergeMap(old.species, species), mainSkills: mergeMap(old.mainSkills, skills),
+    natures: mergeMap(old.natures, natures), species: mergeMap(old.species, species), mainSkills: mergeMap(old.mainSkills, skills),
     recipes: list(old.recipes, recipes), ingredients: list(old.ingredients, ingredients), berries: list(old.berries, berries) };
 
   // Anything that vanished could break a saved roster, so stop and let a person decide.

@@ -166,7 +166,7 @@ function IngredientQuickEdit({pokemon, speciesData, onUpdateIngredient}) {
   );
 }
 
-function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, role, defaultOpen}) {
+function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, role, defaultOpen, comparison}) {
   const mods = natureMods(pokemon.nature, pokemon.minted);
   const helpsPerHour  = Math.round(3600 / freqToSecs(pokemon.frequency) * 10) / 10;
   const subskillScore = scoreSubskills(pokemon.subskills, pokemon.level);
@@ -227,9 +227,9 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
         <div style={{textAlign:"right",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
           <div>
             <div style={{fontSize:collapsible && !open ? 12 : 14,fontWeight:600,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-              {score}
+              {comparison ? Math.round(comparison.power.total).toLocaleString() : score}
             </div>
-            <div style={{fontSize:9,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>SCORE</div>
+            <div style={{fontSize:9,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>{comparison ? "POWER" : "SCORE"}</div>
           </div>
           <div>
             <div className="display" style={{fontSize:collapsible && !open ? 15 : 20,fontWeight:700,color:"var(--accent)"}}>
@@ -246,10 +246,25 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
       {open && (
       <React.Fragment>
       <div style={{background:"var(--surface-alt)",borderRadius:10,padding:12,marginBottom:14}}>
-        <RadarBar label="HELPS/HR"       value={helpsPerHour}       max={2.5} color="var(--success)"/>
-        <RadarBar label="SUBSKILL SCORE" value={subskillScore}      max={12}  color="var(--info)"/>
-        <RadarBar label="MAIN SKILL PWR" value={mainSkillPwr} max={7} color="var(--tier-s)"/>
-        <RadarBar label="CARRY LIMIT"    value={pokemon.carryLimit||0} max={25} color="var(--text-secondary)"/>
+        {comparison ? (
+          <React.Fragment>
+            <RadarBar label="BERRIES"     value={Math.round(comparison.power.berries)}     max={comparison.max} color="var(--specialty-berries)"/>
+            <RadarBar label="INGREDIENTS" value={Math.round(comparison.power.ingredients)} max={comparison.max} color="var(--specialty-ingredients)"/>
+            <RadarBar label={`MAIN SKILL (LV.${comparison.power.skillLevel})`} value={Math.round(comparison.power.skill)} max={comparison.max} color="var(--specialty-skills)"/>
+            {comparison.mintTotal >= comparison.power.total * 1.03 && (
+              <div style={{display:"flex",alignItems:"center",gap:5,marginTop:8,fontSize:11,color:"var(--success)"}}>
+                <Icon name="leaf" size={13}/> With a mint: {Math.round(comparison.mintTotal).toLocaleString()} (+{Math.round((comparison.mintTotal / comparison.power.total - 1) * 100)}%)
+              </div>
+            )}
+          </React.Fragment>
+        ) : (
+          <React.Fragment>
+            <RadarBar label="HELPS/HR"       value={helpsPerHour}       max={2.5} color="var(--success)"/>
+            <RadarBar label="SUBSKILL SCORE" value={subskillScore}      max={12}  color="var(--info)"/>
+            <RadarBar label="MAIN SKILL PWR" value={mainSkillPwr} max={7} color="var(--tier-s)"/>
+            <RadarBar label="CARRY LIMIT"    value={pokemon.carryLimit||0} max={25} color="var(--text-secondary)"/>
+          </React.Fragment>
+        )}
       </div>
 
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,padding:"6px 10px",
@@ -756,7 +771,13 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
 }
 
 // ── Compare View ──────────────────────────────────────────────────────────────
+const COMPARE_LEVELS = [50, 60, 70];
+
 function CompareView({compared, onAddToRoster, rosterIds, onClear, onGoAdd}) {
+  const highest = Math.max(1, ...compared.map(p => p.level || 1));
+  const levels = COMPARE_LEVELS.filter(lv => lv >= highest);
+  const [chosen, setTarget] = useState(null);
+  const target = chosen === "now" || levels.includes(chosen) ? chosen : (levels[0] || "now");
   if (compared.length === 0) return (
     <div style={{textAlign:"center",padding:"60px 20px"}}>
       <Icon name="sword" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
@@ -773,15 +794,44 @@ function CompareView({compared, onAddToRoster, rosterIds, onClear, onGoAdd}) {
     </div>
   );
 
-  const sorted = [...compared].sort((a,b) => totalScore(b) - totalScore(a));
+  const ranked = window.Formulas.rankProduction(compared, target);
+  const [first, second] = ranked;
+  const lead = second && second.power.total > 0 ? first.power.total / second.power.total - 1 : null;
+  const max = Math.max(1, ...ranked.flatMap(r => [r.power.berries, r.power.ingredients, r.power.skill]));
+  // Someone who would overtake the leader once minted (the leader may be minted too)
+  const bestMinted = [...ranked].sort((a,b) => (b.mintTotal || b.power.total) - (a.mintTotal || a.power.total))[0];
+  const when = target === "now" ? "right now" : `at Lv. ${target}`;
+  const mintGain = bestMinted.mintTotal ? Math.round((bestMinted.mintTotal / first.power.total - 1) * 100) : 0;
   return (
     <div>
+      <div role="group" aria-label="Compare at" style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+        {["now", ...levels].map(t => (
+          <button key={t} onClick={()=>setTarget(t)} aria-pressed={t===target}
+            style={{flex:1,padding:"9px 10px",borderRadius:"var(--radius-control)",fontSize:12,fontWeight:600,
+              background:t===target?"var(--accent)":"var(--surface)",color:t===target?"var(--on-accent)":"var(--text-secondary)",
+              border:`1px solid ${t===target?"var(--accent)":"var(--border)"}`}}>
+            {t === "now" ? "Now" : `Lv. ${t}`}
+          </button>
+        ))}
+      </div>
       <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",
         borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20,
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-        <div>
-          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:2}}>RECOMMENDATION</div>
-          <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>Invest in {sorted[0]?.name}</div>
+        <div style={{minWidth:0,marginRight:12}}>
+          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:2}}>BEST {when.toUpperCase()}</div>
+          <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{first.pokemon.name}</div>
+          {lead !== null && (
+            <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:2}}>
+              {lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
+            </div>
+          )}
+          {mintGain >= 3 && (
+            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:12,color:"var(--success)",marginTop:4}}>
+              <Icon name="leaf" size={13}/> {bestMinted === first
+                ? `A mint would add ${mintGain}% more`
+                : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
+            </div>
+          )}
         </div>
         <button onClick={onClear}
           style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",
@@ -789,13 +839,13 @@ function CompareView({compared, onAddToRoster, rosterIds, onClear, onGoAdd}) {
           CLEAR
         </button>
       </div>
-      {sorted.map((p,i) => (
-        <PokemonCard key={p.id} pokemon={p} rank={i} isWinner={i===0}
+      {ranked.map(({pokemon: p, power, mintTotal}, i) => (
+        <PokemonCard key={p.id} pokemon={p} rank={i} isWinner={i===0} comparison={{power, mintTotal, max}}
           onAddToRoster={onAddToRoster} inRoster={rosterIds.has(p.id)}/>
       ))}
       <div style={{padding:12,background:"var(--surface-alt)",borderRadius:8,
         fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",lineHeight:1.6}}>
-        * Score = unlocked subskills (weighted by slot) ×2 + helps/hour + main-skill power, the last two adjusted by nature · Data v{GAME?.meta?.version}
+        * Power = berries + ingredients + main skill, using the game's own RP formula without bonuses that don't help your team (Sleep EXP, Research EXP, Dream Shard, Inventory).{target !== "now" && " Level comparisons use the subskills unlocked by then and a maxed main skill, in their current evolution."}
       </div>
     </div>
   );

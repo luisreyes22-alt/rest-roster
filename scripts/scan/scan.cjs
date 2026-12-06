@@ -22,9 +22,11 @@ const arg = n => { const i = process.argv.indexOf("--" + n); return i > 0 ? proc
 
 const game = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf-8"));
 
-// Newest of the app's exports and the last scan's complete roster, else luis-roster.json.
+// The backed-up roster (npm run backup) is the source of truth; the rest are fallbacks.
 function findRoster() {
   if (arg("roster")) return path.resolve(arg("roster"));
+  const official = path.join(PERSONAL, "roster.json");
+  if (fs.existsSync(official)) return official;
   const exports_ = fs.readdirSync(PERSONAL).filter(f => /^(pks-roster-.*|drowsycraft-complete-roster)\.json$/.test(f))
     .map(f => path.join(PERSONAL, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   return exports_[0] || path.join(PERSONAL, "luis-roster.json");

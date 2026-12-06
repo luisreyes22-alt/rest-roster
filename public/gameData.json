@@ -99,30 +99,30 @@
     },
     "Brave": {
       "buff": "Speed of help",
-      "nerf": "Energy recovery"
+      "nerf": "EXP gains"
     },
     "Calm": {
-      "buff": "Energy recovery",
+      "buff": "Main skill chance",
       "nerf": "Speed of help"
     },
     "Careful": {
-      "buff": "Energy recovery",
-      "nerf": "EXP gains"
+      "buff": "Main skill chance",
+      "nerf": "Ingredient finding"
     },
     "Docile": {
       "buff": null,
       "nerf": null
     },
     "Gentle": {
-      "buff": "Energy recovery",
-      "nerf": "Main skill chance"
+      "buff": "Main skill chance",
+      "nerf": "Energy recovery"
     },
     "Hardy": {
       "buff": null,
       "nerf": null
     },
     "Hasty": {
-      "buff": "Speed of help",
+      "buff": "EXP gains",
       "nerf": "Energy recovery"
     },
     "Impish": {
@@ -130,7 +130,7 @@
       "nerf": "Ingredient finding"
     },
     "Jolly": {
-      "buff": "Speed of help",
+      "buff": "EXP gains",
       "nerf": "Ingredient finding"
     },
     "Lax": {
@@ -150,7 +150,7 @@
       "nerf": "Speed of help"
     },
     "Naive": {
-      "buff": "Speed of help",
+      "buff": "EXP gains",
       "nerf": "Main skill chance"
     },
     "Naughty": {
@@ -159,7 +159,7 @@
     },
     "Quiet": {
       "buff": "Ingredient finding",
-      "nerf": "Speed of help"
+      "nerf": "EXP gains"
     },
     "Quirky": {
       "buff": null,
@@ -171,19 +171,19 @@
     },
     "Relaxed": {
       "buff": "Energy recovery",
-      "nerf": "Speed of help"
+      "nerf": "EXP gains"
     },
     "Sassy": {
       "buff": "Main skill chance",
-      "nerf": "Speed of help"
+      "nerf": "EXP gains"
     },
     "Serious": {
       "buff": null,
       "nerf": null
     },
     "Timid": {
-      "buff": "Main skill chance",
-      "nerf": "Energy recovery"
+      "buff": "EXP gains",
+      "nerf": "Speed of help"
     }
   },
   "species": {

@@ -390,6 +390,76 @@
   // most mons sit under 0.5; berry ~35-270 real Snorlax-strength units/hr, up to
   // ~540 for a maxed favorite-berry specialist; base ~0-45; meta 0-4), so the
   // weights both scale and rank:
+  // ── Production power (Compare) ─────────────────────────────────────────────
+  // The game's own RP formula (Neroli's Lab rp.ts), which reproduces the RP shown in-game.
+  // Compare uses it WITHOUT the bonuses for subskills that don't help a team (Sleep EXP,
+  // Research EXP, Dream Shard, Inventory), since those inflate RP by up to 22% each.
+  const ING_GROWTH = [1,1.003,1.007,1.011,1.016,1.021,1.027,1.033,1.039,1.046,1.053,1.061,1.069,1.077,1.085,1.094,1.104,1.114,1.124,1.134,1.145,1.156,1.168,1.18,1.192,1.205,1.218,1.231,1.245,1.259,1.274,1.288,1.303,1.319,1.335,1.351,1.368,1.385,1.402,1.42,1.439,1.457,1.477,1.496,1.517,1.537,1.558,1.58,1.602,1.625,1.648,1.671,1.696,1.72,1.745,1.771,1.798,1.824,1.852,1.88,1.927,1.975,2.024,2.075,2.127,2.18,2.235,2.29,2.348,2.406]; // by level, from 1
+  const TEAM_SUBSKILLS = { "Helping Bonus": 0.221, "Energy Recovery Bonus": 0.221 };
+  const OTHER_SUBSKILLS = { "Sleep EXP Bonus": 0.221, "Research EXP Bonus": 0.221, "Dream Shard Bonus": 0.221, "Inventory Up S": 0.071, "Inventory Up M": 0.139, "Inventory Up L": 0.181 };
+  const floorTo = (x, d) => Math.floor(x * 10 ** d + 1e-7) / 10 ** d;
+
+  // opts: level / skillLevel / minted override the Pokemon's own; fullRP adds OTHER_SUBSKILLS back.
+  function production(p, opts = {}) {
+    const sp = GAME?.species?.[p.species];
+    if (!sp) return null;
+    const level = opts.level || p.level || 1;
+    const nat = ((opts.minted ?? p.minted) ? null : GAME.natures?.[p.nature]) || {};
+    const mod = (n, stat, up, down) => n.buff === stat ? up : n.nerf === stat ? down : 1;
+    const subsAt = lv => SLOT_LEVELS.filter(s => s <= lv).map(s => p.subskills?.[s]?.name).filter(Boolean);
+    const subs = subsAt(level);
+    const sumOf = (names, table) => names.reduce((t, n) => t + (table[n] || 0), 0);
+    const pace = (lv, n, names) => (1 - 0.002 * (lv - 1)) * mod(n, "Speed of help", 0.9, 1.075)
+      * Math.max(0.65, 1 - sumOf(names, { "Helping Speed M": 0.14, "Helping Speed S": 0.07 }));
+
+    // Sleep ribbons speed up Pokemon that can still evolve; infer it from the shown frequency.
+    let ribbon = 1;
+    if (sp.remainingEvolutions > 0) {
+      const actual = freqToSecs(p.frequency) / (sp.baseFrequency * pace(p.level || 1, (p.minted ? null : GAME.natures?.[p.nature]) || {}, subsAt(p.level || 1)));
+      const steps = sp.remainingEvolutions === 1 ? [1, 0.95, 0.88] : [1, 0.89, 0.75];
+      ribbon = steps.find(r => Math.abs(r - actual) < 0.02) || 1;
+    }
+    const help = 5 * floorTo(3600 / (sp.baseFrequency * floorTo(pace(level, nat, subs) * ribbon, 4)), 2);
+    const ingChance = floorTo(sp.ingredientPercent / 100 * mod(nat, "Ingredient finding", 1.2, 0.8) * (1 + sumOf(subs, INGREDIENT_FINDER_BONUS)), 4);
+    const skillChance = floorTo(sp.skillPercent / 100 * (1 + sumOf(subs, SKILL_TRIGGER_BONUS)) * mod(nat, "Main skill chance", 1.2, 0.8), 4);
+
+    // Each unlocked ingredient slot counts equally; an unknown roll counts as the average option.
+    const worth = i => i.amount * (GAME.ingredients.find(x => x.name === i.ingredient)?.value || 0);
+    const slotWorth = (options, rolled) => {
+      const real = options.filter(o => o.amount > 0), hit = real.find(o => o.ingredient === rolled);
+      return hit ? worth(hit) : real.length ? real.reduce((t, o) => t + worth(o), 0) / real.length : 0;
+    };
+    const slots = [slotWorth(sp.ingredient0, p.ingredients?.[0])];
+    if (level >= 30) slots.push(slotWorth(sp.ingredient30, p.ingredients?.[30]));
+    if (level >= 60) slots.push(slotWorth(sp.ingredient60, p.ingredients?.[60]));
+    const ingWorth = Math.floor(slots.reduce((t, v) => t + v, 0) / slots.length);
+
+    const berryBase = GAME.berries.find(b => b.name === sp.berry)?.value || 0;
+    const berryWorth = berriesPerDrop({ ...p, level }) * Math.max(berryBase + level - 1, Math.round(1.025 ** (level - 1) * berryBase));
+    const skill = GAME.mainSkills?.[p.mainSkill] || GAME.mainSkills?.[sp.mainSkill];
+    const skillLevel = Math.max(1, Math.min(opts.skillLevel || p.mainSkillLevel || 1, skill?.maxLevel || 1));
+
+    const bonus = floorTo(mod(nat, "Energy recovery", 1.08, 0.92) * (1 + sumOf(subs, TEAM_SUBSKILLS) + (opts.fullRP ? sumOf(subs, OTHER_SUBSKILLS) : 0)), 2);
+    const part = x => floorTo(x, 2) * bonus;
+    const out = {
+      berries: part(help * (1 - ingChance) * berryWorth),
+      ingredients: part(help * ingChance * ingWorth * ING_GROWTH[Math.min(level, ING_GROWTH.length) - 1]),
+      skill: part(help * skillChance * (skill?.RP?.[skillLevel - 1] || 0)),
+    };
+    return { ...out, total: out.berries + out.ingredients + out.skill, level, skillLevel };
+  }
+
+  // Ranks candidates by production. target "now", or a level everyone is projected to with
+  // their main skill maxed, so the one with more invested already doesn't win by default.
+  function rankProduction(list, target) {
+    const opts = p => target === "now" ? {} : { level: Math.max(p.level, target), skillLevel: 99 };
+    return list.map(p => {
+      const power = production(p, opts(p)) || { berries: 0, ingredients: 0, skill: 0, total: 0 };
+      const mint = p.minted ? null : production(p, { ...opts(p), minted: true });
+      return { pokemon: p, power, mintTotal: mint && mint.total > power.total ? mint.total : null };
+    }).sort((a, b) => b.power.total - a.power.total);
+  }
+
   const TEAM_AXIS_WEIGHTS = {
     dish:   12,   // units/hr of needed ingredients (marginal vs remaining demand)
     skills: 8,    // function-weighted activations/hr x per-activation value (cookingSkillScore)
@@ -883,7 +953,7 @@
   return {
     setGame, getGame,
     TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS,
-    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore, planImport,
+    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore, planImport, production, rankProduction,
     SKILL_FUNCTIONS, SKILL_FUNCTION_WEIGHTS, skillFunction, SKILL_TRIGGER_BONUS, skillActivationRate, cookingSkillScore,
     INGREDIENT_FINDER_BONUS, activeIngredientSlots, ingredientChance, ingredientRate, ingredientRatesByName,
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
