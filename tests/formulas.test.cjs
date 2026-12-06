@@ -566,3 +566,38 @@ test("importing a scanner file fills an empty roster and only touches approved f
   assert.deepEqual(plan.apply(mine, true), [{ id: "a", name: "Renamed", level: 60, isShiny: false }, mine[1], { id: "c", name: "C", level: 5 }]);
   assert.deepEqual(plan.apply(mine, false), [...mine, { id: "c", name: "C", level: 5 }]);
 });
+
+// Real Pokemon and the RP the game shows for them
+const RP_SAMPLES = [
+  [{ species: "Mewtwo", level: 32, nature: "Gentle", mainSkill: "Psystrike (Berry Zone)", mainSkillLevel: 1, frequency: "35 mins 57 secs", ingredients: { 30: "Greengrass Corn" }, subskills: { 10: { name: "Sleep EXP Bonus" }, 25: { name: "Inventory Up S" } } }, 1687],
+  [{ species: "Mewtwo", level: 27, nature: "Serious", mainSkill: "Psystrike (Berry Zone)", mainSkillLevel: 2, frequency: "36 mins 20 secs", subskills: { 10: { name: "Sleep EXP Bonus" }, 25: { name: "Skill Level Up S" } } }, 1623],
+  [{ species: "Mewtwo", level: 28, nature: "Naive", mainSkill: "Psystrike (Berry Zone)", mainSkillLevel: 1, frequency: "36 mins 15 secs", subskills: { 10: { name: "Skill Trigger M" }, 25: { name: "Inventory Up S" } } }, 1248],
+];
+
+test("production reproduces the RP shown in-game", () => {
+  for (const [p, rp] of RP_SAMPLES) assert.ok(Math.abs(Formulas.production(p, { fullRP: true }).total - rp) <= 1.5, `${p.nature} Lv${p.level}: ${Formulas.production(p, { fullRP: true }).total} vs ${rp}`);
+});
+
+test("every nature matches the game: each non-neutral one is a unique buff/nerf pair", () => {
+  const pairs = Object.values(GAME.natures).filter(n => n.buff).map(n => n.buff + ">" + n.nerf);
+  assert.equal(pairs.length, 20);
+  assert.equal(new Set(pairs).size, 20);
+  assert.deepEqual([GAME.natures.Gentle.buff, GAME.natures.Gentle.nerf], ["Main skill chance", "Energy recovery"]);
+  assert.deepEqual([GAME.natures.Naive.buff, GAME.natures.Naive.nerf], ["EXP gains", "Main skill chance"]);
+});
+
+test("comparing at a level ignores who already has more invested, and shows what a mint would do", () => {
+  const base = { species: "Mewtwo", mainSkill: "Psystrike (Berry Zone)", nature: "Serious", frequency: "36 mins 20 secs", subskills: { 10: { name: "Inventory Up S" } } };
+  const trained = { ...base, id: "a", level: 45, mainSkillLevel: 4 };
+  const talented = { ...base, id: "b", level: 10, mainSkillLevel: 1, nature: "Naive", subskills: { 10: { name: "Skill Trigger M" }, 50: { name: "Skill Trigger S" } } };
+  assert.equal(Formulas.rankProduction([trained, talented], "now")[0].pokemon.id, "a");
+  const future = Formulas.rankProduction([trained, talented], 50);
+  assert.equal(future[0].pokemon.id, "b");
+  assert.ok(future[0].mintTotal > future[0].power.total);
+  assert.equal(future[1].mintTotal, null);
+});
+
+test("EXP and inventory subskills don't raise power", () => {
+  const p = { ...RP_SAMPLES[0][0] }, plain = { ...p, subskills: {} };
+  assert.equal(Formulas.production(p).total, Formulas.production(plain).total);
+});

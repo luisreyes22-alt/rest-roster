@@ -37,8 +37,9 @@ specific to *your* Pokemon: nickname, level, RP, nature, and subskills.
 
 ## Compare
 
-Shows every Pokemon you've added to the comparison list, ranked by score,
-with a recommendation banner naming the top pick. Use this before deciding
+Shows every Pokemon you've added to the comparison list, ranked by power: the
+berries, ingredients and main skill each really produces. Choose Now, or a level
+to see who is the better long-term investment, and whether a mint would change it. Use this before deciding
 which Pokemon to invest candy/subskill resources into - once you're done
 comparing, either add the winner to your roster or clear the list.
 
@@ -182,3 +183,4 @@ in-game first, then go to Team, select both, and build.
 - **2026-07-03**: Roster gained species autofill (frequency, carry limit).
   Initial release: Add, Compare, Roster, and a basic island-only Team
   Builder, backed by real Neroli's Lab game data.
+

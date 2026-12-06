@@ -383,3 +383,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: scanner import files now hold the whole roster plus per-entry `_update` field
   lists (Formulas.planImport). The first version held only scanned fields for owned
   Pokemon, which left incomplete entries when imported on a device with an empty roster.
+- 2026-12-06: Compare ranks by production (Formulas.production): the game's RP formula minus
+  bonuses that don't help a team, now or projected to Lv. 50/60/70 with a maxed skill. It
+  matched the in-game RP within 1 point for 481 of 496 real Pokemon. The old score (subskill
+  tiers) still sorts the roster.
+- 2026-12-06: bugfix - 11 of the 20 non-neutral natures in gameData were wrong (e.g. Gentle
+  lowered main skill chance instead of raising it). They now come from Neroli's Lab.
