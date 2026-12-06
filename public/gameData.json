@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "3.6.0",
-    "updated": "2026-07-04",
+    "updated": "2026-12-06",
     "source": "Neroli's Lab (github.com/nerolis-lab/nerolis-lab, Apache 2.0)",
     "subskillLevels": [
       10,
@@ -410,7 +410,7 @@
       "pokedexNumber": 36,
       "baseFrequency": 2800,
       "ingredientPercent": 16.8,
-      "skillPercent": 3.6,
+      "skillPercent": 4,
       "carryLimitBase": 24,
       "evolvesFrom": "Clefairy",
       "remainingEvolutions": 0,
@@ -3270,7 +3270,7 @@
       "type": "Ghost",
       "pokedexNumber": 94,
       "baseFrequency": 2200,
-      "ingredientPercent": 16.1,
+      "ingredientPercent": 16.6,
       "skillPercent": 2.4,
       "carryLimitBase": 18,
       "evolvesFrom": "Haunter",
@@ -7851,7 +7851,7 @@
     "Lucario": {
       "specialty": "Skills",
       "berry": "Cheri",
-      "mainSkill": "Dream Shard Magnet S",
+      "mainSkill": "Aura Sphere (Dream Shard Magnet S)",
       "type": "Fighting",
       "pokedexNumber": 448,
       "baseFrequency": 2600,
@@ -8670,7 +8670,7 @@
       "baseFrequency": 2500,
       "ingredientPercent": 13.1,
       "skillPercent": 4.2,
-      "carryLimitBase": 16,
+      "carryLimitBase": 20,
       "evolvesFrom": null,
       "remainingEvolutions": 0,
       "ingredient0": [
@@ -10147,8 +10147,8 @@
       "type": "Psychic",
       "pokedexNumber": 151,
       "baseFrequency": 2900,
-      "ingredientPercent": 19.2,
-      "skillPercent": 2.3,
+      "ingredientPercent": 20,
+      "skillPercent": 4,
       "carryLimitBase": 26,
       "evolvesFrom": null,
       "remainingEvolutions": 0,
@@ -10156,21 +10156,73 @@
         {
           "amount": 2,
           "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Bean Sausage"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Pure Oil"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Glossy Avocado"
         }
       ],
       "ingredient30": [
         {
-          "amount": 2,
-          "ingredient": "Fancy Egg"
+          "amount": 4,
+          "ingredient": "Fiery Herb"
         },
         {
           "amount": 3,
-          "ingredient": "Fiery Herb"
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Bean Sausage"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Pure Oil"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Glossy Avocado"
         }
       ],
       "ingredient60": [
         {
-          "amount": 2,
+          "amount": 0,
+          "ingredient": "Locked Ingredient"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 6,
           "ingredient": "Fancy Egg"
         },
         {
@@ -10180,9 +10232,928 @@
         {
           "amount": 7,
           "ingredient": "Bean Sausage"
+        },
+        {
+          "amount": 6,
+          "ingredient": "Pure Oil"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Slowpoke Tail"
+        },
+        {
+          "amount": 7,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Glossy Avocado"
         }
       ],
       "_note": "MANUALLY ADDED 2026-07-04, not from Neroli's Lab source - Mew is missing from that dataset. Stats sourced from Serebii/Game8 (type, berry, baseFrequency 48m20s, carryLimitBase 26, specialty All). ingredientPercent/skillPercent are COPIED FROM DARKRAI as a placeholder since Mew's exact percentages are not publicly documented (they vary per-player via Eureka Seed customization) - treat these two numbers as approximate."
+    },
+    "Empoleon": {
+      "specialty": "Berries",
+      "berry": "Belue",
+      "mainSkill": "Extra Helpful S",
+      "type": "Steel",
+      "pokedexNumber": 395,
+      "baseFrequency": 3200,
+      "ingredientPercent": 16.8,
+      "skillPercent": 3.8,
+      "carryLimitBase": 18,
+      "evolvesFrom": "Prinplup",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 1,
+          "ingredient": "Large Leek"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Honey"
+        }
+      ]
+    },
+    "Pikachu (Captain)": {
+      "specialty": "Berries",
+      "berry": "Grepa",
+      "mainSkill": "Ingredient Magnet S",
+      "type": "Electric",
+      "pokedexNumber": 25,
+      "baseFrequency": 2500,
+      "ingredientPercent": 17.5,
+      "skillPercent": 1.8,
+      "carryLimitBase": 21,
+      "evolvesFrom": null,
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fancy Apple"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fancy Apple"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fancy Apple"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Fancy Egg"
+        }
+      ]
+    },
+    "Piplup": {
+      "specialty": "Berries",
+      "berry": "Oran",
+      "mainSkill": "Extra Helpful S",
+      "type": "Water",
+      "pokedexNumber": 393,
+      "baseFrequency": 4500,
+      "ingredientPercent": 15.9,
+      "skillPercent": 2.6,
+      "carryLimitBase": 11,
+      "evolvesFrom": null,
+      "remainingEvolutions": 2,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 1,
+          "ingredient": "Large Leek"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Honey"
+        }
+      ]
+    },
+    "Prinplup": {
+      "specialty": "Berries",
+      "berry": "Oran",
+      "mainSkill": "Extra Helpful S",
+      "type": "Water",
+      "pokedexNumber": 394,
+      "baseFrequency": 3700,
+      "ingredientPercent": 16.3,
+      "skillPercent": 3.5,
+      "carryLimitBase": 15,
+      "evolvesFrom": "Piplup",
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 1,
+          "ingredient": "Large Leek"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Large Leek"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Honey"
+        }
+      ]
+    },
+    "Tinkatink": {
+      "specialty": "Berries",
+      "berry": "Pecha",
+      "mainSkill": "Charge Strength M",
+      "type": "Fairy",
+      "pokedexNumber": 957,
+      "baseFrequency": 4500,
+      "ingredientPercent": 20.2,
+      "skillPercent": 1.6,
+      "carryLimitBase": 12,
+      "evolvesFrom": null,
+      "remainingEvolutions": 2,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Snoozy Tomato"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Soothing Cacao"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soothing Cacao"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ]
+    },
+    "Tinkaton": {
+      "specialty": "Berries",
+      "berry": "Pecha",
+      "mainSkill": "Charge Strength M",
+      "type": "Fairy",
+      "pokedexNumber": 959,
+      "baseFrequency": 2400,
+      "ingredientPercent": 18.5,
+      "skillPercent": 2,
+      "carryLimitBase": 20,
+      "evolvesFrom": "Tinkatuff",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Snoozy Tomato"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Soothing Cacao"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soothing Cacao"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ]
+    },
+    "Tinkatuff": {
+      "specialty": "Berries",
+      "berry": "Pecha",
+      "mainSkill": "Charge Strength M",
+      "type": "Fairy",
+      "pokedexNumber": 958,
+      "baseFrequency": 3300,
+      "ingredientPercent": 18.6,
+      "skillPercent": 1.8,
+      "carryLimitBase": 16,
+      "evolvesFrom": "Tinkatink",
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Snoozy Tomato"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Soothing Cacao"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Snoozy Tomato"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soothing Cacao"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ]
+    },
+    "Amoonguss": {
+      "specialty": "Ingredients",
+      "berry": "Chesto",
+      "mainSkill": "Charge Strength S",
+      "type": "Poison",
+      "pokedexNumber": 591,
+      "baseFrequency": 3500,
+      "ingredientPercent": 20.4,
+      "skillPercent": 4.7,
+      "carryLimitBase": 14,
+      "evolvesFrom": "Foongus",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 5,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 7,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 7,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 10,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 11,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Cottonee": {
+      "specialty": "Ingredients",
+      "berry": "Pecha",
+      "mainSkill": "Charge Energy S",
+      "type": "Fairy",
+      "pokedexNumber": 546,
+      "baseFrequency": 4600,
+      "ingredientPercent": 20,
+      "skillPercent": 3.5,
+      "carryLimitBase": 10,
+      "evolvesFrom": null,
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 2,
+          "ingredient": "Snackable Nuts"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 5,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Glossy Avocado"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 7,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Glossy Avocado"
+        },
+        {
+          "amount": 7,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Foongus": {
+      "specialty": "Ingredients",
+      "berry": "Chesto",
+      "mainSkill": "Charge Strength S",
+      "type": "Poison",
+      "pokedexNumber": 590,
+      "baseFrequency": 5700,
+      "ingredientPercent": 17.4,
+      "skillPercent": 3.5,
+      "carryLimitBase": 12,
+      "evolvesFrom": null,
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 5,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 7,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 7,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 10,
+          "ingredient": "Fancy Egg"
+        },
+        {
+          "amount": 11,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Whimsicott": {
+      "specialty": "Ingredients",
+      "berry": "Pecha",
+      "mainSkill": "Charge Energy S",
+      "type": "Fairy",
+      "pokedexNumber": 547,
+      "baseFrequency": 2400,
+      "ingredientPercent": 19.9,
+      "skillPercent": 3.8,
+      "carryLimitBase": 17,
+      "evolvesFrom": "Cottonee",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 2,
+          "ingredient": "Snackable Nuts"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 5,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Glossy Avocado"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 7,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Glossy Avocado"
+        },
+        {
+          "amount": 7,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Chimchar": {
+      "specialty": "Skills",
+      "berry": "Leppa",
+      "mainSkill": "Berry Burst",
+      "type": "Fire",
+      "pokedexNumber": 390,
+      "baseFrequency": 4100,
+      "ingredientPercent": 11.4,
+      "skillPercent": 3.3,
+      "carryLimitBase": 10,
+      "evolvesFrom": null,
+      "remainingEvolutions": 2,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Rousing Coffee"
+        }
+      ]
+    },
+    "Grotle": {
+      "specialty": "Skills",
+      "berry": "Durin",
+      "mainSkill": "Energy For Everyone S",
+      "type": "Grass",
+      "pokedexNumber": 388,
+      "baseFrequency": 3700,
+      "ingredientPercent": 15,
+      "skillPercent": 4.6,
+      "carryLimitBase": 14,
+      "evolvesFrom": "Turtwig",
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 6,
+          "ingredient": "Warming Ginger"
+        }
+      ]
+    },
+    "Hawlucha": {
+      "specialty": "Skills",
+      "berry": "Pamtre",
+      "mainSkill": "Ingredient Draw S",
+      "type": "Flying",
+      "pokedexNumber": 701,
+      "baseFrequency": 2400,
+      "ingredientPercent": 19.2,
+      "skillPercent": 5.2,
+      "carryLimitBase": 21,
+      "evolvesFrom": null,
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Bean Sausage"
+        }
+      ]
+    },
+    "Infernape": {
+      "specialty": "Skills",
+      "berry": "Cheri",
+      "mainSkill": "Berry Burst",
+      "type": "Fighting",
+      "pokedexNumber": 392,
+      "baseFrequency": 2400,
+      "ingredientPercent": 10.6,
+      "skillPercent": 3.3,
+      "carryLimitBase": 18,
+      "evolvesFrom": "Monferno",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Rousing Coffee"
+        }
+      ]
+    },
+    "Mewtwo": {
+      "specialty": "Skills",
+      "berry": "Mago",
+      "mainSkill": "Psystrike (Berry Zone)",
+      "type": "Psychic",
+      "pokedexNumber": 150,
+      "baseFrequency": 2300,
+      "ingredientPercent": 16,
+      "skillPercent": 2.9,
+      "carryLimitBase": 24,
+      "evolvesFrom": null,
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Greengrass Soybeans"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Greengrass Corn"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Greengrass Corn"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ]
+    },
+    "Misdreavus": {
+      "specialty": "Skills",
+      "berry": "Bluk",
+      "mainSkill": "Cooking Power-Up S",
+      "type": "Ghost",
+      "pokedexNumber": 200,
+      "baseFrequency": 2800,
+      "ingredientPercent": 15,
+      "skillPercent": 4.7,
+      "carryLimitBase": 13,
+      "evolvesFrom": null,
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Rousing Coffee"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Mismagius": {
+      "specialty": "Skills",
+      "berry": "Bluk",
+      "mainSkill": "Mystical Fire (Cooking Advance S)",
+      "type": "Ghost",
+      "pokedexNumber": 429,
+      "baseFrequency": 2400,
+      "ingredientPercent": 14.2,
+      "skillPercent": 3.6,
+      "carryLimitBase": 17,
+      "evolvesFrom": "Misdreavus",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Rousing Coffee"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    "Monferno": {
+      "specialty": "Skills",
+      "berry": "Cheri",
+      "mainSkill": "Berry Burst",
+      "type": "Fighting",
+      "pokedexNumber": 391,
+      "baseFrequency": 3100,
+      "ingredientPercent": 11.4,
+      "skillPercent": 3.3,
+      "carryLimitBase": 14,
+      "evolvesFrom": "Chimchar",
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Rousing Coffee"
+        }
+      ]
+    },
+    "Torterra": {
+      "specialty": "Skills",
+      "berry": "Figy",
+      "mainSkill": "Energy For Everyone S",
+      "type": "Ground",
+      "pokedexNumber": 389,
+      "baseFrequency": 2900,
+      "ingredientPercent": 15.6,
+      "skillPercent": 4.8,
+      "carryLimitBase": 17,
+      "evolvesFrom": "Grotle",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 6,
+          "ingredient": "Warming Ginger"
+        }
+      ]
+    },
+    "Turtwig": {
+      "specialty": "Skills",
+      "berry": "Durin",
+      "mainSkill": "Energy For Everyone S",
+      "type": "Grass",
+      "pokedexNumber": 387,
+      "baseFrequency": 4500,
+      "ingredientPercent": 13.2,
+      "skillPercent": 4.1,
+      "carryLimitBase": 12,
+      "evolvesFrom": null,
+      "remainingEvolutions": 2,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 6,
+          "ingredient": "Warming Ginger"
+        }
+      ]
     }
   },
   "berries": [
@@ -10441,6 +11412,11 @@
       "name": "Slowpoke Tail",
       "value": 342,
       "taxedValue": 342
+    },
+    {
+      "name": "Snackable Nuts",
+      "value": 112,
+      "taxedValue": 36.7
     }
   ],
   "dishTypes": [
@@ -10801,7 +11777,7 @@
       }
     },
     "Charge Strength S Range": {
-      "description": "Increases Snorlax's Strength on average by 500.",
+      "description": "Increases Snorlax's Strength on average by anywhere from 200 to 800.",
       "maxLevel": 7,
       "RP": [
         400,
@@ -10814,9 +11790,9 @@
       ],
       "valuesByLevel": [
         500,
-        711.25,
-        981.25,
-        1353.75,
+        711.5,
+        981.5,
+        1354,
         1870,
         2582.5,
         4015
@@ -10831,16 +11807,40 @@
         8.03
       ],
       "activations": {
-        "strength": {
+        "mean": {
           "unit": "strength",
           "valuesByLevel": [
             500,
-            711.25,
-            981.25,
-            1353.75,
+            711.5,
+            981.5,
+            1354,
             1870,
             2582.5,
             4015
+          ]
+        },
+        "low": {
+          "unit": "strength",
+          "valuesByLevel": [
+            200,
+            285,
+            393,
+            542,
+            748,
+            1033,
+            1606
+          ]
+        },
+        "high": {
+          "unit": "strength",
+          "valuesByLevel": [
+            800,
+            1138,
+            1570,
+            2166,
+            2992,
+            4132,
+            6424
           ]
         }
       }
@@ -10993,7 +11993,7 @@
       }
     },
     "Cooking Power-Up S": {
-      "description": "Increases the quantity of Cooking items you get by 7.",
+      "description": "Gives your pot room for 7 more ingredients next time you cook.",
       "maxLevel": 7,
       "RP": [
         880,
@@ -11144,7 +12144,7 @@
       }
     },
     "Dream Shard Magnet S Range": {
-      "description": "Obtain 300 Dream Shards on average.",
+      "description": "Obtain 120 to 480 Dream Shards.",
       "maxLevel": 8,
       "RP": [
         880,
@@ -11177,7 +12177,7 @@
         9.58
       ],
       "activations": {
-        "dreamShards": {
+        "mean": {
           "unit": "dream shards",
           "valuesByLevel": [
             300,
@@ -11188,6 +12188,32 @@
             1575,
             2250,
             2875
+          ]
+        },
+        "low": {
+          "unit": "dream shards",
+          "valuesByLevel": [
+            120,
+            170,
+            240,
+            335,
+            460,
+            630,
+            900,
+            1150
+          ]
+        },
+        "high": {
+          "unit": "dream shards",
+          "valuesByLevel": [
+            480,
+            680,
+            960,
+            1340,
+            1840,
+            2520,
+            3600,
+            4600
           ]
         }
       }
@@ -11783,7 +12809,7 @@
       }
     },
     "Plus (Ingredient Magnet S)": {
-      "description": "Gets you 5 ingredients chosen at random. \n    Meet certain conditions to get an additional 0 undefineds",
+      "description": "Gets you 5 ingredients chosen at random. Meet certain conditions to get an additional 6 Coffee",
       "maxLevel": 7,
       "RP": [
         880,
@@ -11828,13 +12854,13 @@
         "paired": {
           "unit": "ingredients",
           "valuesByLevel": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
           ]
         }
       }
@@ -12055,6 +13081,177 @@
       ],
       "activations": {},
       "_note": "MANUALLY ADDED 2026-07-04 - Versatile is Mew's unique signature skill (randomly activates another Pokemon's main skill), not in Neroli's Lab source. RP curve copied from Charge Strength M as a rough placeholder since Versatile has no fixed \"amount\" of its own - the scoring app will treat its power as this approximate curve."
+    },
+    "Psystrike (Berry Zone)": {
+      "description": "Increases Snorlax's Strength by 1408 and Mago Berry Strength by 0.6%, up to 24%. The berry zone remains in effect until moving sites.",
+      "maxLevel": 6,
+      "RP": [
+        2450,
+        3383,
+        4733,
+        6551,
+        8994,
+        12028
+      ],
+      "valuesByLevel": [
+        1408,
+        2002,
+        2762,
+        3813,
+        5264,
+        7274
+      ],
+      "relativeCurve": [
+        1,
+        1.42,
+        1.96,
+        2.71,
+        3.74,
+        5.17
+      ],
+      "activations": {
+        "strength": {
+          "unit": "strength",
+          "valuesByLevel": [
+            1408,
+            2002,
+            2762,
+            3813,
+            5264,
+            7274
+          ]
+        },
+        "berryZone": {
+          "unit": "berry zone",
+          "valuesByLevel": [
+            0.6,
+            0.8,
+            1,
+            1.2,
+            1.6,
+            2
+          ]
+        }
+      }
+    },
+    "Mystical Fire (Cooking Advance S)": {
+      "description": "Gives your pot room for 7 more ingredients the next time you cook. Also raises your Extra Tasty rate by 1%.",
+      "maxLevel": 7,
+      "RP": [
+        1144,
+        1626,
+        2244,
+        3098,
+        4277,
+        5910,
+        7596
+      ],
+      "valuesByLevel": [
+        7,
+        10,
+        12,
+        17,
+        22,
+        27,
+        31
+      ],
+      "relativeCurve": [
+        1,
+        1.43,
+        1.71,
+        2.43,
+        3.14,
+        3.86,
+        4.43
+      ],
+      "activations": {
+        "potSize": {
+          "unit": "pot size",
+          "valuesByLevel": [
+            7,
+            10,
+            12,
+            17,
+            22,
+            27,
+            31
+          ]
+        },
+        "tastyChance": {
+          "unit": "crit chance",
+          "valuesByLevel": [
+            1,
+            2,
+            2,
+            3,
+            3,
+            4,
+            5
+          ]
+        }
+      }
+    },
+    "Aura Sphere (Dream Shard Magnet S)": {
+      "description": "Obtain 240 Dream Shards. Also increases Snorlax's Strength by 200.",
+      "maxLevel": 8,
+      "RP": [
+        1040,
+        1479,
+        2040,
+        2816,
+        3888,
+        5372,
+        6905,
+        8543
+      ],
+      "valuesByLevel": [
+        240,
+        340,
+        480,
+        670,
+        920,
+        1260,
+        1800,
+        2500
+      ],
+      "relativeCurve": [
+        1,
+        1.42,
+        2,
+        2.79,
+        3.83,
+        5.25,
+        7.5,
+        10.42
+      ],
+      "activations": {
+        "dreamShards": {
+          "unit": "dream shards",
+          "valuesByLevel": [
+            240,
+            340,
+            480,
+            670,
+            920,
+            1260,
+            1800,
+            2500
+          ]
+        },
+        "strength": {
+          "unit": "strength",
+          "valuesByLevel": [
+            200,
+            285,
+            393,
+            542,
+            748,
+            1033,
+            1501,
+            2042
+          ]
+        }
+      }
     }
   },
   "recipes": [
@@ -13683,6 +14880,132 @@
         {
           "amount": 14,
           "ingredient": "Moomoo Milk"
+        }
+      ]
+    },
+    {
+      "name": "Greengrass Curry Bun",
+      "type": "curry",
+      "value": 10945,
+      "valueMax": 39182,
+      "bonusPercent": 48,
+      "nrOfIngredients": 63,
+      "ingredients": [
+        {
+          "amount": 20,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 20,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 8,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 15,
+          "ingredient": "Pure Oil"
+        }
+      ]
+    },
+    {
+      "name": "\"Bounce\" Curry Udon",
+      "type": "curry",
+      "value": 25539,
+      "valueMax": 91431,
+      "bonusPercent": 78,
+      "nrOfIngredients": 112,
+      "ingredients": [
+        {
+          "amount": 39,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 31,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 22,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 20,
+          "ingredient": "Bean Sausage"
+        }
+      ]
+    },
+    {
+      "name": "\"Seed Bomb\" Naan and Curry",
+      "type": "curry",
+      "value": 7950,
+      "valueMax": 28461,
+      "bonusPercent": 25,
+      "nrOfIngredients": 39,
+      "ingredients": [
+        {
+          "amount": 15,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 12,
+          "ingredient": "Plump Pumpkin"
+        },
+        {
+          "amount": 12,
+          "ingredient": "Greengrass Corn"
+        }
+      ]
+    },
+    {
+      "name": "\"Grass Knot\" Salad Wrap",
+      "type": "salad",
+      "value": 26350,
+      "valueMax": 94333,
+      "bonusPercent": 82,
+      "nrOfIngredients": 121,
+      "ingredients": [
+        {
+          "amount": 30,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 22,
+          "ingredient": "Glossy Avocado"
+        },
+        {
+          "amount": 36,
+          "ingredient": "Warming Ginger"
+        },
+        {
+          "amount": 33,
+          "ingredient": "Snoozy Tomato"
+        }
+      ]
+    },
+    {
+      "name": "Slowpoke Tail Roll Cake",
+      "type": "dessert",
+      "value": 19846,
+      "valueMax": 71050,
+      "bonusPercent": 61,
+      "nrOfIngredients": 91,
+      "ingredients": [
+        {
+          "amount": 26,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 10,
+          "ingredient": "Slowpoke Tail"
+        },
+        {
+          "amount": 22,
+          "ingredient": "Greengrass Soybeans"
+        },
+        {
+          "amount": 33,
+          "ingredient": "Fancy Egg"
         }
       ]
     }

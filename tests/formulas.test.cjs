@@ -535,3 +535,17 @@ test("a mon carrying one of this week's 3 favorite berries displaces an otherwis
   assert.ok(result.team.some(p => p.role === "Berries (favorite)"),
     "the favorite-berry pick should be labeled distinctly from a plain island-berry match");
 });
+
+test("every main skill in gameData has a usable growth curve and a team-builder class", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "formulas.cjs"), "utf-8");
+  const data = require("../gameData.json");
+  for (const [name, s] of Object.entries(data.mainSkills)) {
+    assert.ok(s.relativeCurve.length === s.maxLevel && s.relativeCurve.at(-1) > 1, `${name} never grows`);
+    assert.ok(src.includes(`"${name}":`), `${name} is missing from SKILL_FUNCTIONS`);
+  }
+});
+
+test("a mint cancels the nature's effect", () => {
+  const n = Object.keys(GAME.natures).find(n => GAME.natures[n].buff === "Main skill chance");
+  assert.deepEqual(Formulas.natureMods(n, true), { speed: 1, skill: 1, ing: 1 });
+});

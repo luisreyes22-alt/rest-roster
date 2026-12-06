@@ -167,13 +167,13 @@ function IngredientQuickEdit({pokemon, speciesData, onUpdateIngredient}) {
 }
 
 function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, role, defaultOpen}) {
-  const mods = natureMods(pokemon.nature);
+  const mods = natureMods(pokemon.nature, pokemon.minted);
   const helpsPerHour  = Math.round(3600 / freqToSecs(pokemon.frequency) * 10) / 10;
   const subskillScore = scoreSubskills(pokemon.subskills, pokemon.level);
   const mainSkillPwr  = Math.round(scoreMainSkill(pokemon) * mods.skill * 10) / 10;
   const score         = Math.round(totalScore(pokemon) * 10) / 10;
   const rankLabels = ["#1 RECOMMENDED","#2","#3","#4","#5"];
-  const nat = GAME?.natures?.[pokemon.nature] || {};
+  const nat = (!pokemon.minted && GAME?.natures?.[pokemon.nature]) || {};
   const speciesData = GAME?.species?.[pokemon.species];
   const [open, setOpen] = useState(!collapsible || !!defaultOpen);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -255,7 +255,7 @@ function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemove
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,padding:"6px 10px",
         background:"var(--surface-alt)",borderRadius:8,flexWrap:"wrap"}}>
         <span style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>NATURE</span>
-        <span style={{fontSize:12,color:"var(--text-primary)"}}>{pokemon.nature}</span>
+        <span style={{fontSize:12,color:"var(--text-primary)"}}>{pokemon.nature}{pokemon.minted ? " (mint)" : ""}</span>
         {nat.buff && (
           <span style={{display:"flex",alignItems:"center",gap:2,fontSize:10,color:"var(--success)",marginLeft:"auto"}}>
             <Icon name="arrow-up" size={11}/> {nat.buff}
@@ -378,7 +378,7 @@ const EMPTY_FORM = {
   species: "", name: "", level: "", rp: "", freqMins: "", freqSecs: "",
   carryLimit: "", nature: "", mainSkill: "", mainSkillLevel: "1",
   sub10: "", sub25: "", sub50: "", sub70: "", sub80: "",
-  ing30: "", ing60: "", isShiny: false
+  ing30: "", ing60: "", isShiny: false, minted: false
 };
 
 function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
@@ -410,6 +410,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
         ing30: editTarget.ingredients?.["30"] || "",
         ing60: editTarget.ingredients?.["60"] || "",
         isShiny: !!editTarget.isShiny,
+        minted: !!editTarget.minted,
       });
     }
   }, [editTarget]);
@@ -418,7 +419,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
   function showToast(m) { setToast(m); setTimeout(()=>setToast(""), 2200); }
 
   const speciesData = GAME?.species?.[form.species];
-  const natureData  = GAME?.natures?.[form.nature];
+  const natureData  = form.minted ? null : GAME?.natures?.[form.nature];
   const level = parseInt(form.level) || 0;
   const subskillNames = GAME ? Object.keys(GAME.subskills) : [];
 
@@ -447,7 +448,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
       nature: form.nature,
       subskills,
       ingredients,
-      isShiny: !!form.isShiny
+      isShiny: !!form.isShiny,
+      minted: !!form.minted
     };
   }
 
@@ -657,6 +659,10 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit}) {
           <option value="">— select —</option>
           {GAME && Object.keys(GAME.natures).map(n => <option key={n} value={n}>{n}</option>)}
         </select>
+        <label style={{display:"flex",alignItems:"center",gap:8,marginTop:8,cursor:"pointer"}}>
+          <input type="checkbox" checked={form.minted} onChange={e=>set("minted", e.target.checked)} style={{width:"auto"}}/>
+          Mint used (nature has no effect)
+        </label>
         {natureData && (natureData.buff || natureData.nerf) && (
           <div style={{marginTop:6,display:"flex",gap:12,fontSize:11,fontFamily:"'JetBrains Mono', monospace"}}>
             {natureData.buff && <span style={{display:"flex",alignItems:"center",gap:3,color:"var(--success)"}}><Icon name="arrow-up" size={12}/> {natureData.buff}</span>}
@@ -2250,10 +2256,19 @@ function App() {
       });
       const ids = new Set(roster.map(p => p.id));
       const news = valid.filter(p => !ids.has(p.id));
-      const dupes = valid.length - news.length;
-      setRoster(prev => [...prev, ...news]);
+      // Entries already in the roster update it only with an explicit OK. They're merged
+      // field by field, because a scanner file carries only the fields it could read.
+      const byId = Object.fromEntries(roster.map(p => [p.id, p]));
+      const changed = valid.filter(p => ids.has(p.id)
+        && Object.keys(p).some(k => JSON.stringify(p[k]) !== JSON.stringify(byId[p.id][k])));
+      const applyChanges = changed.length > 0 && window.confirm(
+        `${changed.length} Pokémon in this file differ from your roster. Update them with the file's values?\n\nCancel keeps your roster's versions.`);
+      const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
+      const updates = Object.fromEntries(applyChanges ? changed.map(p => [p.id, p]) : []);
+      setRoster(prev => [...prev.map(p => updates[p.id] ? {...p, ...updates[p.id]} : p), ...news]);
       const rejected = arr.length - valid.length;
       let msg = `✓ ${news.length} imported`;
+      if (applyChanges) msg += ` · ${changed.length} updated`;
       if (dupes > 0) msg += ` · ${dupes} already owned`;
       if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => `${r} x${c}`).join(", ")})`;
       showToast(msg);

@@ -87,8 +87,9 @@
   // to what's displayed). Multiplying mods.speed into rate math on top of that
   // double-counts the nature bonus. Only mods.skill (main-skill chance) and mods.ing
   // (ingredient-finding) are separate stats not baked into the displayed frequency.
-  function natureMods(natureName) {
-    const n = GAME?.natures?.[natureName] || {};
+  // A mint cancels the nature's effect in-game while keeping its name.
+  function natureMods(natureName, minted) {
+    const n = (!minted && GAME?.natures?.[natureName]) || {};
     return {
       speed: n.buff === "Speed of help" ? 1.1 : n.nerf === "Speed of help" ? 0.925 : 1,
       skill: n.buff === "Main skill chance" ? 1.2 : n.nerf === "Main skill chance" ? 0.8 : 1,
@@ -97,7 +98,7 @@
   }
 
   function totalScore(p) {
-    const mods = natureMods(p.nature);
+    const mods = natureMods(p.nature, p.minted);
     return scoreSubskills(p.subskills, p.level) * 2
          + (3600 / freqToSecs(p.frequency))
          + scoreMainSkill(p) * mods.skill;
@@ -132,6 +133,7 @@
     "Cooking Assist S": "cooking",
     "Bulk Up (Cooking Assist S)": "cooking",
     "Tasty Chance S": "cooking",
+    "Mystical Fire (Cooking Advance S)": "cooking",
     "Energy For Everyone S": "sustain",
     "Berry Juice (Energy For Everyone S)": "sustain",
     "Lunar Blessing (Energy For Everyone S)": "sustain",
@@ -155,8 +157,10 @@
     "Berry Burst": "strength",
     "Disguise (Berry Burst)": "strength",
     "Draco Meteor (Berry Burst)": "strength",
+    "Psystrike (Berry Zone)": "strength",
     "Dream Shard Magnet S": "neutral",
     "Dream Shard Magnet S Range": "neutral",
+    "Aura Sphere (Dream Shard Magnet S)": "neutral",
   };
   function skillFunction(skillName) { return SKILL_FUNCTIONS[skillName] || "neutral"; }
 
@@ -174,7 +178,7 @@
   function skillActivationRate(p) {
     const sp = GAME.species[p.species];
     if (!sp) return 0;
-    const mods = natureMods(p.nature);
+    const mods = natureMods(p.nature, p.minted);
     const helpsPerHour = 3600 / freqToSecs(p.frequency);
     let triggerBonus = 0;
     for (const [slot, entry] of Object.entries(p.subskills || {})) {
@@ -237,7 +241,7 @@
   function ingredientChance(p) {
     const sp = GAME.species[p.species];
     if (!sp) return 0;
-    const mods = natureMods(p.nature);
+    const mods = natureMods(p.nature, p.minted);
     let finderBonus = 0;
     for (const [slot, entry] of Object.entries(p.subskills || {})) {
       if (!entry || !entry.name || isSubskillLocked(p.level, parseInt(slot))) continue;
