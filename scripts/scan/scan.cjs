@@ -2,7 +2,8 @@
 // Live Pokemon scanner. Reads Pokemon pages from the Phone Link window while you swipe,
 // then writes a file for Roster > IMPORT once you approve the changes.
 //
-//   npm run scan                          then open http://localhost:5180
+//   npm run scan                          then open http://localhost:5180 and press Start
+//   (or open "DrowsyCraft Scanner" from the Desktop: see install-shortcut.ps1)
 //   npm run scan -- --roster <file>       compare against a specific roster export
 //   npm run scan -- --resume <folder>     continue an earlier scan (a folder in scans/)
 //   npm run scan -- --replay <folder>     test with saved frames instead of the phone
@@ -25,27 +26,109 @@ const game = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf-8
 // The backed-up roster (npm run backup) is the source of truth; the rest are fallbacks.
 function findRoster() {
   if (arg("roster")) return path.resolve(arg("roster"));
-  const official = path.join(PERSONAL, "roster.json");
-  if (fs.existsSync(official)) return official;
+  // Whichever is newer: the backup, or what DrowsyCraft last sent when it connected.
+  const official = ["roster.json", "app-roster.json"].map(f => path.join(PERSONAL, f)).filter(f => fs.existsSync(f))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+  if (official) return official;
   const exports_ = fs.readdirSync(PERSONAL).filter(f => /^(pks-roster-.*|drowsycraft-complete-roster)\.json$/.test(f))
     .map(f => path.join(PERSONAL, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   return exports_[0] || path.join(PERSONAL, "luis-roster.json");
 }
-const rosterFile = findRoster();
-const roster = JSON.parse(fs.readFileSync(rosterFile, "utf-8"));
-
-const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-const DIR = path.join(PERSONAL, "scans", stamp);
-const FRAMES = path.join(DIR, "frames");
-// Stays the same across --resume, so ticks made on the page survive a restart.
+const SCANS = path.join(PERSONAL, "scans");
 const sessionOf = d => { try { return fs.readFileSync(path.join(d, "session.txt"), "utf-8"); } catch { return path.basename(d); } };
-const SESSION = arg("resume") ? sessionOf(path.resolve(arg("resume"))) : stamp;
-fs.mkdirSync(FRAMES, { recursive: true });
-fs.writeFileSync(path.join(DIR, "session.txt"), SESSION);
+let rosterFile, roster = [], DIR = null, FRAMES = null, SESSION = null, importFile = null;
 
 // ── Scanned Pokemon ─────────────────────────────────────────────────────────
 const cards = [];
-let status = "starting", current = null, hint = null, child = null;
+let status = "ready", current = null, hint = null, child = null, nextKey = 1;
+
+// Saves the scan in progress, then starts an empty one or continues the one in fromDir.
+function openSession(fromDir) {
+  closeSession();
+  cards.length = 0; nextKey = 1; current = hint = importFile = null;
+  link.delivery = link.result = null;
+  rosterFile = findRoster();
+  roster = JSON.parse(fs.readFileSync(rosterFile, "utf-8"));
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  for (let n = 1; !DIR || fs.existsSync(DIR); n++) DIR = path.join(SCANS, n === 1 ? stamp : stamp + "-" + n);
+  FRAMES = path.join(DIR, "frames");
+  // Stays the same when continued, so ticks on the page and new Pokemon's ids don't change.
+  SESSION = fromDir ? sessionOf(fromDir) : path.basename(DIR);
+  fs.mkdirSync(FRAMES, { recursive: true });
+  fs.writeFileSync(path.join(DIR, "session.txt"), SESSION);
+  if (fromDir) resume(fromDir);
+  status = cards.length ? "paused" : "ready";
+}
+
+// ── DrowsyCraft connection ──────────────────────────────────────────────────
+// The app, open in a browser on this computer, sends its roster here and collects approved
+// scans. Only its own site may: browsers always state the real origin of a page's requests.
+const APP_ORIGINS = ["https://luisreyes22-alt.github.io", process.env.DROWSYCRAFT_APP_ORIGIN].filter(Boolean);
+const link = { seen: 0, delivery: null, result: null };
+
+const appCalls = {
+  connect({ roster: list }) {
+    link.seen = Date.now();
+    // An empty roster has nothing to compare with, so keep ours: the app then receives all of it.
+    if (Array.isArray(list) && list.length && list.every(p => p && p.id && p.species)) {
+      rosterFile = path.join(PERSONAL, "app-roster.json");
+      roster = list;
+      fs.writeFileSync(rosterFile, JSON.stringify(list, null, 2));
+    }
+    return { count: roster.length };
+  },
+  poll({ have }) {
+    link.seen = Date.now();
+    const d = link.delivery;
+    return !d ? { id: null } : d.id === have ? { id: d.id } : d;
+  },
+  done({ id, accepted, news, updated }) {
+    if (link.delivery && link.delivery.id === id) { link.delivery = null; link.result = { accepted: !!accepted, news: +news || 0, updated: +updated || 0 }; }
+    return {};
+  },
+  bye() { link.seen = 0; link.delivery = null; return {}; },
+};
+
+function fromApp(req, res, send) {
+  const origin = req.headers.origin, call = Object.hasOwn(appCalls, req.url.slice(5)) && appCalls[req.url.slice(5)];
+  if (!APP_ORIGINS.includes(origin)) return send(403, { error: "forbidden" });
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, { "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Private-Network": "true" });
+    return res.end();
+  }
+  if (req.method !== "POST" || !call) return send(404, {});
+  const parts = []; let size = 0;
+  req.on("data", d => { parts.push(d); if ((size += d.length) > 8e6) req.destroy(); });
+  req.on("end", () => { try { send(200, call(JSON.parse(Buffer.concat(parts).toString("utf8") || "{}"))); } catch (e) { send(400, { error: e.message }); } });
+}
+
+function closeSession() {
+  stop();
+  if (!DIR) return;
+  clearTimeout(onRead.t);
+  if (cards.length) save();
+  else try { fs.rmSync(DIR, { recursive: true, force: true }); } catch { /* the reader may still hold it */ }
+  DIR = null;
+}
+
+// Earlier scans, newest first. Continuing a scan copies it, so only its latest copy is listed.
+function earlierScans() {
+  if (!fs.existsSync(SCANS)) return [];
+  const seen = new Set([SESSION]), out = [];
+  for (const name of fs.readdirSync(SCANS).sort().reverse()) {
+    const dir = path.join(SCANS, name), file = path.join(dir, "scan.json");
+    try {
+      const id = sessionOf(dir), list = JSON.parse(fs.readFileSync(file, "utf-8"));
+      if (dir === DIR || seen.has(id) || !list.length) continue;
+      seen.add(id);
+      out.push({ name, count: list.length, date: fs.statSync(file).mtime, sample: list.slice(0, 3).map(p => p.name) });
+      if (out.length === 12) break;
+    } catch { /* not a scan */ }
+  }
+  return out;
+}
 
 function vote(c) {
   const p = {}; c.conflicts = [];
@@ -73,7 +156,7 @@ function onRead(r) {
   const drop = () => fs.rm(path.join(FRAMES, r.frame), () => {});
   if (!p.name || !p.level || !p.rp) { hint = "Scroll down until the small thumbnail appears"; return drop(); }
   let c = cards.find(c => sameIndividual(c, p));
-  if (!c) cards.push(c = { key: "c" + (cards.length + 1), votes: {}, reads: 0, p });
+  if (!c) cards.push(c = { key: "c" + nextKey++, votes: {}, reads: 0, p });
   c.reads++;
   for (const f of P.FIELDS) if (p[f] != null) { const v = (c.votes[f] ??= {}); (v[p[f]] ??= { v: p[f], n: 0 }).n++; }
   if (p.noEffect) c.noEffect = true;
@@ -107,18 +190,19 @@ function view(c) {
     options: m.kind === "owned" ? [brief(m.owned)] : (m.candidates || []).map(brief) };
 }
 
-function save() { fs.writeFileSync(path.join(DIR, "scan.json"), JSON.stringify(cards.map(c => ({ ...c.p, reads: c.reads, frame: c.frame, noEffect: c.noEffect, suggest: c.suggest })), null, 2)); }
+function save() { fs.writeFileSync(path.join(DIR, "scan.json"), JSON.stringify(cards.map(c => ({ ...c.p, key: c.key, reads: c.reads, frame: c.frame, noEffect: c.noEffect, suggest: c.suggest })), null, 2)); }
 
 // Saved values count as their original number of reads, so one new misread can't outvote them.
 function resume(dir) {
-  for (const { reads, frame, noEffect, suggest, ...p } of JSON.parse(fs.readFileSync(path.join(dir, "scan.json"), "utf-8"))) {
-    const c = { key: "c" + (cards.length + 1), votes: {}, reads, p, noEffect, suggest };
+  for (const { key, reads, frame, noEffect, suggest, ...p } of JSON.parse(fs.readFileSync(path.join(dir, "scan.json"), "utf-8"))) {
+    const c = { key: key || "c" + (cards.length + 1), votes: {}, reads, p, noEffect, suggest };
     for (const k of P.FIELDS) if (p[k] != null) c.votes[k] = { [p[k]]: { v: p[k], n: reads } };
     vote(c);
     // Keep resumed frames clear of the new session's own frame numbers.
     c.frame = String(90000 + cards.length).slice(-5) + ".jpg"; c.frameMissing = P.missing(p).length;
     try { fs.copyFileSync(path.join(dir, "frames", frame), path.join(FRAMES, c.frame)); } catch { c.frame = null; c.frameMissing = 99; }
     cards.push(c);
+    nextKey = Math.max(nextKey, +c.key.slice(1) + 1);
   }
   save();
 }
@@ -155,10 +239,10 @@ function buildImport(choices) {
   if (!out.length) throw new Error("Nothing selected");
   // The rest of the roster goes in too, for devices that don't have it yet (see planImport).
   const all = [...roster.filter(p => !out.some(o => o.id === p.id)).map(p => ({ ...p, _update: [] })), ...out];
-  const file = path.join(DIR, "drowsycraft-import.json");
+  const file = importFile = path.join(DIR, "drowsycraft-import.json");
   fs.writeFileSync(file, JSON.stringify(all, null, 2));
   fs.writeFileSync(path.join(PERSONAL, "drowsycraft-complete-roster.json"), JSON.stringify(all.map(({ _update, ...p }) => p), null, 2));
-  return { file, count: out.length };
+  return { file, count: out.length, all };
 }
 
 // ── Capture process ─────────────────────────────────────────────────────────
@@ -170,6 +254,7 @@ function start() {
   let buf = "", err = "";
   me.stdout.setEncoding("utf8");
   me.stdout.on("data", d => {
+    if (child !== me) return; // paused, or a different scan was opened
     buf += d;
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
@@ -195,10 +280,13 @@ const server = http.createServer((req, res) => {
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
   const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
   if (!hosts.includes(req.headers.host)) return send(403, { error: "forbidden" });
+  if (req.url.startsWith("/app/")) return fromApp(req, res, send);
   if (req.method === "GET") {
     if (req.url === "/") return send(200, fs.readFileSync(path.join(__dirname, "page.html")), "text/html; charset=utf-8");
+    if (req.url === "/icon.png") return send(200, fs.readFileSync(path.join(ROOT, "icon-192.png")), "image/png");
+    if (req.url === "/scans") return send(200, earlierScans());
     if (req.url === "/species") return send(200, speciesInfo);
-    if (req.url === "/state") return send(200, { session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
+    if (req.url === "/state") return send(200, { app: { connected: Date.now() - link.seen < 75000, waiting: !!link.delivery, result: link.result }, session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
     const m = req.url.match(/^\/frame\/(\d{5}\.jpg)$/);
     if (m) return fs.readFile(path.join(FRAMES, m[1]), (e, b) => e ? send(404, {}) : send(200, b, "image/jpeg"));
     return send(404, {});
@@ -210,15 +298,38 @@ const server = http.createServer((req, res) => {
     try {
       if (req.url === "/start") { start(); return send(200, {}); }
       if (req.url === "/stop") { stop(); return send(200, {}); }
-      if (req.url === "/save") return send(200, buildImport(JSON.parse(body)));
+      if (req.url === "/new") { openSession(); return send(200, {}); }
+      if (req.url === "/open") {
+        const scan = earlierScans().find(s => s.name === JSON.parse(body).name);
+        if (!scan) throw new Error("That scan is no longer there");
+        openSession(path.join(SCANS, scan.name));
+        return send(200, {});
+      }
+      if (req.url === "/remove") {
+        const i = cards.findIndex(c => c.key === JSON.parse(body).key);
+        if (i >= 0) { cards.splice(i, 1); current = null; save(); if (!cards.length && !child) status = "ready"; }
+        return send(200, {});
+      }
+      if (req.url === "/reveal") {
+        if (importFile) spawn("explorer.exe", ["/select," + importFile], { detached: true, stdio: "ignore", windowsVerbatimArguments: false });
+        return send(200, {});
+      }
+      if (req.url === "/quit") { closeSession(); send(200, {}); return setTimeout(() => process.exit(0), 150); }
+      if (req.url === "/save") { const { file, count } = buildImport(JSON.parse(body)); return send(200, { file, count }); }
+      if (req.url === "/send") {
+        const { all, count } = buildImport(JSON.parse(body));
+        link.delivery = { id: String(Date.now()), entries: all }; link.result = null;
+        return send(200, { count });
+      }
       send(404, {});
     } catch (e) { send(400, { error: e.message }); }
   });
 });
 server.on("error", e => { console.error(e.code === "EADDRINUSE" ? `The scanner is already running: http://localhost:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, "127.0.0.1", () => {
-  if (arg("resume")) { resume(path.resolve(arg("resume"))); status = "paused"; } else start();
+  openSession(arg("resume") && path.resolve(arg("resume")));
+  if (arg("replay")) start();
   console.log(`Scanner ready: http://localhost:${PORT}\nComparing with ${rosterFile} (${roster.length} Pokemon)\nCtrl+C to quit.`);
 });
 process.on("exit", () => child?.kill());
-process.on("SIGINT", () => { save(); process.exit(0); });
+process.on("SIGINT", () => { closeSession(); process.exit(0); });

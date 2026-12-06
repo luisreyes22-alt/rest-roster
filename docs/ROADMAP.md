@@ -390,3 +390,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: bugfix - 11 of the 20 non-neutral natures in gameData were wrong (e.g. Gentle
   lowered main skill chance instead of raising it). They now come from Neroli's Lab.
 - 2026-12-06: Roster, Pokedex and Team cards show power too, replacing the old score in the UI.
+- 2026-12-06: the scanner opens in its own window from a Desktop shortcut that runs Node
+  (scripts/scan/launch.cjs). A compiled .exe was dropped because antivirus removed it.
+- 2026-12-06: the app connects to the scanner over http://127.0.0.1:5180/app (Roster > Scan).
+  The scanner accepts only the app's own site origin, and every scan is approved in the app.

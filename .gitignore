@@ -9,3 +9,4 @@ dist/
 board-history.json
 board/
 .claude/settings.local.json
+scripts/scan/scanner.ico
