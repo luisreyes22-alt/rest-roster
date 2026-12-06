@@ -389,3 +389,4 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   tiers) still sorts the roster.
 - 2026-12-06: bugfix - 11 of the 20 non-neutral natures in gameData were wrong (e.g. Gentle
   lowered main skill chance instead of raising it). They now come from Neroli's Lab.
+- 2026-12-06: Roster, Pokedex and Team cards show power too, replacing the old score in the UI.
