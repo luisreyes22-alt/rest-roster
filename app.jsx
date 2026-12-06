@@ -2254,18 +2254,12 @@ function App() {
         if (r) { reasons[r] = (reasons[r] || 0) + 1; return false; }
         return true;
       });
-      const ids = new Set(roster.map(p => p.id));
-      const news = valid.filter(p => !ids.has(p.id));
-      // Entries already in the roster update it only with an explicit OK. They're merged
-      // field by field, because a scanner file carries only the fields it could read.
-      const byId = Object.fromEntries(roster.map(p => [p.id, p]));
-      const changed = valid.filter(p => ids.has(p.id)
-        && Object.keys(p).some(k => JSON.stringify(p[k]) !== JSON.stringify(byId[p.id][k])));
+      // Entries already in the roster update it only with an explicit OK.
+      const { news, changed, apply } = window.Formulas.planImport(roster, valid);
       const applyChanges = changed.length > 0 && window.confirm(
         `${changed.length} Pokémon in this file differ from your roster. Update them with the file's values?\n\nCancel keeps your roster's versions.`);
       const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
-      const updates = Object.fromEntries(applyChanges ? changed.map(p => [p.id, p]) : []);
-      setRoster(prev => [...prev.map(p => updates[p.id] ? {...p, ...updates[p.id]} : p), ...news]);
+      setRoster(prev => apply(prev, applyChanges));
       const rejected = arr.length - valid.length;
       let msg = `✓ ${news.length} imported`;
       if (applyChanges) msg += ` · ${changed.length} updated`;

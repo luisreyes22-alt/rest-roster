@@ -62,9 +62,16 @@ function parseRead({ lines, header }, game) {
   for (const { t } of texts) {
     let m;
     if ((m = t.match(/^(?:R?P\s*)?(\d{1,2}[,.]\d{3}|\d{2,4})$/))) p.rp = +m[1].replace(/\D/g, "");
-    else if ((m = t.match(/^\D{0,5}(\d{1,3})\s+(\D.*)$/))) { p.level = +m[1]; p.name = m[2].trim(); }
+    else if ((m = t.match(/^\D{0,5}(\d{1,3})\s+(\S.*)$/))) { p.level = +m[1]; p.name = m[2].trim(); }
     else if ((m = t.match(/^Lv\.?\s*(\d{1,3})$/i))) p.level = +m[1];
     else if (p.level && !p.name && /[a-z]/i.test(t)) p.name = t.trim();
+  }
+  // Backup: the full-screen read sometimes catches what the enlarged header misses (e.g. "2,114").
+  for (const { t, x, y } of lines.filter(l => l.x < 620 && l.y > 150 && l.y < 320)) {
+    let m;
+    if (!p.rp && (m = t.match(/^(?:\D{0,3}\s)?(?:R?P\s*)?(\d{1,2}[,.]\d{3}|\d{3,4})$/))) p.rp = +m[1].replace(/\D/g, "");
+    else if (!p.level && (m = t.match(/^Lv\.?\s*(\d{1,3})$/i))) p.level = +m[1];
+    else if (!p.name && y > 235 && x > 310 && !/^Lv/i.test(t)) p.name = t.trim();
   }
   const heading = re => lines.find(l => re.test(l.t) && l.x < 300);
   const main = heading(/Skill\s*&\s*Sub/i), extra = heading(/ditional Stats/i);
@@ -118,7 +125,8 @@ function similarity(scan, owned) {
 }
 
 function matchRoster(scan, roster) {
-  const ranked = roster.map(p => ({ p, ...similarity(scan, p) })).sort((a, b) => b.s - a.s);
+  // Levels never go down, so a lower-level scan can't be an owned Pokemon.
+  const ranked = roster.filter(p => !(scan.level < p.level)).map(p => ({ p, ...similarity(scan, p) })).sort((a, b) => b.s - a.s);
   const [best, second] = ranked;
   if (!best || best.s < 7) return { kind: "new" };
   if (best.s >= 10 && best.sure && (!second || best.s - second.s >= 3)) return { kind: "owned", owned: best.p };

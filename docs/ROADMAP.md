@@ -380,3 +380,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   now shares one name between "Charge Strength S" and its range variant; the app keeps
   "... Range" because saved rosters use it. Mew's Versatile curve stays hand-made
   (upstream only has placeholders).
+- 2026-12-06: scanner import files now hold the whole roster plus per-entry `_update` field
+  lists (Formulas.planImport). The first version held only scanned fields for owned
+  Pokemon, which left incomplete entries when imported on a device with an empty roster.

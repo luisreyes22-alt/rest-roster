@@ -549,3 +549,20 @@ test("a mint cancels the nature's effect", () => {
   const n = Object.keys(GAME.natures).find(n => GAME.natures[n].buff === "Main skill chance");
   assert.deepEqual(Formulas.natureMods(n, true), { speed: 1, skill: 1, ing: 1 });
 });
+
+test("importing a scanner file fills an empty roster and only touches approved fields in an existing one", () => {
+  const file = [
+    { id: "a", name: "A", level: 60, isShiny: true, _update: ["level"] },
+    { id: "b", name: "B", level: 10, _update: [] },
+    { id: "c", name: "C", level: 5 },
+  ];
+  const empty = Formulas.planImport([], file);
+  assert.deepEqual(empty.apply([], true), file.map(({ _update, ...p }) => p));
+  assert.equal(empty.changed.length, 0);
+
+  const mine = [{ id: "a", name: "Renamed", level: 50, isShiny: false }, { id: "b", name: "B", level: 12 }];
+  const plan = Formulas.planImport(mine, file);
+  assert.deepEqual(plan.changed.map(p => p.id), ["a"]);
+  assert.deepEqual(plan.apply(mine, true), [{ id: "a", name: "Renamed", level: 60, isShiny: false }, mine[1], { id: "c", name: "C", level: 5 }]);
+  assert.deepEqual(plan.apply(mine, false), [...mine, { id: "c", name: "C", level: 5 }]);
+});
