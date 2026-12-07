@@ -5,6 +5,7 @@
 //   1. In the app: Roster > EXPORT
 //   2. npm run backup              uses the newest pks-roster-*.json in Downloads
 //      npm run backup -- <file>    uses a specific export
+//   The scanner also runs this by itself when DrowsyCraft connects to it.
 //      add --force to accept a roster with far fewer Pokemon than the last one
 
 const fs = require("fs");
@@ -16,8 +17,8 @@ const ROOT = path.join(__dirname, "..");
 const PERSONAL = process.env.DROWSYCRAFT_PERSONAL || path.join(ROOT, "..", "drowsycraft-personal");
 const TARGET = path.join(PERSONAL, "roster.json");
 const force = process.argv.includes("--force");
-const stop = m => { console.error(m); process.exit(1); };
-const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: PERSONAL, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const stop = m => { console.error(m); process.exit(2); }; // 2: refused on purpose; 1: something failed
+const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: PERSONAL, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 
 const given = process.argv.slice(2).find(a => !a.startsWith("--"));
 let file = given && path.resolve(given);
