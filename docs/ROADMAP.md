@@ -401,3 +401,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   daily strength (berries + skills + cooking, with energy), instead of weighted axes. The old
   builder zeroed non-favorite berries, nearly ignored strength skills, doubled recipe bonuses and
   mixed dish types. buildTeam/bestAchievableDish remain in formulas.js but the app no longer uses them.
+- 2026-12-06: Dream Team is dish-first at Luis's request: it lists the biggest dishes the roster can
+  cook (pot, day, dish type) with a team for each, instead of one strength total that depended on a
+  guessed recipe level. Legendaries need a favorite berry unless they're over 15% better.

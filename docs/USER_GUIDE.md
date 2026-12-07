@@ -78,13 +78,15 @@ cards (tap again to collapse; opening one species closes the previous).
 
 ## Dream Team
 
-Your strongest five for this week's Snorlax. Set the island (and its favorite berries, on
-Greengrass), what Snorlax wants to eat, your pot size and your usual recipe level; they're
-remembered. It estimates each team's strength per day from berries, main skills and cooking,
-counting how energy speeds Pokemon up.
+The biggest dishes you can cook this week, and the best team for each. Set the island (and its
+favorite berries, on Greengrass), what Snorlax wants to eat and your pot size; they're remembered.
+Choose Monday to Saturday or Sunday, when the pot is double.
 
-For each member you can keep it, swap it (showing what you'd gain or lose), leave it out, or
-see its details. "What to cook" lists what that team can supply.
+Each dish shows how often that team can make it and which ingredient runs out first. A team is
+picked to cook the dish daily first; then for favorite berries, skills and energy. A legendary
+whose berry isn't a favorite only gets in if the alternative is much worse.
+
+For each member you can keep it, swap it, leave it out, or see its details.
 
 ## Common workflows
 

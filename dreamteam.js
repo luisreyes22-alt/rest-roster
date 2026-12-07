@@ -1,5 +1,6 @@
-// Dream Team: estimates how much strength a team gives Snorlax in a day - berries, main
-// skills and cooking together - and searches the roster for the best five.
+// Dream Team: for the week's island and dish type, finds the biggest dishes the roster can cook
+// and the best five Pokemon for each, counting pot size, the day, favorite berries, main skills
+// and energy.
 //
 // Plain script (needs Formulas first), run inside dreamteam-worker.js so a 500-Pokemon
 // search never freezes the page. Rules come from Neroli's Lab; whatever it doesn't publish
@@ -9,7 +10,13 @@
   const F = root.Formulas;
 
   const TEAM_SIZE = 5, MEALS = 3, AWAKE_HOURS = 15.5;
-  const WEEKLY_CRIT = 1.1714; // average Extra Tasty multiplier over a week
+  // Once the dish can be made daily, each extra one counts this many times its base strength
+  // against berries and skills. A priority, not an estimate: real dishes are worth 1 to 3.58
+  // times, depending on their level.
+  const DISH_FIRST = 3;
+  const MUST = 1e7; // outweighs everything else until the dish can be made daily
+  // A legendary whose berry isn't a favorite must beat the alternative by more than this.
+  const LEGENDARY_MARGIN = 0.15;
   const LEGENDARY = new Set(["Raikou", "Entei", "Suicune", "Latias", "Latios", "Cresselia", "Darkrai", "Mew", "Mewtwo"]);
   const NOT_COUNTED = new Set(["Metronome", "Skill Copy", "Mimic (Skill Copy)", "Transform (Skill Copy)", "Versatile"]);
 
@@ -131,37 +138,18 @@
       berries += ownBerries + burst; skills += str;
       if (detail) parts.push({ berries: ownBerries + burst, skill: str, made, procs: k });
     }
-    const food = cook(supply, ctx, ctx.week.pot + pot / MEALS, detail);
-    const cooking = food.value * (WEEKLY_CRIT + tasty / 100 / MEALS);
-    return { total: berries + skills + cooking, berries, skills, cooking, dishes: food.dishes, parts, supply };
-  }
-
-  // Cooks three meals a day from what the team finds (stock in the bag isn't known).
-  function cook(supply, ctx, pot, detail) {
-    const fits = ctx.recipes.filter(r => r.size <= pot);
-    const tryFrom = first => {
-      const left = Float64Array.from(supply), dishes = [];
-      let meals = MEALS, value = 0, used = 0;
-      const make = r => {
-        let times = meals;
-        for (const [x, need] of r.needs) times = Math.min(times, left[x] / need);
-        if (times < 0.1) return;
-        for (const [x, need] of r.needs) left[x] -= need * times;
-        meals -= times; value += times * r.value; used += times * r.size;
-        if (detail) dishes.push({ name: r.name, times });
-      };
-      if (first) make(first);
-      for (const r of fits) { if (meals < 0.05) break; if (r !== first) make(r); }
-      // Spare ingredients go in as filler, worth their own strength
-      let spare = 0, worth = 0;
-      for (let x = 0; x < left.length; x++) { spare += left[x]; worth += left[x] * ctx.ingValues[x]; }
-      if (spare > 0) value += worth * Math.min(1, Math.max(0, pot * MEALS - used) / spare);
-      return { value, dishes };
-    };
-    if (ctx.week.dish) return tryFrom(fits.find(r => r.name === ctx.week.dish));
-    let best = tryFrom(null);
-    for (let i = 1; i < fits.length && i < 10; i++) { const t = tryFrom(fits[i]); if (t.value > best.value) best = t; }
-    return best;
+    // How often the dish can be made from what they find. Sunday's pot is double, and a week's
+    // finds can be saved for it.
+    const dish = ctx.dish, room = ctx.week.sunday ? ctx.week.pot * 2 : ctx.week.pot;
+    let times = 0, covered = 0;
+    if (dish) for (const [x, need] of dish.needs) covered += Math.min(1, supply[x] * (ctx.week.sunday ? 7 / MEALS : 1) / need) / dish.needs.length;
+    if (dish && dish.size <= room + pot / MEALS + 1e-9) {
+      times = MEALS;
+      for (const [x, need] of dish.needs) times = Math.min(times, supply[x] * (ctx.week.sunday ? 7 : 1) / need);
+    }
+    const worth = berries + skills + (dish ? times * dish.value * DISH_FIRST * (1 + tasty / 100 / MEALS) : 0);
+    const score = worth + MUST * (Math.min(1, times / (ctx.week.sunday ? MEALS : 1)) + covered / 5);
+    return { score, worth, times, berries, skills, pot: pot / MEALS, parts, supply };
   }
 
   // ── Search ─────────────────────────────────────────────────────────────────
@@ -173,120 +161,169 @@
 
   function makeContext(game, week) {
     const island = game.islands[week.island];
-    const levelBonus = RECIPE_LEVEL[Math.max(1, Math.min(week.recipeLevel || 1, RECIPE_LEVEL.length)) - 1];
     const ingNames = game.ingredients.map(i => i.name);
     const ingIndex = Object.fromEntries(ingNames.map((n, i) => [n, i]));
     const open = island.expert || island.weeklyBerries;
     return {
-      game, week: { ...week, expert: !!island.expert }, ingNames, ingIndex, ingValues: game.ingredients.map(i => i.value),
+      game, week: { ...week, expert: !!island.expert }, ingNames, ingIndex, ingValues: game.ingredients.map(i => i.value), dish: null,
       favorites: open ? (week.berries || []).filter(Boolean) : island.berries,
-      // recipe.value already includes the recipe's own bonus
       recipes: game.recipes.filter(r => r.type === week.meal && r.ingredients.length)
-        .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value * levelBonus, needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))
+        .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value, needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))
         .sort((a, b) => b.value - a.value),
     };
   }
 
   function plan(game, roster, week) {
     F.setGame(game);
-    const ctx = makeContext(game, week);
-    const all = roster.filter(p => !(week.excluded || []).includes(p.id)).map(p => prepare(p, ctx)).filter(Boolean);
+    const base = makeContext(game, week);
+    const all = roster.filter(p => !(week.excluded || []).includes(p.id)).map(p => prepare(p, base)).filter(Boolean);
     const locked = (week.locked || []).map(id => all.find(m => m.id === id)).filter(Boolean).slice(0, TEAM_SIZE);
-    const isLocked = new Set(locked.map(m => m.id));
-    const free = all.filter(m => !isLocked.has(m.id));
-    const score = team => legal(team, week) ? evaluate(team, ctx).total : -1;
+    const free = all.filter(m => !locked.includes(m));
+    const solo = new Map(free.map(m => [m, evaluate([m], base, true)]));
+    const room = week.sunday ? week.pot * 2 : week.pot;
+    const extraRoom = Math.max(0, ...free.map(m => solo.get(m).pot), ...locked.map(m => evaluate([m], base).pot));
+    const reliable = o => o.times >= 0.95 && o.dish.size <= room;
 
-    // Shortlist: the strongest, the best cooks (overall and per ingredient) and the best support
-    const solo = new Map(free.map(m => [m, evaluate([m], ctx, true)]));
-    const top = (n, by) => [...free].sort((a, b) => by(b) - by(a)).slice(0, n);
+    const options = [];
+    let good = 0, tried = 0;
+    for (const dish of base.recipes) {
+      if (dish.size > room + extraRoom || good >= 3 || tried >= 24) continue;
+      tried++;
+      const found = bestFor({ ...base, dish }, free, locked, solo);
+      if (found.times < 0.3) continue;
+      const option = { dish, ...found };
+      if (reliable(option)) good++;
+      options.push(option);
+    }
+    // Up to three they can count on, plus the biggest one that depends on luck or saving up
+    let chosen = [...options.filter(reliable).slice(0, 3), ...options.filter(o => !reliable(o)).slice(0, 1)];
+    if (!chosen.some(reliable)) chosen = options.slice(0, 4);
+    if (!chosen.length && all.length) chosen = [{ dish: null, ...bestFor(base, free, locked, solo) }];
+    return { options: chosen.map(o => describe({ ...base, dish: o.dish }, o, room)) };
+  }
+
+  function bestFor(ctx, free, locked, solo) {
+    const { week, dish } = ctx;
     const made = (m, x) => solo.get(m).parts[0].made[x];
-    const short = new Set([
-      ...top(40, m => solo.get(m).berries + solo.get(m).skills),
-      ...top(14, m => ctx.ingValues.reduce((s, v, x) => s + v * made(m, x), 0)),
-      ...top(8, m => solo.get(m).parts[0].procs * (m.fx.energyAll * 5 + m.fx.energyOne)),
-      ...top(6, m => solo.get(m).parts[0].procs * (m.fx.helperBoost * 5 + m.fx.helpsOne)),
-      ...top(5, m => solo.get(m).parts[0].procs * (m.fx.tasty + m.fx.pot)),
-      ...top(4, m => m.helpingBonus ? m.perHour : 0),
-      ...ctx.ingNames.flatMap((_, x) => top(4, m => made(m, x))),
-    ]);
-    const bench = [...short];
+    const top = (n, by) => [...free].sort((a, b) => by(b) - by(a)).slice(0, n);
+    const needs = dish ? dish.needs : [];
+    const bench = [...new Set([
+      ...top(26, m => solo.get(m).berries + solo.get(m).skills),
+      ...needs.flatMap(([x]) => top(9, m => made(m, x))),
+      ...top(16, m => needs.reduce((t, [x, need]) => t + Math.min(1, made(m, x) / need), 0)),
+      ...top(7, m => solo.get(m).parts[0].procs * (m.fx.energyAll * 5 + m.fx.energyOne)),
+      ...top(5, m => solo.get(m).parts[0].procs * (m.fx.helperBoost * 5 + m.fx.helpsOne)),
+      ...top(5, m => solo.get(m).pot),
+      ...top(3, m => solo.get(m).parts[0].procs * m.fx.tasty),
+      ...top(3, m => m.helpingBonus ? m.perHour : 0),
+      ...top(6, m => m.legendary && m.favorite ? solo.get(m).worth + 1 : 0),
+    ])];
 
-    const fill = start => {
-      const team = [...start];
-      while (team.length < TEAM_SIZE) {
-        let best = null, bestScore = -1;
-        for (const m of bench) { if (team.includes(m)) continue; const s = score([...team, m]); if (s > bestScore) { bestScore = s; best = m; } }
-        if (!best) break;
-        team.push(best);
+    function search(fixed, allowed) {
+      const pool = bench.filter(m => !fixed.includes(m) && allowed(m));
+      const score = team => legal(team, week) ? evaluate(team, ctx).score : -1;
+      const fill = team => {
+        team = [...team];
+        while (team.length < TEAM_SIZE) {
+          let best = null, high = -1;
+          for (const m of pool) { if (team.includes(m)) continue; const v = score([...team, m]); if (v > high) { high = v; best = m; } }
+          if (!best) break;
+          team.push(best);
+        }
+        return team;
+      };
+      const climb = team => {
+        let now = score(team);
+        for (let better = true; better;) {
+          better = false;
+          for (let i = fixed.length; i < team.length; i++) {
+            let pick = null, high = now + 0.5;
+            for (const m of pool) { if (team.includes(m)) continue; const t = [...team]; t[i] = m; const v = score(t); if (v > high) { high = v; pick = m; } }
+            if (pick) { team[i] = pick; now = high; better = true; }
+          }
+        }
+        return { team, score: now };
+      };
+      const fillWithout = (team, out) => { const i = pool.indexOf(out); pool.splice(i, 1); const t = fill(team); pool.splice(i, 0, out); return climb(t); };
+      // Start from the best cooks for this dish as well as from scratch: a dish counts for
+      // nothing until every ingredient has someone, which one-at-a-time picking can't see.
+      const cooks = [...fixed];
+      for (const [x] of [...needs].sort((a, b) => b[1] - a[1])) {
+        if (cooks.length >= TEAM_SIZE) break;
+        const m = [...pool].sort((a, b) => made(b, x) - made(a, x)).find(m => !cooks.includes(m) && legal([...cooks, m], week));
+        if (m) cooks.push(m);
       }
-      return team;
-    };
-    const climb = team => {
-      let current = score(team);
-      for (let improved = true; improved;) {
-        improved = false;
-        for (let i = locked.length; i < team.length; i++) {
-          let pick = null, best = current + 0.5;
-          for (const m of bench) { if (team.includes(m)) continue; const t = [...team]; t[i] = m; const s = score(t); if (s > best) { best = s; pick = m; } }
-          if (pick) { team[i] = pick; current = best; improved = true; }
+      const starts = [fixed, cooks];
+      const opener = dish && dish.size > (week.sunday ? week.pot * 2 : week.pot) && [...pool].sort((a, b) => solo.get(b).pot - solo.get(a).pot)[0];
+      if (opener && fixed.length < TEAM_SIZE) starts.push([...fixed, opener, ...cooks.filter(m => m !== opener && !fixed.includes(m))].slice(0, TEAM_SIZE));
+      let best = starts.map(t => climb(fill(t))).reduce((a, b) => b.score > a.score ? b : a);
+      // Some better teams need two changes at once, so retry with each pair removed
+      const from = best.team;
+      for (let i = fixed.length; i < from.length; i++) for (let j = i + 1; j < from.length; j++) {
+        const t = climb(fill(from.filter((_, k) => k !== i && k !== j)));
+        if (t.score > best.score) best = t;
+        // ...and with someone else in one of those two spots first
+        for (const out of [from[i], from[j]]) {
+          const m = fillWithout(from.filter((_, k) => k !== i && k !== j), out);
+          if (m.score > best.score) best = m;
         }
       }
-      return { team, total: current };
+      return best;
+    }
+
+    const any = search(locked, () => true);
+    let best = any, passed = null;
+    const outsider = any.team.find(m => m.legendary && !m.favorite && !locked.includes(m));
+    if (outsider) {
+      // Prefer a legendary with a favorite berry; failing that, none
+      const choices = locked.length < TEAM_SIZE
+        ? bench.filter(m => m.legendary && m.favorite && !locked.includes(m) && legal([...locked, m], week)).sort((a, b) => solo.get(b).worth - solo.get(a).worth).slice(0, 4)
+            .map(m => search([...locked, m], x => !x.legendary || x.favorite)) : [];
+      const preferred = choices.length ? choices.reduce((a, b) => b.score > a.score ? b : a) : null;
+      const goal = evaluate(any.team, ctx), least = Math.min(goal.times, week.sunday ? MEALS : 1) * 0.95;
+      const close = t => { if (!t) return false; const e = evaluate(t.team, ctx); return e.times >= least && e.worth >= goal.worth * (1 - LEGENDARY_MARGIN); };
+      const none = close(preferred) ? null : search(locked, m => !m.legendary || m.favorite);
+      best = close(preferred) ? preferred : close(none) ? none : any;
+      if (best !== any) passed = outsider;
+    }
+    const full = evaluate(best.team, ctx);
+    return { team: best.team, locked, bench, times: full.times, passed };
+  }
+
+  function describe(ctx, { dish, team, locked, bench, times, passed }, room) {
+    const full = evaluate(team, ctx, true);
+    const span = ctx.week.sunday ? 7 : 1;
+    return {
+      dish: dish && dish.name, size: dish && dish.size, value: dish && dish.value, times, berries: full.berries, skills: full.skills,
+      needsPotSkill: !!dish && dish.size > room,
+      needs: dish ? dish.needs.map(([x, need]) => ({ name: ctx.ingNames[x], need, found: full.supply[x] * span })) : [],
+      tired: team.length > 0 && !team.some(m => m.fx.energyAll || m.fx.energyOne),
+      passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
+      members: team.map((m, i) => ({
+        id: m.id, locked: locked.includes(m), favorite: m.favorite, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx), counted: !NOT_COUNTED.has(m.p.mainSkill),
+        swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team, ctx.week))
+          .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
+          .map(o => ({ id: o.id, times: o.r.times - full.times, strength: o.r.berries + o.r.skills - full.berries - full.skills })),
+      })),
     };
-    // Several starting points, so one early choice can't decide the whole team
-    const starts = [locked];
-    if (locked.length < TEAM_SIZE) {
-      for (const r of ctx.recipes.filter(r => r.size <= week.pot).slice(0, 5)) {
-        const team = [...locked];
-        for (const [x] of r.needs) { if (team.length >= TEAM_SIZE) break; const m = [...bench].sort((a, b) => made(b, x) - made(a, x)).find(m => !team.includes(m) && legal([...team, m], week)); if (m) team.push(m); }
-        starts.push(team);
-      }
-    }
-    let best = { team: [], total: -1 };
-    for (const s of starts) { const t = climb(fill(s)); if (t.total > best.total) best = t; }
-    // Try replacing two at once among the strongest
-    const strong = top(26, m => solo.get(m).total);
-    for (let round = 0, again = true; again && round < 2; round++) {
-      again = false;
-      for (let i = locked.length; i < best.team.length; i++) for (let j = i + 1; j < best.team.length; j++)
-        for (let a = 0; a < strong.length; a++) { if (best.team.includes(strong[a])) continue; for (let b = a + 1; b < strong.length; b++) {
-          if (best.team.includes(strong[b])) continue;
-          const t = [...best.team]; t[i] = strong[a]; t[j] = strong[b];
-          const s = score(t); if (s > best.total + 0.5) { best = climb(t); again = true; }
-        } }
-    }
-
-    const team = best.team, full = evaluate(team, ctx, true);
-    const members = team.map((m, i) => {
-      const without = team.filter(x => x !== m);
-      return { id: m.id, locked: isLocked.has(m.id), impact: Math.max(0, full.total - evaluate(without, ctx).total), reasons: reasons(m, full.parts[i], ctx),
-        counted: !NOT_COUNTED.has(m.p.mainSkill),
-        swaps: bench.filter(x => !team.includes(x)).map(x => ({ id: x.id, total: score(team.map(y => y === m ? x : y)) })).filter(x => x.total >= 0)
-          .sort((a, b) => b.total - a.total).slice(0, 5).map(x => ({ id: x.id, change: x.total - full.total })) };
-    });
-    const tired = team.length > 0 && !team.some(m => m.fx.energyAll || m.fx.energyOne);
-    return { total: full.total, berries: full.berries, skills: full.skills, cooking: full.cooking, members, tired,
-      dishes: full.dishes.map(d => ({ ...d, perWeek: Math.round(d.times * 7) })).filter(d => d.perWeek > 0) };
   }
 
-  // What each member brings, biggest first, in plain words
+  // What each member brings, most useful first, in plain words
   function reasons(m, part, ctx) {
-    const out = [];
-    const ingWorth = ctx.ingValues.reduce((s, v, x) => s + v * part.made[x], 0);
-    const k = part.procs, often = k >= 1.5 ? `about ${Math.round(k)} times a day` : k >= 0.75 ? "about once a day" : "less than once a day";
-    out.push([part.berries, `${Math.round(part.berries).toLocaleString("en-US")} from berries${m.favorite ? " (favorite, worth double)" : ""}`]);
-    if (part.skill > 0) out.push([part.skill, `${m.p.mainSkill}: ${Math.round(part.skill).toLocaleString("en-US")}, ${often}`]);
-    const best = [...part.made].map((v, x) => [v, ctx.ingNames[x]]).sort((a, b) => b[0] - a[0]).filter(i => i[0] >= 1).slice(0, 2);
-    if (best.length) out.push([ingWorth * 1.5, `Finds ${best.map(([v, n]) => `${Math.round(v)} ${n}`).join(" and ")} a day`]);
-    const { fx } = m;
-    if (fx.energyAll || fx.energyOne) out.push([1e9, `Restores the team's energy ${often}`]);
-    else if (fx.helperBoost || fx.helpsOne) out.push([1e8, `${m.p.mainSkill}: extra helps ${often}`]);
-    else if (fx.tasty || fx.pot) out.push([1e8, `${m.p.mainSkill}: better cooking ${often}`]);
-    return out.sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
+    const out = [], { fx } = m, k = part.procs, whole = n => Math.round(n).toLocaleString("en-US");
+    const often = k >= 1.5 ? `about ${Math.round(k)} times a day` : k >= 0.75 ? "about once a day" : "less than once a day";
+    if (ctx.dish) {
+      const finds = ctx.dish.needs.map(([x, need]) => [part.made[x], ctx.ingNames[x], part.made[x] / need]).filter(f => f[0] >= 1).sort((a, b) => b[2] - a[2]).slice(0, 2);
+      if (finds.length && finds[0][2] >= 0.15) out.push(`Finds ${finds.map(f => `${whole(f[0])} ${f[1]}`).join(" and ")} a day`);
+    }
+    if (fx.energyAll || fx.energyOne) out.push(`Restores the team's energy ${often}`);
+    else if (fx.pot) out.push(`Makes room in the pot ${often}`);
+    else if (fx.tasty) out.push(`Raises the Extra Tasty chance ${often}`);
+    else if (fx.helperBoost || fx.helpsOne) out.push(`Extra helps ${often}`);
+    if (part.skill > 0) out.push(`${m.p.mainSkill}: ${whole(part.skill)} strength a day`);
+    out.push(`${whole(part.berries)} strength a day from ${m.favorite ? "favorite " : ""}berries`);
+    return out.slice(0, 3);
   }
 
-  // Strength multiplier by recipe level (Neroli's Lab)
-  const RECIPE_LEVEL = [1,1.02,1.04,1.06,1.08,1.09,1.11,1.13,1.16,1.18,1.19,1.21,1.23,1.24,1.26,1.28,1.3,1.31,1.33,1.35,1.37,1.4,1.42,1.45,1.47,1.5,1.52,1.55,1.58,1.61,1.64,1.67,1.7,1.74,1.77,1.81,1.84,1.88,1.92,1.96,2,2.04,2.08,2.13,2.17,2.22,2.27,2.32,2.37,2.42,2.48,2.53,2.59,2.65,2.71,2.77,2.83,2.9,2.97,3.03,3.09,3.15,3.21,3.27,3.34,3.39,3.43,3.48,3.52,3.58];
-
-  root.DreamTeam = { plan, evaluate, prepare, makeContext, LEGENDARY, RECIPE_LEVEL };
+  root.DreamTeam = { plan, evaluate, prepare, makeContext, bestFor, DISH_FIRST };
 })(typeof self !== "undefined" ? self : globalThis);
