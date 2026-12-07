@@ -412,3 +412,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   ingredient, main skill, evolution) and a Shiny Dex. Sleep types came from Serebii, since Neroli's Lab
   lacks them. Navigation uses our own Poke-themed SVG icons (no game art).
 - 2026-12-06: Changing the species while editing no longer resets frequency, carry limit and ingredients.
+- 2026-12-06: The scanner detects evolutions: if a scan's frequency, RP and main skill don't fit the
+  species in the roster but fit one it evolves into, it proposes that species.

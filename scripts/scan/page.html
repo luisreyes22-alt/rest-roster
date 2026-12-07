@@ -57,7 +57,7 @@ function card(c){const d=S(c),edit=!state.running,b=el("div",{className:"body"})
  const opt=c.options.find(o=>o.id===d.as);
  b.append(el("div",{},el("strong",{textContent:c.p.name}),` · Lv. ${c.p.level} · RP ${c.p.rp.toLocaleString()}`+(opt?` · ${opt.species}`:"")));
  if(c.problems.length)b.append(el("div",{className:"ch warn",textContent:"⚠ "+nice(c.problems.join("; "))}));
- if(opt)for(const h of opt.changes)b.append(el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
+ if(opt)for(const h of opt.changes)b.append(h.field==="species"?el("div",{className:"ch"},"Evolved: ",el("s",{textContent:h.from})," → ",el("b",{textContent:h.to})):el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
  if(edit&&(c.kind!=="owned"||c.problems.length)){const s=el("select",{ariaLabel:"Who is this?",onchange:e=>{d.as=e.target.value;d.on=!!d.as;redraw()}});
   s.append(new Option("Who is this?",""));for(const o of c.options)s.append(new Option(`${o.name} (${o.species}, Lv. ${o.level})`,o.id));s.append(new Option("New Pokémon","new"));s.value=d.as;b.append(s)}
  if(d.as==="new"&&edit){b.append(el("input",{className:"name",value:d.name??c.p.name,ariaLabel:"Name",onchange:e=>{d.name=e.target.value;d.touched=true;keep()}}));const i=el("input",{placeholder:"Species",ariaLabel:"Species",value:d.species||"",onchange:e=>{d.species=e.target.value;d.ing30=d.ing60="";d.on=!!species[d.species];redraw()}});i.setAttribute("list","species");b.append(i);

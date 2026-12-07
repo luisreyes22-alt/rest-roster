@@ -169,9 +169,17 @@ function onRead(r) {
   clearTimeout(onRead.t); onRead.t = setTimeout(save, 500);
 }
 
+// Remembered, since the page asks for every card several times a second.
+function evolutionOf(c, owned) {
+  const key = JSON.stringify([c.p, c.noEffect, owned.id, owned.species, owned.ingredients]);
+  if (c.evolution?.key !== key) c.evolution = { key, into: P.evolvedInto({ ...c.p, noEffect: c.noEffect }, owned, game) };
+  return c.evolution.into;
+}
+
 // A reviewed scan can carry ingredients (suggest.ing30 / ing60) for a Pokemon already owned.
 function patchFor(c, owned) {
-  const patch = P.patchFrom(c.p, owned), s = c.suggest || {};
+  const patch = P.patchFrom(c.p, owned), s = c.suggest || {}, evolved = evolutionOf(c, owned);
+  if (evolved.length === 1) { const { mainSkill, ...rest } = P.evolutionPatch(owned, evolved[0], game); Object.assign(patch, rest, { mainSkill }); owned = { ...owned, ...rest }; }
   if (s.as !== "new" && (s.ing30 || s.ing60)) patch.ingredients = { ...owned.ingredients, ...(s.ing30 && { 30: s.ing30 }), ...(s.ing60 && { 60: s.ing60 }) };
   return patch;
 }
@@ -180,12 +188,14 @@ function view(c) {
   const picked = roster.find(o => o.id === c.suggest?.as);
   const m = picked ? { kind: "owned", owned: picked } : c.suggest?.as === "new" ? { kind: "new" } : P.matchRoster(c.p, roster);
   if (c.noEffect) c.p.noEffect = true;
-  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p) });
+  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field)) });
   const miss = P.missing(c.p);
   const problems = [];
   if (miss.length) problems.push("missing " + miss.join(", "));
   if (c.conflicts.length) problems.push("unclear " + c.conflicts.join(", "));
   if (c.reads < 2) problems.push("seen only once");
+  const unclear = m.kind === "owned" ? evolutionOf(c, m.owned) : [];
+  if (unclear.length > 1) problems.push(`may have evolved into ${unclear.join(" or ")}: send it, then set the species in DrowsyCraft`);
   return { key: c.key, p: c.p, frame: c.frame, problems, kind: m.kind, suggest: c.suggest,
     options: m.kind === "owned" ? [brief(m.owned)] : (m.candidates || []).map(brief) };
 }
@@ -219,7 +229,7 @@ function buildImport(choices) {
       if (!o) throw new Error(`${c.p.name}: pick who this is`);
       if (used.has(o.id)) throw new Error(`Two scans are assigned to ${o.name}`);
       used.add(o.id);
-      const patch = patchFor(c, o), kin = game.species[o.species];
+      const patch = patchFor(c, o), kin = game.species[patch.species || o.species];
       out.push({ ...o, ...patch, specialty: kin.specialty, berry: kin.berry, _update: Object.keys(patch) });
       continue;
     }

@@ -103,3 +103,18 @@ test("names may start with a digit, and a missed RP falls back to the full-scree
   const p = P.parseRead({ header: [{ t: "Lv.54 9Lives", x: 83, y: 380 }], lines: [{ t: "V RP 2,114", x: 229, y: 206 }] }, game);
   assert.deepStrictEqual([p.name, p.level, p.rp], ["9Lives", 54, 2114]);
 });
+
+test("a scan that only fits an evolution is recognized as one", () => {
+  const g = require("../gameData.json"), P = require("../scripts/scan/parse.cjs");
+  const scan = { name: "TrailMix", level: 30, rp: 1936, frequency: "37 mins 40 secs", carryLimit: 22, mainSkill: "Charge Energy S", mainSkillLevel: 2, nature: "Sassy",
+    sub10: "Dream Shard Bonus", sub25: "Ingredient Finder M", sub50: "Helping Bonus", sub70: "Skill Trigger S", sub80: "Berry Finding S" };
+  const owned = { id: "x", name: "TrailMix", species: "Cottonee", ingredients: { 30: "Snackable Nuts", 60: "Snackable Nuts" } };
+  assert.deepEqual(P.evolvedInto(scan, owned, g), ["Whimsicott"]);
+  assert.deepEqual(P.evolvedInto(scan, { ...owned, species: "Whimsicott" }, g), []);
+  assert.deepEqual(P.evolvedInto({ ...scan, rp: 1200 }, owned, g), [], "RP has to agree too");
+  const patch = P.evolutionPatch(owned, "Whimsicott", g);
+  assert.equal(patch.species, "Whimsicott");
+  assert.deepEqual(patch.ingredients, owned.ingredients);
+  assert.equal(patch.name, undefined);
+  assert.equal(P.evolutionPatch({ ...owned, name: "Cottonee" }, "Whimsicott", g).name, "Whimsicott");
+});
