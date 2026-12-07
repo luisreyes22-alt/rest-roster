@@ -646,6 +646,16 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, scanning
         <SpeciesInput value={form.species}
           onSelect={s => {
             const sp = GAME?.species?.[s] || {};
+            // Editing usually means it evolved: keep its real numbers, and the ingredients the new species can have
+            if (isEdit) return setForm(prev => {
+              const keep = (ing, slot) => !sp[slot] || sp[slot].some(o => o.ingredient === ing) ? ing : "";
+              const timed = +prev.freqMins || +prev.freqSecs;
+              return {...prev, species: s, mainSkill: sp.mainSkill || prev.mainSkill,
+                ing30: keep(prev.ing30, "ingredient30"), ing60: keep(prev.ing60, "ingredient60"),
+                freqMins: timed || !sp.baseFrequency ? prev.freqMins : String(Math.floor(sp.baseFrequency / 60)),
+                freqSecs: timed || !sp.baseFrequency ? prev.freqSecs : String(sp.baseFrequency % 60),
+                carryLimit: prev.carryLimit || String(sp.carryLimitBase || "")};
+            });
             setForm(prev => ({...prev, species: s,
               ing30: "", ing60: "", // rolled ingredients are species-specific
               mainSkill: sp.mainSkill || "",
@@ -755,7 +765,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, scanning
         </div>
       </div>
       <div style={{margin:"-6px 0 10px",fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-        Auto-filled with the species base — adjust it if your Pokémon differs
+        {isEdit ? "If it evolved, update this and the carry limit from the game" : "Auto-filled with the species base — adjust it if your Pokémon differs"}
       </div>
 
       {/* Nature */}
