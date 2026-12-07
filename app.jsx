@@ -436,6 +436,165 @@ const EMPTY_FORM = {
   ing30: "", ing60: "", isShiny: false, minted: false
 };
 
+const RECORD_STEPS = [
+  "In the game, open a Pokémon and scroll until Frequency is right below its small picture.",
+  "Start your phone's screen recorder.",
+  "Swipe through your Pokémon, pausing a second on each one.",
+  "Stop recording and choose the video here. Screenshots work too.",
+];
+
+// Reads a recording or screenshots on this device and lets the user approve what was found.
+function RecordingScan({roster, onApply}) {
+  const [work, setWork] = useState(null);     // {part, found, phase} while reading
+  const [result, setResult] = useState(null); // {found, problems, pages}
+  const [picks, setPicks] = useState({});     // key -> {on, as, species, isShiny}
+  const [error, setError] = useState("");
+  const abort = useRef(null), input = useRef(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  async function start(files) {
+    if (!files.length) return;
+    const ctrl = abort.current = new AbortController();
+    setError(""); setResult(null); setPicks({}); setWork({part: 0, found: [], phase: "loading"});
+    let lock = null;
+    try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not essential */ }
+    try {
+      const r = await window.ScanReader.scanFiles(files, {game: GAME, signal: ctrl.signal, onProgress: setWork});
+      if (abort.current === ctrl) setResult(r);
+    } catch (e) {
+      console.error(e);
+      setError("The reader couldn't start. The first time, it needs an internet connection.");
+    }
+    lock?.release?.().catch(() => {});
+    setWork(null);
+  }
+
+  // What each Pokémon found is, unless the user says otherwise
+  const P = window.ScanParse;
+  const cards = React.useMemo(() => (result ? result.found : []).map(c => {
+    const m = P.matchRoster(c.p, roster), missing = P.missing(c.p).filter(f => f !== "mainSkill");
+    const options = m.kind === "owned" ? [m.owned] : m.candidates || [];
+    return {...c, kind: m.kind, options, missing, guesses: m.kind === "owned" ? [] : P.guessSpecies(c.p, GAME)};
+  }), [result, roster]);
+  const pickOf = c => {
+    const x = {as: c.kind === "owned" ? c.options[0].id : c.kind === "new" ? "new" : "", species: c.guesses.length === 1 ? c.guesses[0] : "", isShiny: false, ...picks[c.key]};
+    const owned = roster.find(p => p.id === x.as);
+    x.owned = owned;
+    x.changes = owned ? P.changes(P.ownedPatch(c.p, owned, GAME), owned).filter(h => !["specialty", "berry"].includes(h.field)) : [];
+    x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !c.missing.length;
+    x.on = x.ready && (picks[c.key]?.on ?? true);
+    return x;
+  };
+  const set = (c, patch) => setPicks(s => ({...s, [c.key]: {...s[c.key], ...patch}}));
+  const rows = cards.map(c => ({c, x: pickOf(c)}));
+  const chosen = rows.filter(r => r.x.on);
+  const same = rows.filter(r => r.x.owned && !r.x.changes.length);
+  const shown = rows.filter(r => !same.includes(r));
+  const FIELD = {rp: "RP", carryLimit: "carry limit", mainSkill: "main skill", mainSkillLevel: "skill level", minted: "mint used"};
+  const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv.$1 subskill");
+
+  function apply() {
+    const taken = new Set(), stamp = Date.now();
+    const entries = chosen.map(({c, x}, i) => {
+      if (x.owned) {
+        if (taken.has(x.owned.id)) return null;
+        taken.add(x.owned.id);
+        const patch = P.ownedPatch(c.p, x.owned, GAME);
+        return {...x.owned, ...patch, _update: Object.keys(patch)};
+      }
+      const sp = GAME.species[x.species];
+      return {id: `scan_${stamp}_${i}_${x.species.replace(/[^a-zA-Z0-9]/g, "")}`, name: c.p.name, species: x.species, specialty: sp.specialty, berry: sp.berry,
+        ...P.patchFrom(c.p, null), mainSkill: sp.mainSkill, isShiny: !!x.isShiny, ingredients: {}};
+    }).filter(Boolean);
+    onApply(entries);
+    setResult(null); setPicks({});
+  }
+
+  const big = {width:"100%",padding:13,border:"none",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--accent)",color:"var(--on-accent)",
+    display:"flex",alignItems:"center",justifyContent:"center",gap:8};
+  const quiet = {...big,background:"transparent",border:"1px solid var(--border)",color:"var(--text-secondary)",marginTop:8};
+  const box = {background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px",marginBottom:14};
+
+  if (work) return (
+    <div style={box} role="status" aria-live="polite">
+      <div className="display" style={{fontSize:17,fontWeight:700}}>{work.phase === "loading" ? "Getting the reader ready…" : `Reading… ${work.found.length} found`}</div>
+      <div style={{fontSize:13,color:"var(--text-secondary)",margin:"2px 0 10px"}}>{work.phase === "loading" ? "The first time, it downloads a few MB." : work.found.length ? work.found.slice(-3).join(", ") : "Looking for Pokémon"}</div>
+      <div role="progressbar" aria-label="Reading" aria-valuenow={Math.round(work.part*100)} aria-valuemin={0} aria-valuemax={100} style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
+        <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--accent)"}}/>
+      </div>
+      <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:8}}>Keep DrowsyCraft open until it finishes.</div>
+      {work.phase === "reading" && <button style={quiet} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
+    </div>
+  );
+
+  if (result) return (
+    <div>
+      <div style={box}>
+        <div className="display" style={{fontSize:17,fontWeight:700}}>{cards.length ? `${cards.length} Pokémon found` : "No Pokémon found"}</div>
+        <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.5}}>
+          {cards.length ? [chosen.length && `${chosen.length} to save`, same.length && `${same.length} already up to date`].filter(Boolean).join(" · ")
+            : "Each one needs its Frequency, subskills and Nature on screen at the same time, with its small picture at the top."}
+          {result.problems.length > 0 && <div style={{color:"var(--danger)"}}>Couldn't open: {result.problems.join(", ")}</div>}
+        </div>
+        {!cards.length && <button style={{...big,marginTop:12}} onClick={()=>setResult(null)}>Try again</button>}
+      </div>
+      {shown.map(({c, x}) => (
+        <div key={c.key} style={{...box,padding:"14px 16px",border:`1px solid ${x.on?"var(--accent)":"var(--border)"}`}}>
+          <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
+            <input type="checkbox" checked={x.on} disabled={!x.ready} aria-label={`Save ${c.p.name}`} onChange={e=>set(c, {on: e.target.checked})} style={{width:20,height:20,flexShrink:0,marginTop:2}}/>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:15,fontWeight:700}}>{c.p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>Lv. {c.p.level} · RP {c.p.rp.toLocaleString()}</span></div>
+              <img src={c.picture} alt={`${c.p.name} in the recording`} style={{width:200,maxWidth:"100%",borderRadius:8,margin:"6px 0",display:"block"}}/>
+              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:13}}>{h.field === "species" ? "Evolved" : nice(h.field)}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
+              {x.as === "new" && c.missing.length > 0 && <div style={{fontSize:13,color:"var(--danger)"}}>Couldn't read: {c.missing.map(nice).join(", ")}. Record it again to add it.</div>}
+              {c.kind !== "owned" && (
+                <div style={{display:"grid",gap:8,marginTop:6}}>
+                  {c.kind === "unsure" && (
+                    <select aria-label="Who is this?" value={x.as} onChange={e=>set(c, {as: e.target.value})}>
+                      <option value="">Who is this?</option>
+                      {c.options.map(o => <option key={o.id} value={o.id}>{o.name} ({o.species}, Lv. {o.level})</option>)}
+                      <option value="new">A new Pokémon</option>
+                    </select>
+                  )}
+                  {x.as === "new" && (
+                    <React.Fragment>
+                      <select aria-label="Species" value={x.species} onChange={e=>set(c, {species: e.target.value})}>
+                        <option value="">New: choose its species</option>
+                        {c.guesses.length > 0 && <optgroup label="Most likely">{c.guesses.map(n => <option key={n} value={n}>New {n}</option>)}</optgroup>}
+                        <optgroup label="All species">{Object.keys(GAME.species).filter(n => !c.guesses.includes(n)).sort().map(n => <option key={n} value={n}>{n}</option>)}</optgroup>
+                      </select>
+                      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:13,letterSpacing:0,margin:0}}>
+                        <input type="checkbox" checked={x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})} style={{width:18,height:18}}/> Shiny
+                      </label>
+                    </React.Fragment>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+      {cards.length > 0 && (
+        <div>
+          {chosen.length > 0 && <button style={big} onClick={apply}>Save {chosen.length} to roster</button>}
+          <button style={quiet} onClick={()=>setResult(null)}>{chosen.length ? "Discard" : "Done"}</button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div style={box}>
+      <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>From a screen recording</div>
+      <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>{RECORD_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}</ol>
+      <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
+      <button style={{...big,marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose recording or screenshots</button>
+      <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
+      {error && <div role="alert" style={{fontSize:13,color:"var(--danger)",marginTop:8}}>{error}</div>}
+    </div>
+  );
+}
+
 const SCAN_STEPS = [
   "Mirror your phone on this computer with Phone Link.",
   "Open DrowsyCraft Scanner from your Desktop, then connect it here.",
@@ -443,35 +602,32 @@ const SCAN_STEPS = [
   "Press Send to DrowsyCraft. You'll approve what's added here.",
 ];
 
-function ScanTab({panel, scanning, onConnect}) {
-  if (!CAN_SCAN) return (
-    <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px",fontSize:14,lineHeight:1.6}}>
-      <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:4}}>Scanning works on your Windows computer</div>
-      <div style={{color:"var(--text-secondary)"}}>It reads your Pokémon from your phone's screen, mirrored with Phone Link. Open DrowsyCraft there to scan, or enter this one manually.</div>
-    </div>
-  );
+function ScanTab({panel, scanning, onConnect, roster, onApply}) {
   return (
     <div>
       {panel}
-      <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px"}}>
-        <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Add many at once from your phone</div>
-        <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
-          {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
-        </ol>
-        {!scanning && (
-          <button onClick={onConnect}
-            style={{width:"100%",marginTop:12,padding:13,border:"none",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
-              background:"var(--accent)",color:"var(--on-accent)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-            <Icon name="device-mobile" size={17}/> Connect scanner
-          </button>
-        )}
-      </div>
+      <RecordingScan roster={roster} onApply={onApply}/>
+      {CAN_SCAN && (
+        <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px"}}>
+          <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Live, with Phone Link</div>
+          <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
+            {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
+          </ol>
+          {!scanning && (
+            <button onClick={onConnect}
+              style={{width:"100%",marginTop:12,padding:13,border:"1px solid var(--accent)",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
+                background:"var(--accent-soft)",color:"var(--accent-strong)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+              <Icon name="device-mobile" size={17}/> Connect scanner
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, scanning, scanPanel, onScan}) {
-  const [tab, setTab] = useState(CAN_SCAN ? "scan" : "manual");
+function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, onApplyScan, scanning, scanPanel, onScan}) {
+  const [tab, setTab] = useState("scan");
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState("");
   const [sessionCount, setSessionCount] = useState(0);
@@ -617,7 +773,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, scanning
           ))}
         </div>
       )}
-      {!isEdit && tab === "scan" && <ScanTab panel={scanPanel} scanning={scanning} onConnect={onScan}/>}
+      {!isEdit && tab === "scan" && <ScanTab roster={roster} onApply={onApplyScan} panel={scanPanel} scanning={scanning} onConnect={onScan}/>}
 
       {(isEdit || tab === "manual") && (
       <React.Fragment>
@@ -1734,7 +1890,8 @@ function IngredientPicker({label, value, options, onChange, locked}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", pot: 69, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const EXPERT_BONUSES = { ingredient: "Ingredients", berry: "Berries", skill: "Skills" };
 const isSunday = () => new Date().getDay() === 0;
 const shortNumber = n => Math.round(n).toLocaleString();
 
@@ -1771,7 +1928,7 @@ function WeekForm({week, onChange}) {
     <div>
       <div className="field">
         <label htmlFor="dt-island">Island</label>
-        <select id="dt-island" value={week.island} onChange={e=>onChange({island: e.target.value, berries: ["", "", ""]})}>
+        <select id="dt-island" value={week.island} onChange={e=>onChange({island: e.target.value, berries: ["", "", ""], bonus: ""})}>
           <option value="">Choose this week's island</option>
           {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
         </select>
@@ -1779,6 +1936,21 @@ function WeekForm({week, onChange}) {
       {pickBerries && (
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:"0 10px"}}>
           {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={[...week.berries.filter((_, j) => j !== i), ...(i === 0 && island.mainBerries ? GAME.berries.map(b => b.name).filter(n => !island.mainBerries.includes(n)) : [])]}/>)}
+        </div>
+      )}
+      {island?.expert && (
+        <div className="field">
+          <label>This week's bonus</label>
+          <div role="group" aria-label="This week's bonus" style={{display:"flex",gap:8}}>
+            {Object.entries(EXPERT_BONUSES).map(([key, label]) => (
+              <button key={key} aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}
+                style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+                  border:`1px solid ${week.bonus===key?"var(--accent)":"var(--border)"}`,
+                  background:week.bonus===key?"var(--accent-soft)":"var(--surface)",
+                  color:week.bonus===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+            ))}
+          </div>
+          <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
         </div>
       )}
       <div className="field">
@@ -1930,7 +2102,7 @@ function DreamTeamView({roster, onGoAdd}) {
               <div style={{flex:1,minWidth:180}}>
                 <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
                 <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                  <span>{mealLabel} · pot of {sunday ? week.pot * 2 : week.pot}</span>
+                  <span>{mealLabel} · pot of {sunday ? week.pot * 2 : week.pot}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}</span>
                   {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
                 </div>
               </div>
@@ -2029,7 +2201,7 @@ function DreamTeamView({roster, onGoAdd}) {
           )}
 
           <p style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
-            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. They don't include ingredients already in your bag, camp tickets or events{island.expert ? ", or this week's Expert Mode random bonus" : ""}.
+            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. They don't include ingredients already in your bag, camp tickets or events{island.expert && !week.bonus ? ", or this week's Expert Mode bonus (choose it in Change week)" : ""}.
           </p>
         </div>
       )}
@@ -2678,6 +2850,12 @@ function App() {
     setScan("off");
   }
 
+  function applyScan(entries) {
+    const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
+    setRoster(prev => plan.apply(prev, true));
+    showToast(`✓ ${plan.news.length} added · ${plan.changed.length} updated`);
+  }
+
   function scannerPanel() {
     if (scan === "off") return null;
     const plan = delivery && planDelivery();
@@ -2833,7 +3011,7 @@ function App() {
             onUndo={removeFromRoster}
             editTarget={editTarget}
             onDoneEdit={() => { setEditTarget(null); setView(VIEWS.ROSTER); }}
-            scanning={scan !== "off"} scanPanel={delivery ? null : scannerPanel()} onScan={toggleScan}/>
+            roster={roster} onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery ? null : scannerPanel()} onScan={toggleScan}/>
         )}
         {view === VIEWS.COMPARE && (
           <CompareView compared={compared} roster={roster} onChange={setCompared} onAddToRoster={p => { saveToRoster(p); }}

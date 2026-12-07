@@ -6,8 +6,9 @@ players. Works offline once installed (Add to Home Screen).
 
 ## Add
 
-Choose **Scan** to add many Pokemon from your phone mirrored on a Windows computer, or
-**Enter manually** for one at a time.
+Choose **Scan** to add many Pokemon at once, or **Enter manually** for one at a time. Scan reads
+a screen recording (or screenshots) of their pages right on your phone: choose the video, check
+what it found and save. On a Windows computer it can also read your phone live through Phone Link.
 
 To enter one manually, type a species name and pick it from the
 autocomplete - this fills in its main skill, base help frequency, and carry

@@ -101,3 +101,17 @@ test("each Expert island uses its own rules", () => {
   assert.deepEqual([speed(G, [mine, "Mago", "Wiki"]), speed(G, ["Pecha", mine, "Wiki"]), speed(G, ["Pecha", "Mago", "Wiki"])], [0.9, 1, 1.15]);
   assert.equal(at(C, [mine, "Mago", "Wiki"]).carry - base.carry, 5);
 });
+
+test("Expert Mode's weekly bonus helps only Pokemon with a favorite berry", () => {
+  const at = (species, bonus, island = "Greengrass Isle (Expert Mode)", fav = true) => prepare(mon("b", species), makeContext(game, { ...WEEK, island, bonus, berries: fav ? ["Mago", game.species[species].berry, "Wiki"] : ["Mago", "Wiki", "Grepa"] }));
+  const perHelp = m => m.ings.reduce((a, b) => a + b, 0), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + " vs " + b);
+  const ing = Object.keys(game.species).find(n => game.species[n].specialty === "Ingredients" && !["Mago", "Wiki", "Grepa"].includes(game.species[n].berry));
+  const other = Object.keys(game.species).find(n => game.species[n].specialty === "Berries" && !["Mago", "Wiki", "Grepa"].includes(game.species[n].berry));
+  near(at(ing, "berry").eachBerry / at(ing, "").eachBerry, 1.2);
+  near(at(ing, "skill").skillChance / at(ing, "").skillChance, 1.25);
+  near(perHelp(at(ing, "ingredient")) - perHelp(at(ing, "")), 1.5);
+  near(perHelp(at(other, "ingredient")) - perHelp(at(other, "")), 1);
+  for (const b of ["berry", "skill", "ingredient"]) for (const [x, y] of [[at(ing, b, undefined, false), at(ing, "", undefined, false)], [at(ing, b, "Cyan Beach"), at(ing, "", "Cyan Beach")]]) {
+    near(x.eachBerry, y.eachBerry); near(x.skillChance, y.skillChance); near(perHelp(x), perHelp(y));
+  }
+});

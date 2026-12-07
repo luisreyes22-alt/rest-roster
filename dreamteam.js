@@ -35,6 +35,9 @@
     const rules = week.expert;
     if (rules) perHour /= rank === 0 ? rules.mainFrequency : favorite ? 1 : rules.offFrequency;
 
+    // Expert Mode's weekly bonus, for Pokemon with a favorite berry
+    const bonus = rules && favorite ? week.bonus : null;
+    const extraIngs = bonus !== "ingredient" ? 0 : sp.specialty === "Ingredients" || sp.specialty === "All" ? 1.5 : 1;
     const mods = F.natureMods(p.nature, p.minted);
     const nature = (!p.minted && game.natures[p.nature]) || {};
     const has = n => F.hasUnlockedSubskill(p, n);
@@ -45,7 +48,7 @@
     const slots = F.activeIngredientSlots(p);
     for (const s of slots) {
       const real = s.options.filter(o => o.amount > 0);
-      for (const o of real) ings[ctx.ingIndex[o.ingredient]] += o.amount / real.length / slots.length;
+      for (const o of real) ings[ctx.ingIndex[o.ingredient]] += (o.amount + extraIngs) / real.length / slots.length;
     }
 
     const skill = game.mainSkills[p.mainSkill];
@@ -69,12 +72,12 @@
 
     const pool = [...new Set([...sp.ingredient0, ...sp.ingredient30, ...sp.ingredient60].filter(i => i.amount > 0).map(i => i.ingredient))];
     const drops = F.berriesPerDrop({ ...p, specialty: sp.specialty });
-    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (favorite ? 2 : 1) : 0;
+    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (bonus === "berry" ? 2.4 : favorite ? 2 : 1) : 0;
     return {
       id: p.id, p, species: p.species, type: sp.type, legendary: LEGENDARY.has(p.species), favorite, perHour, ingChance, ings, fx, eachBerry,
       berryPerHelp: (1 - ingChance) * drops * eachBerry,
       itemsPerHelp: ingChance * ings.reduce((a, b) => a + b, 0) + (1 - ingChance) * drops,
-      skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill,
+      skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1),
       storedSkills: sp.specialty === "Skills" || sp.specialty === "All" ? 2 : 1, // ready after a night
       carry: (p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0),
       helpingBonus: has("Helping Bonus"), erb: has("Energy Recovery Bonus"),

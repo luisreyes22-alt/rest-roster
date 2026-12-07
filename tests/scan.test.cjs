@@ -118,3 +118,23 @@ test("a scan that only fits an evolution is recognized as one", () => {
   assert.equal(patch.name, undefined);
   assert.equal(P.evolutionPatch({ ...owned, name: "Cottonee" }, "Whimsicott", g).name, "Whimsicott");
 });
+
+test("a frequency split into pieces is read whole", () => {
+  const s = screen();
+  s.lines[0] = { t: "Every 1 hr", x: 468, y: 380 };
+  s.lines.splice(1, 0, { t: "10 mins 31 secs", x: 690, y: 384 });
+  assert.equal(P.parseRead(s, game).frequency, "70 mins 31 secs");
+});
+
+test("the species of a new Pokemon is worked out from its numbers", () => {
+  const scan = { name: "Fluff", level: 40, rp: 1692, frequency: "36 mins 52 secs", carryLimit: 25, mainSkill: "Charge Energy S", mainSkillLevel: 3, nature: "Hardy",
+    sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S", sub70: "Ingredient Finder S", sub80: "Sleep EXP Bonus" };
+  assert.ok(P.guessSpecies(scan, game).includes("Whimsicott"));
+  assert.deepEqual(P.guessSpecies({ ...scan, nature: undefined }, game), [], "not from an incomplete scan");
+});
+
+test("a misread name doesn't make the same Pokemon count twice", () => {
+  const a = { name: "Pinto", level: 30, rp: 900, nature: "Bold", sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S" };
+  assert.ok(P.sameScan(a, { ...a, name: "Pimto" }));
+  assert.ok(!P.sameScan(a, { ...a, rp: 901, nature: "Calm" }));
+});

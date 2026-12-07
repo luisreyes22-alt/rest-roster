@@ -1,0 +1,240 @@
+(function (root) {
+"use strict";
+const F = root.Formulas;
+
+// Pure logic for the Pokemon scanner: OCR lines -> Pokemon fields -> roster match.
+// Coordinates are in a 1080-px-wide phone screen; y is each line's vertical centre.
+
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+// Exact match after normalizing, else a unique best within 2 edits. The trailing size
+// letter must agree: "Helping Speed S" vs "M" is a different subskill, not a typo.
+function pick(text, options) {
+  const t = norm(text);
+  if (t.length < 3) return null;
+  const exact = options.find(o => norm(o) === t);
+  if (exact) return exact;
+  const r = options.map(o => [distance(t, norm(o)), o])
+    .filter(([, o]) => !/ [SML]$/.test(o) || norm(o).slice(-1) === t.slice(-1))
+    .sort((a, b) => a[0] - b[0]);
+  return r[0] && r[0][0] <= (t.length > 8 ? 2 : 1) && (!r[1] || r[1][0] > r[0][0]) ? r[0][1] : null;
+}
+
+function parseFrequency(t) {
+  const m = t.match(/Every\s+(?:(\d+)\s*h\w*\s*)?(?:(\d+)\s*min\w*\s*)?(?:(\d+)\s*sec\w*)?/i);
+  if (!m || !(m[1] || m[2] || m[3])) return null;
+  // The app's freqToSecs only understands "X mins Y secs", so fold hours into minutes.
+  return `${(+m[1] || 0) * 60 + (+m[2] || 0)} mins ${+m[3] || 0} secs`;
+}
+
+function parseSkill(text, game) {
+  const t = norm(text);
+  return Object.keys(game.mainSkills).filter(k => t.startsWith(norm(k))).sort((a, b) => norm(b).length - norm(a).length)[0] || null;
+}
+
+// Fallback when OCR drops the "Lv." label: the amounts in the description give the level.
+function levelFromText(text, skill, game) {
+  const nums = new Set((text.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+/g) || []).map(Number));
+  const hits = new Set();
+  for (const n of [skill, skill + " Range"])
+    for (const a of Object.values(game.mainSkills[n]?.activations || {}))
+      a.valuesByLevel.forEach((v, i) => { if (nums.has(v) && a.valuesByLevel.indexOf(v) === a.valuesByLevel.lastIndexOf(v)) hits.add(i + 1); });
+  return hits.size === 1 ? [...hits][0] : null;
+}
+
+const FIELDS = ["name", "level", "rp", "frequency", "carryLimit", "mainSkill", "mainSkillLevel", "nature", "sub10", "sub25", "sub50", "sub70", "sub80"];
+
+function parseRead({ lines, header }, game) {
+  const p = {};
+  // Scrolled to the top: there's no thumbnail card, so the header crop is unrelated text.
+  if (lines.some(l => /^(Specialty|Ribbon|EXP to go)$/i.test(l.t))) return p;
+  // The level and name share a row but OCR may split them; rejoin left to right.
+  const at = header.find(l => /^\W*[LIlv][v.]*\s*\d{1,3}(\s|$)/i.test(l.t));
+  const row = at && at.y != null ? header.filter(l => Math.abs(l.y - at.y) < 50).sort((a, b) => a.x - b.x) : [];
+  const texts = row.length > 1 ? [...header.filter(l => !row.includes(l)), { t: row.map(l => l.t).join(" ") }] : header;
+  for (const { t } of texts) {
+    let m;
+    if ((m = t.match(/^(?:R?P\s*)?(\d{1,2}[,.]\d{3}|\d{2,4})$/))) p.rp = +m[1].replace(/\D/g, "");
+    else if ((m = t.match(/^\D{0,5}(\d{1,3})\s+(\S.*)$/))) { p.level = +m[1]; p.name = m[2].trim(); }
+    else if ((m = t.match(/^Lv\.?\s*(\d{1,3})$/i))) p.level = +m[1];
+    else if (p.level && !p.name && /[a-z]/i.test(t)) p.name = t.trim();
+  }
+  // Backup: the full-screen read sometimes catches what the enlarged header misses (e.g. "2,114").
+  for (const { t, x, y } of lines.filter(l => l.x < 620 && l.y > 150 && l.y < 320)) {
+    let m;
+    if (!p.rp && (m = t.match(/^(?:\D{0,3}\s)?(?:R?P\s*)?(\d{1,2}[,.]\d{3}|\d{3,4})$/))) p.rp = +m[1].replace(/\D/g, "");
+    else if (!p.level && (m = t.match(/^Lv\.?\s*(\d{1,3})$/i))) p.level = +m[1];
+    else if (!p.name && y > 235 && x > 310 && !/^Lv/i.test(t)) p.name = t.trim();
+  }
+  const heading = re => lines.find(l => re.test(l.t) && l.x < 300);
+  const main = heading(/Skill\s*&\s*Sub/i), extra = heading(/ditional Stats/i);
+  // "Every 1 hr" and "10 mins 31 secs" can come as separate pieces of one row
+  const every = lines.find(l => /Every\b/.test(l.t));
+  if (every) p.frequency = parseFrequency(lines.filter(l => l === every || (Math.abs(l.y - every.y) < 30 && l.x > every.x)).sort((a, b) => a.x - b.x).map(l => l.t).join(" "));
+  if (main) {
+    const freq = lines.find(l => /Every\b/.test(l.t));
+    const carry = lines.find(l => /^\d{1,3}$/.test(l.t) && l.x > 400 && l.x < 700 && l.y < main.y && l.y > (freq ? freq.y + 60 : main.y - 250));
+    if (carry) p.carryLimit = +carry.t;
+    const box = lines.filter(l => l.x > 240 && l.y > main.y + 60 && l.y < (extra ? extra.y - 560 : main.y + 480)).sort((a, b) => a.y - b.y);
+    const lv = box.map(l => l.t.match(/Lv\.?\s*(\d|[lI|])$/)).find(Boolean);
+    if (lv) p.mainSkillLevel = +lv[1] || 1; // OCR reads "Lv.1" as "Lv.l"
+    p.mainSkill = parseSkill(box.filter(l => l.x < 700).map(l => l.t.replace(/\s*Lv\.?\s*[\dlI|]+$/, "")).join(" "), game);
+    if (!p.mainSkillLevel && p.mainSkill) p.mainSkillLevel = levelFromText(box.map(l => l.t).join(" "), p.mainSkill, game);
+  }
+  if (extra) {
+    // Rows sit at fixed distances above "Additional Stats", so a missed line can't
+    // shift the other subskills into the wrong slot.
+    const slots = [["80", null], ["50", "70"], ["10", "25"]];
+    for (const l of lines) {
+      if (l.y >= extra.y) { const n = l.x < 540 && pick(l.t, Object.keys(game.natures)); if (n) p.nature = n; if (/no effect/i.test(l.t)) p.noEffect = true; continue; }
+      const row = Math.round((extra.y - l.y - 187) / 170);
+      if (row < 0 || row > 2 || Math.abs(extra.y - l.y - 187 - row * 170) > 50) continue;
+      const slot = slots[row][l.x < 540 ? 0 : 1], s = slot && pick(l.t, Object.keys(game.subskills));
+      if (s) p["sub" + slot] = s;
+    }
+  }
+  // "No effect" on a nature that normally has one means a mint was used.
+  if (!(p.noEffect && game.natures[p.nature]?.buff)) delete p.noEffect;
+  for (const k of Object.keys(p)) if (p[k] == null) delete p[k];
+  return p;
+}
+
+// Mew (Versatile) can have empty subskill slots.
+const missing = p => FIELDS.filter(f => p[f] == null && !(p.mainSkill === "Versatile" && f.startsWith("sub")));
+const subsOf = p => [10, 25, 50, 70, 80].map(s => p["sub" + s] || p.subskills?.[s]?.name || null);
+
+// Same skill, allowing for "Charge Strength S" vs the game data's "... S Range" and the like.
+function sameSkill(a, b) { const x = norm(a), y = norm(b); return x.includes(y) || y.includes(x); }
+
+// Nature + subskills + nickname + main skill identify an individual even after it levels up.
+function similarity(scan, owned) {
+  const a = subsOf(scan), b = subsOf(owned);
+  let s = a.reduce((n, x, i) => n + (x && x === b[i] ? 2 : 0), 0);
+  if (scan.nature && scan.nature === owned.nature) s += 2;
+  const x = norm(scan.name), y = norm(owned.name);
+  if (x && (x === y || (x.length > 4 && distance(x, y) <= 1) || (y.length > 4 && x.startsWith(y)))) s += 4;
+  const named = s > 0 && (x === y || (x.length > 4 && distance(x, y) <= 1) || (y.length > 4 && x.startsWith(y)));
+  if (x && x === y) s += 1;
+  if (scan.mainSkill && owned.mainSkill) s += sameSkill(scan.mainSkill, owned.mainSkill) ? 2 : -4;
+  return { s, sure: named || a.filter((v, i) => v && v === b[i]).length >= 4 };
+}
+
+function matchRoster(scan, roster) {
+  // Levels never go down, so a lower-level scan can't be an owned Pokemon.
+  const ranked = roster.filter(p => !(scan.level < p.level)).map(p => ({ p, ...similarity(scan, p) })).sort((a, b) => b.s - a.s);
+  const [best, second] = ranked;
+  if (!best || best.s < 7) return { kind: "new" };
+  if (best.s >= 10 && best.sure && (!second || best.s - second.s >= 3)) return { kind: "owned", owned: best.p };
+  return { kind: "unsure", candidates: ranked.filter(r => r.s >= 7).slice(0, 5).map(r => r.p) };
+}
+
+function patchFrom(scan, owned) {
+  const patch = { subskills: {} };
+  for (const f of ["level", "rp", "frequency", "carryLimit", "mainSkillLevel", "nature"]) if (scan[f] != null) patch[f] = scan[f];
+  if (scan.noEffect) patch.minted = true;
+  // OCR can't tell "Charge Strength S" from the game data's "... S Range" variant.
+  if (scan.mainSkill && !(owned && norm(owned.mainSkill).startsWith(norm(scan.mainSkill)))) patch.mainSkill = scan.mainSkill;
+  for (const s of [10, 25, 50, 70, 80]) {
+    if (scan["sub" + s]) patch.subskills[s] = { name: scan["sub" + s], locked: scan.level < s };
+    else if (owned?.subskills?.[s]) patch.subskills[s] = owned.subskills[s];
+  }
+  return patch;
+}
+
+function changes(patch, owned) {
+  const out = [];
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "subskills") { for (const s of Object.keys(v)) if (v[s].name !== owned.subskills?.[s]?.name) out.push({ field: "Lv." + s + " subskill", from: owned.subskills?.[s]?.name ?? null, to: v[s].name }); }
+    else if (k === "ingredients") { for (const s of Object.keys(v)) if (v[s] !== (owned.ingredients?.[s] || undefined)) out.push({ field: "Lv." + s + " ingredient", from: owned.ingredients?.[s] || null, to: v[s] }); }
+    else if (String(owned[k] ?? "") !== String(v)) out.push({ field: k, from: owned[k] ?? null, to: v });
+  }
+  return out;
+}
+
+// Everything a species can become, however many steps away.
+const descendants = (name, game) => Object.keys(game.species).filter(n => game.species[n].evolvesFrom === name).flatMap(n => [n, ...descendants(n, game)]);
+
+// Do the scan's frequency, RP and main skill fit this species? All three follow from the
+// species, level, nature and subskills, so a wrong species almost never fits.
+function fitsSpecies(scan, name, rolls, game) {
+  const sp = game.species[name];
+  if (scan.mainSkill && !sameSkill(scan.mainSkill, sp.mainSkill)) return false;
+  const p = { ...patchFrom(scan, null), species: name, specialty: sp.specialty, mainSkill: sp.mainSkill };
+  const has = n => F.hasUnlockedSubskill(p, n);
+  const nature = (!scan.noEffect && game.natures[scan.nature]) || {};
+  const pace = (1 - 0.002 * (scan.level - 1)) * (nature.buff === "Speed of help" ? 0.9 : nature.nerf === "Speed of help" ? 1.075 : 1)
+    * (1 - (has("Helping Speed M") ? 0.14 : 0) - (has("Helping Speed S") ? 0.07 : 0));
+  // Sleep ribbons speed up Pokemon that can still evolve
+  const ribbons = [[1], [1, 0.95, 0.88], [1, 0.89, 0.75]][Math.min(sp.remainingEvolutions, 2)];
+  const shown = F.freqToSecs(scan.frequency) / (sp.baseFrequency * pace);
+  if (!ribbons.some(r => Math.abs(shown / r - 1) < 0.004)) return false;
+  // RP depends on which ingredients it has, so try them all where that isn't known
+  const options = (slot, at) => {
+    if (scan.level < at) return [undefined];
+    const all = [...new Set(sp["ingredient" + slot].filter(o => o.amount > 0).map(o => o.ingredient))];
+    return all.includes(rolls?.[slot]) ? [rolls[slot]] : all.length ? all : [undefined];
+  };
+  for (const a of options(0, 0)) for (const b of options(30, 30)) for (const c of options(60, 60)) {
+    const rp = F.production({ ...p, ingredients: { 0: a, 30: b, 60: c } }, { fullRP: true }).total;
+    if (Math.abs(rp / scan.rp - 1) < 0.005) return true;
+  }
+  return false;
+}
+
+// The species an owned Pokemon has evolved into, judging by its scan: [] if it hasn't, and
+// several if they can't be told apart.
+function evolvedInto(scan, owned, game) {
+  if (missing(scan).some(f => f !== "mainSkill") || !game.species[owned.species]) return [];
+  F.setGame(game);
+  const later = descendants(owned.species, game);
+  if (!later.length || fitsSpecies(scan, owned.species, owned.ingredients, game)) return [];
+  return later.filter(n => fitsSpecies(scan, n, owned.ingredients, game));
+}
+
+// What changes along with the species. Ingredients stay when the new species can have them.
+function evolutionPatch(owned, name, game) {
+  const sp = game.species[name], patch = { species: name, specialty: sp.specialty, berry: sp.berry, mainSkill: sp.mainSkill };
+  if (owned.ingredients) patch.ingredients = Object.fromEntries(Object.entries(owned.ingredients).filter(([s, i]) => sp["ingredient" + s]?.some(o => o.ingredient === i)));
+  if (owned.name === owned.species) patch.name = name; // no nickname: the game renames it
+  return patch;
+}
+
+// Species a scan fits, for one that isn't in the roster yet.
+function guessSpecies(scan, game) {
+  if (missing(scan).some(f => f !== "mainSkill")) return [];
+  F.setGame(game);
+  const named = Object.keys(game.species).find(n => norm(n) === norm(scan.name));
+  const fits = Object.keys(game.species).filter(n => fitsSpecies(scan, n, null, game));
+  return named && (fits.includes(named) || !fits.length) ? [named] : fits;
+}
+
+// Changes a scan makes to an owned Pokemon, evolution included.
+function ownedPatch(scan, owned, game) {
+  const into = evolvedInto(scan, owned, game);
+  return { ...patchFrom(scan, owned), ...(into.length === 1 ? evolutionPatch(owned, into[0], game) : {}) };
+}
+
+// The same Pokemon seen again, even if its name was misread once.
+function sameScan(a, b) {
+  const subs = SUB_FIELDS.filter(s => a[s] && b[s]);
+  if (a.rp === b.rp && a.nature && a.nature === b.nature && a.level === b.level && subs.filter(s => a[s] === b[s]).length >= 3) return true;
+  if (norm(a.name) !== norm(b.name) || (a.rp !== b.rp && a.nature !== b.nature)) return false;
+  return subs.length ? subs.every(s => a[s] === b[s]) : a.rp === b.rp;
+}
+const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
+
+const api = { guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, matchRoster, patchFrom, changes, FIELDS };
+
+root.ScanParse = api;
+})(typeof self !== "undefined" ? self : globalThis);
