@@ -416,3 +416,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   species in the roster but fit one it evolves into, it proposes that species.
 - 2026-12-06: Connecting DrowsyCraft to the scanner backs the roster up to the private repo automatically.
   It refuses a public repo or a roster over 10% smaller than the last backup.
+- 2026-12-06: Dream Team counts Expert Mode's weekly bonus (ingredients, berries or skills), with the
+  numbers from Neroli's Lab.
+- 2026-12-06: Scanning works on the phone alone: Add > Scan reads a screen recording or screenshots in
+  the browser (Tesseract, scanreader.js). Its rules (scanparse.js) are shared with the Windows scanner,
+  which now also reads frequencies over an hour correctly when their text is split.
