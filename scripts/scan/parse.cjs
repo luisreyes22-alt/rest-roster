@@ -1,3 +1,5 @@
+const F = require("../../formulas.cjs");
+
 // Pure logic for the Pokemon scanner: OCR lines -> Pokemon fields -> roster match.
 // Coordinates are in a 1080-px-wide phone screen; y is each line's vertical centre.
 
@@ -156,4 +158,52 @@ function changes(patch, owned) {
   return out;
 }
 
-module.exports = { norm, distance, pick, parseFrequency, parseRead, missing, matchRoster, patchFrom, changes, FIELDS };
+// Everything a species can become, however many steps away.
+const descendants = (name, game) => Object.keys(game.species).filter(n => game.species[n].evolvesFrom === name).flatMap(n => [n, ...descendants(n, game)]);
+
+// Do the scan's frequency, RP and main skill fit this species? All three follow from the
+// species, level, nature and subskills, so a wrong species almost never fits.
+function fitsSpecies(scan, name, rolls, game) {
+  const sp = game.species[name];
+  if (scan.mainSkill && !sameSkill(scan.mainSkill, sp.mainSkill)) return false;
+  const p = { ...patchFrom(scan, null), species: name, specialty: sp.specialty, mainSkill: sp.mainSkill };
+  const has = n => F.hasUnlockedSubskill(p, n);
+  const nature = (!scan.noEffect && game.natures[scan.nature]) || {};
+  const pace = (1 - 0.002 * (scan.level - 1)) * (nature.buff === "Speed of help" ? 0.9 : nature.nerf === "Speed of help" ? 1.075 : 1)
+    * (1 - (has("Helping Speed M") ? 0.14 : 0) - (has("Helping Speed S") ? 0.07 : 0));
+  // Sleep ribbons speed up Pokemon that can still evolve
+  const ribbons = [[1], [1, 0.95, 0.88], [1, 0.89, 0.75]][Math.min(sp.remainingEvolutions, 2)];
+  const shown = F.freqToSecs(scan.frequency) / (sp.baseFrequency * pace);
+  if (!ribbons.some(r => Math.abs(shown / r - 1) < 0.004)) return false;
+  // RP depends on which ingredients it has, so try them all where that isn't known
+  const options = (slot, at) => {
+    if (scan.level < at) return [undefined];
+    const all = [...new Set(sp["ingredient" + slot].filter(o => o.amount > 0).map(o => o.ingredient))];
+    return all.includes(rolls?.[slot]) ? [rolls[slot]] : all.length ? all : [undefined];
+  };
+  for (const a of options(0, 0)) for (const b of options(30, 30)) for (const c of options(60, 60)) {
+    const rp = F.production({ ...p, ingredients: { 0: a, 30: b, 60: c } }, { fullRP: true }).total;
+    if (Math.abs(rp / scan.rp - 1) < 0.005) return true;
+  }
+  return false;
+}
+
+// The species an owned Pokemon has evolved into, judging by its scan: [] if it hasn't, and
+// several if they can't be told apart.
+function evolvedInto(scan, owned, game) {
+  if (missing(scan).some(f => f !== "mainSkill") || !game.species[owned.species]) return [];
+  F.setGame(game);
+  const later = descendants(owned.species, game);
+  if (!later.length || fitsSpecies(scan, owned.species, owned.ingredients, game)) return [];
+  return later.filter(n => fitsSpecies(scan, n, owned.ingredients, game));
+}
+
+// What changes along with the species. Ingredients stay when the new species can have them.
+function evolutionPatch(owned, name, game) {
+  const sp = game.species[name], patch = { species: name, specialty: sp.specialty, berry: sp.berry, mainSkill: sp.mainSkill };
+  if (owned.ingredients) patch.ingredients = Object.fromEntries(Object.entries(owned.ingredients).filter(([s, i]) => sp["ingredient" + s]?.some(o => o.ingredient === i)));
+  if (owned.name === owned.species) patch.name = name; // no nickname: the game renames it
+  return patch;
+}
+
+module.exports = { evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, matchRoster, patchFrom, changes, FIELDS };
