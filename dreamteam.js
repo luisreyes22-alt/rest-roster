@@ -32,7 +32,8 @@
     const rank = week.expert ? ctx.favorites.indexOf(sp.berry) : -1; // 0 = main favorite
     const favorite = ctx.favorites.includes(sp.berry);
     let perHour = 3600 / F.freqToSecs(p.frequency);
-    if (week.expert) perHour *= rank === 0 ? 1 / 0.9 : favorite ? 1 : 1 / 1.15;
+    const rules = week.expert;
+    if (rules) perHour /= rank === 0 ? rules.mainFrequency : favorite ? 1 : rules.offFrequency;
 
     const mods = F.natureMods(p.nature, p.minted);
     const nature = (!p.minted && game.natures[p.nature]) || {};
@@ -75,7 +76,7 @@
       itemsPerHelp: ingChance * ings.reduce((a, b) => a + b, 0) + (1 - ingChance) * drops,
       skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill,
       storedSkills: sp.specialty === "Skills" || sp.specialty === "All" ? 2 : 1, // ready after a night
-      carry: p.carryLimit || sp.carryLimitBase || 10,
+      carry: (p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0),
       helpingBonus: has("Helping Bonus"), erb: has("Energy Recovery Bonus"),
       sleep: nature.buff === "Energy recovery" ? 1.2 : nature.nerf === "Energy recovery" ? 0.88 : 1,
       pool: pool.map(n => ctx.ingIndex[n]), skillLevel: level,
@@ -165,7 +166,7 @@
     const ingIndex = Object.fromEntries(ingNames.map((n, i) => [n, i]));
     const open = island.expert || island.weeklyBerries;
     return {
-      game, week: { ...week, expert: !!island.expert }, ingNames, ingIndex, ingValues: game.ingredients.map(i => i.value), dish: null,
+      game, week: { ...week, expert: island.expert ? island.expertRules : null }, ingNames, ingIndex, ingValues: game.ingredients.map(i => i.value), dish: null,
       favorites: open ? (week.berries || []).filter(Boolean) : island.berries,
       recipes: game.recipes.filter(r => r.type === week.meal && r.ingredients.length)
         .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value, needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))

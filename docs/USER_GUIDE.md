@@ -6,7 +6,10 @@ players. Works offline once installed (Add to Home Screen).
 
 ## Add
 
-Enter a Pokemon you own. Type a species name and pick it from the
+Choose **Scan** to add many Pokemon from your phone mirrored on a Windows computer, or
+**Enter manually** for one at a time.
+
+To enter one manually, type a species name and pick it from the
 autocomplete - this fills in its main skill, base help frequency, and carry
 limit automatically from real game data, so you only need to type what's
 specific to *your* Pokemon: nickname, level, RP, nature, and subskills.
@@ -70,11 +73,11 @@ edit/remove buttons.
 
 ## Pokedex
 
-A collection view of your roster grouped by species: one tile per unique
-species you own (sprite, name, dex number), ordered by Pokédex number, with
-an "x3"-style badge when you own more than one of a species. Tap a tile to
-expand it inline and see every individual of that species as regular roster
-cards (tap again to collapse; opening one species closes the previous).
+Every species in the game, with the ones you don't have dimmed. Tap one you own to see all your
+copies. Group them by region, sleep type, type, specialty or number, and open **Filters** to narrow
+by those plus ingredient, main skill and evolution.
+
+**Shiny Dex** shows the same for your shiny Pokemon only.
 
 ## Dream Team
 

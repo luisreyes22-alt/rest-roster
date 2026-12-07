@@ -75,7 +75,7 @@ const byName = list => Object.fromEntries(list.map(x => [x.name, x]));
       specialty: SPECIALTY[p.specialty], berry: title(p.berry.name), mainSkill: skillName(p.skill), type: title(p.berry.type),
       pokedexNumber: p.pokedexNumber, baseFrequency: p.frequency, ingredientPercent: p.ingredientPercentage, skillPercent: p.skillPercentage,
       carryLimitBase: p.carrySize, evolvesFrom: p.evolvesFrom ? api.COMPLETE_POKEDEX.find(x => x.name === p.evolvesFrom).displayName : null,
-      remainingEvolutions: p.remainingEvolutions, ingredient0: ings(p.ingredient0), ingredient30: ings(p.ingredient30), ingredient60: ings(p.ingredient60),
+      remainingEvolutions: p.remainingEvolutions, sleepType: old.species[p.displayName]?.sleepType || null, ...(p.shinyLocked ? { shinyLocked: true } : {}), ingredient0: ings(p.ingredient0), ingredient30: ings(p.ingredient30), ingredient60: ings(p.ingredient60),
     };
   }
   const recipes = api.RECIPES.map(r => ({ name: r.displayName, type: r.type, value: r.value, valueMax: r.valueMax, bonusPercent: r.bonus, nrOfIngredients: r.nrOfIngredients, ingredients: ings(r.ingredients) }));
@@ -105,8 +105,10 @@ const byName = list => Object.fromEntries(list.map(x => [x.name, x]));
     if (!old.islands[i.name]) problems.push(`new island "${i.name}" - add it to gameData.json by hand`);
     else if (b && b !== [...old.islands[i.name].berries].sort().join()) problems.push(`${i.name} berries changed to ${b}`);
   }
+  for (const i of api.EXPERT_ISLANDS || []) if (!old.islands[i.name]) problems.push(`new island "${i.name}" - add it to gameData.json by hand`);
   const known = new Set([...next.ingredients.map(i => i.name), "Locked Ingredient"]);
   for (const [n, s] of Object.entries(next.species)) {
+    if (!s.sleepType) console.warn(`${n} has no sleep type: add it to gameData.json by hand (Neroli's Lab doesn't have it)`);
     if (!next.mainSkills[s.mainSkill]) problems.push(`${n}: unknown skill ${s.mainSkill}`);
     if (!next.berries.some(b => b.name === s.berry)) problems.push(`${n}: unknown berry ${s.berry}`);
     for (const k of ["ingredient0", "ingredient30", "ingredient60"]) for (const i of s[k]) if (!known.has(i.ingredient)) problems.push(`${n}: unknown ingredient ${i.ingredient}`);
