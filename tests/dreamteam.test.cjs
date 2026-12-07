@@ -91,3 +91,13 @@ test("a short roster still gets an answer, on every island", () => {
   assert.equal(plan(game, roster.slice(0, 3), WEEK).options[0].members.length, 3);
   for (const island of Object.keys(game.islands)) assert.equal(plan(game, everyone, { ...WEEK, island, berries: ["Leppa", "Grepa", "Mago"] }).options[0].members.length, 5);
 });
+
+test("each Expert island uses its own rules", () => {
+  const berry = n => game.species[n].berry;
+  const at = (island, berries) => prepare(mon("b", "Blastoise"), makeContext(game, { ...WEEK, island, berries }));
+  const base = at("Cyan Beach", []), C = "Cyan Beach (Expert Mode)", G = "Greengrass Isle (Expert Mode)", mine = berry("Blastoise");
+  const speed = (island, berries) => Math.round(base.perHour / at(island, berries).perHour * 100) / 100;
+  assert.deepEqual([speed(C, [mine, "Mago", "Wiki"]), speed(C, ["Pecha", mine, "Wiki"]), speed(C, ["Pecha", "Mago", "Wiki"])], [0.8, 1, 1.35]);
+  assert.deepEqual([speed(G, [mine, "Mago", "Wiki"]), speed(G, ["Pecha", mine, "Wiki"]), speed(G, ["Pecha", "Mago", "Wiki"])], [0.9, 1, 1.15]);
+  assert.equal(at(C, [mine, "Mago", "Wiki"]).carry - base.carry, 5);
+});

@@ -404,3 +404,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: Dream Team is dish-first at Luis's request: it lists the biggest dishes the roster can
   cook (pot, day, dish type) with a team for each, instead of one strength total that depended on a
   guessed recipe level. Legendaries need a favorite berry unless they're over 15% better.
+- 2026-12-06: Added Cyan Beach (Expert Mode). Expert islands carry their own `expertRules` (it's harsher
+  than Greengrass's), and the data updater now reports missing expert islands too.
+- 2026-12-06: Add has Scan and Enter manually tabs (Scan first on Windows). It's the same scanner
+  connection as Roster's Scan button.
+- 2026-12-06: Pokedex: no Missing tab; search, grouping and filters (region, sleep type, type, specialty,
+  ingredient, main skill, evolution) and a Shiny Dex. Sleep types came from Serebii, since Neroli's Lab
+  lacks them. Navigation uses our own Poke-themed SVG icons (no game art).

@@ -228,7 +228,8 @@
           "amount": 4,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Raticate": {
       "specialty": "Berries",
@@ -271,7 +272,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Arbok": {
       "specialty": "Berries",
@@ -314,7 +316,8 @@
           "amount": 3,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pikachu (Halloween)": {
       "specialty": "Berries",
@@ -357,7 +360,8 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Raichu": {
       "specialty": "Berries",
@@ -400,7 +404,8 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Clefable": {
       "specialty": "Berries",
@@ -443,7 +448,8 @@
           "amount": 3,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Ninetales": {
       "specialty": "Berries",
@@ -486,7 +492,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Ninetales (Alolan Form)": {
       "specialty": "Berries",
@@ -529,7 +536,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Primeape": {
       "specialty": "Berries",
@@ -572,7 +580,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Dodrio": {
       "specialty": "Berries",
@@ -615,7 +624,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Onix": {
       "specialty": "Berries",
@@ -658,7 +668,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Marowak": {
       "specialty": "Berries",
@@ -697,7 +708,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Meganium": {
       "specialty": "Berries",
@@ -740,7 +752,8 @@
           "amount": 3,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Typhlosion": {
       "specialty": "Berries",
@@ -783,7 +796,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Feraligatr": {
       "specialty": "Berries",
@@ -822,7 +836,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Xatu": {
       "specialty": "Berries",
@@ -865,7 +880,8 @@
           "amount": 5,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Steelix": {
       "specialty": "Berries",
@@ -908,7 +924,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Houndoom": {
       "specialty": "Berries",
@@ -951,7 +968,8 @@
           "amount": 3,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Blaziken": {
       "specialty": "Berries",
@@ -994,7 +1012,8 @@
           "amount": 5,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Swampert": {
       "specialty": "Berries",
@@ -1037,7 +1056,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Vigoroth": {
       "specialty": "Berries",
@@ -1080,7 +1100,8 @@
           "amount": 4,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Slaking": {
       "specialty": "Berries",
@@ -1123,7 +1144,8 @@
           "amount": 4,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Altaria": {
       "specialty": "Berries",
@@ -1166,7 +1188,8 @@
           "amount": 5,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Banette": {
       "specialty": "Berries",
@@ -1209,7 +1232,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Walrein": {
       "specialty": "Berries",
@@ -1252,7 +1276,8 @@
           "amount": 4,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Salamence": {
       "specialty": "Berries",
@@ -1295,7 +1320,8 @@
           "amount": 4,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Weavile": {
       "specialty": "Berries",
@@ -1338,7 +1364,8 @@
           "amount": 4,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Musharna": {
       "specialty": "Berries",
@@ -1381,7 +1408,8 @@
           "amount": 2,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Tyrantrum": {
       "specialty": "Berries",
@@ -1424,7 +1452,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Caterpie": {
       "specialty": "Berries",
@@ -1467,7 +1496,8 @@
           "amount": 4,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Metapod": {
       "specialty": "Berries",
@@ -1510,7 +1540,8 @@
           "amount": 4,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Rattata": {
       "specialty": "Berries",
@@ -1553,7 +1584,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Ekans": {
       "specialty": "Berries",
@@ -1596,7 +1628,8 @@
           "amount": 3,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pikachu": {
       "specialty": "Berries",
@@ -1639,7 +1672,8 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Clefairy": {
       "specialty": "Berries",
@@ -1682,7 +1716,8 @@
           "amount": 3,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Vulpix": {
       "specialty": "Berries",
@@ -1725,7 +1760,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Vulpix (Alolan Form)": {
       "specialty": "Berries",
@@ -1768,7 +1804,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Mankey": {
       "specialty": "Berries",
@@ -1811,7 +1848,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Doduo": {
       "specialty": "Berries",
@@ -1854,7 +1892,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Cubone": {
       "specialty": "Berries",
@@ -1893,7 +1932,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Eevee (Holiday)": {
       "specialty": "Berries",
@@ -1936,7 +1976,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Chikorita": {
       "specialty": "Berries",
@@ -1979,7 +2020,8 @@
           "amount": 3,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Bayleef": {
       "specialty": "Berries",
@@ -2022,7 +2064,8 @@
           "amount": 3,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Cyndaquil": {
       "specialty": "Berries",
@@ -2065,7 +2108,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Quilava": {
       "specialty": "Berries",
@@ -2108,7 +2152,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Totodile": {
       "specialty": "Berries",
@@ -2147,7 +2192,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Croconaw": {
       "specialty": "Berries",
@@ -2186,7 +2232,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Pichu": {
       "specialty": "Berries",
@@ -2229,7 +2276,8 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Cleffa": {
       "specialty": "Berries",
@@ -2272,7 +2320,8 @@
           "amount": 3,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Natu": {
       "specialty": "Berries",
@@ -2315,7 +2364,8 @@
           "amount": 5,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Sneasel": {
       "specialty": "Berries",
@@ -2358,7 +2408,8 @@
           "amount": 4,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Houndour": {
       "specialty": "Berries",
@@ -2401,7 +2452,8 @@
           "amount": 3,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Torchic": {
       "specialty": "Berries",
@@ -2444,7 +2496,8 @@
           "amount": 5,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Combusken": {
       "specialty": "Berries",
@@ -2487,7 +2540,8 @@
           "amount": 5,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Mudkip": {
       "specialty": "Berries",
@@ -2530,7 +2584,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Marshtomp": {
       "specialty": "Berries",
@@ -2573,7 +2628,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Slakoth": {
       "specialty": "Berries",
@@ -2616,7 +2672,8 @@
           "amount": 4,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Swablu": {
       "specialty": "Berries",
@@ -2659,7 +2716,8 @@
           "amount": 5,
           "ingredient": "Fancy Apple"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Shuppet": {
       "specialty": "Berries",
@@ -2702,7 +2760,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Spheal": {
       "specialty": "Berries",
@@ -2745,7 +2804,8 @@
           "amount": 4,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Sealeo": {
       "specialty": "Berries",
@@ -2788,7 +2848,8 @@
           "amount": 4,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Bagon": {
       "specialty": "Berries",
@@ -2831,7 +2892,8 @@
           "amount": 4,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Shelgon": {
       "specialty": "Berries",
@@ -2874,7 +2936,8 @@
           "amount": 4,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Munna": {
       "specialty": "Berries",
@@ -2917,7 +2980,8 @@
           "amount": 2,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Tyrunt": {
       "specialty": "Berries",
@@ -2960,7 +3024,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Venusaur": {
       "specialty": "Ingredients",
@@ -3003,7 +3068,8 @@
           "amount": 6,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Charizard": {
       "specialty": "Ingredients",
@@ -3046,7 +3112,8 @@
           "amount": 6,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Blastoise": {
       "specialty": "Ingredients",
@@ -3089,7 +3156,8 @@
           "amount": 7,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Dugtrio": {
       "specialty": "Ingredients",
@@ -3132,7 +3200,8 @@
           "amount": 8,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Victreebel": {
       "specialty": "Ingredients",
@@ -3175,7 +3244,8 @@
           "amount": 4,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Golem": {
       "specialty": "Ingredients",
@@ -3218,7 +3288,8 @@
           "amount": 4,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Farfetch'd": {
       "specialty": "Ingredients",
@@ -3261,7 +3332,8 @@
           "amount": 12,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Gengar": {
       "specialty": "Ingredients",
@@ -3304,7 +3376,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Kangaskhan": {
       "specialty": "Ingredients",
@@ -3347,7 +3420,8 @@
           "amount": 8,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Mr. Mime": {
       "specialty": "Ingredients",
@@ -3390,7 +3464,8 @@
           "amount": 4,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Pinsir": {
       "specialty": "Ingredients",
@@ -3433,7 +3508,8 @@
           "amount": 7,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Ditto": {
       "specialty": "Ingredients",
@@ -3476,7 +3552,8 @@
           "amount": 3,
           "ingredient": "Slowpoke Tail"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Dragonite": {
       "specialty": "Ingredients",
@@ -3519,7 +3596,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Quagsire": {
       "specialty": "Ingredients",
@@ -3562,7 +3640,8 @@
           "amount": 12,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Delibird": {
       "specialty": "Ingredients",
@@ -3605,7 +3684,8 @@
           "amount": 5,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Blissey": {
       "specialty": "Ingredients",
@@ -3648,7 +3728,8 @@
           "amount": 8,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Pupitar": {
       "specialty": "Ingredients",
@@ -3691,7 +3772,8 @@
           "amount": 8,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Tyranitar": {
       "specialty": "Ingredients",
@@ -3734,7 +3816,8 @@
           "amount": 8,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Mawile": {
       "specialty": "Ingredients",
@@ -3777,7 +3860,8 @@
           "amount": 8,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Aggron": {
       "specialty": "Ingredients",
@@ -3820,7 +3904,8 @@
           "amount": 7,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Flygon": {
       "specialty": "Ingredients",
@@ -3863,7 +3948,8 @@
           "amount": 12,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Absol": {
       "specialty": "Ingredients",
@@ -3906,7 +3992,8 @@
           "amount": 7,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Luxray": {
       "specialty": "Ingredients",
@@ -3949,7 +4036,8 @@
           "amount": 5,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Toxicroak": {
       "specialty": "Ingredients",
@@ -3988,7 +4076,8 @@
           "amount": 8,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Abomasnow": {
       "specialty": "Ingredients",
@@ -4031,7 +4120,8 @@
           "amount": 5,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Gourgeist (Small Variety)": {
       "specialty": "Ingredients",
@@ -4074,7 +4164,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Gourgeist (Medium Variety)": {
       "specialty": "Ingredients",
@@ -4117,7 +4208,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Gourgeist (Large Variety)": {
       "specialty": "Ingredients",
@@ -4160,7 +4252,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Gourgeist (Jumbo Variety)": {
       "specialty": "Ingredients",
@@ -4203,7 +4296,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Vikavolt": {
       "specialty": "Ingredients",
@@ -4246,7 +4340,8 @@
           "amount": 11,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Bewear": {
       "specialty": "Ingredients",
@@ -4289,7 +4384,8 @@
           "amount": 9,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Comfey": {
       "specialty": "Ingredients",
@@ -4332,7 +4428,8 @@
           "amount": 7,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Cramorant": {
       "specialty": "Ingredients",
@@ -4375,7 +4472,8 @@
           "amount": 8,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Drampa": {
       "specialty": "Ingredients",
@@ -4418,7 +4516,8 @@
           "amount": 7,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Floragato": {
       "specialty": "Ingredients",
@@ -4461,7 +4560,8 @@
           "amount": 8,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Meowscarada": {
       "specialty": "Ingredients",
@@ -4504,7 +4604,8 @@
           "amount": 8,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Crocalor": {
       "specialty": "Ingredients",
@@ -4547,7 +4648,8 @@
           "amount": 5,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Skeledirge": {
       "specialty": "Ingredients",
@@ -4590,7 +4692,8 @@
           "amount": 5,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Quaxwell": {
       "specialty": "Ingredients",
@@ -4633,7 +4736,8 @@
           "amount": 6,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Quaquaval": {
       "specialty": "Ingredients",
@@ -4676,7 +4780,8 @@
           "amount": 6,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Cetitan": {
       "specialty": "Ingredients",
@@ -4719,7 +4824,8 @@
           "amount": 4,
           "ingredient": "Plump Pumpkin"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Clodsire": {
       "specialty": "Ingredients",
@@ -4762,7 +4868,8 @@
           "amount": 9,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Ribombee": {
       "specialty": "Ingredients",
@@ -4805,7 +4912,8 @@
           "amount": 5,
           "ingredient": "Greengrass Corn"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Bulbasaur": {
       "specialty": "Ingredients",
@@ -4848,7 +4956,8 @@
           "amount": 6,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Ivysaur": {
       "specialty": "Ingredients",
@@ -4891,7 +5000,8 @@
           "amount": 6,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Charmander": {
       "specialty": "Ingredients",
@@ -4934,7 +5044,8 @@
           "amount": 6,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Charmeleon": {
       "specialty": "Ingredients",
@@ -4977,7 +5088,8 @@
           "amount": 6,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Squirtle": {
       "specialty": "Ingredients",
@@ -5020,7 +5132,8 @@
           "amount": 7,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Wartortle": {
       "specialty": "Ingredients",
@@ -5063,7 +5176,8 @@
           "amount": 7,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Diglett": {
       "specialty": "Ingredients",
@@ -5106,7 +5220,8 @@
           "amount": 8,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Bellsprout": {
       "specialty": "Ingredients",
@@ -5149,7 +5264,8 @@
           "amount": 4,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Weepinbell": {
       "specialty": "Ingredients",
@@ -5192,7 +5308,8 @@
           "amount": 4,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Geodude": {
       "specialty": "Ingredients",
@@ -5235,7 +5352,8 @@
           "amount": 4,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Graveler": {
       "specialty": "Ingredients",
@@ -5278,7 +5396,8 @@
           "amount": 4,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Gastly": {
       "specialty": "Ingredients",
@@ -5321,7 +5440,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Haunter": {
       "specialty": "Ingredients",
@@ -5364,7 +5484,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Chansey": {
       "specialty": "Ingredients",
@@ -5407,7 +5528,8 @@
           "amount": 8,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Dratini": {
       "specialty": "Ingredients",
@@ -5450,7 +5572,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Dragonair": {
       "specialty": "Ingredients",
@@ -5493,7 +5616,8 @@
           "amount": 8,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Wooper": {
       "specialty": "Ingredients",
@@ -5536,7 +5660,8 @@
           "amount": 12,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Wooper (Paldean Form)": {
       "specialty": "Ingredients",
@@ -5579,7 +5704,8 @@
           "amount": 9,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Larvitar": {
       "specialty": "Ingredients",
@@ -5622,7 +5748,8 @@
           "amount": 8,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Aron": {
       "specialty": "Ingredients",
@@ -5665,7 +5792,8 @@
           "amount": 7,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Lairon": {
       "specialty": "Ingredients",
@@ -5708,7 +5836,8 @@
           "amount": 7,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Trapinch": {
       "specialty": "Ingredients",
@@ -5751,7 +5880,8 @@
           "amount": 12,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Vibrava": {
       "specialty": "Ingredients",
@@ -5794,7 +5924,8 @@
           "amount": 12,
           "ingredient": "Greengrass Soybeans"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Shinx": {
       "specialty": "Ingredients",
@@ -5837,7 +5968,8 @@
           "amount": 5,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Luxio": {
       "specialty": "Ingredients",
@@ -5880,7 +6012,8 @@
           "amount": 5,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Mime Jr.": {
       "specialty": "Ingredients",
@@ -5923,7 +6056,8 @@
           "amount": 4,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Happiny": {
       "specialty": "Ingredients",
@@ -5966,7 +6100,8 @@
           "amount": 8,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Spiritomb": {
       "specialty": "Ingredients",
@@ -6009,7 +6144,8 @@
           "amount": 6,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Croagunk": {
       "specialty": "Ingredients",
@@ -6048,7 +6184,8 @@
           "amount": 8,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Snover": {
       "specialty": "Ingredients",
@@ -6091,7 +6228,8 @@
           "amount": 5,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Pumpkaboo (Small Variety)": {
       "specialty": "Ingredients",
@@ -6134,7 +6272,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pumpkaboo (Medium Variety)": {
       "specialty": "Ingredients",
@@ -6177,7 +6316,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pumpkaboo (Large Variety)": {
       "specialty": "Ingredients",
@@ -6220,7 +6360,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pumpkaboo (Jumbo Variety)": {
       "specialty": "Ingredients",
@@ -6263,7 +6404,8 @@
           "amount": 15,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Grubbin": {
       "specialty": "Ingredients",
@@ -6306,7 +6448,8 @@
           "amount": 11,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Cutiefly": {
       "specialty": "Ingredients",
@@ -6349,7 +6492,8 @@
           "amount": 5,
           "ingredient": "Greengrass Corn"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Charjabug": {
       "specialty": "Ingredients",
@@ -6392,7 +6536,8 @@
           "amount": 11,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Stufful": {
       "specialty": "Ingredients",
@@ -6435,7 +6580,8 @@
           "amount": 9,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Sprigatito": {
       "specialty": "Ingredients",
@@ -6478,7 +6624,8 @@
           "amount": 8,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Fuecoco": {
       "specialty": "Ingredients",
@@ -6521,7 +6668,8 @@
           "amount": 5,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Quaxly": {
       "specialty": "Ingredients",
@@ -6564,7 +6712,8 @@
           "amount": 6,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Cetoddle": {
       "specialty": "Ingredients",
@@ -6607,7 +6756,8 @@
           "amount": 4,
           "ingredient": "Plump Pumpkin"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Wigglytuff": {
       "specialty": "Skills",
@@ -6650,7 +6800,8 @@
           "amount": 2,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Persian": {
       "specialty": "Skills",
@@ -6689,7 +6840,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Golduck": {
       "specialty": "Skills",
@@ -6732,7 +6884,8 @@
           "amount": 5,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Arcanine": {
       "specialty": "Skills",
@@ -6775,7 +6928,8 @@
           "amount": 5,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Slowbro": {
       "specialty": "Skills",
@@ -6818,7 +6972,8 @@
           "amount": 5,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Eevee (Halloween)": {
       "specialty": "Skills",
@@ -6861,7 +7016,8 @@
           "amount": 9,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Vaporeon": {
       "specialty": "Skills",
@@ -6904,7 +7060,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Jolteon": {
       "specialty": "Skills",
@@ -6947,7 +7104,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Flareon": {
       "specialty": "Skills",
@@ -6990,7 +7148,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Ampharos": {
       "specialty": "Skills",
@@ -7029,7 +7188,8 @@
           "amount": 4,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Sudowoodo": {
       "specialty": "Skills",
@@ -7072,7 +7232,8 @@
           "amount": 2,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Espeon": {
       "specialty": "Skills",
@@ -7115,7 +7276,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Umbreon": {
       "specialty": "Skills",
@@ -7158,7 +7320,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Slowking": {
       "specialty": "Skills",
@@ -7201,7 +7364,8 @@
           "amount": 5,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Wobbuffet": {
       "specialty": "Skills",
@@ -7244,7 +7408,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Shuckle": {
       "specialty": "Skills",
@@ -7287,7 +7452,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Heracross": {
       "specialty": "Skills",
@@ -7330,7 +7496,8 @@
           "amount": 4,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Raikou": {
       "specialty": "Skills",
@@ -7373,7 +7540,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Entei": {
       "specialty": "Skills",
@@ -7416,7 +7584,8 @@
           "amount": 3,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Suicune": {
       "specialty": "Skills",
@@ -7459,7 +7628,8 @@
           "amount": 2,
           "ingredient": "Greengrass Corn"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Sceptile": {
       "specialty": "Skills",
@@ -7502,7 +7672,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Gardevoir": {
       "specialty": "Skills",
@@ -7545,7 +7716,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Sableye": {
       "specialty": "Skills",
@@ -7588,7 +7760,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Plusle": {
       "specialty": "Skills",
@@ -7631,7 +7804,8 @@
           "amount": 6,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Minun": {
       "specialty": "Skills",
@@ -7674,7 +7848,8 @@
           "amount": 4,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Swalot": {
       "specialty": "Skills",
@@ -7717,7 +7892,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Spheal (Holiday)": {
       "specialty": "Skills",
@@ -7760,7 +7936,8 @@
           "amount": 4,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Drifblim": {
       "specialty": "Skills",
@@ -7803,7 +7980,8 @@
           "amount": 4,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Honchkrow": {
       "specialty": "Skills",
@@ -7846,7 +8024,8 @@
           "amount": 4,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Lucario": {
       "specialty": "Skills",
@@ -7889,7 +8068,8 @@
           "amount": 4,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Magnezone": {
       "specialty": "Skills",
@@ -7928,7 +8108,8 @@
           "amount": 3,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Togekiss": {
       "specialty": "Skills",
@@ -7971,7 +8152,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Leafeon": {
       "specialty": "Skills",
@@ -8014,7 +8196,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Glaceon": {
       "specialty": "Skills",
@@ -8057,7 +8240,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Gallade": {
       "specialty": "Skills",
@@ -8100,7 +8284,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Cresselia": {
       "specialty": "Skills",
@@ -8143,7 +8328,8 @@
           "amount": 4,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Latias": {
       "specialty": "Skills",
@@ -8186,7 +8372,8 @@
           "amount": 2,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Latios": {
       "specialty": "Skills",
@@ -8229,7 +8416,8 @@
           "amount": 4,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Crustle": {
       "specialty": "Skills",
@@ -8272,7 +8460,8 @@
           "amount": 5,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Sandslash": {
       "specialty": "Skills",
@@ -8315,7 +8504,8 @@
           "amount": 7,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Braviary": {
       "specialty": "Skills",
@@ -8358,7 +8548,8 @@
           "amount": 2,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Sylveon": {
       "specialty": "Skills",
@@ -8401,7 +8592,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Dedenne": {
       "specialty": "Skills",
@@ -8444,7 +8636,8 @@
           "amount": 2,
           "ingredient": "Greengrass Corn"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Togedemaru": {
       "specialty": "Skills",
@@ -8487,7 +8680,8 @@
           "amount": 2,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Mimikyu": {
       "specialty": "Skills",
@@ -8530,7 +8724,8 @@
           "amount": 2,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Toxtricity (Amped Form)": {
       "specialty": "Skills",
@@ -8573,7 +8768,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Toxtricity (Low Key Form)": {
       "specialty": "Skills",
@@ -8616,7 +8812,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Pawmot": {
       "specialty": "Skills",
@@ -8659,7 +8856,8 @@
           "amount": 5,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Pikachu (Holiday)": {
       "specialty": "Skills",
@@ -8702,7 +8900,8 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Jigglypuff": {
       "specialty": "Skills",
@@ -8745,7 +8944,8 @@
           "amount": 2,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Meowth": {
       "specialty": "Skills",
@@ -8784,7 +8984,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Psyduck": {
       "specialty": "Skills",
@@ -8827,7 +9028,8 @@
           "amount": 5,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Growlithe": {
       "specialty": "Skills",
@@ -8870,7 +9072,8 @@
           "amount": 5,
           "ingredient": "Moomoo Milk"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Slowpoke": {
       "specialty": "Skills",
@@ -8913,7 +9116,8 @@
           "amount": 5,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Magnemite": {
       "specialty": "Skills",
@@ -8952,7 +9156,8 @@
           "amount": 3,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Magneton": {
       "specialty": "Skills",
@@ -8991,7 +9196,8 @@
           "amount": 3,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Eevee": {
       "specialty": "Skills",
@@ -9034,7 +9240,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Igglybuff": {
       "specialty": "Skills",
@@ -9077,7 +9284,8 @@
           "amount": 2,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Togepi": {
       "specialty": "Skills",
@@ -9120,7 +9328,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Togetic": {
       "specialty": "Skills",
@@ -9163,7 +9372,8 @@
           "amount": 3,
           "ingredient": "Soothing Cacao"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Mareep": {
       "specialty": "Skills",
@@ -9202,7 +9412,8 @@
           "amount": 4,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Flaaffy": {
       "specialty": "Skills",
@@ -9241,7 +9452,8 @@
           "amount": 4,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Murkrow": {
       "specialty": "Skills",
@@ -9284,7 +9496,8 @@
           "amount": 4,
           "ingredient": "Fiery Herb"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Noibat": {
       "specialty": "Skills",
@@ -9327,7 +9540,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Noivern": {
       "specialty": "Skills",
@@ -9370,7 +9584,8 @@
           "amount": 3,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Treecko": {
       "specialty": "Skills",
@@ -9413,7 +9628,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Grovyle": {
       "specialty": "Skills",
@@ -9456,7 +9672,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Ralts": {
       "specialty": "Skills",
@@ -9499,7 +9716,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Kirlia": {
       "specialty": "Skills",
@@ -9542,7 +9760,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Gulpin": {
       "specialty": "Skills",
@@ -9585,7 +9804,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Wynaut": {
       "specialty": "Skills",
@@ -9628,7 +9848,8 @@
           "amount": 3,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Bonsly": {
       "specialty": "Skills",
@@ -9671,7 +9892,8 @@
           "amount": 2,
           "ingredient": "Tasty Mushroom"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Drifloon": {
       "specialty": "Skills",
@@ -9714,7 +9936,8 @@
           "amount": 4,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Riolu": {
       "specialty": "Skills",
@@ -9757,7 +9980,8 @@
           "amount": 4,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Dwebble": {
       "specialty": "Skills",
@@ -9800,7 +10024,8 @@
           "amount": 5,
           "ingredient": "Pure Oil"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Rufflet": {
       "specialty": "Skills",
@@ -9843,7 +10068,8 @@
           "amount": 2,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Sandshrew": {
       "specialty": "Skills",
@@ -9886,7 +10112,8 @@
           "amount": 7,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Toxel": {
       "specialty": "Skills",
@@ -9929,7 +10156,8 @@
           "amount": 2,
           "ingredient": "Large Leek"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Pawmi": {
       "specialty": "Skills",
@@ -9972,7 +10200,8 @@
           "amount": 5,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Pawmo": {
       "specialty": "Skills",
@@ -10015,7 +10244,8 @@
           "amount": 5,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Darkrai": {
       "specialty": "All",
@@ -10138,7 +10368,9 @@
           "amount": 4,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Dozing",
+      "shinyLocked": true
     },
     "Mew": {
       "specialty": "All",
@@ -10250,7 +10482,9 @@
           "ingredient": "Glossy Avocado"
         }
       ],
-      "_note": "MANUALLY ADDED 2026-07-04, not from Neroli's Lab source - Mew is missing from that dataset. Stats sourced from Serebii/Game8 (type, berry, baseFrequency 48m20s, carryLimitBase 26, specialty All). ingredientPercent/skillPercent are COPIED FROM DARKRAI as a placeholder since Mew's exact percentages are not publicly documented (they vary per-player via Eureka Seed customization) - treat these two numbers as approximate."
+      "_note": "MANUALLY ADDED 2026-07-04, not from Neroli's Lab source - Mew is missing from that dataset. Stats sourced from Serebii/Game8 (type, berry, baseFrequency 48m20s, carryLimitBase 26, specialty All). ingredientPercent/skillPercent are COPIED FROM DARKRAI as a placeholder since Mew's exact percentages are not publicly documented (they vary per-player via Eureka Seed customization) - treat these two numbers as approximate.",
+      "sleepType": "Snoozing",
+      "shinyLocked": true
     },
     "Empoleon": {
       "specialty": "Berries",
@@ -10293,7 +10527,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Pikachu (Captain)": {
       "specialty": "Berries",
@@ -10336,7 +10571,9 @@
           "amount": 3,
           "ingredient": "Fancy Egg"
         }
-      ]
+      ],
+      "sleepType": "Snoozing",
+      "shinyLocked": true
     },
     "Piplup": {
       "specialty": "Berries",
@@ -10379,7 +10616,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Prinplup": {
       "specialty": "Berries",
@@ -10422,7 +10660,8 @@
           "amount": 4,
           "ingredient": "Honey"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Tinkatink": {
       "specialty": "Berries",
@@ -10465,7 +10704,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Tinkaton": {
       "specialty": "Berries",
@@ -10508,7 +10748,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Tinkatuff": {
       "specialty": "Berries",
@@ -10551,7 +10792,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Amoonguss": {
       "specialty": "Ingredients",
@@ -10594,7 +10836,8 @@
           "amount": 11,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Cottonee": {
       "specialty": "Ingredients",
@@ -10637,7 +10880,8 @@
           "amount": 7,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Foongus": {
       "specialty": "Ingredients",
@@ -10680,7 +10924,8 @@
           "amount": 11,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Whimsicott": {
       "specialty": "Ingredients",
@@ -10723,7 +10968,8 @@
           "amount": 7,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Chimchar": {
       "specialty": "Skills",
@@ -10766,7 +11012,8 @@
           "amount": 3,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Grotle": {
       "specialty": "Skills",
@@ -10809,7 +11056,8 @@
           "amount": 6,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Hawlucha": {
       "specialty": "Skills",
@@ -10852,7 +11100,8 @@
           "amount": 5,
           "ingredient": "Bean Sausage"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Infernape": {
       "specialty": "Skills",
@@ -10895,7 +11144,8 @@
           "amount": 3,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Mewtwo": {
       "specialty": "Skills",
@@ -10938,7 +11188,8 @@
           "amount": 3,
           "ingredient": "Soft Potato"
         }
-      ]
+      ],
+      "sleepType": "Snoozing"
     },
     "Misdreavus": {
       "specialty": "Skills",
@@ -10981,7 +11232,8 @@
           "amount": 4,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Mismagius": {
       "specialty": "Skills",
@@ -11024,7 +11276,8 @@
           "amount": 4,
           "ingredient": "Snoozy Tomato"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     },
     "Monferno": {
       "specialty": "Skills",
@@ -11067,7 +11320,8 @@
           "amount": 3,
           "ingredient": "Rousing Coffee"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Torterra": {
       "specialty": "Skills",
@@ -11110,7 +11364,8 @@
           "amount": 6,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Slumbering"
     },
     "Turtwig": {
       "specialty": "Skills",
@@ -11153,7 +11408,8 @@
           "amount": 6,
           "ingredient": "Warming Ginger"
         }
-      ]
+      ],
+      "sleepType": "Dozing"
     }
   },
   "berries": [
@@ -11314,7 +11570,27 @@
     "Greengrass Isle (Expert Mode)": {
       "berries": [],
       "expert": true,
-      "note": "Unlocked at Snorlax Master 18. Berries are NOT fixed - each week 1 main favorite + 2 sub favorites are drawn from all 18 berries, plus one random bonus (ingredient/berry/skill). Configure this in the Team tab."
+      "note": "Unlocked at Snorlax Master 18. Berries are NOT fixed - each week 1 main favorite + 2 sub favorites are drawn from all 18 berries, plus one random bonus (ingredient/berry/skill). Configure this in the Team tab.",
+      "expertRules": {
+        "mainFrequency": 0.9,
+        "offFrequency": 1.15,
+        "mainCarry": 0
+      }
+    },
+    "Cyan Beach (Expert Mode)": {
+      "berries": [],
+      "expert": true,
+      "mainBerries": [
+        "Oran",
+        "Pamtre",
+        "Pecha"
+      ],
+      "expertRules": {
+        "mainFrequency": 0.8,
+        "offFrequency": 1.35,
+        "mainCarry": 5
+      },
+      "note": "Unlocked at Master 18 on Greengrass Isle and Cyan Beach. Main favorite is Oran, Pamtre or Pecha; the 2 sub favorites are any other berries. Numbers from Neroli's Lab."
     }
   },
   "ingredients": [
