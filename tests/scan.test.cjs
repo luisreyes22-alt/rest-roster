@@ -106,9 +106,9 @@ test("names may start with a digit, and a missed RP falls back to the full-scree
 
 test("a scan that only fits an evolution is recognized as one", () => {
   const g = require("../gameData.json"), P = require("../scripts/scan/parse.cjs");
-  const scan = { name: "TrailMix", level: 30, rp: 1936, frequency: "37 mins 40 secs", carryLimit: 22, mainSkill: "Charge Energy S", mainSkillLevel: 2, nature: "Sassy",
-    sub10: "Dream Shard Bonus", sub25: "Ingredient Finder M", sub50: "Helping Bonus", sub70: "Skill Trigger S", sub80: "Berry Finding S" };
-  const owned = { id: "x", name: "TrailMix", species: "Cottonee", ingredients: { 30: "Snackable Nuts", 60: "Snackable Nuts" } };
+  const scan = { name: "Fluff", level: 40, rp: 1692, frequency: "36 mins 52 secs", carryLimit: 25, mainSkill: "Charge Energy S", mainSkillLevel: 3, nature: "Hardy",
+    sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S", sub70: "Ingredient Finder S", sub80: "Sleep EXP Bonus" };
+  const owned = { id: "x", name: "Fluff", species: "Cottonee", ingredients: { 30: "Glossy Avocado", 60: "Snoozy Tomato" } };
   assert.deepEqual(P.evolvedInto(scan, owned, g), ["Whimsicott"]);
   assert.deepEqual(P.evolvedInto(scan, { ...owned, species: "Whimsicott" }, g), []);
   assert.deepEqual(P.evolvedInto({ ...scan, rp: 1200 }, owned, g), [], "RP has to agree too");
