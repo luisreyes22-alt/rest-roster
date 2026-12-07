@@ -76,37 +76,15 @@ an "x3"-style badge when you own more than one of a species. Tap a tile to
 expand it inline and see every individual of that species as regular roster
 cards (tap again to collapse; opening one species closes the previous).
 
-## Team
+## Dream Team
 
-Builds a 5-Pokemon team from your roster for a specific week, considering two
-things Snorlax cares about:
+Your strongest five for this week's Snorlax. Set the island (and its favorite berries, on
+Greengrass), what Snorlax wants to eat, your pot size and your usual recipe level; they're
+remembered. It estimates each team's strength per day from berries, main skills and cooking,
+counting how energy speeds Pokemon up.
 
-1. **Island of the week** (required) - determines which berries count toward
-   Drowsy Power. The team builder prioritizes roster members whose berry
-   matches the island.
-
-   **Expert islands** (currently Greengrass Isle Expert Mode) work
-   differently: instead of a fixed berry list, each week has 1 main
-   favorite berry + 2 sub favorites drawn from all 18, plus one random
-   bonus (Ingredients, Berries, or Skills). Selecting an expert island
-   reveals extra dropdowns to enter that week's settings from the in-game
-   island screen. The team builder then favors main-berry Pokemon (they
-   help 10% faster and get +1 skill level) over sub-favorite (normal
-   speed) over unfavored (15% slower), and gives extra weight to whichever
-   specialty this week's bonus rewards.
-2. **Snorlax dish** (optional) - once you pick an island, a "Top Dishes"
-   gallery shows the top 5 highest-value dishes for each meal type (Curries
-   & Stews, Salads, Desserts & Drinks). Tap any dish to see its own
-   recommended team (and a warning if nobody in your roster produces one of
-   its ingredients) without leaving the island you picked. There's also a
-   plain dropdown below the gallery if you want a specific dish that isn't
-   in the top 5.
-
-The result shows a balance summary (how many Berries/Ingredients/Skills
-specialists made the team, and how many match the island), any warnings, and
-the 5 chosen Pokemon each tagged with why they were picked. All 5 show
-collapsed together so you can see the whole team at a glance - tap any of
-them to expand its full stats.
+For each member you can keep it, swap it (showing what you'd gain or lose), leave it out, or
+see its details. "What to cook" lists what that team can supply.
 
 ## Common workflows
 
@@ -117,8 +95,8 @@ nature from the game, set its subskills as you unlock them, save to roster.
 instead of Save, then add your current best of the same specialty and see
 which one the recommendation banner favors.
 
-**Planning this week's team?** Check the island and Snorlax's requested dish
-in-game first, then go to Team, select both, and build.
+**Planning this week's team?** Check the island and Snorlax's dish type in-game,
+then set both in Dream Team.
 
 ## Session log
 

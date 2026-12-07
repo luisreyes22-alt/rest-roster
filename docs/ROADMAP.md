@@ -397,3 +397,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: palette revised (tokens in index.html): measured text pairs meet 4.5:1 contrast in both
   themes, orange marks Power and the main action, blue is only the Skills specialty, and --brand
   (the logo pink) is decoration only. docs/DESIGN_SYSTEM.md still lists the older values.
+- 2026-12-06: Team became Dream Team (dreamteam.js + a worker). It maximizes one number, estimated
+  daily strength (berries + skills + cooking, with energy), instead of weighted axes. The old
+  builder zeroed non-favorite berries, nearly ignored strength skills, doubled recipe bonuses and
+  mixed dish types. buildTeam/bestAchievableDish remain in formulas.js but the app no longer uses them.
