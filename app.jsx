@@ -7,8 +7,7 @@ const TIER_BG = { S:"var(--tier-s-bg)", A:"var(--tier-a-bg)", B:"var(--tier-b-bg
 // before this file - see index.html) so they can be covered by node --test without a
 // build step. This app only wires them to GAME/UI; never redefine them here.
 const { TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS, getTier, isSubskillLocked,
-  freqToSecs, rankProduction, individualIngredientPool,
-  expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS } = window.Formulas;
+  freqToSecs, rankProduction } = window.Formulas;
 // What a Pokémon produces now, or at a level with its main skill maxed (Compare and Roster
 // share this). Cached per entry: sorting ~500 Pokémon asks for each one many times, and
 // roster edits always create new objects.
@@ -1437,16 +1436,11 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
 // ── Team Builder ──────────────────────────────────────────────────────────────
 const DISH_TYPE_TO_KEY = { "Curries & Stews": "curry", "Salads": "salad", "Desserts & Drinks": "dessert" };
 
-// individualIngredientPool, expertBerryTier, and buildTeam now live in formulas.js
-// (destructured from window.Formulas at the top of this file) so they're covered by
-// node --test. Nothing UI-specific stayed behind - see formulas.js for the logic and
-// its "Greengrass Isle Expert Mode" sourcing note.
 
 const ROLE_ICONS = { "Dish engine":"bowl-food", "Ingredients":"bowl-food", "Cooking support":"lightning",
   "Berries (island)":"cherries", "Berries (main favorite)":"cherries", "Berries (sub favorite)":"cherries",
   "Best available":"star" };
 
-const EMPTY_EXPERT = { mainBerry: "", subBerry1: "", subBerry2: "", randomBonus: "ingredient" };
 
 // PokeAPI item sprites use a plain lowercase "<name>-berry" slug for all 18 berries - no
 // name remapping needed (verified against gameData.json's berry list).
@@ -1577,339 +1571,275 @@ function IngredientPicker({label, value, options, onChange, locked}) {
   );
 }
 
-function TopDishTeam({recipe, roster, island, expertSettings}) {
-  const [open, setOpen] = useState(false);
-  const result = open ? buildTeam(roster, island, recipe.name, expertSettings) : null;
+// ── Dream Team ───────────────────────────────────────────────────────────────
+// This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
+// the week's settings, which are remembered, and shows the answer.
+const WEEK_KEY = "pks_week_v1";
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", pot: 69, recipeLevel: 30, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const shortNumber = n => Math.round(n).toLocaleString();
+
+function useDreamTeam(roster, week, ready) {
+  const [answer, setAnswer] = useState({});
+  const worker = useRef(null);
+  const request = useRef(0);
+  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => {
+    if (!ready) { request.current++; setAnswer({}); return; }
+    const id = ++request.current;
+    setAnswer(a => ({...a, busy: true, error: false}));
+    const timer = setTimeout(() => {
+      if (!worker.current) {
+        worker.current = new Worker("./dreamteam-worker.js");
+        worker.current.postMessage({game: GAME});
+      }
+      worker.current.onmessage = ({data}) => { if (data.id === request.current) setAnswer(data.error ? {error: true} : {plan: data.plan}); };
+      worker.current.onerror = () => { worker.current = null; setAnswer({error: true}); };
+      worker.current.postMessage({id, roster, week});
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [roster, week, ready]);
+  return answer;
+}
+
+function WeekForm({week, onChange}) {
+  const island = GAME.islands[week.island];
+  const pickBerries = island && (island.expert || island.weeklyBerries);
+  const setBerry = (i, v) => onChange({berries: week.berries.map((b, j) => j === i ? v : b)});
+  const labels = island?.expert ? ["Main favorite", "Favorite 2", "Favorite 3"] : ["Favorite 1", "Favorite 2", "Favorite 3"];
   return (
-    <div style={{border:"1px solid var(--border)",borderRadius:10,marginBottom:8,overflow:"hidden"}}>
-      <div onClick={()=>setOpen(o=>!o)} style={{padding:"10px 12px",display:"flex",
-        justifyContent:"space-between",alignItems:"center",cursor:"pointer",background:"var(--surface-alt)"}}>
-        <div style={{minWidth:0}}>
-          <div style={{fontSize:13,fontWeight:600,color:"var(--text-primary)",overflow:"hidden",
-            textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{recipe.name}</div>
-          <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-            Value {recipe.value} · +{recipe.bonusPercent}% bonus
-          </div>
-        </div>
-        <Icon name={open?"caret-up":"caret-down"} size={16} style={{color:"var(--text-muted)",flexShrink:0}}/>
+    <div>
+      <div className="field">
+        <label htmlFor="dt-island">Island</label>
+        <select id="dt-island" value={week.island} onChange={e=>onChange({island: e.target.value, berries: ["", "", ""]})}>
+          <option value="">Choose this week's island</option>
+          {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
+        </select>
       </div>
-      {open && result && (
-        <div style={{padding:"10px 12px"}}>
-          <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10}}>
-            Needs: {recipe.ingredients.map(i => `${i.ingredient} x${i.amount}`).join(", ")}
-          </div>
-          {result.missingIngredients.length > 0 && (
-            <div style={{marginBottom:10,padding:"8px 10px",background:"var(--tier-s-bg)",
-              border:"1px solid var(--tier-s)",borderRadius:8,fontSize:11,color:"var(--tier-s)",
-              fontFamily:"'JetBrains Mono', monospace",display:"flex",alignItems:"flex-start",gap:5}}>
-              <Icon name="warning" size={13} style={{marginTop:2,flexShrink:0}}/>
-              No team member produces: {result.missingIngredients.join(", ")}
-            </div>
-          )}
-          {result.team.map(p => (
-            <PokemonCard key={p.id} pokemon={p} role={p.role} collapsible/>
-          ))}
+      {pickBerries && (
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:"0 10px"}}>
+          {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={week.berries.filter((_, j) => j !== i)}/>)}
         </div>
       )}
-    </div>
-  );
-}
-
-function TopDishesGallery({roster, island, expertSettings}) {
-  const [mealType, setMealType] = useState("curry");
-  const top = GAME.recipes.filter(r => r.type === mealType).sort((a,b)=>b.value-a.value).slice(0,5);
-  return (
-    <div style={{marginBottom:20}}>
-      <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
-        letterSpacing:"0.05em"}}>TOP DISHES · TAP ONE TO SEE ITS RECOMMENDED TEAM</div>
-      <div style={{display:"flex",gap:6,marginBottom:10}}>
-        {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
-          <button key={key} onClick={()=>setMealType(key)}
-            style={{flex:1,padding:"8px 4px",borderRadius:8,fontSize:11,fontWeight:600,
-              border:`1px solid ${mealType===key?"var(--accent)":"var(--border)"}`,
-              background:mealType===key?"var(--accent-soft)":"var(--surface)",
-              color:mealType===key?"var(--accent-strong)":"var(--text-secondary)"}}>
-            {label}
-          </button>
-        ))}
+      <div className="field">
+        <label>What Snorlax wants to eat</label>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
+            <button key={key} aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}
+              style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+                border:`1px solid ${week.meal===key?"var(--accent)":"var(--border)"}`,
+                background:week.meal===key?"var(--accent-soft)":"var(--surface)",
+                color:week.meal===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+          ))}
+        </div>
       </div>
-      {top.map(r => (
-        <TopDishTeam key={r.name} recipe={r} roster={roster} island={island} expertSettings={expertSettings}/>
-      ))}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+        <div className="field">
+          <label htmlFor="dt-pot">Pot size</label>
+          <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
+        </div>
+        <div className="field">
+          <label htmlFor="dt-level">Usual recipe level</label>
+          <input id="dt-level" type="number" inputMode="numeric" min="1" max="70" value={week.recipeLevel} onChange={e=>onChange({recipeLevel: e.target.value === "" ? "" : Math.max(0, Math.min(70, +e.target.value))})}/>
+        </div>
+      </div>
+      {week.meal && (
+        <div className="field">
+          <label htmlFor="dt-dish">Dish</label>
+          <select id="dt-dish" value={week.dish} onChange={e=>onChange({dish: e.target.value})}>
+            <option value="">Best for my team</option>
+            {GAME.recipes.filter(r => r.type === week.meal && r.ingredients.length && r.nrOfIngredients <= (week.pot || 0)).sort((a,b) => b.value - a.value)
+              .map(r => <option key={r.name} value={r.name}>{r.name} ({r.nrOfIngredients} ingredients)</option>)}
+          </select>
+        </div>
+      )}
+      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:13,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
+        <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:18,height:18,flexShrink:0}}/>
+        Only one legendary per team (Latias and Latios may go together)
+      </label>
     </div>
   );
 }
 
-function TeamView({roster, onGoAdd}) {
-  const [island, setIsland] = useState("");
-  const [recipeName, setRecipeName] = useState("");
-  const [expert, setExpert] = useState(EMPTY_EXPERT);
-  const [result, setResult] = useState(null);
-  const [bestDishes, setBestDishes] = useState(null);
-  const [expandedBest, setExpandedBest] = useState(null);
-  const [potSize, setPotSize] = useState("");
-  const recipe = recipeName ? GAME.recipes.find(r => r.name === recipeName) : null;
-  const isExpertIsland = island && GAME.islands[island].expert;
-  // Regular Greengrass Isle also draws 3 favorite berries weekly (1 main + 2 sub,
-  // same picker shape as Expert Mode) but with no random bonus category - see
-  // "Greengrass Isle" vs "Greengrass Isle (Expert Mode)" in gameData.json.
-  const hasWeeklyBerries = island && GAME.islands[island].weeklyBerries;
-  const needsBerryPickers = isExpertIsland || hasWeeklyBerries;
-  const expertReady = !needsBerryPickers || (expert.mainBerry && expert.subBerry1 && expert.subBerry2);
-  const expertConfig = isExpertIsland
-    ? { mainBerry: expert.mainBerry, subBerries: [expert.subBerry1, expert.subBerry2], randomBonus: expert.randomBonus }
-    : hasWeeklyBerries
-    ? { favoriteBerries: [expert.mainBerry, expert.subBerry1, expert.subBerry2].filter(Boolean) }
-    : null;
+function DreamMember({member, pokemon, byId, onPin, onLeaveOut, onSwap}) {
+  const [panel, setPanel] = useState("");
+  const tool = (icon, label, on, click) => (
+    <button onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on} title={label}
+      style={{width:38,height:38,borderRadius:"50%",display:"grid",placeItems:"center",border:`1px solid ${on?"var(--accent)":"var(--border)"}`,
+        background:on?"var(--accent-soft)":"transparent",color:on?"var(--accent-strong)":"var(--text-secondary)"}}><Icon name={icon} size={17}/></button>
+  );
+  return (
+    <div style={{background:"var(--surface)",border:`1px solid ${member.locked?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10,boxShadow:"var(--shadow-card)"}}>
+      <div style={{display:"flex",gap:12,alignItems:"flex-start",flexWrap:"wrap"}}>
+        <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
+        <div style={{flex:"1 1 180px",minWidth:0}}>
+          <div className="display" style={{fontSize:17,fontWeight:700,lineHeight:1.2}}>{pokemon.name}</div>
+          <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:6}}>
+            {pokemon.species} · Lv. {pokemon.level} · <span style={{color:SPECIALTY_COLOR[pokemon.specialty]||"inherit"}}>{pokemon.specialty}</span>
+          </div>
+          {member.reasons.map(r => <div key={r} style={{fontSize:13,lineHeight:1.45}}>{r}</div>)}
+          {!member.counted && <div style={{fontSize:12,color:"var(--text-muted)"}}>Its main skill isn't counted: its effect varies too much.</div>}
+        </div>
+        <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:14}}>
+          <div title="What the team would lose without it" style={{textAlign:"right"}}>
+            <div className="display" style={{fontSize:18,fontWeight:700,lineHeight:1.1,color:"var(--accent-strong)"}}>+{shortNumber(member.impact)}</div>
+            <div style={{fontSize:11,color:"var(--text-secondary)"}}>a day</div>
+          </div>
+          <div style={{display:"flex",gap:6}}>
+            {tool("push-pin", member.locked ? "Unpin" : "Keep", member.locked, onPin)}
+            {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
+            {tool("prohibit", "Leave out", false, onLeaveOut)}
+            {tool("info", "Details of", panel === "info", ()=>setPanel(p => p === "info" ? "" : "info"))}
+          </div>
+        </div>
+      </div>
+      {panel === "swap" && (
+        <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid var(--border)"}}>
+          {member.swaps.length === 0 && <div style={{fontSize:13,color:"var(--text-secondary)"}}>Nobody else fits this spot.</div>}
+          {member.swaps.filter(s => byId.has(s.id)).map(s => {
+            const p = byId.get(s.id);
+            return (
+              <button key={s.id} onClick={()=>{ setPanel(""); onSwap(s.id); }}
+                style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"7px 10px",marginBottom:6,textAlign:"left",
+                  background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
+                <PokemonSprite species={p.species} size={30} isShiny={p.isShiny}/>
+                <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
+                <span style={{fontSize:12,color:s.change >= 0 ? "var(--success)" : "var(--danger)",whiteSpace:"nowrap"}}>{s.change >= 0 ? "+" : "−"}{shortNumber(Math.abs(s.change))} a day</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {panel === "info" && <div style={{marginTop:12}}><PokemonCard pokemon={pokemon}/></div>}
+    </div>
+  );
+}
+
+function DreamTeamView({roster, onGoAdd}) {
+  const [week, setWeek] = useState(() => {
+    try { return {...EMPTY_WEEK, ...JSON.parse(localStorage.getItem(WEEK_KEY))}; } catch { return EMPTY_WEEK; }
+  });
+  useEffect(() => { try { localStorage.setItem(WEEK_KEY, JSON.stringify(week)); } catch { /* private window */ } }, [week]);
+  const island = GAME.islands[week.island];
+  const needsBerries = island && (island.expert || island.weeklyBerries);
+  const ready = roster.length > 0 && !!island && !!week.meal && week.pot > 0 && week.recipeLevel > 0 && (!needsBerries || week.berries.every(Boolean));
+  const [editing, setEditing] = useState(!ready);
+  const {plan, busy, error} = useDreamTeam(roster, week, ready);
+  const change = patch => setWeek(w => ({...w, ...patch}));
+  const byId = new Map(roster.map(p => [p.id, p]));
 
   if (roster.length === 0) return (
     <div style={{textAlign:"center",padding:"60px 20px"}}>
-      <Icon name="island" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
-      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>You need Pokémon in your roster</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>
-        The Team Builder builds teams from your saved roster
-      </div>
-      <button onClick={onGoAdd}
-        style={{padding:"12px 24px",background:"var(--accent)",
-          border:"none",borderRadius:"var(--radius-control)",color:"var(--on-accent)",fontSize:13,fontWeight:600,
-          display:"inline-flex",alignItems:"center",gap:6}}>
-        <Icon name="plus" size={15}/> ADD POKÉMON
-      </button>
+      <Icon name="moon-stars" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
+      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Dream Team starts with your roster</div>
+      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>Add or import your Pokémon first</div>
+      <button onClick={onGoAdd} style={{padding:"12px 24px",background:"var(--accent)",border:"none",borderRadius:"var(--radius-control)",
+        color:"var(--on-accent)",fontSize:13,fontWeight:600}}>Add Pokémon</button>
     </div>
   );
 
+  const members = plan ? plan.members.filter(m => byId.has(m.id)) : [];
+  const ids = members.map(m => m.id);
+  const custom = week.locked.length > 0 || week.excluded.length > 0;
+  const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
+  const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
+  const parts = plan ? [["Berries", plan.berries, "var(--specialty-berries)"], ["Skills", plan.skills, "var(--specialty-skills)"], ["Cooking", plan.cooking, "var(--specialty-ingredients)"]] : [];
+  const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:12,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
+
   return (
-    <div>
-      <div style={{textAlign:"center",padding:"14px 0 18px"}}>
-        <div className="display" style={{fontSize:20,fontWeight:600,marginBottom:4}}>Team Builder</div>
-        <div style={{fontSize:12,color:"var(--text-secondary)"}}>Optimal team for the week from your roster</div>
+    <div style={{maxWidth:860,margin:"0 auto"}}>
+      <div style={{marginBottom:16}}>
+        <h1 className="display" style={{fontSize:26,fontWeight:700,lineHeight:1.2}}>Dream Team</h1>
+        <div style={{fontSize:14,color:"var(--text-secondary)"}}>Your strongest five for this week's Snorlax</div>
       </div>
 
-      <div className="field">
-        <label>Island of the week *</label>
-        <select value={island} onChange={e=>{setIsland(e.target.value); setExpert(EMPTY_EXPERT); setResult(null);}}>
-          <option value="">— select the island —</option>
-          {Object.keys(GAME.islands).map(i => (
-            <option key={i} value={i}>{i}</option>
-          ))}
-        </select>
-        {island && !isExpertIsland && (
-          <div style={{marginTop:6,padding:"8px 10px",background:"var(--info-bg)",
-            border:"1px solid var(--info)",borderRadius:8,fontSize:11,
-            color:"var(--info)",fontFamily:"'JetBrains Mono', monospace",display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="cherries" size={12}/>
-            {GAME.islands[island].berries.includes("all")
-              ? "Accepts all berries"
-              : "Berries: " + GAME.islands[island].berries.join(", ")}
-          </div>
-        )}
-      </div>
-
-      {needsBerryPickers && (
-        <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
-          borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:14}}>
-          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-            letterSpacing:"0.05em"}}>THIS WEEK'S SETTINGS (from the in-game island screen)</div>
-
-          <BerryPicker label={isExpertIsland ? "Main favorite berry *" : "Favorite berry 1 *"} value={expert.mainBerry}
-            onChange={v=>{setExpert(prev=>({...prev, mainBerry: v})); setResult(null);}}
-            disabledNames={[expert.subBerry1, expert.subBerry2]}/>
-          <div style={{display:"flex",gap:10}}>
-            <div style={{flex:1}}>
-              <BerryPicker label={isExpertIsland ? "Sub favorite 1 *" : "Favorite berry 2 *"} value={expert.subBerry1}
-                onChange={v=>{setExpert(prev=>({...prev, subBerry1: v})); setResult(null);}}
-                disabledNames={[expert.mainBerry, expert.subBerry2]}/>
-            </div>
-            <div style={{flex:1}}>
-              <BerryPicker label={isExpertIsland ? "Sub favorite 2 *" : "Favorite berry 3 *"} value={expert.subBerry2}
-                onChange={v=>{setExpert(prev=>({...prev, subBerry2: v})); setResult(null);}}
-                disabledNames={[expert.mainBerry, expert.subBerry1]}/>
-            </div>
-          </div>
-          {isExpertIsland && (
-            <div className="field" style={{marginBottom:0}}>
-              <label>Random bonus this week *</label>
-              <select value={expert.randomBonus} onChange={e=>{setExpert(prev=>({...prev, randomBonus: e.target.value})); setResult(null);}}>
-                <option value="ingredient">Ingredients — extra ingredients from favored berries</option>
-                <option value="berry">Berries — favored-berry strength boosted</option>
-                <option value="skill">Skills — favored-berry skill chance boosted</option>
-              </select>
-            </div>
-          )}
-          <div style={{marginTop:10,fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",lineHeight:1.6}}>
-            {isExpertIsland
-              ? "Main favorite: 10% faster help + skill level +1. Sub favorites: normal speed. Neither: 15% slower."
-              : "Each of the 3 favorite berries gives 2x its normal strength/value when produced - no speed change, no bonus category (that's Expert Mode only)."}
-          </div>
-        </div>
-      )}
-
-      {island && expertReady && (
-        <div style={{marginBottom:20}}>
-          <div className="field">
-            <label>Pot size (optional)</label>
-            <input type="number" inputMode="numeric" placeholder="e.g. 15 — leave blank to ignore pot size"
-              value={potSize} onChange={e=>setPotSize(e.target.value)}/>
-          </div>
-          <div style={{margin:"-6px 0 10px",fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-            Recipes needing more ingredient slots than your pot holds are skipped
-          </div>
-          <button onClick={()=>{ setBestDishes(bestAchievableDish(roster, island, expertConfig, undefined, parseInt(potSize) || undefined).slice(0,3)); setExpandedBest(null); }}
-            style={{width:"100%",padding:12,background:"var(--accent-soft)",border:"1px solid var(--accent)",
-              borderRadius:"var(--radius-pill)",color:"var(--accent-strong)",fontSize:13,fontWeight:700,
-              display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-            <Icon name="sparkle" size={15}/> FIND MY BEST ACHIEVABLE DISH
-          </button>
-          {bestDishes && bestDishes.length === 0 && (
-            <div style={{marginTop:10,fontSize:12,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-              No recipe fits a pot size of {potSize} ingredient slots.
-            </div>
-          )}
-          {bestDishes && bestDishes.length > 0 && (
-            <div style={{marginTop:10}}>
-              <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
-                letterSpacing:"0.05em"}}>RANKED BY RECIPE VALUE × YOUR ROSTER'S REAL PRODUCTION</div>
-              {bestDishes.map((bd, i) => (
-                <div key={bd.recipe.name} style={{border:"1px solid var(--border)",borderRadius:10,marginBottom:8,overflow:"hidden"}}>
-                  <div onClick={()=>setExpandedBest(expandedBest === i ? null : i)}
-                    style={{padding:"10px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",
-                      cursor:"pointer",background:i===0?"var(--accent-soft)":"var(--surface-alt)"}}>
-                    <div style={{minWidth:0}}>
-                      <div style={{fontSize:13,fontWeight:600,color:"var(--text-primary)",overflow:"hidden",
-                        textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{i+1}. {bd.recipe.name}</div>
-                      <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-                        ~{bd.achievable.toLocaleString()} achievable · {bd.result.coveragePct}% of {bd.fullValue.toLocaleString()}
-                        {bd.fullValueAtMaxLevel != null && bd.fullValueAtMaxLevel > bd.fullValue &&
-                          ` (maxed recipe level: ${bd.fullValueAtMaxLevel.toLocaleString()})`}
-                      </div>
-                    </div>
-                    <Icon name={expandedBest===i?"caret-up":"caret-down"} size={16} style={{color:"var(--text-muted)",flexShrink:0}}/>
-                  </div>
-                  {expandedBest === i && (
-                    <div style={{padding:"10px 12px"}}>
-                      {bd.result.warnings.map((w,j) => (
-                        <div key={j} style={{display:"flex",alignItems:"flex-start",gap:5,fontSize:11,color:"var(--tier-s)",
-                          lineHeight:1.6,fontFamily:"'JetBrains Mono', monospace",marginBottom:4}}>
-                          <Icon name="warning" size={12} style={{marginTop:2,flexShrink:0}}/> {w}
-                        </div>
-                      ))}
-                      {bd.result.team.map(p => (
-                        <PokemonCard key={p.id} pokemon={p} role={p.role} collapsible/>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {island && expertReady && (
-        <TopDishesGallery roster={roster} island={island} expertSettings={expertConfig}/>
-      )}
-
-      <div className="field">
-        <label>Snorlax dish (optional) — for a specific dish not in the top list above</label>
-        <select value={recipeName} onChange={e=>{setRecipeName(e.target.value); setResult(null);}}>
-          <option value="">— no specific dish —</option>
-          {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
-            <optgroup key={key} label={label}>
-              {GAME.recipes.filter(r => r.type === key).sort((a,b)=>b.value-a.value).map(r => (
-                <option key={r.name} value={r.name}>{r.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        {recipe && (
-          <div style={{marginTop:6,padding:"8px 10px",background:"var(--tier-s-bg)",
-            border:"1px solid var(--tier-s)",borderRadius:8,fontSize:11,
-            color:"var(--tier-s)",fontFamily:"'JetBrains Mono', monospace",display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="bowl-food" size={12}/> Needs: {recipe.ingredients.map(i => `${i.ingredient} x${i.amount}`).join(", ")}
-          </div>
-        )}
-      </div>
-
-      <button onClick={()=>setResult(buildTeam(roster, island, recipeName, expertConfig))}
-        disabled={!island || !expertReady}
-        style={{width:"100%",padding:14,border:"none",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
-          letterSpacing:"0.05em",marginBottom:20,
-          background:(island && expertReady)?"var(--accent)":"var(--surface-alt)",
-          color:(island && expertReady)?"var(--on-accent)":"var(--text-muted)",
-          boxShadow:(island && expertReady)?"var(--shadow-card-hover)":"none",
-          display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-        <Icon name="hammer" size={16}/> BUILD OPTIMAL TEAM
-      </button>
-
-      {result && (
-        <div>
-          {/* Summary */}
-          <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
-            borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
-            <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:6}}>TEAM BALANCE</div>
-            <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:12,fontFamily:"'JetBrains Mono', monospace"}}>
-              <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--danger)"}}><Icon name="cherries" size={13}/> {result.specialties["Berries"]||0} Berries</span>
-              <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--success)"}}><Icon name="bowl-food" size={13}/> {result.specialties["Ingredients"]||0} Ingredients</span>
-              <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--specialty-skills)"}}><Icon name="lightning" size={13}/> {result.specialties["Skills"]||0} Skills</span>
-              {result.isExpert ? (
-                <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--text-secondary)"}}>
-                  <Icon name="island" size={13}/> {result.mainMatches} main / {result.subMatches} sub favorite
-                </span>
-              ) : result.isWeeklyFavorite ? (
-                <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--text-secondary)"}}>
-                  <Icon name="island" size={13}/> {result.favoriteMatches}/5 favorite berry (2x)
-                </span>
-              ) : (
-                <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--text-secondary)"}}><Icon name="island" size={13}/> {result.matches}/5 berry match</span>
-              )}
-              {result.coveragePct != null && (
-                <span style={{display:"flex",alignItems:"center",gap:4,color:"var(--accent-strong)"}}>
-                  <Icon name="bowl-food" size={13}/> ~{result.coveragePct}% dish coverage
-                </span>
-              )}
-            </div>
-            {result.isExpert && (
-              <div style={{marginTop:8,fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-                This week's bonus: <span style={{color:"var(--accent-strong)"}}>{EXPERT_BONUS_LABELS[result.expertSettings.randomBonus]}</span>
+      <section aria-label="This week" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"16px 18px",marginBottom:16}}>
+        {editing || !ready ? (
+          <React.Fragment>
+            <WeekForm week={week} onChange={change}/>
+            <button disabled={!ready} onClick={()=>setEditing(false)}
+              style={{width:"100%",marginTop:16,padding:13,borderRadius:"var(--radius-pill)",border:"none",fontSize:14,fontWeight:700,
+                background:ready?"var(--accent)":"var(--surface-alt)",color:ready?"var(--on-accent)":"var(--text-muted)"}}>
+              {ready ? "Show my Dream Team" : !island ? "Choose the island to start" : needsBerries && !week.berries.every(Boolean) ? "Choose the three favorite berries" : !week.meal ? "Choose what Snorlax wants to eat" : "Fill in the pot size and recipe level"}
+            </button>
+          </React.Fragment>
+        ) : (
+          <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+            <div style={{flex:1,minWidth:180}}>
+              <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
+              <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                <span>{mealLabel} · pot of {week.pot}</span>
+                {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
               </div>
-            )}
+            </div>
+            <button onClick={()=>setEditing(true)} style={pill}>Change week</button>
           </div>
+        )}
+      </section>
 
-          {/* Warnings */}
-          {result.warnings.length > 0 && (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",
-              borderRadius:"var(--radius-control)",padding:"12px 14px",marginBottom:16}}>
-              {result.warnings.map((w,i) => (
-                <div key={i} style={{display:"flex",alignItems:"flex-start",gap:6,fontSize:11,color:"var(--tier-s)",lineHeight:1.7,fontFamily:"'JetBrains Mono', monospace"}}>
-                  <Icon name="warning" size={13} style={{marginTop:2,flexShrink:0}}/> {w}
-                </div>
-              ))}
-            </div>
-          )}
+      {ready && !editing && error && (
+        <div role="alert" style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",color:"var(--danger)",borderRadius:"var(--radius-control)",padding:"14px 16px"}}>
+          Your team couldn't be calculated. Reload the app and try again.
+        </div>
+      )}
+      {ready && !editing && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>Finding your strongest team…</div>}
 
-          {/* Strategy tips - team-synergy context (Helper Boost, Bad Dreams, Lunar
-              Blessing, Helping Bonus) the raw score can't fully express. Distinct
-              from warnings: these aren't problems, just useful context. */}
-          {result.tips?.length > 0 && (
-            <div style={{background:"var(--info-bg)",border:"1px solid var(--info)",
-              borderRadius:"var(--radius-control)",padding:"12px 14px",marginBottom:16}}>
-              {result.tips.map((t,i) => (
-                <div key={i} style={{display:"flex",alignItems:"flex-start",gap:6,fontSize:11,color:"var(--info)",lineHeight:1.7,fontFamily:"'JetBrains Mono', monospace",
-                  marginBottom:i<result.tips.length-1?6:0}}>
-                  <Icon name="lightbulb" size={13} style={{marginTop:2,flexShrink:0}}/> {t}
-                </div>
-              ))}
+      {ready && !editing && plan && (
+        <div aria-busy={!!busy} style={{opacity:busy?0.55:1,transition:"opacity .15s"}}>
+          <section aria-label="Estimated strength" style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-card)",padding:"18px 20px",marginBottom:16}}>
+            <div style={{fontSize:13,color:"var(--text-secondary)"}}>Estimated strength for Snorlax</div>
+            <div className="display" style={{fontSize:34,fontWeight:700,lineHeight:1.15,color:"var(--accent-strong)"}}>{shortNumber(plan.total)} <span style={{fontSize:16}}>a day</span></div>
+            <div aria-hidden="true" style={{display:"flex",height:12,borderRadius:6,overflow:"hidden",margin:"10px 0 8px",background:"var(--surface)"}}>
+              {parts.map(([n, v, c]) => <div key={n} style={{width:`${plan.total ? v / plan.total * 100 : 0}%`,background:c}}/>)}
             </div>
-          )}
+            <div style={{display:"flex",gap:"4px 18px",flexWrap:"wrap",fontSize:13}}>
+              {parts.map(([n, v, c]) => <span key={n} style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:10,height:10,borderRadius:"50%",background:c}}/>{n} {shortNumber(v)}</span>)}
+            </div>
+          </section>
 
-          {/* Team members - collapsed so all 5 fit on one screen; tap to expand details */}
-          <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
-            letterSpacing:"0.05em"}}>YOUR TEAM · TAP TO SEE DETAILS</div>
-          {result.team.map((p,i) => (
-            <div key={p.id} style={{position:"relative"}}>
-              <PokemonCard pokemon={p} role={p.role} collapsible/>
-            </div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
+            <h2 className="display" style={{fontSize:18,fontWeight:700}}>Your team</h2>
+            {custom && <button onClick={()=>change({locked: [], excluded: []})} style={pill}>Back to the best team</button>}
+          </div>
+          {members.map(m => (
+            <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId}
+              onPin={()=>change({locked: m.locked ? week.locked.filter(x => x !== m.id) : [...week.locked.filter(x => ids.includes(x)), m.id]})}
+              onLeaveOut={()=>change({locked: week.locked.filter(x => x !== m.id), excluded: [...week.excluded, m.id]})}
+              onSwap={id=>change({locked: ids.map(x => x === m.id ? id : x)})}/>
           ))}
+          {plan.tired && (
+            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:13,marginBottom:12}}>
+              Nobody here restores the team's energy. The estimate already counts them slowing down.
+            </div>
+          )}
+          {week.excluded.some(id => byId.has(id)) && (
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",fontSize:13,marginBottom:14}}>
+              <span style={{color:"var(--text-secondary)"}}>Left out:</span>
+              {week.excluded.filter(id => byId.has(id)).map(id => (
+                <button key={id} onClick={()=>change({excluded: week.excluded.filter(x => x !== id)})} aria-label={`Allow ${byId.get(id).name} again`}
+                  style={{...pill,padding:"5px 11px"}}>{byId.get(id).name} <Icon name="x" size={10}/></button>
+              ))}
+            </div>
+          )}
+
+          <h2 className="display" style={{fontSize:18,fontWeight:700,margin:"20px 0 10px"}}>What to cook</h2>
+          <section style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"14px 18px"}}>
+            {plan.dishes.length === 0 ? (
+              <div style={{fontSize:14}}>{week.dish ? `This team can't supply ${week.dish} by itself.` : "This team doesn't find enough for a full recipe."} Use what's in your bag.</div>
+            ) : [...plan.dishes].sort((a,b) => b.perWeek - a.perWeek).slice(0, 4).map(d => {
+              const r = GAME.recipes.find(x => x.name === d.name);
+              return (
+                <div key={d.name} style={{padding:"6px 0"}}>
+                  <div style={{fontSize:14,fontWeight:700}}>{d.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>about {d.perWeek} {d.perWeek === 1 ? "time" : "times"} this week</span></div>
+                  <div style={{fontSize:12,color:"var(--text-secondary)"}}>{r.ingredients.map(i => `${i.amount} ${i.ingredient}`).join(", ")}</div>
+                </div>
+              );
+            })}
+            <div style={{fontSize:12,color:"var(--text-muted)",marginTop:8}}>From what this team finds. Ingredients already in your bag let you cook more.</div>
+          </section>
+
+          <p style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
+            These are estimates for comparing teams: they assume a full night's sleep and don't include your area bonus, camp tickets, events{island.expert ? ", or this week's Expert Mode random bonus" : ""}.
+          </p>
         </div>
       )}
     </div>
@@ -2613,7 +2543,7 @@ function App() {
     { id: VIEWS.COMPARE, label: "Compare",  icon: "sword" },
     { id: VIEWS.ROSTER,  label: "Roster",   icon: "clipboard-text" },
     { id: VIEWS.POKEDEX, label: "Pokedex",  icon: "circle-half" },
-    { id: VIEWS.TEAM,    label: "Team",     icon: "island" },
+    { id: VIEWS.TEAM,    label: "Dream Team", icon: "moon-stars" },
     { id: VIEWS.BOARD,   label: "Board",    icon: "medal" },
   ];
 
@@ -2711,7 +2641,7 @@ function App() {
             onUpdateIngredient={updateIngredient}/>
         )}
         {view === VIEWS.TEAM && (
-          <TeamView roster={roster} onGoAdd={()=>setView(VIEWS.ADD)}/>
+          <DreamTeamView roster={roster} onGoAdd={()=>setView(VIEWS.ADD)}/>
         )}
         {view === VIEWS.BOARD && (
           <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
@@ -2727,7 +2657,7 @@ function App() {
               color:view===n.id?"var(--accent-strong)":"var(--text-secondary)",
               display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
             <Icon name={n.icon} size={19}/>
-            <span style={{fontSize:10,fontWeight:600,letterSpacing:"0.05em"}}>{n.label}</span>
+            <span style={{fontSize:10,fontWeight:600,letterSpacing:n.label.length > 8 ? 0 : "0.05em",whiteSpace:"nowrap"}}>{n.label}</span>
           </button>
         ))}
       </div>
