@@ -61,7 +61,8 @@ edit/remove buttons.
 - **Export**: downloads your whole roster as a `.json` file - useful as a
   backup, or to move your roster to another device/browser.
 - **Scan** (Windows): connects to DrowsyCraft Scanner running on the same computer, so it
-  compares against your current roster and sends scans here for you to approve.
+  compares against your current roster and sends scans here for you to approve. Connecting
+  also backs your roster up to your private GitHub repo.
 - **Import**: loads a `.json` file (your own export, or one shared by someone
   else) and merges it into your current roster. Pokemon with an ID already in
   your roster are only updated if you confirm, so importing twice is safe. Entries with data the

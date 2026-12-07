@@ -414,3 +414,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: Changing the species while editing no longer resets frequency, carry limit and ingredients.
 - 2026-12-06: The scanner detects evolutions: if a scan's frequency, RP and main skill don't fit the
   species in the roster but fit one it evolves into, it proposes that species.
+- 2026-12-06: Connecting DrowsyCraft to the scanner backs the roster up to the private repo automatically.
+  It refuses a public repo or a roster over 10% smaller than the last backup.

@@ -29,7 +29,7 @@ dialog{border:1px solid var(--line);border-radius:22px;background:var(--bg);colo
 .scan{width:100%;text-align:left;margin-bottom:8px;display:block}.scan span{display:block;font-weight:400}
 #closed{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-content:center;text-align:center;gap:6px;padding:20px}
 </style></head><body>
-<header><div class="bar"><img src="/icon.png" alt=""><div class="t"><h1>DrowsyCraft Scanner</h1><div class="muted" id="base"></div></div>
+<header><div class="bar"><img src="/icon.png" alt=""><div class="t"><h1>DrowsyCraft Scanner</h1><div class="muted" id="base"></div><div class="muted" id="backup" role="status"></div></div>
 <button id="new">New scan</button><button id="earlier">Previous scans</button><button id="close">Close</button></div></header>
 <main>
 <section id="now" aria-label="Scanner status"><span id="dot"></span><div class="t" aria-live="polite"><span class="big" id="big">Starting…</span><span class="muted" id="small"></span></div><button class="main" id="toggle">Start</button></section>
@@ -75,8 +75,9 @@ function keep(){try{localStorage.setItem("scan-"+state.session,JSON.stringify(Ob
 async function refresh(){let s;try{s=await(await fetch("/state")).json();fails=0}catch{if(++fails>4)finish();return}
  if(done)return;if(!state||s.session!==state.session){sel={};saved={};shown="";say("");$("reveal").hidden=true;try{saved=JSON.parse(localStorage.getItem("scan-"+s.session))||{}}catch{}}
  state=s;const n=s.cards.length;
- $("base").textContent=s.app.connected?`● Connected to DrowsyCraft · ${plural(s.rosterCount)}`:`Not connected. In DrowsyCraft: Roster → Scan`;$("base").className=s.app.connected?"muted ok":"muted";$("send").hidden=!s.app.connected;$("save").className=s.app.connected?"":"main";
+ $("base").textContent=s.app.connected?`● Connected to DrowsyCraft · ${plural(s.rosterCount)}`:`Not connected. In DrowsyCraft: Add → Scan`;$("base").className=s.app.connected?"muted ok":"muted";$("send").hidden=!s.app.connected;$("save").className=s.app.connected?"":"main";
  const note=s.app.waiting?["Sent. Confirm it in DrowsyCraft.",""]:!s.app.result?["",""]:s.app.result.accepted?[`✓ DrowsyCraft updated: ${s.app.result.news} new, ${s.app.result.updated} changed`,"ok"]:["You discarded it in DrowsyCraft.","warn"];if(note[0]!==lastApp){lastApp=note[0];say(...note)}$("base").title=`${s.roster}, saved ${new Date(s.rosterDate).toLocaleString()}`;
+ const k=s.backup,bk=!k?"":k.state==="running"?"Backing up…":k.state==="ok"?`✓ Backed up ${k.text} at ${new Date(k.at).toLocaleTimeString([],{timeStyle:"short"})}`:`⚠ Not backed up. ${k.text}`;if($("backup").textContent!==bk){$("backup").textContent=bk;$("backup").className="muted"+(k?.state==="error"?" warn":"")}
  const c=s.cards.find(c=>c.key===s.current);let[a,b]=STATUS[s.status]||["Reading problem",s.status],cls="";
  if(s.status==="ok"){if(s.hint){a=s.hint;b="";cls="warn"}else if(!c){a="Reading…";b=""}else{const bad=c.problems.length;cls=bad?"warn":"ok";a=(bad?"… ":"✓ ")+c.p.name+", Lv. "+c.p.level;b=bad?nice(c.problems.join("; ")):"Got it. Swipe to the next one."}}
  $("big").textContent=a;$("big").className="big "+cls;$("small").textContent=[b,n?`${n} scanned`:""].filter(Boolean).join(" · ");

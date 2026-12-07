@@ -66,6 +66,48 @@ function openSession(fromDir) {
 const APP_ORIGINS = ["https://luisreyes22-alt.github.io", process.env.DROWSYCRAFT_APP_ORIGIN].filter(Boolean);
 const link = { seen: 0, delivery: null, result: null };
 
+// ── Automatic backup ────────────────────────────────────────────────────────
+// Saves the roster DrowsyCraft sends to the private GitHub repo (scripts/backup-roster.cjs,
+// which refuses a public repo or a roster that lost many Pokemon).
+const backup = { state: null, text: "", at: null, saved: null, next: null, timer: null };
+
+// Waits for a pause in the edits, so a burst of them makes one backup.
+function backupSoon(text) {
+  if (text === backup.saved || text === backup.next) return;
+  backup.next = text;
+  clearTimeout(backup.timer);
+  backup.timer = setTimeout(backUp, 10000);
+}
+
+function startBackup(options) {
+  return spawn(process.execPath, [path.join(ROOT, "scripts", "backup-roster.cjs"), path.join(PERSONAL, "app-roster.json")],
+    { windowsHide: true, ...options, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" } });
+}
+
+function backUp() {
+  clearTimeout(backup.timer);
+  if (backup.state === "running" || !backup.next) return;
+  const text = backup.next, count = roster.length;
+  backup.next = null; backup.state = "running";
+  const me = startBackup({ timeout: 90000 });
+  let err = "";
+  me.stderr.on("data", d => { err += d; });
+  me.stdout.resume();
+  const finish = code => {
+    if (backup.state !== "running") return;
+    backup.state = code === 0 ? "ok" : "error"; backup.at = Date.now();
+    if (code === 0) backup.saved = text;
+    else console.error("Backup failed:", err.trim());
+    backup.text = code === 0 ? `${count} Pokémon` : code === 2 ? err.trim() : "Check your internet connection. It tries again the next time DrowsyCraft connects.";
+    if (backup.next) backup.timer = setTimeout(backUp, 10000); // edited meanwhile
+  };
+  me.on("error", () => finish(1));
+  me.on("close", finish);
+}
+
+// Closing the scanner mustn't lose a backup that was still waiting.
+function backUpOnClose() { if (backup.next) { backup.next = null; startBackup({ detached: true, stdio: "ignore" }).unref(); } }
+
 const appCalls = {
   connect({ roster: list }) {
     link.seen = Date.now();
@@ -73,7 +115,9 @@ const appCalls = {
     if (Array.isArray(list) && list.length && list.every(p => p && p.id && p.species)) {
       rosterFile = path.join(PERSONAL, "app-roster.json");
       roster = list;
-      fs.writeFileSync(rosterFile, JSON.stringify(list, null, 2));
+      const text = JSON.stringify(list, null, 2);
+      fs.writeFileSync(rosterFile, text);
+      backupSoon(text);
     }
     return { count: roster.length };
   },
@@ -86,7 +130,7 @@ const appCalls = {
     if (link.delivery && link.delivery.id === id) { link.delivery = null; link.result = { accepted: !!accepted, news: +news || 0, updated: +updated || 0 }; }
     return {};
   },
-  bye() { link.seen = 0; link.delivery = null; return {}; },
+  bye() { link.seen = 0; link.delivery = null; backUp(); return {}; },
 };
 
 function fromApp(req, res, send) {
@@ -296,7 +340,7 @@ const server = http.createServer((req, res) => {
     if (req.url === "/icon.png") return send(200, fs.readFileSync(path.join(ROOT, "icon-192.png")), "image/png");
     if (req.url === "/scans") return send(200, earlierScans());
     if (req.url === "/species") return send(200, speciesInfo);
-    if (req.url === "/state") return send(200, { app: { connected: Date.now() - link.seen < 75000, waiting: !!link.delivery, result: link.result }, session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
+    if (req.url === "/state") return send(200, { app: { connected: Date.now() - link.seen < 75000, waiting: !!link.delivery, result: link.result }, backup: backup.state && { state: backup.state, text: backup.text, at: backup.at }, session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });
     const m = req.url.match(/^\/frame\/(\d{5}\.jpg)$/);
     if (m) return fs.readFile(path.join(FRAMES, m[1]), (e, b) => e ? send(404, {}) : send(200, b, "image/jpeg"));
     return send(404, {});
@@ -324,7 +368,7 @@ const server = http.createServer((req, res) => {
         if (importFile) spawn("explorer.exe", ["/select," + importFile], { detached: true, stdio: "ignore", windowsVerbatimArguments: false });
         return send(200, {});
       }
-      if (req.url === "/quit") { closeSession(); send(200, {}); return setTimeout(() => process.exit(0), 150); }
+      if (req.url === "/quit") { closeSession(); backUpOnClose(); send(200, {}); return setTimeout(() => process.exit(0), 150); }
       if (req.url === "/save") { const { file, count } = buildImport(JSON.parse(body)); return send(200, { file, count }); }
       if (req.url === "/send") {
         const { all, count } = buildImport(JSON.parse(body));
@@ -342,4 +386,4 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`Scanner ready: http://localhost:${PORT}\nComparing with ${rosterFile} (${roster.length} Pokemon)\nCtrl+C to quit.`);
 });
 process.on("exit", () => child?.kill());
-process.on("SIGINT", () => { closeSession(); process.exit(0); });
+process.on("SIGINT", () => { closeSession(); backUpOnClose(); process.exit(0); });
