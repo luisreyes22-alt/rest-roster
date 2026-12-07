@@ -6,11 +6,11 @@ const vm = require("node:vm");
 
 globalThis.Formulas = require("../formulas.cjs");
 vm.runInThisContext(fs.readFileSync(path.join(__dirname, "..", "dreamteam.js"), "utf-8"));
-const { plan, makeContext, prepare, evaluate } = globalThis.DreamTeam;
+const { plan, makeContext, prepare, evaluate, bestFor } = globalThis.DreamTeam;
 const game = require("../gameData.json");
 globalThis.Formulas.setGame(game);
 
-const WEEK = { island: "Cyan Beach", meal: "curry", pot: 60, recipeLevel: 1, oneLegendary: true };
+const WEEK = { island: "Cyan Beach", meal: "curry", pot: 60, oneLegendary: true };
 const mon = (id, species, over = {}) => ({ id, name: id, species, specialty: game.species[species].specialty, berry: game.species[species].berry, mainSkill: game.species[species].mainSkill,
   mainSkillLevel: 3, level: 50, frequency: "40 mins 0 secs", carryLimit: 25, nature: "Serious", subskills: {}, ingredients: {}, ...over });
 const day = (list, week = WEEK) => { const ctx = makeContext(game, week); return evaluate(list.map(p => prepare(p, ctx)), ctx, true); };
@@ -35,44 +35,59 @@ test("an energy healer makes teammates produce more; Bad Dreams tires them", () 
   assert.ok(day([worker, mon("k", "Darkrai", { frequency: "20 mins 0 secs" })]).parts[0].berries < alone);
 });
 
-test("only dishes of the week's type that fit the pot are cooked", () => {
-  const p = plan(game, roster, { ...WEEK, meal: "salad", pot: 25 });
-  for (const d of p.dishes) { const r = game.recipes.find(x => x.name === d.name); assert.equal(r.type, "salad"); assert.ok(r.nrOfIngredients <= 60); }
-  assert.ok(p.dishes.reduce((s, d) => s + d.times, 0) <= 3.001);
+const speciesFor = ing => Object.keys(game.species).find(n => game.species[n].ingredient0[0].ingredient === ing && game.species[n].specialty === "Ingredients");
+const cooks = [...new Set(["Soft Potato", "Greengrass Corn", "Tasty Mushroom", "Bean Sausage", "Honey", "Fiery Herb", "Pure Oil", "Fancy Egg"].map(speciesFor).filter(Boolean))].map(s => mon("cook-" + s, s, { frequency: "15 mins 0 secs", level: 25 }));
+const everyone = [...roster, ...cooks];
+
+test("every dish offered is the week's type and fits the pot, unless it says it needs a pot skill", () => {
+  for (const sunday of [false, true]) {
+    const { options } = plan(game, everyone, { ...WEEK, pot: 40, sunday });
+    assert.ok(options.length > 0);
+    for (const o of options) { const r = game.recipes.find(x => x.name === o.dish); assert.equal(r.type, "curry"); assert.ok(r.nrOfIngredients <= (sunday ? 80 : 40) || o.needsPotSkill); assert.ok(o.times <= 3); }
+  }
 });
 
-test("a recipe's value isn't given its bonus twice", () => {
-  const r = game.recipes.find(x => x.type === "curry" && x.bonusPercent > 0);
-  assert.equal(makeContext(game, WEEK).recipes.find(x => x.name === r.name).value, r.value);
+test("Sunday's double pot never offers a smaller dish", () => {
+  const biggest = sunday => Math.max(...plan(game, everyone, { ...WEEK, pot: 25, sunday }).options.filter(o => !o.needsPotSkill).map(o => o.value));
+  assert.ok(biggest(true) >= biggest(false));
 });
 
-test("one legendary per team, except Latias with Latios, unless turned off", () => {
-  const legends = list => list.members.map(m => m.id).filter(i => ["darkrai", "mewtwo", "latias", "latios"].includes(i)).sort();
-  const one = legends(plan(game, roster, WEEK));
-  assert.ok(one.length <= 1 || one.join() === "latias,latios", one.join());
-  const strong = ["Darkrai", "Mewtwo"].map(s => mon(s.toLowerCase(), s, { frequency: "10 mins 0 secs" }));
-  assert.deepEqual(legends(plan(game, [...roster.filter(p => !["darkrai", "mewtwo"].includes(p.id)), ...strong], { ...WEEK, oneLegendary: false })).filter(x => !x.startsWith("lat")), ["darkrai", "mewtwo"]);
+test("the dish decides the team: it can be made whenever any team could make it daily", () => {
+  const { options } = plan(game, everyone, WEEK);
+  const o = options[0], team = o.members.map(m => everyone.find(p => p.id === m.id));
+  assert.ok(o.times >= 0.95);
+  for (const n of o.needs) assert.ok(n.found >= n.need * o.times - 1e-6, n.name);
+  assert.equal(team.length, 5);
 });
 
-test("pinned members stay, left-out ones never appear, and the rest is the best found", () => {
-  const free = plan(game, roster, WEEK);
-  const weakest = roster.find(p => !free.members.some(m => m.id === p.id) && !["latias", "latios", "mewtwo", "darkrai"].includes(p.id)).id;
-  const pinned = plan(game, roster, { ...WEEK, locked: [weakest] });
-  assert.ok(pinned.members.some(m => m.id === weakest && m.locked));
-  assert.ok(pinned.total <= free.total + 1);
-  const gone = free.members[0].id;
-  assert.ok(!plan(game, roster, { ...WEEK, excluded: [gone] }).members.some(m => m.id === gone));
+test("dishes they can count on come first, biggest first", () => {
+  const { options } = plan(game, everyone, WEEK), sure = options.filter(o => o.times >= 0.95 && !o.needsPotSkill);
+  assert.deepEqual(options.slice(0, sure.length), sure);
+  for (let i = 1; i < sure.length; i++) assert.ok(sure[i - 1].value >= sure[i].value);
 });
 
-test("on a small roster the search matches trying every team", () => {
-  const ctx = makeContext(game, WEEK), all = roster.map(p => prepare(p, ctx)), legal = t => { const l = t.filter(m => m.legendary).map(m => m.species); return l.length < 2 || (l.length === 2 && l.includes("Latias") && l.includes("Latios")); };
-  let best = 0;
-  const go = (i, t) => { if (t.length === 5) { if (legal(t)) best = Math.max(best, evaluate(t, ctx).total); return; } for (let j = i; j < all.length; j++) go(j + 1, [...t, all[j]]); };
-  go(0, []);
-  assert.ok(plan(game, roster, WEEK).total >= best * 0.999);
+const legends = o => o.members.map(m => m.id).filter(i => ["darkrai", "mewtwo", "latias", "latios"].includes(i));
+test("one legendary per team, except Latias with Latios", () => {
+  for (const o of plan(game, everyone, WEEK).options) { const l = legends(o).sort(); assert.ok(l.length <= 1 || l.join() === "latias,latios", l.join()); }
+});
+
+test("a legendary with a favorite berry is preferred unless it's much worse", () => {
+  const week = { ...WEEK, island: "Lapis Lakeside" }; // Mewtwo's Mago is a favorite; Darkrai's Wiki isn't
+  const at = (darkrai, mewtwo) => plan(game, [...everyone.filter(p => !["darkrai", "mewtwo", "latias", "latios"].includes(p.id)), mon("darkrai", "Darkrai", darkrai), mon("mewtwo", "Mewtwo", mewtwo)], week).options[0];
+  const near = at({ frequency: "22 mins 0 secs", mainSkillLevel: 2 }, { frequency: "24 mins 0 secs", mainSkillLevel: 3 });
+  assert.ok(!legends(near).includes("darkrai"), legends(near).join());
+  const far = at({ frequency: "3 mins 0 secs", mainSkillLevel: 7 }, { frequency: "90 mins 0 secs", mainSkillLevel: 1, level: 5 });
+  assert.ok(legends(far).includes("darkrai"));
+});
+
+test("pinned members stay, even a legendary without a favorite berry; left-out ones never appear", () => {
+  const pinned = plan(game, everyone, { ...WEEK, island: "Lapis Lakeside", locked: ["darkrai"] });
+  for (const o of pinned.options) assert.ok(o.members.some(m => m.id === "darkrai" && m.locked));
+  const gone = plan(game, everyone, WEEK).options[0].members[0].id;
+  for (const o of plan(game, everyone, { ...WEEK, excluded: [gone] }).options) assert.ok(!o.members.some(m => m.id === gone));
 });
 
 test("a short roster still gets an answer, on every island", () => {
-  assert.equal(plan(game, roster.slice(0, 3), WEEK).members.length, 3);
-  for (const island of Object.keys(game.islands)) assert.equal(plan(game, roster, { ...WEEK, island, berries: ["Leppa", "Grepa", "Mago"] }).members.length, 5);
+  assert.equal(plan(game, roster.slice(0, 3), WEEK).options[0].members.length, 3);
+  for (const island of Object.keys(game.islands)) assert.equal(plan(game, everyone, { ...WEEK, island, berries: ["Leppa", "Grepa", "Mago"] }).options[0].members.length, 5);
 });

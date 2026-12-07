@@ -1575,7 +1575,8 @@ function IngredientPicker({label, value, options, onChange, locked}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", pot: 69, recipeLevel: 30, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", pot: 69, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const isSunday = () => new Date().getDay() === 0;
 const shortNumber = n => Math.round(n).toLocaleString();
 
 function useDreamTeam(roster, week, ready) {
@@ -1602,6 +1603,7 @@ function useDreamTeam(roster, week, ready) {
 }
 
 function WeekForm({week, onChange}) {
+
   const island = GAME.islands[week.island];
   const pickBerries = island && (island.expert || island.weeklyBerries);
   const setBerry = (i, v) => onChange({berries: week.berries.map((b, j) => j === i ? v : b)});
@@ -1632,26 +1634,11 @@ function WeekForm({week, onChange}) {
           ))}
         </div>
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-        <div className="field">
-          <label htmlFor="dt-pot">Pot size</label>
-          <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
-        </div>
-        <div className="field">
-          <label htmlFor="dt-level">Usual recipe level</label>
-          <input id="dt-level" type="number" inputMode="numeric" min="1" max="70" value={week.recipeLevel} onChange={e=>onChange({recipeLevel: e.target.value === "" ? "" : Math.max(0, Math.min(70, +e.target.value))})}/>
-        </div>
+      <div className="field">
+        <label htmlFor="dt-pot">Pot size</label>
+        <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
+        <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day. Sunday's double pot is counted for you.</div>
       </div>
-      {week.meal && (
-        <div className="field">
-          <label htmlFor="dt-dish">Dish</label>
-          <select id="dt-dish" value={week.dish} onChange={e=>onChange({dish: e.target.value})}>
-            <option value="">Best for my team</option>
-            {GAME.recipes.filter(r => r.type === week.meal && r.ingredients.length && r.nrOfIngredients <= (week.pot || 0)).sort((a,b) => b.value - a.value)
-              .map(r => <option key={r.name} value={r.name}>{r.name} ({r.nrOfIngredients} ingredients)</option>)}
-          </select>
-        </div>
-      )}
       <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:13,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
         <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:18,height:18,flexShrink:0}}/>
         Only one legendary per team (Latias and Latios may go together)
@@ -1660,7 +1647,14 @@ function WeekForm({week, onChange}) {
   );
 }
 
-function DreamMember({member, pokemon, byId, onPin, onLeaveOut, onSwap}) {
+function swapText({times, strength}, sunday) {
+  const dishes = Math.round(times * 10) / 10, parts = [];
+  if (dishes) parts.push(`${dishes > 0 ? "+" : "−"}${Math.abs(dishes)} ${sunday ? "Sunday dishes" : "dishes a day"}`);
+  if (Math.abs(strength) >= 50) parts.push(`${strength > 0 ? "+" : "−"}${shortNumber(Math.abs(strength))} strength`);
+  return parts.join(", ") || "about the same";
+}
+
+function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap}) {
   const [panel, setPanel] = useState("");
   const tool = (icon, label, on, click) => (
     <button onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on} title={label}
@@ -1673,37 +1667,32 @@ function DreamMember({member, pokemon, byId, onPin, onLeaveOut, onSwap}) {
         <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
         <div style={{flex:"1 1 180px",minWidth:0}}>
           <div className="display" style={{fontSize:17,fontWeight:700,lineHeight:1.2}}>{pokemon.name}</div>
-          <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:6}}>
-            {pokemon.species} · Lv. {pokemon.level} · <span style={{color:SPECIALTY_COLOR[pokemon.specialty]||"inherit"}}>{pokemon.specialty}</span>
+          <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:6,display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
+            {pokemon.species} · Lv. {pokemon.level}
+            {member.favorite && <span style={{display:"inline-flex",alignItems:"center",gap:3,color:"var(--specialty-berries)",fontWeight:700}}>· <BerryIcon name={pokemon.berry} size={16}/> Favorite berry</span>}
           </div>
           {member.reasons.map(r => <div key={r} style={{fontSize:13,lineHeight:1.45}}>{r}</div>)}
           {!member.counted && <div style={{fontSize:12,color:"var(--text-muted)"}}>Its main skill isn't counted: its effect varies too much.</div>}
         </div>
-        <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:14}}>
-          <div title="What the team would lose without it" style={{textAlign:"right"}}>
-            <div className="display" style={{fontSize:18,fontWeight:700,lineHeight:1.1,color:"var(--accent-strong)"}}>+{shortNumber(member.impact)}</div>
-            <div style={{fontSize:11,color:"var(--text-secondary)"}}>a day</div>
-          </div>
-          <div style={{display:"flex",gap:6}}>
-            {tool("push-pin", member.locked ? "Unpin" : "Keep", member.locked, onPin)}
-            {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
-            {tool("prohibit", "Leave out", false, onLeaveOut)}
-            {tool("info", "Details of", panel === "info", ()=>setPanel(p => p === "info" ? "" : "info"))}
-          </div>
+        <div style={{marginLeft:"auto",display:"flex",gap:6}}>
+          {tool("push-pin", member.locked ? "Unpin" : "Keep", member.locked, onPin)}
+          {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
+          {tool("prohibit", "Leave out", false, onLeaveOut)}
+          {tool("info", "Details of", panel === "info", ()=>setPanel(p => p === "info" ? "" : "info"))}
         </div>
       </div>
       {panel === "swap" && (
         <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid var(--border)"}}>
           {member.swaps.length === 0 && <div style={{fontSize:13,color:"var(--text-secondary)"}}>Nobody else fits this spot.</div>}
-          {member.swaps.filter(s => byId.has(s.id)).map(s => {
-            const p = byId.get(s.id);
+          {member.swaps.filter(o => byId.has(o.id)).map(o => {
+            const p = byId.get(o.id);
             return (
-              <button key={s.id} onClick={()=>{ setPanel(""); onSwap(s.id); }}
-                style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"7px 10px",marginBottom:6,textAlign:"left",
+              <button key={o.id} onClick={()=>{ setPanel(""); onSwap(o.id); }}
+                style={{width:"100%",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"7px 10px",marginBottom:6,textAlign:"left",
                   background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
                 <PokemonSprite species={p.species} size={30} isShiny={p.isShiny}/>
-                <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
-                <span style={{fontSize:12,color:s.change >= 0 ? "var(--success)" : "var(--danger)",whiteSpace:"nowrap"}}>{s.change >= 0 ? "+" : "−"}{shortNumber(Math.abs(s.change))} a day</span>
+                <span style={{flex:"1 1 130px",minWidth:0,fontSize:13,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
+                <span style={{fontSize:12,color:"var(--text-secondary)"}}>{swapText(o, sunday)}</span>
               </button>
             );
           })}
@@ -1714,16 +1703,28 @@ function DreamMember({member, pokemon, byId, onPin, onLeaveOut, onSwap}) {
   );
 }
 
+// "2.8 a day", "every meal", "about 4 a week"
+function howOften(times, sunday) {
+  if (sunday) return times >= 2.95 ? "all 3 Sunday meals" : times >= 0.95 ? `${Math.floor(times + 0.05)} of 3 Sunday meals` : "not quite one on Sunday";
+  if (times >= 2.95) return "every meal";
+  if (times >= 0.95) return `about ${Math.round(times * 10) / 10} a day`;
+  return `about ${Math.max(1, Math.round(times * 7))} a week`;
+}
+
 function DreamTeamView({roster, onGoAdd}) {
   const [week, setWeek] = useState(() => {
     try { return {...EMPTY_WEEK, ...JSON.parse(localStorage.getItem(WEEK_KEY))}; } catch { return EMPTY_WEEK; }
   });
   useEffect(() => { try { localStorage.setItem(WEEK_KEY, JSON.stringify(week)); } catch { /* private window */ } }, [week]);
+  const [sunday, setSunday] = useState(isSunday);
   const island = GAME.islands[week.island];
   const needsBerries = island && (island.expert || island.weeklyBerries);
-  const ready = roster.length > 0 && !!island && !!week.meal && week.pot > 0 && week.recipeLevel > 0 && (!needsBerries || week.berries.every(Boolean));
+  const ready = roster.length > 0 && !!island && !!week.meal && week.pot > 0 && (!needsBerries || week.berries.every(Boolean));
   const [editing, setEditing] = useState(!ready);
-  const {plan, busy, error} = useDreamTeam(roster, week, ready);
+  // Choosing which dish to look at doesn't need a new search
+  const {dish, ...asked} = week;
+  const question = React.useMemo(() => ({...asked, sunday}), [JSON.stringify(asked), sunday]);
+  const {plan, busy, error} = useDreamTeam(roster, question, ready);
   const change = patch => setWeek(w => ({...w, ...patch}));
   const byId = new Map(roster.map(p => [p.id, p]));
 
@@ -1737,19 +1738,21 @@ function DreamTeamView({roster, onGoAdd}) {
     </div>
   );
 
-  const members = plan ? plan.members.filter(m => byId.has(m.id)) : [];
+  const options = plan ? plan.options : [];
+  const option = options.find(o => o.dish === week.dish) || options[0];
+  const members = option ? option.members.filter(m => byId.has(m.id)) : [];
   const ids = members.map(m => m.id);
   const custom = week.locked.length > 0 || week.excluded.length > 0;
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
   const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
-  const parts = plan ? [["Berries", plan.berries, "var(--specialty-berries)"], ["Skills", plan.skills, "var(--specialty-skills)"], ["Cooking", plan.cooking, "var(--specialty-ingredients)"]] : [];
   const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:12,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
+  const passed = option?.passed && byId.get(option.passed.id);
 
   return (
     <div style={{maxWidth:860,margin:"0 auto"}}>
       <div style={{marginBottom:16}}>
         <h1 className="display" style={{fontSize:26,fontWeight:700,lineHeight:1.2}}>Dream Team</h1>
-        <div style={{fontSize:14,color:"var(--text-secondary)"}}>Your strongest five for this week's Snorlax</div>
+        <div style={{fontSize:14,color:"var(--text-secondary)"}}>The biggest dishes you can cook this week, and the team for each</div>
       </div>
 
       <section aria-label="This week" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"16px 18px",marginBottom:16}}>
@@ -1759,20 +1762,30 @@ function DreamTeamView({roster, onGoAdd}) {
             <button disabled={!ready} onClick={()=>setEditing(false)}
               style={{width:"100%",marginTop:16,padding:13,borderRadius:"var(--radius-pill)",border:"none",fontSize:14,fontWeight:700,
                 background:ready?"var(--accent)":"var(--surface-alt)",color:ready?"var(--on-accent)":"var(--text-muted)"}}>
-              {ready ? "Show my Dream Team" : !island ? "Choose the island to start" : needsBerries && !week.berries.every(Boolean) ? "Choose the three favorite berries" : !week.meal ? "Choose what Snorlax wants to eat" : "Fill in the pot size and recipe level"}
+              {ready ? "Show my Dream Team" : !island ? "Choose the island to start" : needsBerries && !week.berries.every(Boolean) ? "Choose the three favorite berries" : !week.meal ? "Choose what Snorlax wants to eat" : "Fill in your pot size"}
             </button>
           </React.Fragment>
         ) : (
-          <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-            <div style={{flex:1,minWidth:180}}>
-              <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                <span>{mealLabel} · pot of {week.pot}</span>
-                {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
+          <React.Fragment>
+            <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+              <div style={{flex:1,minWidth:180}}>
+                <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
+                <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                  <span>{mealLabel} · pot of {sunday ? week.pot * 2 : week.pot}</span>
+                  {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
+                </div>
               </div>
+              <button onClick={()=>setEditing(true)} style={pill}>Change week</button>
             </div>
-            <button onClick={()=>setEditing(true)} style={pill}>Change week</button>
-          </div>
+            <div role="group" aria-label="Cooking day" style={{display:"flex",gap:8,marginTop:14}}>
+              {[[false, "Monday to Saturday"], [true, "Sunday"]].map(([v, label]) => (
+                <button key={label} aria-pressed={sunday===v} onClick={()=>setSunday(v)}
+                  style={{flex:1,padding:"9px 8px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+                    border:`1px solid ${sunday===v?"var(--accent)":"var(--border)"}`,background:sunday===v?"var(--accent-soft)":"transparent",
+                    color:sunday===v?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+              ))}
+            </div>
+          </React.Fragment>
         )}
       </section>
 
@@ -1781,32 +1794,67 @@ function DreamTeamView({roster, onGoAdd}) {
           Your team couldn't be calculated. Reload the app and try again.
         </div>
       )}
-      {ready && !editing && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>Finding your strongest team…</div>}
+      {ready && !editing && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>Finding your biggest dishes…</div>}
 
-      {ready && !editing && plan && (
+      {ready && !editing && option && (
         <div aria-busy={!!busy} style={{opacity:busy?0.55:1,transition:"opacity .15s"}}>
-          <section aria-label="Estimated strength" style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-card)",padding:"18px 20px",marginBottom:16}}>
-            <div style={{fontSize:13,color:"var(--text-secondary)"}}>Estimated strength for Snorlax</div>
-            <div className="display" style={{fontSize:34,fontWeight:700,lineHeight:1.15,color:"var(--accent-strong)"}}>{shortNumber(plan.total)} <span style={{fontSize:16}}>a day</span></div>
-            <div aria-hidden="true" style={{display:"flex",height:12,borderRadius:6,overflow:"hidden",margin:"10px 0 8px",background:"var(--surface)"}}>
-              {parts.map(([n, v, c]) => <div key={n} style={{width:`${plan.total ? v / plan.total * 100 : 0}%`,background:c}}/>)}
+          {option.dish ? (
+            <React.Fragment>
+              <h2 className="display" style={{fontSize:18,fontWeight:700,marginBottom:10}}>Your biggest dishes</h2>
+              <div role="group" aria-label="Dish" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(230px, 1fr))",gap:10,marginBottom:20}}>
+                {options.map(o => {
+                  const on = o === option;
+                  return (
+                    <button key={o.dish} aria-pressed={on} onClick={()=>change({dish: o.dish})}
+                      style={{textAlign:"left",padding:"14px 16px",borderRadius:"var(--radius-card)",color:"var(--text-primary)",
+                        border:`2px solid ${on?"var(--accent)":"var(--border)"}`,background:on?"var(--accent-soft)":"var(--surface)"}}>
+                      <div className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</div>
+                      <div style={{fontSize:13,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
+                      <div style={{fontSize:14,fontWeight:700,marginTop:5,color:"var(--accent-strong)"}}>{howOften(o.times, sunday)}</div>
+                      {o.needsPotSkill && <div style={{fontSize:12,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <section aria-label="Ingredients" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"14px 18px",marginBottom:20}}>
+                {option.needs.map(n => {
+                  const short = n.found / n.need === Math.min(...option.needs.map(x => x.found / x.need)) && option.times < 2.95;
+                  return (
+                    <div key={n.name} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",fontSize:14}}>
+                      <IngredientIcon name={n.name} size={18}/>
+                      <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{fontSize:12,color:"var(--text-secondary)"}}> · runs out first</span>}</span>
+                      <span style={{color:"var(--text-secondary)",fontSize:13,whiteSpace:"nowrap"}}>finds {shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
+                    </div>
+                  );
+                })}
+              </section>
+            </React.Fragment>
+          ) : (
+            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:13,marginBottom:16}}>
+              No team from your roster can supply a full recipe by itself. This is your strongest team.
             </div>
-            <div style={{display:"flex",gap:"4px 18px",flexWrap:"wrap",fontSize:13}}>
-              {parts.map(([n, v, c]) => <span key={n} style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{width:10,height:10,borderRadius:"50%",background:c}}/>{n} {shortNumber(v)}</span>)}
-            </div>
-          </section>
+          )}
 
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
-            <h2 className="display" style={{fontSize:18,fontWeight:700}}>Your team</h2>
+            <div>
+              <h2 className="display" style={{fontSize:18,fontWeight:700}}>The team</h2>
+              <div style={{fontSize:13,color:"var(--text-secondary)"}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
+            </div>
             {custom && <button onClick={()=>change({locked: [], excluded: []})} style={pill}>Back to the best team</button>}
           </div>
           {members.map(m => (
-            <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId}
+            <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId} sunday={sunday}
               onPin={()=>change({locked: m.locked ? week.locked.filter(x => x !== m.id) : [...week.locked.filter(x => ids.includes(x)), m.id]})}
               onLeaveOut={()=>change({locked: week.locked.filter(x => x !== m.id), excluded: [...week.excluded, m.id]})}
-              onSwap={id=>change({locked: ids.map(x => x === m.id ? id : x)})}/>
+              onSwap={id=>change({dish: option.dish || "", locked: ids.map(x => x === m.id ? id : x)})}/>
           ))}
-          {plan.tired && (
+          {passed && (
+            <div style={{fontSize:13,color:"var(--text-secondary)",margin:"0 0 12px",lineHeight:1.5}}>
+              {passed.name} would score a little higher, but {option.passed.berry} isn't a favorite berry this week, so it was left out.
+            </div>
+          )}
+          {option.tired && (
             <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:13,marginBottom:12}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
             </div>
@@ -1821,24 +1869,8 @@ function DreamTeamView({roster, onGoAdd}) {
             </div>
           )}
 
-          <h2 className="display" style={{fontSize:18,fontWeight:700,margin:"20px 0 10px"}}>What to cook</h2>
-          <section style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"14px 18px"}}>
-            {plan.dishes.length === 0 ? (
-              <div style={{fontSize:14}}>{week.dish ? `This team can't supply ${week.dish} by itself.` : "This team doesn't find enough for a full recipe."} Use what's in your bag.</div>
-            ) : [...plan.dishes].sort((a,b) => b.perWeek - a.perWeek).slice(0, 4).map(d => {
-              const r = GAME.recipes.find(x => x.name === d.name);
-              return (
-                <div key={d.name} style={{padding:"6px 0"}}>
-                  <div style={{fontSize:14,fontWeight:700}}>{d.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>about {d.perWeek} {d.perWeek === 1 ? "time" : "times"} this week</span></div>
-                  <div style={{fontSize:12,color:"var(--text-secondary)"}}>{r.ingredients.map(i => `${i.amount} ${i.ingredient}`).join(", ")}</div>
-                </div>
-              );
-            })}
-            <div style={{fontSize:12,color:"var(--text-muted)",marginTop:8}}>From what this team finds. Ingredients already in your bag let you cook more.</div>
-          </section>
-
           <p style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
-            These are estimates for comparing teams: they assume a full night's sleep and don't include your area bonus, camp tickets, events{island.expert ? ", or this week's Expert Mode random bonus" : ""}.
+            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. They don't include ingredients already in your bag, camp tickets or events{island.expert ? ", or this week's Expert Mode random bonus" : ""}.
           </p>
         </div>
       )}
