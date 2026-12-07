@@ -2264,6 +2264,7 @@ function App() {
   const [compared, setCompared]     = useState([]);
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState("");
+  const [updateReady, setUpdateReady] = useState(false);
   const [theme, setTheme]           = useState(() => {
     const saved = localStorage.getItem("pks_theme");
     if (saved) return saved;
@@ -2340,9 +2341,16 @@ function App() {
 
   // Register service worker
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(e => console.log("SW error:", e));
-    }
+    if (!("serviceWorker" in navigator)) return;
+    let registration;
+    navigator.serviceWorker.register("./sw.js").then(r => { registration = r; }).catch(e => console.log("SW error:", e));
+    // A new version took over while this page still runs the old one
+    const hadOne = !!navigator.serviceWorker.controller;
+    const onChange = () => { if (hadOne) setUpdateReady(true); };
+    const onReturn = () => { if (!document.hidden) registration?.update().catch(() => {}); };
+    navigator.serviceWorker.addEventListener("controllerchange", onChange);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => { navigator.serviceWorker.removeEventListener("controllerchange", onChange); document.removeEventListener("visibilitychange", onReturn); };
   }, []);
 
   useEffect(() => {
@@ -2612,6 +2620,13 @@ function App() {
       </div>
 
       <div className="app-content">
+        {updateReady && (
+          <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
+            borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
+            <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
+            <button onClick={()=>window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:13,fontWeight:700}}>Update</button>
+          </div>
+        )}
         {scan !== "off" && (view === VIEWS.ROSTER || delivery) && (() => {
           const plan = delivery && planDelivery();
           return <ScannerPanel status={scan} plan={plan} onClose={toggleScan}

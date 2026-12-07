@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v37";
+const CACHE_NAME = "sleep-optimizer-v38";
 
 const ASSETS = [
   "./",
@@ -30,7 +30,8 @@ const ASSETS = [
 // Install: pre-cache all assets
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    // "reload" skips the browser's own cache, which can hold the previous version for 10 minutes
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: "reload" }))))
   );
   self.skipWaiting();
 });
@@ -50,7 +51,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+      const ours = new URL(event.request.url).origin === self.location.origin;
+      const fetchPromise = fetch(event.request, ours ? { cache: "no-cache" } : undefined)
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
