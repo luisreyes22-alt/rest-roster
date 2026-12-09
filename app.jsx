@@ -472,16 +472,18 @@ function RecordingScan({roster, onApply}) {
   // What each Pokémon found is, unless the user says otherwise
   const P = window.ScanParse;
   const cards = React.useMemo(() => (result ? result.found : []).map(c => {
-    const m = P.matchRoster(c.p, roster), missing = P.missing(c.p).filter(f => f !== "mainSkill");
+    const m = P.matchRoster(c.p, roster);
     const options = m.kind === "owned" ? [m.owned] : m.candidates || [];
-    return {...c, kind: m.kind, options, missing, guesses: m.kind === "owned" ? [] : P.guessSpecies(c.p, GAME)};
+    return {...c, kind: m.kind, options, guesses: m.kind === "owned" ? [] : P.guessSpecies(c.p, GAME)};
   }), [result, roster]);
   const pickOf = c => {
     const x = {as: c.kind === "owned" ? c.options[0].id : c.kind === "new" ? "new" : "", species: c.guesses.length === 1 ? c.guesses[0] : "", isShiny: false, ...picks[c.key]};
     const owned = roster.find(p => p.id === x.as);
     x.owned = owned;
+    x.missing = P.missing(c.p, x.species).filter(f => f !== "mainSkill");
+    x.empty = P.emptySlots(c.p, x.species) ? P.FIELDS.filter(f => f.startsWith("sub") && !c.p[f]) : [];
     x.changes = owned ? P.changes(P.ownedPatch(c.p, owned, GAME), owned).filter(h => !["specialty", "berry"].includes(h.field)) : [];
-    x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !c.missing.length;
+    x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !x.missing.length;
     x.on = x.ready && (picks[c.key]?.on ?? true);
     return x;
   };
@@ -546,7 +548,8 @@ function RecordingScan({roster, onApply}) {
               <div style={{fontSize:15,fontWeight:700}}>{c.p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>Lv. {c.p.level} · RP {c.p.rp.toLocaleString()}</span></div>
               <img src={c.picture} alt={`${c.p.name} in the recording`} style={{width:200,maxWidth:"100%",borderRadius:8,margin:"6px 0",display:"block"}}/>
               {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:13}}>{h.field === "species" ? "Evolved" : nice(h.field)}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
-              {x.as === "new" && c.missing.length > 0 && <div style={{fontSize:13,color:"var(--danger)"}}>Couldn't read: {c.missing.map(nice).join(", ")}. Record it again to add it.</div>}
+              {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:13,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
+              {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:13,color:"var(--danger)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
               {c.kind !== "owned" && (
                 <div style={{display:"grid",gap:8,marginTop:6}}>
                   {c.kind === "unsure" && (
@@ -703,8 +706,9 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   if (!form.species) missing.push("species");
   if (!form.level) missing.push("level");
   if (!form.nature) missing.push("nature");
-  if (!form.sub10) missing.push("Lv.10 subskill");
-  if (!form.sub25) missing.push("Lv.25 subskill");
+  const slotsCanBeEmpty = window.ScanParse.emptySlots({}, form.species);
+  if (!form.sub10 && !slotsCanBeEmpty) missing.push("Lv.10 subskill");
+  if (!form.sub25 && !slotsCanBeEmpty) missing.push("Lv.25 subskill");
   const valid = missing.length === 0;
 
   function handleSave() {
@@ -851,9 +855,9 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
 
       {/* Main Skill Level — critical for comparison weight */}
       <div className="field">
-        <label>Main Skill Level (1-7)</label>
+        <label>Main Skill Level</label>
         <select value={form.mainSkillLevel} onChange={e=>set("mainSkillLevel", e.target.value)}>
-          {[1,2,3,4,5,6,7].map(lv => {
+          {[1,2,3,4,5,6,7,8].map(lv => {
             const skillMax = GAME?.mainSkills?.[form.mainSkill]?.maxLevel || 6;
             return <option key={lv} value={lv} disabled={lv > skillMax}>
               Lv.{lv}{lv > skillMax ? " (not available)" : ""}
@@ -948,7 +952,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
 
       {/* Subskills */}
       <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",margin:"6px 0 8px",
-        letterSpacing:"0.08em"}}>SUBSKILLS (Lv.10 and Lv.25 required)</div>
+        letterSpacing:"0.08em"}}>SUBSKILLS {slotsCanBeEmpty ? "(leave empty slots empty)" : "(Lv.10 and Lv.25 required)"}</div>
       <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
         <SubSelect slotKey="sub10" slotLevel={10}/>
         <SubSelect slotKey="sub25" slotLevel={25}/>
@@ -1034,6 +1038,17 @@ const COMPARE_LEVELS = [50, 60, 70];
 const PICKER_LIMIT = 30;
 const plainText = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+// How Compare lists repeated species. Groups come from DEX_FACETS.
+const COMPARE_VIEW_KEY = "pks_compare_view";
+const dexNumber = sp => GAME.species[sp]?.pokedexNumber || 9999;
+const COMPARE_SORTS = {
+  copies: { label: "Most copies", cmp: (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]) },
+  power:  { label: "Highest Power", cmp: (a, b) => b[2] - a[2] },
+  name:   { label: "A to Z", cmp: (a, b) => a[0].localeCompare(b[0]) },
+  dex:    { label: "Pokédex number", cmp: (a, b) => dexNumber(a[0]) - dexNumber(b[0]) || a[0].localeCompare(b[0]) },
+};
+const COMPARE_GROUPS = ["region", "specialty", "type", "sleep", "skill"];
+
 // Chooses Compare candidates from the roster: any Pokémon by search, or every copy of a
 // species owned more than once with one tap.
 function ComparePicker({roster, compared, onChange, onDone}) {
@@ -1046,10 +1061,16 @@ function ComparePicker({roster, compared, onChange, onDone}) {
     : [];
   const bySpecies = {};
   roster.forEach(p => { (bySpecies[p.species] = bySpecies[p.species] || []).push(p); });
-  const repeated = Object.entries(bySpecies).filter(([, list]) => list.length > 1)
-    .sort((a,b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const heading = {fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",
-    letterSpacing:"0.06em",margin:"4px 0 10px"};
+  const [view, setView] = useState(() => {
+    try { const v = localStorage.getItem(COMPARE_VIEW_KEY); return COMPARE_SORTS[v] || COMPARE_GROUPS.includes(v) ? v : "copies"; } catch { return "copies"; }
+  });
+  const chooseView = v => { setView(v); try { localStorage.setItem(COMPARE_VIEW_KEY, v); } catch { /* private window */ } };
+  const facet = COMPARE_SORTS[view] ? null : DEX_FACETS[view];
+  // [species, copies, power of the best copy]
+  const repeated = Object.entries(bySpecies).filter(([sp, list]) => list.length > 1 && GAME.species[sp])
+    .map(([sp, list]) => [sp, list, Math.max(...list.map(p => powerOf(p).total))])
+    .sort((COMPARE_SORTS[view] || COMPARE_SORTS.dex).cmp);
+  const groups = facet ? dexValues(facet).map(v => [v, repeated.filter(([sp]) => facet.of(GAME.species[sp]).includes(v))]).filter(g => g[1].length) : [["", repeated]];
 
   return (
     <div>
@@ -1085,9 +1106,24 @@ function ComparePicker({roster, compared, onChange, onDone}) {
 
       {!query && repeated.length > 0 && (
         <React.Fragment>
-          <div style={heading}>SPECIES YOU HAVE MORE THAN ONE OF</div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"6px 12px",flexWrap:"wrap",margin:"4px 0 12px"}}>
+            <div style={{fontSize:14,fontWeight:700}}>Species you have more than one of <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{repeated.length}</span></div>
+            <select aria-label="Show species by" value={view} onChange={e=>chooseView(e.target.value)} style={{width:"auto",flex:"0 1 190px",padding:"9px 10px",fontSize:13}}>
+              <optgroup label="Sort">{Object.entries(COMPARE_SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</optgroup>
+              <optgroup label="Group">{COMPARE_GROUPS.map(k => <option key={k} value={k}>By {DEX_FACETS[k].label.toLowerCase()}</option>)}</optgroup>
+            </select>
+          </div>
+          {groups.map(([group, entries]) => (
+          <div key={group} style={{marginBottom:group?20:0}}>
+          {group && (
+            <h2 style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:7,margin:"0 0 10px"}}>
+              {view === "type" && <BerryIcon name={GAME.species[entries[0][0]].berry} size={20}/>}
+              {view === "specialty" && group === "All" ? "All-rounder" : group}
+              <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{entries.length}</span>
+            </h2>
+          )}
           <div className="dex-grid">
-            {repeated.map(([species, list]) => (
+            {entries.map(([species, list]) => (
               <button key={species} aria-label={`Compare your ${list.length} ${species}`}
                 onClick={()=>{ onChange([...compared.filter(c => !list.some(p => p.id === c.id)), ...list]); if (onDone) onDone(); }}
                 style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"12px 6px",
@@ -1099,6 +1135,8 @@ function ComparePicker({roster, compared, onChange, onDone}) {
               </button>
             ))}
           </div>
+          </div>
+          ))}
         </React.Fragment>
       )}
     </div>
@@ -1248,6 +1286,7 @@ function pokemonMissingFields(p) {
   const level = parseInt(p.level) || 0;
   if (!level) missing.push("level");
   if (!p.nature) missing.push("nature");
+  if (window.ScanParse.emptySlots({}, p.species)) return missing; // their slots can really be empty
   if (!p.subskills?.[10]?.name) missing.push("sub10");
   if (!p.subskills?.[25]?.name) missing.push("sub25");
   if (level >= 30 && !p.ingredients?.["30"]) missing.push("ing30");

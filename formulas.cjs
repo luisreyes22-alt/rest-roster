@@ -157,6 +157,7 @@
     "Charge Energy S": "sustain",
     "Moonlight (Charge Energy S)": "sustain",
     "Extra Helpful S": "helper",
+    "Skillful Help S": "helper",
     "Helper Boost": "helper",
     "Metronome": "copy",
     "Skill Copy": "copy",

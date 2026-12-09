@@ -138,3 +138,25 @@ test("a misread name doesn't make the same Pokemon count twice", () => {
   assert.ok(P.sameScan(a, { ...a, name: "Pimto" }));
   assert.ok(!P.sameScan(a, { ...a, rp: 901, nature: "Calm" }));
 });
+
+test("Mew and Darkrai can have empty subskill slots; nobody else can", () => {
+  const scan = { name: "Nick", level: 20, rp: 1000, frequency: "45 mins 0 secs", carryLimit: 28, mainSkillLevel: 1, nature: "Bashful", sub10: "Helping Bonus" };
+  assert.deepEqual(P.missing({ ...scan, mainSkill: "Bad Dreams (Charge Strength M)" }), []);
+  assert.deepEqual(P.missing({ ...scan, mainSkill: "Versatile" }), []);
+  assert.deepEqual(P.missing(scan, "Darkrai"), ["mainSkill"], "chosen by hand when the skill wasn't read");
+  assert.equal(P.missing({ ...scan, mainSkill: "Charge Energy S" }, "Arcanine").length, 4);
+  assert.deepEqual(P.guessSpecies({ ...scan, mainSkill: "Versatile" }, game), ["Mew"]);
+  assert.deepEqual(P.guessSpecies({ ...scan, mainSkill: "Bad Dreams (Charge Strength M)" }, game), ["Darkrai"]);
+});
+
+test("Hisuian Growlithe isn't taken for the regular one, and evolves into its own Arcanine", () => {
+  const F = require("../formulas.cjs");
+  const sub = { sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S", sub70: "Ingredient Finder S", sub80: "Sleep EXP Bonus" };
+  const at = (species, secs) => {
+    const p = { species, specialty: "Skills", mainSkill: "Skillful Help S", mainSkillLevel: 2, level: 11, nature: "Hardy", frequency: `${Math.floor(secs / 60)} mins ${secs % 60} secs`, subskills: { 10: { name: sub.sub10 } }, ingredients: {} };
+    F.setGame(game);
+    return { name: species.split(" ")[0], level: 11, rp: Math.floor(F.production(p, { fullRP: true }).total), frequency: p.frequency, carryLimit: 12, mainSkill: p.mainSkill, mainSkillLevel: 2, nature: "Hardy", ...sub };
+  };
+  assert.deepEqual(P.guessSpecies(at("Growlithe (Hisuian Form)", 4312), game), ["Growlithe (Hisuian Form)"]);
+  assert.deepEqual(P.evolvedInto(at("Arcanine (Hisuian Form)", 2548), { id: "x", name: "Growlithe", species: "Growlithe (Hisuian Form)" }, game), ["Arcanine (Hisuian Form)"]);
+});

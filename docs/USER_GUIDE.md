@@ -42,7 +42,9 @@ specific to *your* Pokemon: nickname, level, RP, nature, and subskills.
 ## Compare
 
 Opens with your roster: tap a species you own more than once to compare all its
-copies, or search for any Pokemon. Use Add to bring in more.
+copies, or search for any Pokemon. Use Add to bring in more. The menu above the species changes
+their order (copies, Power, A to Z, Pokedex number) or groups them (region, specialty, type, sleep
+type, main skill).
 
 Shows every Pokemon you've added to the comparison list, ranked by power: the
 berries, ingredients and main skill each really produces. Choose Now, or a level

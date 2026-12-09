@@ -24,6 +24,21 @@ decisions change instead of letting it rot._
 
 ## Next features (priority order)
 
+### Next up: User accounts (planned 2026-12-06, not started)
+Let people sign in and keep their roster in the cloud, so it's the same on phone and computer.
+- **Recommended, awaiting Luis's decision:** Firebase (Google sign-in + Firestore), still hosted on
+  GitHub Pages. Alternatives considered: Supabase (free plan pauses when idle, offline mode to build),
+  each user's Google Drive (hard to share between players), own server (too much upkeep).
+- **Still to decide:** Firebase or not; only the three players or open to anyone (public needs a
+  privacy policy and abuse protection).
+- **Design:** sign-in is optional and the app works as today without it. First sign-in uploads the
+  local roster; if the account already has one, ask before merging or replacing. Security rules let
+  each user reach only their own data, and they can delete their account.
+- **Steps:** 1) Luis creates the Firebase project with Claude's guidance. 2) Sign-in and security rules.
+  3) Roster sync, with offline edits. 4) First-sign-in merge. 5) Account deletion. 6) Maybe: shared Board.
+
+Items 1-6 below are done or superseded; see the decision log.
+
 ### 1. Shiny support (Omar's feedback — small, do first)
 - "Is shiny" toggle in Add/Edit (today the flag only exists on
   screenshot-imported entries; manual entry can't set it). Sparkle marker
@@ -421,3 +436,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-06: Scanning works on the phone alone: Add > Scan reads a screen recording or screenshots in
   the browser (Tesseract, scanreader.js). Its rules (scanparse.js) are shared with the Windows scanner,
   which now also reads frequencies over an hour correctly when their text is split.
+- 2026-12-08: Added Hisuian Growlithe and Arcanine by hand (Neroli's Lab doesn't have them yet; numbers
+  from nitoyon/pokesleep-tool). `manual: true` keeps them until it does. Mew's skill got its real RP, and
+  Mew and Darkrai may have empty subskill slots when scanned or entered.
+- 2026-12-08: Compare's repeated species can be sorted or grouped, not only by number of copies.

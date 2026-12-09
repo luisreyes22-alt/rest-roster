@@ -62,7 +62,7 @@
     if (/Energy For Everyone S/.test(name)) { fx.energyAll = at("energy"); fx.berries = at("selfBerries"); }
     else if (/Charge Energy S/.test(name)) fx.energySelf = at("energy");
     else if (/Energizing Cheer S/.test(name)) { fx.energyOne = at("energy"); fx.helpsOne = at("soloHelps"); }
-    if (name === "Extra Helpful S") fx.helpsOne = at("helps");
+    if (name === "Extra Helpful S" || name === "Skillful Help S") fx.helpsOne = at("helps");
     if (name === F.HELPER_BOOST_SKILL_NAME) fx.helperBoost = level;
     if (/Ingredient Draw S/.test(name)) fx.own = at("ingredients");
     else if (/Ingredient Magnet S|Cooking Assist S/.test(name)) fx.random = at("ingredients") || at("solo");
