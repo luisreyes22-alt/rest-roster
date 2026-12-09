@@ -110,8 +110,10 @@ function parseRead({ lines, header }, game) {
   return p;
 }
 
-// Mew (Versatile) can have empty subskill slots.
-const missing = p => FIELDS.filter(f => p[f] == null && !(p.mainSkill === "Versatile" && f.startsWith("sub")));
+// Mew and Darkrai start with empty subskill slots ("—") that players fill in later. They're told
+// apart by main skill or name, or by the species someone chose.
+const emptySlots = (p, species) => /^(Mew|Darkrai)$/.test(species || "") || /^(Versatile|Bad Dreams)/.test(p.mainSkill || "") || /^(mew|darkrai)$/.test(norm(p.name));
+const missing = (p, species) => FIELDS.filter(f => p[f] == null && !(f.startsWith("sub") && emptySlots(p, species)));
 const subsOf = p => [10, 25, 50, 70, 80].map(s => p["sub" + s] || p.subskills?.[s]?.name || null);
 
 // Same skill, allowing for "Charge Strength S" vs the game data's "... S Range" and the like.
@@ -215,7 +217,9 @@ function guessSpecies(scan, game) {
   if (missing(scan).some(f => f !== "mainSkill")) return [];
   F.setGame(game);
   const named = Object.keys(game.species).find(n => norm(n) === norm(scan.name));
-  const fits = Object.keys(game.species).filter(n => fitsSpecies(scan, n, null, game));
+  let fits = Object.keys(game.species).filter(n => fitsSpecies(scan, n, null, game));
+  // A main skill only one species has gives it away
+  if (!fits.length && scan.mainSkill) { const own = Object.keys(game.species).filter(n => game.species[n].mainSkill === scan.mainSkill); if (own.length === 1) fits = own; }
   return named && (fits.includes(named) || !fits.length) ? [named] : fits;
 }
 
@@ -234,7 +238,7 @@ function sameScan(a, b) {
 }
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, matchRoster, patchFrom, changes, FIELDS };
+const api = { guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);

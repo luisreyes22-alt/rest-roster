@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "3.6.0",
-    "updated": "2026-12-06",
+    "updated": "2026-12-08",
     "source": "Neroli's Lab (github.com/nerolis-lab/nerolis-lab, Apache 2.0)",
     "subskillLevels": [
       10,
@@ -11410,6 +11410,96 @@
         }
       ],
       "sleepType": "Dozing"
+    },
+    "Growlithe (Hisuian Form)": {
+      "specialty": "Skills",
+      "berry": "Sitrus",
+      "mainSkill": "Skillful Help S",
+      "type": "Rock",
+      "pokedexNumber": 58,
+      "baseFrequency": 4400,
+      "ingredientPercent": 14.1,
+      "skillPercent": 4.9,
+      "carryLimitBase": 9,
+      "evolvesFrom": null,
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "sleepType": "Snoozing",
+      "manual": true
+    },
+    "Arcanine (Hisuian Form)": {
+      "specialty": "Skills",
+      "berry": "Sitrus",
+      "mainSkill": "Skillful Help S",
+      "type": "Rock",
+      "pokedexNumber": 59,
+      "baseFrequency": 2600,
+      "ingredientPercent": 13.9,
+      "skillPercent": 5.1,
+      "carryLimitBase": 17,
+      "evolvesFrom": "Growlithe (Hisuian Form)",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Fiery Herb"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Tasty Mushroom"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Fiery Herb"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Tasty Mushroom"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Warming Ginger"
+        }
+      ],
+      "sleepType": "Snoozing",
+      "manual": true
     }
   },
   "berries": [
@@ -13337,26 +13427,30 @@
     },
     "Versatile": {
       "description": "Can activate one of any Main Skill at random. Also gets candy for one team member.",
-      "maxLevel": 6,
+      "maxLevel": 8,
       "RP": [
-        400,
-        569,
-        785,
-        1083,
-        1425,
-        1968
+        1280,
+        1651,
+        2126,
+        2783,
+        3690,
+        5056,
+        6463,
+        8033
       ],
       "valuesByLevel": [],
       "relativeCurve": [
         1,
-        1.42,
-        1.96,
-        2.71,
-        3.56,
-        4.92
+        1.29,
+        1.66,
+        2.17,
+        2.88,
+        3.95,
+        5.05,
+        6.28
       ],
       "activations": {},
-      "_note": "MANUALLY ADDED 2026-07-04 - Versatile is Mew's unique signature skill (randomly activates another Pokemon's main skill), not in Neroli's Lab source. RP curve copied from Charge Strength M as a rough placeholder since Versatile has no fixed \"amount\" of its own - the scoring app will treat its power as this approximate curve."
+      "_note": "Mew's skill; not in Neroli's Lab. RP from nitoyon/pokesleep-tool."
     },
     "Psystrike (Berry Zone)": {
       "description": "Increases Snorlax's Strength by 1408 and Mago Berry Strength by 0.6%, up to 24%. The berry zone remains in effect until moving sites.",
@@ -13528,6 +13622,52 @@
           ]
         }
       }
+    },
+    "Skillful Help S": {
+      "description": "Instantly gets you ×3 the usual help from a helper Pokémon. If you're lucky, that Pokémon will also gain a main skill activation bonus.",
+      "maxLevel": 7,
+      "RP": [
+        880,
+        1251,
+        1726,
+        2383,
+        3290,
+        4546,
+        5843
+      ],
+      "valuesByLevel": [
+        3,
+        3,
+        4,
+        4,
+        5,
+        6,
+        7
+      ],
+      "relativeCurve": [
+        1,
+        1,
+        1.33,
+        1.33,
+        1.67,
+        2,
+        2.33
+      ],
+      "activations": {
+        "helps": {
+          "unit": "helps",
+          "valuesByLevel": [
+            3,
+            3,
+            4,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      },
+      "manual": true
     }
   },
   "recipes": [

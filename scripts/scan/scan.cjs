@@ -233,7 +233,7 @@ function view(c) {
   const m = picked ? { kind: "owned", owned: picked } : c.suggest?.as === "new" ? { kind: "new" } : P.matchRoster(c.p, roster);
   if (c.noEffect) c.p.noEffect = true;
   const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field)) });
-  const miss = P.missing(c.p);
+  const miss = P.missing(c.p, m.owned?.species);
   const problems = [];
   if (miss.length) problems.push("missing " + miss.join(", "));
   if (c.conflicts.length) problems.push("unclear " + c.conflicts.join(", "));
@@ -279,7 +279,7 @@ function buildImport(choices) {
     }
     const sp = game.species[ch.species];
     if (!sp) throw new Error(`${c.p.name}: choose its species`);
-    const miss = P.missing(c.p).filter(f => f !== "mainSkill");
+    const miss = P.missing(c.p, ch.species).filter(f => f !== "mainSkill");
     if (miss.length) throw new Error(`${c.p.name}: missing ${miss.join(", ")} - show it again`);
     const ingredients = {};
     for (const s of ["30", "60"]) {

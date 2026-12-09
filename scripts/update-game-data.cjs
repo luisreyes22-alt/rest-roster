@@ -42,7 +42,8 @@ const skillName = s => s.name + (s.activations.mean && s.activations.low && s.ac
 // Existing entries keep their order (readable diffs) and any extra hand-added fields.
 function mergeMap(old, fresh) {
   const out = {};
-  for (const k of [...Object.keys(old).filter(k => fresh[k]), ...Object.keys(fresh).filter(k => !old[k])]) out[k] = { ...old[k], ...fresh[k] };
+  for (const k of [...Object.keys(old).filter(k => fresh[k] || old[k].manual), // manual: added by hand before Neroli's Lab had it
+    ...Object.keys(fresh).filter(k => !old[k])]) { out[k] = { ...old[k], ...fresh[k] }; if (fresh[k]) delete out[k].manual; }
   return out;
 }
 const byName = list => Object.fromEntries(list.map(x => [x.name, x]));
