@@ -556,6 +556,30 @@ const RECORD_STEPS = [
   "Stop recording and choose the video here. Screenshots work too.",
 ];
 
+// How the scan is going, for the bar at the top. It's kept outside React's state because it changes
+// several times a second and a Box of 500 shouldn't be drawn again each time.
+const scanNow = {
+  state: null, // {busy, part, count, phase} | {done: how many} | {failed: true}
+  listeners: new Set(),
+  set(s) { scanNow.state = s; scanNow.listeners.forEach(f => f()); },
+  listen(f) { scanNow.listeners.add(f); return () => scanNow.listeners.delete(f); },
+};
+
+// Follows the user to every screen while a recording is read, and takes them back to it.
+function ScanBar({onOpen}) {
+  const s = React.useSyncExternalStore(scanNow.listen, () => scanNow.state);
+  if (!s) return null;
+  const percent = s.busy ? Math.round(s.part * 100) : 100;
+  const text = s.failed ? "The scan couldn't start" : s.busy ? (s.phase === "loading" ? "Getting the scan ready…" : `Reading your recording… ${s.count} found`)
+    : s.done ? `✓ ${s.done} Pokémon found` : "No Pokémon found";
+  return (
+    <button className="scan-bar" onClick={onOpen} aria-label={`${text}${s.busy ? `, ${percent}%` : ""}. Open the scan`}>
+      <span className="scan-bar-text"><span>{text}</span><span>{s.busy ? `${percent}%` : s.done ? "Review" : "Open"}</span></span>
+      {s.busy && <span className="scan-bar-track"><span style={{width: `${percent}%`}}/></span>}
+    </button>
+  );
+}
+
 // Reads a recording or screenshots on this device and lets the user approve what was found.
 function RecordingScan({roster, onApply}) {
   const [work, setWork] = useState(null);     // {part, found, phase} while reading
@@ -563,14 +587,29 @@ function RecordingScan({roster, onApply}) {
   const [picks, setPicks] = useState({});     // key -> {on, as, species, isShiny}
   const [error, setError] = useState("");
   const abort = useRef(null), input = useRef(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => { abort.current?.abort(); scanNow.set(null); }, []);
+  useEffect(() => {
+    scanNow.set(work ? {busy: true, part: work.part, count: work.found.length, phase: work.phase} : result ? {done: result.found.length} : error ? {failed: true} : null);
+  }, [work, result, error]);
+
+  // Reloading or closing would lose it, so the browser asks first
+  const atRisk = !!work || !!result?.found.length;
+  useEffect(() => {
+    if (!atRisk) return;
+    const ask = e => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [atRisk]);
 
   async function start(files) {
     if (!files.length) return;
     const ctrl = abort.current = new AbortController();
     setError(""); setResult(null); setPicks({}); setWork({part: 0, found: [], phase: "loading"});
+    // Keeps the screen on. The phone lets go of it when another app opens, so ask again on return.
     let lock = null;
-    try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not essential */ }
+    const stayOn = async () => { if (!document.hidden) try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not essential */ } };
+    await stayOn();
+    document.addEventListener("visibilitychange", stayOn);
     try {
       const r = await window.ScanReader.scanFiles(files, {game: GAME, signal: ctrl.signal, onProgress: setWork});
       if (abort.current === ctrl) setResult(r);
@@ -578,6 +617,7 @@ function RecordingScan({roster, onApply}) {
       console.error(e);
       setError("The reader couldn't start. The first time, it needs an internet connection.");
     }
+    document.removeEventListener("visibilitychange", stayOn);
     lock?.release?.().catch(() => {});
     setWork(null);
   }
@@ -638,7 +678,7 @@ function RecordingScan({roster, onApply}) {
       <div role="progressbar" aria-label="Reading" aria-valuenow={Math.round(work.part*100)} aria-valuemin={0} aria-valuemax={100} style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
         <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--accent)"}}/>
       </div>
-      <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>Keep DrowsyCraft open until it finishes.</div>
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>You can look at other screens meanwhile. If you open another app, it continues when you come back.</div>
       {work.phase === "reading" && <button style={quiet} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
     </div>
   );
@@ -749,8 +789,7 @@ function ScanTab({panel, scanning, onConnect, roster, onApply}) {
   );
 }
 
-function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, onApplyScan, scanning, scanPanel, onScan}) {
-  const [tab, setTab] = useState("scan");
+function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, onApplyScan, scanning, scanPanel, onScan, tab, setTab}) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState("");
   const [sessionCount, setSessionCount] = useState(0);
@@ -2774,6 +2813,7 @@ function App() {
   const [view, setView]             = useState(viewFromAddress);
   const [sheet, setSheet]           = useState(null); // id of the Pokémon open in the Box
   const [addOpened, setAddOpened]   = useState(false); // Add stays alive in the background, so a draft or a scan isn't lost
+  const [addTab, setAddTab]         = useState("scan"); // "scan" or "manual"
   const [compared, setCompared]     = useState([]);
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState(null); // {msg, undo}
@@ -3193,8 +3233,9 @@ function App() {
 
       {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
 
+      <div style={{position:"sticky",top:0,zIndex:20}}>
       <header style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
-        padding:"8px 16px",position:"sticky",top:0,zIndex:20,
+        padding:"8px 16px",
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
         <button onClick={()=>go(VIEWS.HOME)} aria-label="DrowsyCraft, go to Home" style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800,color:"var(--text-primary)",background:"none",border:"none",minHeight:44}}>
           <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> DrowsyCraft
@@ -3208,13 +3249,15 @@ function App() {
           </button>
         </div>
       </header>
+      {(view !== VIEWS.ADD || editTarget || addTab !== "scan") && <ScanBar onOpen={() => { setAddTab("scan"); if (view !== VIEWS.ADD || editTarget) go(VIEWS.ADD); }}/>}
+      </div>
 
       <main className="app-content">
         {updateReady && (
           <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
             borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
             <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
-            <button onClick={()=>window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
+            <button onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.") : window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
           </div>
         )}
         {dataNotices()}
@@ -3252,7 +3295,7 @@ function App() {
         {(addOpened || view === VIEWS.ADD) && (
           <div hidden={view !== VIEWS.ADD || !!editTarget}>
             <ErrorGuard>
-              <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={removeFromRoster} roster={roster}
+              <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={removeFromRoster} roster={roster} tab={addTab} setTab={setAddTab}
                 onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery || view !== VIEWS.ADD ? null : scannerPanel()} onScan={toggleScan}/>
             </ErrorGuard>
           </div>
