@@ -1,12 +1,12 @@
 {
   "name": "DrowsyCraft - Pokémon Sleep",
   "short_name": "DrowsyCraft",
-  "description": "Comparador y roster manager para Pokémon Sleep",
+  "description": "Unofficial companion for Pokémon Sleep: your Box, Compare and Dream Team",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFF8ED",
-  "theme_color": "#FF9F40",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "icon-192.png",

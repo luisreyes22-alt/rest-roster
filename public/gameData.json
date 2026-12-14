@@ -20,27 +20,27 @@
     },
     "Helping Speed M": {
       "tier": "S",
-      "rarity": "gold"
+      "rarity": "blue"
     },
     "Helping Speed S": {
       "tier": "S",
-      "rarity": "blue"
+      "rarity": "white"
     },
     "Ingredient Finder M": {
       "tier": "S",
-      "rarity": "gold"
+      "rarity": "blue"
     },
     "Ingredient Finder S": {
       "tier": "A",
-      "rarity": "blue"
+      "rarity": "white"
     },
     "Skill Trigger M": {
       "tier": "A",
-      "rarity": "gold"
+      "rarity": "blue"
     },
     "Skill Trigger S": {
       "tier": "A",
-      "rarity": "blue"
+      "rarity": "white"
     },
     "Skill Level Up M": {
       "tier": "B",
@@ -52,7 +52,7 @@
     },
     "Inventory Up L": {
       "tier": "B",
-      "rarity": "gold"
+      "rarity": "blue"
     },
     "Inventory Up M": {
       "tier": "C",
@@ -72,7 +72,7 @@
     },
     "Research EXP Bonus": {
       "tier": "D",
-      "rarity": "blue"
+      "rarity": "gold"
     },
     "Dream Shard Bonus": {
       "tier": "D",

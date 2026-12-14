@@ -1,12 +1,9 @@
 const { useState, useEffect, useRef } = React;
 
-// ── Tier config ───────────────────────────────────────────────────────────────
-const TIER_COLORS = { S:"var(--tier-s)", A:"var(--tier-a)", B:"var(--tier-b)", C:"var(--tier-c)", D:"var(--tier-d)" };
-const TIER_BG = { S:"var(--tier-s-bg)", A:"var(--tier-a-bg)", B:"var(--tier-b-bg)", C:"var(--tier-c-bg)", D:"var(--tier-d-bg)" };
 // Pure scoring/team-building formulas live in formulas.js (loaded as a plain <script>
 // before this file - see index.html) so they can be covered by node --test without a
 // build step. This app only wires them to GAME/UI; never redefine them here.
-const { TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS, getTier, isSubskillLocked,
+const { SLOT_LEVELS, isSubskillLocked,
   freqToSecs, rankProduction } = window.Formulas;
 // What a Pokémon produces now, or at a level with its main skill maxed (Compare and Roster
 // share this). Cached per entry: sorting ~500 Pokémon asks for each one many times, and
@@ -21,7 +18,7 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -36,6 +33,10 @@ const REGIONS = [
   { name: "Galar",  min: 810, max: 905 },
   { name: "Paldea", min: 906, max: 99999 },
 ];
+function viewFromAddress() {
+  const v = window.location.hash.slice(1);
+  return Object.values(VIEWS).includes(v) ? v : VIEWS.HOME;
+}
 function regionFor(dexNo) {
   return REGIONS.find(r => dexNo >= r.min && dexNo <= r.max)?.name || "Other";
 }
@@ -80,6 +81,8 @@ const POKE_ICONS = {
   "poke-add": <g><Ball x={9.5} y={14.5} r={9}/><circle cx="18" cy="6" r="6.6" fill="var(--icon-bg, var(--surface))"/><path d="M16.7 1h2.6v3.7H23v2.6h-3.7V11h-2.6V7.3H13V4.7h3.7z"/></g>,
   // Two Poké Balls facing off
   "poke-compare": <g><Ball x={5.6} y={17} r={5.4}/><Ball x={18.4} y={7} r={5.4}/><path d="M11 1 3.5 9.2h3.6L5.6 13l7.2-7.6H9.2zM18.4 11.6 11.2 19h3.5L13 23l7.6-8.4h-3.6z" opacity=".85" transform="translate(0 -.4)"/></g>,
+  // A little house with a Poké Ball window
+  "poke-home": <g><path d="M10.700 2.200a2 2 0 0 1 2.600 0l9 7.700a1.500 1.500 0 0 1-1 2.600H20V20a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 20v-7.500H2.700a1.500 1.500 0 0 1-1-2.600z"/><circle cx="12" cy="13.600" r="5" fill="var(--icon-bg, var(--surface))"/><Ball x={12} y={13.600} r={4.200}/></g>,
   // A party list
   "poke-roster": <g><Ball x={5} y={4.6} r={3.6}/><Ball x={5} y={12} r={3.6}/><Ball x={5} y={19.4} r={3.6}/><rect x="11" y="3.1" width="12" height="3" rx="1.5"/><rect x="11" y="10.5" width="12" height="3" rx="1.5"/><rect x="11" y="17.9" width="12" height="3" rx="1.5"/></g>,
   // The classic Pokédex
@@ -105,49 +108,56 @@ function PokemonSprite({species, size, isShiny}) {
         border:"1px solid var(--border)",display:"flex",alignItems:"center",justifyContent:"center",
         flexShrink:0,fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)",position:"relative"}}>
         {species?.[0] || "?"}
-        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--tier-s)"}}/>}
+        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--gold-line)"}}/>}
       </div>
     );
   }
   return (
-    <div style={{width:s,height:s,borderRadius:"50%",background:"var(--surface-alt)",
-      border:`1px solid ${isShiny?"var(--tier-s)":"var(--border)"}`,overflow:"hidden",flexShrink:0,position:"relative"}}>
-      <img src={url} alt={species} loading="lazy" onError={()=>setBroken(true)}
-        style={{width:"100%",height:"100%",objectFit:"contain"}}/>
-      {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--tier-s)",
+    <div style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
+      border:isShiny?"2px solid var(--gold-line)":"none",flexShrink:0,position:"relative"}}>
+      <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)}
+        style={{width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
+      {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-line)",
         filter:"drop-shadow(0 0 2px var(--surface))"}}/>}
     </div>
   );
 }
 
-function SubskillBadge({name, locked, level}) {
-  if (!name) return null;
-  const tier = getTier(name);
+// Sub skills look like the game's: gold, blue or white, with a tag while locked
+function SubskillChip({name, locked, level}) {
+  const kind = GAME?.subskills?.[name]?.rarity || "white";
   return (
-    <div style={{display:"flex",alignItems:"center",gap:6,padding:"5px 10px",borderRadius:8,
-      background:locked?"var(--surface-alt)":TIER_BG[tier],
-      border:`1px solid ${locked?"var(--border)":TIER_COLORS[tier]}`,
-      opacity:locked?0.6:1,marginBottom:5}}>
-      {locked
-        ? <Icon name="lock" size={12} style={{color:"var(--text-muted)"}}/>
-        : <span style={{fontSize:10,fontWeight:700,color:TIER_COLORS[tier],
-            fontFamily:"'JetBrains Mono', monospace",minWidth:14}}>{tier}</span>}
-      <span style={{fontSize:11,color:locked?"var(--text-muted)":"var(--text-primary)"}}>{name}</span>
-      <span style={{fontSize:9,color:"var(--text-secondary)",marginLeft:"auto",fontFamily:"'JetBrains Mono', monospace"}}>Lv.{level}</span>
+    <div className={`sub ${kind}${locked ? " locked" : ""}`}>
+      {locked && <span className="locked-tag"><Icon name="lock" size={11}/> Lv. {level}</span>}
+      <b>{name}</b>
     </div>
   );
 }
 
 function RadarBar({label, value, max, color}) {
   return (
-    <div style={{marginBottom:6}}>
-      <div style={{display:"flex",justifyContent:"space-between",marginBottom:2}}>
-        <span style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{label}</span>
-        <span style={{fontSize:10,color,fontFamily:"'JetBrains Mono', monospace",fontWeight:700}}>{value}</span>
+    <div style={{marginBottom:10}}>
+      <div style={{display:"flex",justifyContent:"space-between",marginBottom:3,fontSize:14,fontWeight:700}}>
+        <span>{label}</span>
+        <span style={{color}}>{value.toLocaleString()}</span>
       </div>
-      <div style={{height:4,background:"var(--surface-alt)",borderRadius:2}}>
-        <div style={{height:"100%",width:`${Math.min(100,(value/max)*100)}%`,background:color,borderRadius:2}}/>
+      <div style={{height:8,background:"var(--surface-alt)",borderRadius:8}}>
+        <div style={{height:"100%",width:`${Math.min(100,(value/max)*100)}%`,background:color,borderRadius:8}}/>
       </div>
+    </div>
+  );
+}
+
+// Title of a screen. onBack adds the way back, for screens that aren't in the menu.
+function PageHead({title, children, onBack, right}) {
+  return (
+    <div className="page-head">
+      {onBack && <button className="back" onClick={onBack}>Back</button>}
+      <div style={{flex:1,minWidth:0}}>
+        <h1 className="display">{title}</h1>
+        {children && <div className="hint" style={{fontSize:14}}>{children}</div>}
+      </div>
+      {right}
     </div>
   );
 }
@@ -267,7 +277,7 @@ class ErrorGuard extends React.Component {
     return (
       <div style={this.props.whole ? {padding:20,maxWidth:560,margin:"10vh auto 0"} : undefined}>
         <Notice tone="warn" title={this.props.whole ? "DrowsyCraft stopped working" : "This screen stopped working"}
-          actions={[["Reload DrowsyCraft", () => window.location.reload()], ...(text ? [["Save a copy of my roster", () => downloadFile(`pks-roster-${today()}.json`, text)]] : [])]}>
+          actions={[["Reload DrowsyCraft", () => window.location.reload()], ...(text ? [["Save a copy of my Box", () => downloadFile(`pks-roster-${today()}.json`, text)]] : [])]}>
           {text ? "Your saved Pokémon are still on this device." : "Reloading usually fixes it."}{this.props.whole ? "" : " You can also keep using the other screens."}
         </Notice>
       </div>
@@ -279,7 +289,7 @@ function Toast({msg, onUndo}) {
   return (
     <div role="status" style={{position:"fixed",top:70,left:"50%",transform:"translateX(-50%)",
       background:"var(--success)",color:"var(--on-danger)",padding:"10px 20px",
-      borderRadius:20,fontSize:13,fontWeight:600,zIndex:100,
+      borderRadius:20,fontSize:14,fontWeight:600,zIndex:100,
       boxShadow:"0 4px 16px rgba(43,36,23,0.2)",width:"max-content",maxWidth:"calc(100vw - 32px)",display:"flex",alignItems:"center",gap:12}}>
       <span style={{flex:1}}>{msg}</span>
       {onUndo && <button onClick={onUndo} style={{padding:"8px 16px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--surface)",color:"var(--text-primary)",fontSize:14,fontWeight:700}}>Undo</button>}
@@ -287,232 +297,206 @@ function Toast({msg, onUndo}) {
   );
 }
 
-// Lets a roster card's ingredient rolls be corrected in place - no need to open the
-// full Add/Edit form - since the desktop grid is built to review/fix many members'
-// ingredients back-to-back while testing dish recommendations. Only rendered where
-// onUpdateIngredient is supplied (roster-backed views); read-only elsewhere (Compare/Team).
-function IngredientQuickEdit({pokemon, speciesData, onUpdateIngredient}) {
+// The ingredients a Pokémon finds, in the game's three bubbles. Tapping one of the last two
+// corrects it, where onUpdateIngredient is supplied (read-only in Compare and Dream Team).
+function IngredientBubbles({pokemon, speciesData, onUpdateIngredient}) {
+  const [editing, setEditing] = useState(null);
   const level = parseInt(pokemon.level) || 0;
-  const baseIngredient = speciesData.ingredient0[0]?.ingredient;
-  const base = [...new Set(speciesData.ingredient0.map(i=>i.ingredient))].join(", ");
-  const slots = [["30", 30, "ingredient30"], ["60", 60, "ingredient60"]];
+  const slots = [["0", 0], ["30", 30], ["60", 60]].map(([key, at]) => {
+    const options = speciesData["ingredient" + key];
+    const name = key === "0" ? options[0]?.ingredient : pokemon.ingredients?.[key] || "";
+    return {key, at, options, name, amount: options.find(o => o.ingredient === name)?.amount, locked: level < at};
+  });
+  const edited = slots.find(s => s.key === editing);
   return (
-    <div style={{marginTop:14}}>
-      <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
-        letterSpacing:"0.08em"}}>INGREDIENTS{onUpdateIngredient ? " (quick edit)" : ""}</div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        <div style={{flex:"1 1 100px"}}>
-          <div style={{fontSize:9,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace",marginBottom:3}}>BASE</div>
-          <div style={{display:"flex",alignItems:"center",gap:6,padding:"8px 10px",background:"var(--surface-alt)",
-            border:"1px solid var(--border)",borderRadius:8,fontSize:11,color:"var(--text-secondary)"}}>
-            <IngredientIcon name={baseIngredient} size={15}/> {base}
-          </div>
-        </div>
-        {slots.map(([key, slotLevel, gameKey]) => {
-          const locked = level < slotLevel;
-          const options = [...new Set(speciesData[gameKey].map(i=>i.ingredient))];
-          const value = pokemon.ingredients?.[key] || "";
-          if (!onUpdateIngredient) {
-            return (
-              <div key={key} style={{flex:"1 1 100px"}}>
-                <div style={{fontSize:9,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace",marginBottom:3}}>
-                  LV.{slotLevel}{locked ? " (locked)" : ""}
-                </div>
-                <div style={{display:"flex",alignItems:"center",gap:6,padding:"8px 10px",background:"var(--surface-alt)",
-                  border:"1px solid var(--border)",borderRadius:8,fontSize:11,color:locked?"var(--text-muted)":"var(--text-secondary)"}}>
-                  {!locked && <IngredientIcon name={value} size={14}/>}
-                  {locked ? "—" : (value || "unknown")}
-                </div>
-              </div>
-            );
-          }
-          return (
-            <div key={key} style={{flex:"1 1 130px"}}>
-              <IngredientPicker label={`Lv.${slotLevel}`} value={value} options={options} locked={locked}
-                onChange={v=>onUpdateIngredient(pokemon.id, key, v)}/>
-            </div>
+    <div>
+      <div className="bubbles">
+        {slots.map(s => {
+          const inside = (
+            <React.Fragment>
+              {s.locked && <span className="locked-tag"><Icon name="lock" size={10}/> Lv. {s.at}</span>}
+              {s.name ? <IngredientIcon name={s.name} size={30}/> : <span style={{fontSize:20,fontWeight:800,color:"var(--text-muted)"}}>?</span>}
+              {s.amount > 0 && <span className="count">×{s.amount}</span>}
+            </React.Fragment>
           );
+          const label = `${s.at ? `Lv. ${s.at} ingredient: ` : ""}${s.name || "not filled in"}`;
+          return onUpdateIngredient && s.at
+            ? <button key={s.key} className="bubble" aria-label={`${label}. Change`} title={s.name || "Not filled in"} aria-expanded={editing === s.key} onClick={()=>setEditing(e => e === s.key ? null : s.key)}>{inside}</button>
+            : <span key={s.key} className="bubble" role="img" aria-label={label} title={s.name || "Not filled in"}>{inside}</span>;
         })}
       </div>
+      {edited && (
+        <div style={{marginTop:12}}>
+          <div className="hint" style={{marginBottom:6}}>Lv. {edited.at} ingredient</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {[...new Set(edited.options.filter(o => o.amount > 0).map(o => o.ingredient)), ""].map(ing => (
+              <button key={ing} className="chip" aria-pressed={edited.name === ing} onClick={()=>{ onUpdateIngredient(pokemon.id, edited.key, ing); setEditing(null); }}
+                style={{display:"inline-flex",alignItems:"center",gap:6}}>{ing && <IngredientIcon name={ing} size={18}/>}{ing || "I don't know"}</button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function PokemonCard({pokemon, rank, isWinner, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, role, defaultOpen, comparison, powerTarget}) {
-  const power = comparison ? comparison.power : powerOf(pokemon, powerTarget);
-  const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
-  const rankLabels = ["#1 RECOMMENDED","#2","#3","#4","#5"];
-  const nat = (!pokemon.minted && GAME?.natures?.[pokemon.nature]) || {};
-  const speciesData = GAME?.species?.[pokemon.species];
-  const [open, setOpen] = useState(!collapsible || !!defaultOpen);
-  const [confirmRemove, setConfirmRemove] = useState(false);
-
+// Nature effects, worded and marked like the game's
+function NatureEffects({nature, minted}) {
+  const n = GAME?.natures?.[nature] || {};
+  if (minted) return <div>A mint was used: no effect</div>;
+  if (!n.buff && !n.nerf) return <div>{nature ? "This Nature has no effect" : ""}</div>;
   return (
-    <div style={{
-      background:isWinner?"var(--accent-soft)":"var(--surface)",
-      border:`${isWinner?2:1}px solid ${isWinner?"var(--accent)":"var(--border)"}`,
-      borderRadius:"var(--radius-card)",padding:collapsible && !open ? "12px 16px" : 20,
-      boxShadow:"var(--shadow-card)",
-      position:"relative",marginBottom:collapsible ? 10 : 20}}>
+    <div style={{display:"grid",gap:4}}>
+      {n.buff && <div>{n.buff} <span className="up" role="img" aria-label="up">▲▲</span></div>}
+      {n.nerf && <div>{n.nerf} <span className="down" role="img" aria-label="down">▼▼</span></div>}
+    </div>
+  );
+}
 
+// Everything about one Pokémon, in the order the game shows it. `power` is ours and goes first,
+// since it's what people open DrowsyCraft for.
+function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngredient, folded}) {
+  const speciesData = GAME?.species?.[pokemon.species];
+  const timed = freqToSecs(pokemon.frequency) > 0 && /[1-9]/.test(String(pokemon.frequency));
+  const stats = (
+    <React.Fragment>
+      <div style={{height:14}}/>
+      {pokemon.berry && <div className="row"><span className="tag">Berries</span><span style={{display:"flex",alignItems:"center",gap:10}}><span className="bubble"><BerryIcon name={pokemon.berry} size={38}/></span>{pokemon.berry}</span></div>}
+      {speciesData && <div className="row"><span className="tag">Ingredients</span><IngredientBubbles pokemon={pokemon} speciesData={speciesData} onUpdateIngredient={onUpdateIngredient}/></div>}
+      <div className="row"><span className="tag">Frequency</span><span>{timed ? `Every ${pokemon.frequency}` : "Not filled in"}</span></div>
+      <div className="row"><span className="tag">Carry Limit</span><span>{pokemon.carryLimit || "Not filled in"}</span></div>
+      <h3 className="bar">Main Skill & Sub Skills</h3>
+      <div className="skill">
+        <span><Icon name="lightning" size={26}/></span>
+        <span>{pokemon.mainSkill}<span style={{whiteSpace:"nowrap"}}>Lv. {pokemon.mainSkillLevel || 1}</span></span>
+      </div>
+      <div className="subs">
+        {SLOT_LEVELS.map(lv => pokemon.subskills?.[lv]?.name
+          ? <SubskillChip key={lv} name={pokemon.subskills[lv].name} locked={isSubskillLocked(pokemon.level, lv)} level={lv}/> : null)}
+      </div>
+      <h3 className="bar" style={{marginBottom:24}}>Additional Stats</h3>
+      <div className="nature">
+        <div><span className="tag">Nature</span>{pokemon.nature || "Not filled in"}</div>
+        <NatureEffects nature={pokemon.nature} minted={pokemon.minted}/>
+      </div>
+    </React.Fragment>
+  );
+  return (
+    <div>
+      <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,marginBottom:10}}>
+        <span style={{fontSize:16,fontWeight:800}}>Power{atLevel ? ` at Lv. ${atLevel}` : ""}</span>
+        <b style={{fontSize:24,color:"var(--accent-strong)"}}>{Math.round(power.total).toLocaleString()}</b>
+      </div>
+      <RadarBar label="Berries"     value={Math.round(power.berries)}     max={barMax} color="var(--specialty-berries)"/>
+      <RadarBar label="Ingredients" value={Math.round(power.ingredients)} max={barMax} color="var(--specialty-ingredients)"/>
+      <RadarBar label={`Main skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
+      {mintTotal >= power.total * 1.03 && (
+        <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--success)"}}>
+          <Icon name="leaf" size={15}/> With a mint: {Math.round(mintTotal).toLocaleString()} (+{Math.round((mintTotal / power.total - 1) * 100)}%)
+        </div>
+      )}
+      {folded ? <details><summary>See its skills and stats</summary>{stats}</details> : stats}
+    </div>
+  );
+}
+
+// The name card on top of a Pokémon, like the one that follows you down the page in the game
+function MonHead({pokemon, right, size, ...button}) {
+  const Tag = button.onClick ? "button" : "div";
+  return (
+    <Tag className="mon-head" {...button}>
+      <PokemonSprite species={pokemon.species} size={size || 52} isShiny={pokemon.isShiny}/>
+      <span style={{flex:1,minWidth:0}}>
+        <span className="rp"><svg viewBox="-10 -10 20 20" width="15" height="15" fill="currentColor" aria-hidden="true"><Ball x={0} y={0} r={10}/></svg> RP <b>{(+pokemon.rp || 0).toLocaleString()}</b></span>
+        <span className="who" style={{display:"block"}}><span className="lv">Lv. {pokemon.level}</span> {pokemon.name}</span>
+        <span className="hint" style={{display:"block"}}>{pokemon.name !== pokemon.species && `${pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[pokemon.specialty],fontWeight:700}}>{pokemon.specialty === "All" ? "All-rounder" : pokemon.specialty}</span></span>
+      </span>
+      {right}
+    </Tag>
+  );
+}
+
+// comparison: {power, mintTotal, max} from Compare, where the rank matters and the details are folded
+function PokemonCard({pokemon, rank, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, comparison}) {
+  const power = comparison ? comparison.power : powerOf(pokemon);
+  const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
+  const [open, setOpen] = useState(!collapsible);
+  return (
+    <div className={collapsible ? undefined : "card"} style={rank === 0 ? {border:"3px solid var(--accent)"} : undefined}>
       {rank !== undefined && (
-        <div style={{position:"absolute",top:-10,left:16,
-          background:rank===0?"var(--accent)":"var(--border-strong)",color:rank===0?"var(--on-accent)":"var(--text-primary)",
-          fontSize:10,fontWeight:700,padding:"3px 10px",borderRadius:20}}>
-          {rankLabels[rank]||`#${rank+1}`}
+        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+          <span className="tag" style={rank === 0 ? undefined : {background:"var(--surface-alt)",color:"var(--text-primary)"}}>{rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
         </div>
       )}
-      {role && (
-        <div title={pokemon.pickReason || undefined}
-          style={{position:"absolute",top:-10,right:16,zIndex:5,
-          background:"var(--surface)",border:"1px solid var(--border-strong)",
-          fontSize:10,fontWeight:600,padding:"3px 10px",borderRadius:20,
-          color:"var(--text-primary)",fontFamily:"'JetBrains Mono', monospace",display:"flex",alignItems:"center",gap:4,
-          cursor:pokemon.pickReason?"help":"default"}}>
-          <Icon name={ROLE_ICONS[role]||"star"} size={11}/> {role}
-        </div>
-      )}
-
-      <div onClick={collapsible ? ()=>setOpen(o=>!o) : undefined}
-        style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",
-        marginTop:rank!==undefined||role?8:0,marginBottom:open?16:0,
-        cursor:collapsible?"pointer":"default",gap:10}}>
-        <div style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}>
-          <PokemonSprite species={pokemon.species} size={collapsible && !open ? 36 : 44} isShiny={pokemon.isShiny}/>
-          <div style={{minWidth:0}}>
-            <div className="display" style={{fontSize:collapsible && !open ? 15 : 20,fontWeight:700,color:"var(--text-primary)",
-              overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{pokemon.name}</div>
-            <div style={{fontSize:12,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-              {pokemon.species} · Lv.{pokemon.level} ·{" "}
-              <span style={{color:SPECIALTY_COLOR[pokemon.specialty]||"inherit"}}>{pokemon.specialty}</span>
+      <MonHead pokemon={pokemon} {...(collapsible ? {onClick: () => setOpen(o => !o), "aria-expanded": open} : {})}
+        right={collapsible && <span style={{textAlign:"right",display:"flex",alignItems:"center",gap:8}}><span className="hint">Power<b style={{display:"block",fontSize:16,color:"var(--accent-strong)"}}>{Math.round(power.total).toLocaleString()}</b></span><Icon name={open?"caret-up":"caret-down"} size={16}/></span>}/>
+      {open && (
+        <div className={collapsible ? "card" : undefined} style={{marginTop:14}}>
+          <PokemonStats pokemon={pokemon} power={power} barMax={barMax} mintTotal={comparison?.mintTotal} folded={!!comparison} onUpdateIngredient={onUpdateIngredient}/>
+          {(onEdit || onRemoveFromRoster || (onAddToRoster && !inRoster)) && (
+            <div style={{display:"flex",gap:10,marginTop:20,flexWrap:"wrap"}}>
+              {onAddToRoster && !inRoster && <button className="btn" style={{flex:1}} onClick={()=>onAddToRoster(pokemon)}><Icon name="plus" size={16}/> Save to my Box</button>}
+              {onEdit && <button className="btn quiet" style={{flex:1}} onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>}
+              {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
             </div>
-            {open && pokemon.berry && (
-              <div style={{display:"flex",alignItems:"center",gap:4,fontSize:10,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace",marginTop:2}}>
-                <Icon name="cherries" size={11}/> {pokemon.berry} · {pokemon.mainSkill} {pokemon.mainSkillLevel ? `Lv.${pokemon.mainSkillLevel}` : ""}
-              </div>
-            )}
-          </div>
-        </div>
-        <div style={{textAlign:"right",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-          <div>
-            <div style={{fontSize:collapsible && !open ? 12 : 14,fontWeight:600,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-              {(pokemon.rp||0).toLocaleString()}
-            </div>
-            <div style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>RP</div>
-          </div>
-          <div>
-            <div className="display" style={{fontSize:collapsible && !open ? 16 : 21,fontWeight:700,color:"var(--accent-strong)"}}>
-              {Math.round(power.total).toLocaleString()}
-            </div>
-            <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{!comparison && powerTarget > pokemon.level ? `AT LV.${powerTarget}` : "POWER"}</div>
-          </div>
-          {collapsible && (
-            <Icon name={open?"caret-up":"caret-down"} size={16} style={{color:"var(--text-muted)"}}/>
           )}
         </div>
-      </div>
-
-      {open && (
-      <React.Fragment>
-      <div style={{background:"var(--surface-alt)",borderRadius:10,padding:12,marginBottom:14}}>
-        <RadarBar label="BERRIES"     value={Math.round(power.berries)}     max={barMax} color="var(--specialty-berries)"/>
-        <RadarBar label="INGREDIENTS" value={Math.round(power.ingredients)} max={barMax} color="var(--specialty-ingredients)"/>
-        <RadarBar label={`MAIN SKILL (LV.${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
-        {comparison ? (
-          <React.Fragment>
-            {comparison.mintTotal >= comparison.power.total * 1.03 && (
-              <div style={{display:"flex",alignItems:"center",gap:5,marginTop:8,fontSize:11,color:"var(--success)"}}>
-                <Icon name="leaf" size={13}/> With a mint: {Math.round(comparison.mintTotal).toLocaleString()} (+{Math.round((comparison.mintTotal / comparison.power.total - 1) * 100)}%)
-              </div>
-            )}
-          </React.Fragment>
-        ) : (
-          <RadarBar label="CARRY LIMIT" value={pokemon.carryLimit||0} max={60} color="var(--text-secondary)"/>
-        )}
-      </div>
-
-      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,padding:"6px 10px",
-        background:"var(--surface-alt)",borderRadius:8,flexWrap:"wrap"}}>
-        <span style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>NATURE</span>
-        <span style={{fontSize:12,color:"var(--text-primary)"}}>{pokemon.nature}{pokemon.minted ? " (mint)" : ""}</span>
-        {nat.buff && (
-          <span style={{display:"flex",alignItems:"center",gap:2,fontSize:10,color:"var(--success)",marginLeft:"auto"}}>
-            <Icon name="arrow-up" size={11}/> {nat.buff}
-          </span>
-        )}
-        {nat.nerf && (
-          <span style={{display:"flex",alignItems:"center",gap:2,fontSize:10,color:"var(--danger)"}}>
-            <Icon name="arrow-down" size={11}/> {nat.nerf}
-          </span>
-        )}
-        {!nat.buff && !nat.nerf && <span style={{fontSize:10,color:"var(--text-muted)",marginLeft:"auto"}}>neutral</span>}
-      </div>
-
-      <div style={{display:"flex",justifyContent:"space-between",marginBottom:14,
-        padding:"6px 10px",background:"var(--surface-alt)",borderRadius:8}}>
-        <span style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>FREQUENCY</span>
-        <span style={{fontSize:12,color:"var(--text-primary)",fontFamily:"'JetBrains Mono', monospace"}}>{pokemon.frequency}</span>
-      </div>
-
-      <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:8,
-        letterSpacing:"0.08em"}}>SUBSKILLS</div>
-      {SLOT_LEVELS.map(lv => {
-        const entry = pokemon.subskills?.[lv];
-        return entry?.name
-          ? <SubskillBadge key={lv} name={entry.name} locked={isSubskillLocked(pokemon.level, lv)} level={lv}/>
-          : null;
-      })}
-
-      {speciesData && (
-        <IngredientQuickEdit pokemon={pokemon} speciesData={speciesData} onUpdateIngredient={onUpdateIngredient}/>
       )}
+    </div>
+  );
+}
 
-      <div style={{display:"flex",gap:8,marginTop:14}}>
-        {onAddToRoster && !inRoster && (
-          <button onClick={()=>onAddToRoster(pokemon)}
-            style={{flex:1,padding:"10px",background:"var(--success-bg)",
-              border:"1px solid var(--success)",borderRadius:10,color:"var(--success)",
-              fontSize:12,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <Icon name="plus" size={14}/> ADD TO ROSTER
-          </button>
-        )}
-        {onAddToRoster && inRoster && (
-          <div style={{flex:1,padding:"10px",textAlign:"center",
-            background:"var(--success-bg)",border:"1px solid var(--border)",
-            borderRadius:10,color:"var(--success)",fontSize:12,fontWeight:600,
-            display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <Icon name="check" size={14}/> IN YOUR ROSTER
+// Removing takes two taps
+function RemoveButton({onRemove, short, ...rest}) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
+  return <button {...rest} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Sure?" : short ? "" : "Remove"}</button>;
+}
+
+// One Pokémon over the whole screen, opened from the Box. `list` is what the arrows go through.
+function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove, onUpdateIngredient}) {
+  const frame = useRef(), body = useRef();
+  const power = powerOf(pokemon, atLevel || "now");
+  const at = list.findIndex(p => p.id === pokemon.id);
+  const step = by => { const next = list[at + by]; if (next) onShow(next.id); };
+  useEffect(() => { body.current?.scrollTo(0, 0); }, [pokemon.id]);
+  useEffect(() => {
+    const before = document.activeElement, scroll = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    frame.current?.focus();
+    return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
+  }, []);
+  const onKey = e => {
+    if (e.key === "Escape") onClose();
+    if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight") step(1);
+    if (e.key === "Tab") {
+      // Keep the focus inside
+      const all = [...frame.current.querySelectorAll("button:not(:disabled), summary, select")], first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === frame.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  };
+  return (
+    <div className="sheet" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={pokemon.name} tabIndex={-1} onKeyDown={onKey} style={{outline:"none"}}>
+        <div ref={body} className="sheet-body">
+          <MonHead pokemon={pokemon} size={64}/>
+          <div className="in" style={{marginTop:18}}>
+            <PokemonStats key={pokemon.id} pokemon={pokemon} power={power} atLevel={atLevel > pokemon.level ? atLevel : null} barMax={Math.max(1, power.berries, power.ingredients, power.skill)} onUpdateIngredient={onUpdateIngredient}/>
           </div>
-        )}
-        {onEdit && (
-          <button onClick={()=>onEdit(pokemon)}
-            style={{flex:1,padding:"10px",background:"var(--surface-alt)",
-              border:"1px solid var(--border-strong)",borderRadius:10,color:"var(--text-primary)",
-              fontSize:12,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <Icon name="pencil-simple" size={14}/> EDIT
-          </button>
-        )}
-        {onRemoveFromRoster && (
-          <button
-            onClick={()=>{
-              if (!confirmRemove) {
-                setConfirmRemove(true);
-                setTimeout(()=>setConfirmRemove(false), 3000);
-              } else {
-                onRemoveFromRoster(pokemon.id);
-              }
-            }}
-            style={{flex:1,padding:"10px",
-              background:confirmRemove?"var(--danger)":"var(--danger-bg)",
-              border:"1px solid var(--danger)",borderRadius:10,
-              color:confirmRemove?"var(--on-danger)":"var(--danger)",
-              fontSize:12,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <Icon name="trash" size={14}/> {confirmRemove ? "TAP AGAIN TO REMOVE" : "REMOVE"}
-          </button>
-        )}
+        </div>
+        <div className="sheet-foot">
+          <button className="back" onClick={onClose}>Back</button>
+          <span style={{flex:1,display:"flex",justifyContent:"center",gap:8}}>
+            <button aria-label="Previous Pokémon" disabled={at <= 0} onClick={()=>step(-1)} style={{padding:"8px 12px",opacity:at <= 0 ? 0.5 : 1}}><Icon name="caret-left" size={18}/></button>
+            <button aria-label="Next Pokémon" disabled={at < 0 || at >= list.length - 1} onClick={()=>step(1)} style={{padding:"8px 12px",opacity:at >= list.length - 1 ? 0.5 : 1}}><Icon name="caret-right" size={18}/></button>
+          </span>
+          <button onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>
+          <RemoveButton short key={pokemon.id} onRemove={()=>onRemove(pokemon.id)}/>
+        </div>
       </div>
-      </React.Fragment>
-      )}
     </div>
   );
 }
@@ -523,29 +507,34 @@ function SpeciesInput({value, onSelect}) {
   const [open, setOpen] = useState(false);
   useEffect(() => setText(value || ""), [value]);
 
-  const matches = text.length >= 1 && GAME
-    ? Object.keys(GAME.species).filter(s => s.toLowerCase().startsWith(text.toLowerCase())).slice(0, 8)
+  // Any part of the name works; names starting with it go first
+  const q = plainText(text.trim());
+  const matches = q && GAME
+    ? Object.keys(GAME.species).filter(s => plainText(s).includes(q))
+        .sort((a, b) => plainText(b).startsWith(q) - plainText(a).startsWith(q) || dexNumber(a) - dexNumber(b)).slice(0, 12)
     : [];
+  const choose = s => { onSelect(s); setText(s); setOpen(false); };
 
   return (
-    <div style={{position:"relative"}}>
+    <div className="field" style={{position:"relative"}} onBlur={e=>{ if (!e.currentTarget.contains(e.relatedTarget)) { setOpen(false); if (value) setText(value); } }}>
+      <label htmlFor="species">Pokémon</label>
       <div style={{position:"relative"}}>
-        <Icon name="magnifying-glass" size={16} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
-        <input value={text} placeholder="e.g. Latios" style={{paddingLeft:36}}
-          onChange={e => { setText(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}/>
+        <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",display:"grid"}}>
+          {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="magnifying-glass" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
+        </span>
+        <input id="species" value={text} placeholder="Type its name, e.g. Pikachu" autoComplete="off" style={{paddingLeft:48}}
+          onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+          onKeyDown={e => { if (e.key === "Enter" && open && matches.length) { e.preventDefault(); choose(matches[0]); } if (e.key === "Escape") setOpen(false); }}/>
       </div>
-      {open && matches.length > 0 && (
+      {open && q && text !== value && (
         <div className="autocomplete-list">
           {matches.map(s => (
-            <div key={s} className="autocomplete-item"
-              onClick={() => { onSelect(s); setText(s); setOpen(false); }}>
-              <span style={{fontWeight:600}}>{s}</span>
-              <span style={{fontSize:10,color:"var(--text-secondary)",marginLeft:8,fontFamily:"'JetBrains Mono', monospace"}}>
-                {GAME.species[s].specialty} · {GAME.species[s].berry}
-              </span>
-            </div>
+            <button type="button" key={s} className="autocomplete-item" onClick={() => choose(s)}>
+              <PokemonSprite species={s} size={36}/>
+              <span><b>{s}</b><span className="hint" style={{display:"block"}}>{GAME.species[s].specialty === "All" ? "All-rounder" : GAME.species[s].specialty}</span></span>
+            </button>
           ))}
+          {matches.length === 0 && <div style={{padding:14}} className="hint">No Pokémon with that name. Check the spelling.</div>}
         </div>
       )}
     </div>
@@ -643,12 +632,12 @@ function RecordingScan({roster, onApply}) {
 
   if (work) return (
     <div style={box} role="status" aria-live="polite">
-      <div className="display" style={{fontSize:17,fontWeight:700}}>{work.phase === "loading" ? "Getting the reader ready…" : `Reading… ${work.found.length} found`}</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",margin:"2px 0 10px"}}>{work.phase === "loading" ? "The first time, it downloads a few MB." : work.found.length ? work.found.slice(-3).join(", ") : "Looking for Pokémon"}</div>
+      <div className="display" style={{fontSize:17,fontWeight:700}}>{work.phase === "loading" ? "Getting ready…" : `Reading… ${work.found.length} found`}</div>
+      <div style={{fontSize:14,color:"var(--text-secondary)",margin:"2px 0 10px"}}>{work.phase === "loading" ? "The first time, it downloads a few MB." : work.found.length ? work.found.slice(-3).join(", ") : "Looking for Pokémon"}</div>
       <div role="progressbar" aria-label="Reading" aria-valuenow={Math.round(work.part*100)} aria-valuemin={0} aria-valuemax={100} style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
         <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--accent)"}}/>
       </div>
-      <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:8}}>Keep DrowsyCraft open until it finishes.</div>
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>Keep DrowsyCraft open until it finishes.</div>
       {work.phase === "reading" && <button style={quiet} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
     </div>
   );
@@ -657,7 +646,7 @@ function RecordingScan({roster, onApply}) {
     <div>
       <div style={box}>
         <div className="display" style={{fontSize:17,fontWeight:700}}>{cards.length ? `${cards.length} Pokémon found` : "No Pokémon found"}</div>
-        <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.5}}>
+        <div style={{fontSize:14,color:"var(--text-secondary)",lineHeight:1.5}}>
           {cards.length ? [chosen.length && `${chosen.length} to save`, same.length && `${same.length} already up to date`].filter(Boolean).join(" · ")
             : "Each one needs its Frequency, subskills and Nature on screen at the same time, with its small picture at the top."}
           {result.problems.length > 0 && <div style={{color:"var(--danger)"}}>Couldn't open: {result.problems.join(", ")}</div>}
@@ -671,9 +660,9 @@ function RecordingScan({roster, onApply}) {
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:15,fontWeight:700}}>{c.p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>Lv. {c.p.level} · RP {c.p.rp.toLocaleString()}</span></div>
               <img src={c.picture} alt={`${c.p.name} in the recording`} style={{width:200,maxWidth:"100%",borderRadius:8,margin:"6px 0",display:"block"}}/>
-              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:13}}>{h.field === "species" ? "Evolved" : nice(h.field)}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
-              {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:13,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
-              {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:13,color:"var(--danger)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
+              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field === "species" ? "Evolved" : nice(h.field)}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
+              {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
+              {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:14,color:"var(--danger)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
               {c.kind !== "owned" && (
                 <div style={{display:"grid",gap:8,marginTop:6}}>
                   {c.kind === "unsure" && (
@@ -690,7 +679,7 @@ function RecordingScan({roster, onApply}) {
                         {c.guesses.length > 0 && <optgroup label="Most likely">{c.guesses.map(n => <option key={n} value={n}>New {n}</option>)}</optgroup>}
                         <optgroup label="All species">{Object.keys(GAME.species).filter(n => !c.guesses.includes(n)).sort().map(n => <option key={n} value={n}>{n}</option>)}</optgroup>
                       </select>
-                      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:13,letterSpacing:0,margin:0}}>
+                      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:14,letterSpacing:0,margin:0}}>
                         <input type="checkbox" checked={x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})} style={{width:18,height:18}}/> Shiny
                       </label>
                     </React.Fragment>
@@ -703,7 +692,7 @@ function RecordingScan({roster, onApply}) {
       ))}
       {cards.length > 0 && (
         <div>
-          {chosen.length > 0 && <button style={big} onClick={apply}>Save {chosen.length} to roster</button>}
+          {chosen.length > 0 && <button style={big} onClick={apply}>Save {chosen.length} to my Box</button>}
           <button style={quiet} onClick={()=>setResult(null)}>{chosen.length ? "Discard" : "Done"}</button>
         </div>
       )}
@@ -716,8 +705,8 @@ function RecordingScan({roster, onApply}) {
       <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>{RECORD_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}</ol>
       <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
       <button style={{...big,marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose recording or screenshots</button>
-      <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
-      {error && <div role="alert" style={{fontSize:13,color:"var(--danger)",marginTop:8}}>{error}</div>}
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
+      {error && <div role="alert" style={{fontSize:14,color:"var(--danger)",marginTop:8}}>{error}</div>}
     </div>
   );
 }
@@ -843,7 +832,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     setLastSavedId(p.id);
     setSessionCount(c => c + 1);
     if (isEdit) { onDoneEdit(); showToast("✓ Pokémon updated"); }
-    else { setForm(EMPTY_FORM); showToast("✓ Saved to roster"); }
+    else { setForm(EMPTY_FORM); showToast("✓ Saved to your Box"); }
   }
 
   function handleUndo() {
@@ -861,73 +850,68 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     showToast("✓ Added to comparison");
   }
 
-  function SubSelect({slotKey, slotLevel}) {
+  const subChoices = [["gold", "Gold"], ["blue", "Blue"], ["white", "White"]].map(([kind, label]) =>
+    [label, subskillNames.filter(s => GAME.subskills[s].rarity === kind).sort()]);
+  const natureText = n => { const x = GAME.natures[n]; return x.buff ? `${n}: ${x.buff} ▲, ${x.nerf} ▼` : `${n}: no effect`; };
+
+  // A plain function, not a component: a component made here would be new on every letter typed, and its dropdown would close
+  const subSelect = (slotKey, slotLevel) => {
     const locked = level > 0 && level < slotLevel;
     return (
-      <div className="field" style={{flex:1,minWidth:"46%"}}>
-        <label style={{display:"flex",alignItems:"center",gap:4}}>Lv.{slotLevel} {locked && <Icon name="lock" size={10}/>}</label>
-        <select value={form[slotKey]} onChange={e=>set(slotKey, e.target.value)}
-          style={{opacity: locked ? 0.6 : 1, fontSize:12, padding:"9px 8px"}}>
-          <option value="">— empty —</option>
-          {subskillNames.map(s => (
-            <option key={s} value={s} disabled={chosen.includes(s) && form[slotKey] !== s}>
-              [{GAME.subskills[s].tier}] {s}
-            </option>
+      <label key={slotKey} className="field sub-row">
+        <span>Lv. {slotLevel} {locked && <Icon name="lock" size={13}/>}</span>
+        <select value={form[slotKey]} onChange={e=>set(slotKey, e.target.value)}>
+          <option value="">Choose</option>
+          {subChoices.map(([label, names]) => (
+            <optgroup key={label} label={label}>
+              {names.map(s => <option key={s} value={s} disabled={chosen.includes(s) && form[slotKey] !== s}>{s}</option>)}
+            </optgroup>
           ))}
         </select>
-      </div>
+      </label>
     );
-  }
+  };
+  const number = (key, label, example, extra) => (
+    <label className="field">{label}
+      <input type="number" inputMode="numeric" min="0" value={form[key]} placeholder={example} onChange={e=>set(key, e.target.value)} {...extra}/>
+    </label>
+  );
+  const check = (key, label, icon) => (
+    <label style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",marginBottom:10,cursor:"pointer",fontSize:15,color:"var(--text-primary)",
+      background:"var(--surface)",border:`2px solid ${form[key]?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-control)"}}>
+      <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)} style={{width:20,height:20,margin:0,flexShrink:0}}/>
+      <Icon name={icon} size={17} style={{color:"var(--gold-line)"}}/> {label}
+    </label>
+  );
+  const maxSkill = GAME?.mainSkills?.[form.mainSkill]?.maxLevel || 8;
 
   return (
-    <div>
+    <div className="narrow">
       {toast && <Toast msg={toast}/>}
-      <div style={{textAlign:"center",padding:"14px 0 18px"}}>
-        <div className="display" style={{fontSize:20,fontWeight:600,marginBottom:4}}>
-          {isEdit ? "Edit Pokémon" : "Add Pokémon"}
-        </div>
-        <div style={{fontSize:12,color:"var(--text-secondary)"}}>
-          {isEdit ? `Editing ${editTarget.name}` : "Scan them from your phone or enter one manually"}
-        </div>
-      </div>
+      <PageHead title={isEdit ? `Edit ${editTarget.name}` : "Add Pokémon"} onBack={isEdit ? onDoneEdit : undefined}/>
 
       {!isEdit && (
         <div role="group" aria-label="How to add" style={{display:"flex",gap:8,marginBottom:16}}>
-          {[["scan", "Scan", "device-mobile"], ["manual", "Enter manually", "pencil-simple"]].map(([id, label, icon]) => (
-            <button key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}
-              style={{flex:1,padding:"11px 8px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,
-                display:"flex",alignItems:"center",justifyContent:"center",gap:7,
-                border:`1px solid ${tab===id?"var(--accent)":"var(--border)"}`,background:tab===id?"var(--accent-soft)":"var(--surface)",
-                color:tab===id?"var(--accent-strong)":"var(--text-secondary)"}}><Icon name={icon} size={16}/> {label}</button>
+          {[["scan", "Scan my screen", "device-mobile"], ["manual", "Type it in", "pencil-simple"]].map(([id, label, icon]) => (
+            <button key={id} className="chip" aria-pressed={tab===id} onClick={()=>setTab(id)}
+              style={{flex:1,minHeight:48,padding:"8px 10px",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:7}}><Icon name={icon} size={17}/> {label}</button>
           ))}
         </div>
       )}
-      {!isEdit && tab === "scan" && <ScanTab roster={roster} onApply={onApplyScan} panel={scanPanel} scanning={scanning} onConnect={onScan}/>}
+      {!isEdit && <div hidden={tab !== "scan"}><ScanTab roster={roster} onApply={onApplyScan} panel={scanPanel} scanning={scanning} onConnect={onScan}/></div>}
 
       {(isEdit || tab === "manual") && (
       <React.Fragment>
 
       {!isEdit && sessionCount > 0 && (
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,
-          padding:"8px 12px",background:"var(--success-bg)",border:"1px solid var(--success)",
-          borderRadius:8,marginBottom:16,fontSize:12,color:"var(--success)",fontFamily:"'JetBrains Mono', monospace"}}>
-          <span style={{display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="check" size={13}/> {sessionCount} saved this session
-          </span>
-          {lastSavedId && (
-            <button onClick={handleUndo}
-              style={{background:"transparent",border:"1px solid var(--success)",borderRadius:14,
-                padding:"3px 10px",color:"var(--success)",fontSize:11,fontWeight:600,
-                display:"flex",alignItems:"center",gap:4}}>
-              <Icon name="arrow-u-up-left" size={12}/> UNDO LAST
-            </button>
-          )}
+        <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--success-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--success)"}}>
+          <span>{sessionCount} saved to your Box</span>
+          {lastSavedId && <button onClick={handleUndo} className="chip" style={{minHeight:36,padding:"4px 14px"}}>Undo the last one</button>}
         </div>
       )}
 
-      {/* Species */}
-      <div className="field">
-        <label>Species *</label>
+      <section className="card">
+        {!isEdit && <p className="hint" style={{fontSize:14,marginBottom:12}}>Open the Pokémon in the game and copy what you see. It's in the same order.</p>}
         <SpeciesInput value={form.species}
           onSelect={s => {
             const sp = GAME?.species?.[s] || {};
@@ -948,210 +932,69 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
               freqSecs: sp.baseFrequency ? String(sp.baseFrequency % 60) : prev.freqSecs,
               carryLimit: sp.carryLimitBase ? String(sp.carryLimitBase) : prev.carryLimit}));
           }}/>
-        {speciesData && (
-          <div style={{marginTop:6,padding:"8px 10px",background:"var(--success-bg)",
-            border:"1px solid var(--success)",borderRadius:8,fontSize:11,
-            color:"var(--success)",fontFamily:"'JetBrains Mono', monospace"}}>
-            <div style={{display:"flex",alignItems:"center",gap:4}}>
-              <Icon name="check" size={12}/> {speciesData.specialty} · <Icon name="cherries" size={12}/> {speciesData.berry}
-            </div>
-            {speciesData.ingredientPercent != null && (
-              <div style={{marginTop:4,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                <span style={{display:"flex",alignItems:"center",gap:3}}><Icon name="bowl-food" size={12}/> ing {speciesData.ingredientPercent}%</span>
-                <span style={{display:"flex",alignItems:"center",gap:3}}><Icon name="lightning" size={12}/> skill {speciesData.skillPercent}%</span>
-                {speciesData.baseFrequency ? <span style={{display:"flex",alignItems:"center",gap:3}}><Icon name="clock" size={12}/> base {Math.floor(speciesData.baseFrequency/60)}m {speciesData.baseFrequency%60}s</span> : ""}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Main Skill — autofilled from species, but pickable if the game data looks wrong */}
-      <div className="field">
-        <label>Main Skill</label>
-        <select value={form.mainSkill} onChange={e=>set("mainSkill", e.target.value)}>
-          <option value="">— select —</option>
-          {GAME && Object.keys(GAME.mainSkills).sort().map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <div style={{marginTop:6,fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-          Auto-filled when you pick a species — change it only if it doesn't match what you see in-game
-        </div>
-      </div>
-
-      {/* Main Skill Level — critical for comparison weight */}
-      <div className="field">
-        <label>Main Skill Level</label>
-        <select value={form.mainSkillLevel} onChange={e=>set("mainSkillLevel", e.target.value)}>
-          {[1,2,3,4,5,6,7,8].map(lv => {
-            const skillMax = GAME?.mainSkills?.[form.mainSkill]?.maxLevel || 6;
-            return <option key={lv} value={lv} disabled={lv > skillMax}>
-              Lv.{lv}{lv > skillMax ? " (not available)" : ""}
-            </option>;
-          })}
-        </select>
-        <div style={{marginTop:6,fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",lineHeight:1.5}}>
-          Increases with Main Skill Seeds or automatically on evolution
-        </div>
-      </div>
-
-      {/* Nickname + level */}
-      <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:2}}>
-          <label>Nickname</label>
-          <input value={form.name} placeholder="e.g. Pochi" onChange={e=>set("name", e.target.value)}/>
-        </div>
-        <div className="field" style={{flex:1}}>
-          <label>Level *</label>
-          <input type="number" inputMode="numeric" min="1" max={maxLevel} value={form.level} placeholder="27"
-            onChange={e=>set("level", e.target.value)}/>
-        </div>
-      </div>
-
-      {/* Shiny toggle */}
-      <div className="field">
-        <label
-          onClick={()=>set("isShiny", !form.isShiny)}
-          style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer",
-            padding:"10px 12px",background:form.isShiny?"var(--tier-s-bg)":"var(--surface)",
-            border:`1px solid ${form.isShiny?"var(--tier-s)":"var(--border)"}`,borderRadius:"var(--radius-control)",
-            textTransform:"none",fontFamily:"inherit",fontSize:13,color:"var(--text-primary)"}}>
-          <input type="checkbox" checked={form.isShiny} onChange={e=>set("isShiny", e.target.checked)}
-            style={{width:16,height:16,flexShrink:0}}/>
-          <Icon name="sparkle" size={15} style={{color:form.isShiny?"var(--tier-s)":"var(--text-muted)"}}/>
-          Is shiny
+        <label className="field">Nickname (optional)
+          <input value={form.name} placeholder={form.species || "The name you gave it"} onChange={e=>set("name", e.target.value)}/>
         </label>
-      </div>
+        <div className="pair">
+          {number("level", "Level", "27", {min: 1, max: maxLevel})}
+          {number("rp", "RP (optional)", "1427")}
+        </div>
 
-      {/* RP + carry */}
-      <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:1}}>
-          <label>RP</label>
-          <input type="number" inputMode="numeric" value={form.rp} placeholder="1427"
-            onChange={e=>set("rp", e.target.value)}/>
-        </div>
-        <div className="field" style={{flex:1}}>
-          <label>Carry Limit</label>
-          <input type="number" inputMode="numeric" value={form.carryLimit} placeholder="19"
-            onChange={e=>set("carryLimit", e.target.value)}/>
-        </div>
-      </div>
-
-      {/* Frequency */}
-      <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:1}}>
-          <label>Frequency — Mins</label>
-          <input type="number" inputMode="numeric" value={form.freqMins} placeholder="38"
-            onChange={e=>set("freqMins", e.target.value)}/>
-        </div>
-        <div className="field" style={{flex:1}}>
-          <label>Secs</label>
-          <input type="number" inputMode="numeric" value={form.freqSecs} placeholder="2"
-            onChange={e=>set("freqSecs", e.target.value)}/>
-        </div>
-      </div>
-      <div style={{margin:"-6px 0 10px",fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>
-        {isEdit ? "If it evolved, update this and the carry limit from the game" : "Auto-filled with the species base — adjust it if your Pokémon differs"}
-      </div>
-
-      {/* Nature */}
-      <div className="field">
-        <label>Nature *</label>
-        <select value={form.nature} onChange={e=>set("nature", e.target.value)}>
-          <option value="">— select —</option>
-          {GAME && Object.keys(GAME.natures).map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
-        <label style={{display:"flex",alignItems:"center",gap:8,marginTop:8,cursor:"pointer"}}>
-          <input type="checkbox" checked={form.minted} onChange={e=>set("minted", e.target.checked)} style={{width:"auto"}}/>
-          Mint used (nature has no effect)
+        <h2 className="bar" style={{marginTop:8}}>Main Skill & Sub Skills</h2>
+        <label className="field">{form.mainSkill ? `${form.mainSkill} level` : "Main skill level"}
+          <select value={form.mainSkillLevel} onChange={e=>set("mainSkillLevel", e.target.value)}>
+            {Array.from({length: Math.max(maxSkill, +form.mainSkillLevel || 1)}, (_, i) => <option key={i} value={i + 1}>Lv. {i + 1}</option>)}
+          </select>
         </label>
-        {natureData && (natureData.buff || natureData.nerf) && (
-          <div style={{marginTop:6,display:"flex",gap:12,fontSize:11,fontFamily:"'JetBrains Mono', monospace"}}>
-            {natureData.buff && <span style={{display:"flex",alignItems:"center",gap:3,color:"var(--success)"}}><Icon name="arrow-up" size={12}/> {natureData.buff}</span>}
-            {natureData.nerf && <span style={{display:"flex",alignItems:"center",gap:3,color:"var(--danger)"}}><Icon name="arrow-down" size={12}/> {natureData.nerf}</span>}
-          </div>
-        )}
-        {natureData && !natureData.buff && !natureData.nerf && (
-          <div style={{marginTop:6,fontSize:11,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>neutral nature</div>
-        )}
-      </div>
-
-      {/* Subskills */}
-      <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",margin:"6px 0 8px",
-        letterSpacing:"0.08em"}}>SUBSKILLS {slotsCanBeEmpty ? "(leave empty slots empty)" : "(Lv.10 and Lv.25 required)"}</div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
-        <SubSelect slotKey="sub10" slotLevel={10}/>
-        <SubSelect slotKey="sub25" slotLevel={25}/>
-        <SubSelect slotKey="sub50" slotLevel={50}/>
-        <SubSelect slotKey="sub70" slotLevel={70}/>
-        <SubSelect slotKey="sub80" slotLevel={80}/>
-      </div>
-
-      {/* Ingredients — which of the species' possible rolls THIS pokemon got.
-          Optional: unknown slots fall back to the whole species pool in the
-          Team Builder, so leaving these empty is safe, just less precise. */}
-      {speciesData && (
-        <React.Fragment>
-          <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",margin:"14px 0 8px",
-            letterSpacing:"0.08em"}}>INGREDIENTS (optional — sharpens dish matching)</div>
-          <div style={{display:"flex",gap:10}}>
-            <div className="field" style={{flex:1}}>
-              <label>Base</label>
-              <div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 12px",background:"var(--surface-alt)",
-                border:"1px solid var(--border)",borderRadius:"var(--radius-control)"}}>
-                <IngredientIcon name={speciesData.ingredient0[0]?.ingredient} size={18}/>
-                <span style={{fontSize:12,color:"var(--text-secondary)"}}>
-                  {[...new Set(speciesData.ingredient0.map(i=>i.ingredient))].join(", ")}
-                </span>
-              </div>
-            </div>
-            {[["ing30",30,"ingredient30"],["ing60",60,"ingredient60"]].map(([key, slotLevel, gameKey]) => {
-              const locked = level > 0 && level < slotLevel;
-              const options = [...new Set(speciesData[gameKey].map(i=>i.ingredient))];
-              return (
-                <div key={key} style={{flex:1}}>
-                  <IngredientPicker label={`Lv.${slotLevel}`} value={form[key]} options={options} locked={locked}
-                    onChange={v=>set(key, v)}/>
-                </div>
-              );
-            })}
-          </div>
-        </React.Fragment>
-      )}
-
-      {/* Actions */}
-      <div style={{display:"flex",gap:10,marginTop:16}}>
-        {!isEdit && (
-          <button onClick={handleAddCompare} disabled={!valid}
-            style={{flex:1,padding:13,border:`1px solid ${valid?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
-              background:valid?"var(--accent-soft)":"var(--surface-alt)",
-              color:valid?"var(--accent-strong)":"var(--text-muted)",
-              display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <Icon name="poke-compare" size={16}/> COMPARE
-          </button>
-        )}
-        <button onClick={handleSave} disabled={!valid}
-          style={{flex:1,padding:13,border:"none",borderRadius:"var(--radius-pill)",fontSize:13,fontWeight:700,
-            background:valid?"var(--accent)":"var(--surface-alt)",
-            color:valid?"var(--on-accent)":"var(--text-muted)",
-            boxShadow:valid?"var(--shadow-card-hover)":"none",
-            display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-          <Icon name={isEdit ? "floppy-disk" : "poke-roster"} size={15}/>
-          {isEdit ? "SAVE CHANGES" : "SAVE TO ROSTER"}
-        </button>
-      </div>
-      {!valid && missing.length > 0 && (
-        <div style={{marginTop:8,fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",
-          display:"flex",alignItems:"center",gap:5}}>
-          <Icon name="info" size={13}/> Missing: {missing.join(", ")}
+        <p className="hint" style={{marginBottom:10}}>{slotsCanBeEmpty ? "Sub skills: leave a slot on Choose if it's empty in the game." : "Sub skills: Lv. 10 and Lv. 25 are needed. The game shows the locked ones too."}</p>
+        <div>
+          {[["sub10",10],["sub25",25],["sub50",50],["sub70",70],["sub80",80]].map(([k, lv]) => subSelect(k, lv))}
         </div>
-      )}
-      {isEdit && (
-        <button onClick={onDoneEdit}
-          style={{width:"100%",marginTop:10,padding:12,background:"transparent",
-            border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-secondary)",fontSize:13}}>
-          Cancel editing
-        </button>
-      )}
+
+        <h2 className="bar" style={{marginTop:8}}>Additional Stats</h2>
+        <label className="field">Nature
+          <select value={form.nature} onChange={e=>set("nature", e.target.value)}>
+            <option value="">Choose</option>
+            {GAME && Object.keys(GAME.natures).sort().map(n => <option key={n} value={n}>{natureText(n)}</option>)}
+          </select>
+        </label>
+
+        <details open={isEdit || undefined} style={{borderTop:"1px solid var(--border)"}}>
+          <summary>More details (optional)</summary>
+          <p className="hint" style={{marginBottom:12}}>Frequency and Carry Limit start with the usual numbers for this Pokémon. Copy the real ones from the game for a more exact Power.</p>
+          {speciesData && (
+            <div className="pair">
+              {[["ing30",30,"ingredient30"],["ing60",60,"ingredient60"]].map(([key, slotLevel, gameKey]) => (
+                <label key={key} className="field">Lv. {slotLevel} ingredient
+                  <select value={form[key]} onChange={e=>set(key, e.target.value)} style={{fontSize:15}}>
+                    <option value="">I don't know</option>
+                    {[...new Set(speciesData[gameKey].filter(i => i.amount > 0).map(i=>i.ingredient))].map(n => <option key={n} value={n}>{n}</option>)}
+                    {form[key] && !speciesData[gameKey].some(i => i.amount > 0 && i.ingredient === form[key]) && <option value={form[key]}>{form[key]}</option>}
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
+          <div className="pair">
+            {number("freqMins", "Frequency: mins", "38")}
+            {number("freqSecs", "Frequency: secs", "2", {max: 59})}
+          </div>
+          {number("carryLimit", "Carry Limit", "19")}
+          <label className="field">Main skill
+            <select value={form.mainSkill} onChange={e=>set("mainSkill", e.target.value)}>
+              <option value="">Choose</option>
+              {GAME && Object.keys(GAME.mainSkills).sort().map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <span className="hint" style={{fontWeight:500}}>Filled in for you. Change it only if the game shows another one.</span>
+          </label>
+          {check("isShiny", "It's shiny", "sparkle")}
+          {check("minted", "I used a mint on it (its Nature has no effect)", "leaf")}
+        </details>
+
+        {!valid && <p role="status" style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",margin:"10px 0"}}>Still needed: {missing.join(", ")}</p>}
+        <button className="btn wide" onClick={handleSave} disabled={!valid} style={{marginTop:6}}>{isEdit ? "Save changes" : "Save to my Box"}</button>
+        {!isEdit && <button className="btn quiet wide" onClick={handleAddCompare} disabled={!valid} style={{marginTop:10}}>Compare it without saving</button>}
+      </section>
       </React.Fragment>
       )}
     </div>
@@ -1201,12 +1044,12 @@ function ComparePicker({roster, compared, onChange, onDone}) {
     <div>
       <div style={{position:"relative",marginBottom:14}}>
         <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
-        <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your roster"
+        <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box"
           placeholder="Search by name or species" style={{paddingLeft:32}}/>
       </div>
 
       {query && matches.length === 0 && (
-        <div style={{fontSize:13,color:"var(--text-secondary)",padding:"8px 0 16px"}}>No Pokémon in your roster match "{search.trim()}".</div>
+        <div style={{fontSize:14,color:"var(--text-secondary)",padding:"8px 0 16px"}}>No Pokémon in your Box match "{search.trim()}".</div>
       )}
       {query && matches.slice(0, PICKER_LIMIT).map(p => {
         const on = picked.has(p.id);
@@ -1219,21 +1062,21 @@ function ComparePicker({roster, compared, onChange, onDone}) {
             <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
             <span style={{flex:1,minWidth:0}}>
               <span style={{display:"block",fontSize:14,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
-              <span style={{display:"block",fontSize:11,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
+              <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
             </span>
             <Icon name={on?"check-circle":"plus-circle"} size={20} style={{color:on?"var(--accent-strong)":"var(--text-muted)"}}/>
           </button>
         );
       })}
       {query && matches.length > PICKER_LIMIT && (
-        <div style={{fontSize:12,color:"var(--text-muted)",padding:"4px 0 12px"}}>Showing {PICKER_LIMIT} of {matches.length}. Type more to narrow it down.</div>
+        <div style={{fontSize:14,color:"var(--text-muted)",padding:"4px 0 12px"}}>Showing {PICKER_LIMIT} of {matches.length}. Type more to narrow it down.</div>
       )}
 
       {!query && repeated.length > 0 && (
         <React.Fragment>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"6px 12px",flexWrap:"wrap",margin:"4px 0 12px"}}>
-            <div style={{fontSize:14,fontWeight:700}}>Species you have more than one of <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{repeated.length}</span></div>
-            <select aria-label="Show species by" value={view} onChange={e=>chooseView(e.target.value)} style={{width:"auto",flex:"0 1 190px",padding:"9px 10px",fontSize:13}}>
+            <div style={{fontSize:14,fontWeight:700}}>You have more than one <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{repeated.length}</span></div>
+            <select aria-label="Show species by" value={view} onChange={e=>chooseView(e.target.value)} style={{width:"auto",flex:"0 1 190px",padding:"9px 10px",fontSize:14}}>
               <optgroup label="Sort">{Object.entries(COMPARE_SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</optgroup>
               <optgroup label="Group">{COMPARE_GROUPS.map(k => <option key={k} value={k}>By {DEX_FACETS[k].label.toLowerCase()}</option>)}</optgroup>
             </select>
@@ -1254,9 +1097,9 @@ function ComparePicker({roster, compared, onChange, onDone}) {
                 style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"12px 6px",
                   background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
                 <PokemonSprite species={species} size={44}/>
-                <span style={{fontSize:11,fontWeight:600,lineHeight:1.2,textAlign:"center"}}>{species}</span>
+                <span style={{fontSize:13,fontWeight:600,lineHeight:1.2,textAlign:"center"}}>{species}</span>
                 <span style={{position:"absolute",top:6,right:6,background:"var(--accent)",color:"var(--on-accent)",
-                  fontSize:10,fontWeight:700,borderRadius:10,padding:"1px 7px"}}>{list.length}</span>
+                  fontSize:13,fontWeight:700,borderRadius:10,padding:"1px 7px"}}>{list.length}</span>
               </button>
             ))}
           </div>
@@ -1268,7 +1111,7 @@ function ComparePicker({roster, compared, onChange, onDone}) {
   );
 }
 
-function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onClear, onGoAdd}) {
+function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onClear, onGoAdd, onBack}) {
   const [adding, setAdding] = useState(false);
   const pickerOpen = adding && compared.length > 0;
   const highest = Math.max(1, ...compared.map(p => p.level || 1));
@@ -1277,35 +1120,24 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   const target = chosen === "now" || levels.includes(chosen) ? chosen : (levels[0] || "now");
   if (compared.length === 0 && roster.length > 0) return (
     <div>
-      <div style={{textAlign:"center",padding:"14px 0 18px"}}>
-        <div className="display" style={{fontSize:20,fontWeight:600,marginBottom:4}}>What do you want to compare?</div>
-        <div style={{fontSize:12,color:"var(--text-secondary)"}}>Tap a species to compare all your copies, or search for any Pokémon</div>
-      </div>
+      <PageHead title="Compare" onBack={onBack}>Tap a Pokémon you have more than one of, or search for any.</PageHead>
       {/* Keep the picker open after the first pick, so several can be chosen in a row */}
       <ComparePicker roster={roster} compared={compared} onChange={list => { onChange(list); setAdding(list.length === 1); }}/>
       <div style={{textAlign:"center",marginTop:20}}>
-        <button onClick={onGoAdd}
-          style={{padding:"10px 18px",background:"transparent",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",
-            color:"var(--text-secondary)",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:6}}>
-          <Icon name="plus" size={13}/> Compare one that isn't in your roster
-        </button>
+        <button className="btn quiet" onClick={onGoAdd} style={{fontSize:14}}>Compare one that isn't in my Box</button>
       </div>
     </div>
   );
 
   if (compared.length === 0) return (
-    <div style={{textAlign:"center",padding:"60px 20px"}}>
-      <Icon name="poke-compare" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
-      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Nothing to compare yet</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>
-        Add Pokémon with "Compare" from the form
+    <div className="narrow">
+      <PageHead title="Compare" onBack={onBack}/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="poke-compare" size={52} style={{color:"var(--accent-strong)"}}/>
+        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Nothing to compare yet</div>
+        <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here which one to raise.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
-      <button onClick={onGoAdd}
-        style={{padding:"12px 24px",background:"var(--accent)",
-          border:"none",borderRadius:"var(--radius-control)",color:"var(--on-accent)",fontSize:13,fontWeight:600,
-          display:"inline-flex",alignItems:"center",gap:6}}>
-        <Icon name="plus" size={15}/> ADD POKÉMON
-      </button>
     </div>
   );
 
@@ -1319,17 +1151,18 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   const mintGain = bestMinted.mintTotal ? Math.round((bestMinted.mintTotal / first.power.total - 1) * 100) : 0;
   return (
     <div>
+      <PageHead title="Compare" onBack={onBack}/>
       <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
         {compared.map(p => (
           <button key={p.id} onClick={()=>{ onChange(compared.filter(c => c.id !== p.id)); if (compared.length === 1) setAdding(false); }}
             aria-label={`Remove ${p.name} from the comparison`}
-            style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:14,fontSize:12,fontWeight:600,
+            style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:14,fontSize:14,fontWeight:600,
               background:"var(--surface)",border:"1px solid var(--border)",color:"var(--text-primary)"}}>
             {p.name} <Icon name="x" size={11} style={{color:"var(--text-muted)"}}/>
           </button>
         ))}
         <button onClick={()=>setAdding(a => !a)} aria-expanded={pickerOpen}
-          style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:14,fontSize:12,fontWeight:600,
+          style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:14,fontSize:14,fontWeight:600,
             background:"var(--accent-soft)",border:"1px solid var(--accent)",color:"var(--accent-strong)"}}>
           <Icon name={pickerOpen?"check":"plus"} size={12}/> {pickerOpen ? "Done" : "Add"}
         </button>
@@ -1342,7 +1175,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
       <div role="group" aria-label="Compare at" style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
         {["now", ...levels].map(t => (
           <button key={t} onClick={()=>setTarget(t)} aria-pressed={t===target}
-            style={{flex:1,padding:"9px 10px",borderRadius:"var(--radius-control)",fontSize:12,fontWeight:600,
+            style={{flex:1,padding:"9px 10px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
               background:t===target?"var(--accent)":"var(--surface)",color:t===target?"var(--on-accent)":"var(--text-secondary)",
               border:`1px solid ${t===target?"var(--accent)":"var(--border)"}`}}>
             {t === "now" ? "Now" : `Lv. ${t}`}
@@ -1353,36 +1186,31 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
         borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20,
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
         <div style={{minWidth:0,marginRight:12}}>
-          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:2}}>BEST {when.toUpperCase()}</div>
+          <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
           <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{first.pokemon.name}</div>
           {lead !== null && (
-            <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:2}}>
+            <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
               {lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
             </div>
           )}
           {mintGain >= 3 && (
-            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:12,color:"var(--success)",marginTop:4}}>
+            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
               <Icon name="leaf" size={13}/> {bestMinted === first
                 ? `A mint would add ${mintGain}% more`
                 : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
             </div>
           )}
         </div>
-        <button onClick={onClear}
-          style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",
-            borderRadius:8,padding:"6px 12px",fontSize:11,color:"var(--danger)",fontFamily:"'JetBrains Mono', monospace"}}>
-          CLEAR
-        </button>
+        <button className="btn quiet" onClick={onClear} style={{fontSize:14,padding:"8px 16px",flexShrink:0}}>Start over</button>
       </div>
       <div className="card-grid">
       {ranked.map(({pokemon: p, power, mintTotal}, i) => (
-        <PokemonCard key={p.id} pokemon={p} rank={i} isWinner={i===0} comparison={{power, mintTotal, max}}
+        <PokemonCard key={p.id} pokemon={p} rank={i} comparison={{power, mintTotal, max}}
           onAddToRoster={onAddToRoster} inRoster={rosterIds.has(p.id)}/>
       ))}
       </div>
-      <div style={{padding:12,background:"var(--surface-alt)",borderRadius:8,
-        fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",lineHeight:1.6}}>
-        * Power = berries + ingredients + main skill, using the game's own RP formula without bonuses that don't help your team (Sleep EXP, Research EXP, Dream Shard, Inventory).{target !== "now" && " Level comparisons use the subskills unlocked by then and a maxed main skill, in their current evolution."}
+      <div className="hint" style={{marginTop:14}}>
+        Power adds up berries, ingredients and main skill with the game's own RP formula, leaving out bonuses that don't help your team.{target !== "now" && " At a higher level, it counts the sub skills unlocked by then and a maxed main skill, without evolving."}
       </div>
     </div>
   );
@@ -1419,7 +1247,7 @@ function pokemonMissingFields(p) {
   return missing;
 }
 
-const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Sub Lv.10","Sub Lv.25","Ing Lv.30","Ing Lv.60"];
+const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 skill","Lv. 25 skill","Lv. 30 ingredient","Lv. 60 ingredient"];
 
 function BulkEditRow({pokemon, onUpdateField}) {
   const speciesData = GAME?.species?.[pokemon.species];
@@ -1428,7 +1256,7 @@ function BulkEditRow({pokemon, onUpdateField}) {
   const subskillNames = GAME ? Object.keys(GAME.subskills) : [];
   const cell = field => ({padding:"6px 10px",borderBottom:"1px solid var(--border)",
     background: field && missing.includes(field) ? "var(--danger-bg)" : "transparent"});
-  const selectStyle = {fontSize:12,padding:"6px 8px"};
+  const selectStyle = {fontSize:14,padding:"6px 8px"};
 
   return (
     <tr>
@@ -1436,9 +1264,9 @@ function BulkEditRow({pokemon, onUpdateField}) {
         <div style={{display:"flex",alignItems:"center",gap:8}}>
           <PokemonSprite species={pokemon.species} size={26} isShiny={pokemon.isShiny}/>
           <div style={{minWidth:0}}>
-            <div style={{fontSize:12,fontWeight:700,color:"var(--text-primary)",whiteSpace:"nowrap",
+            <div style={{fontSize:14,fontWeight:700,color:"var(--text-primary)",whiteSpace:"nowrap",
               overflow:"hidden",textOverflow:"ellipsis",maxWidth:130}}>{pokemon.name}</div>
-            <div style={{fontSize:10,color:"var(--text-muted)"}}>{pokemon.species}</div>
+            <div style={{fontSize:13,color:"var(--text-muted)"}}>{pokemon.species}</div>
           </div>
         </div>
       </td>
@@ -1448,19 +1276,19 @@ function BulkEditRow({pokemon, onUpdateField}) {
       </td>
       <td style={{...cell("nature"),width:112}}>
         <select value={pokemon.nature||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"nature",e.target.value)}>
-          <option value="">—</option>
+          <option value="">Choose</option>
           {GAME && Object.keys(GAME.natures).map(n => <option key={n} value={n}>{n}</option>)}
         </select>
       </td>
       <td style={{...cell("sub10"),width:150}}>
         <select value={pokemon.subskills?.[10]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub10",e.target.value)}>
-          <option value="">—</option>
+          <option value="">Choose</option>
           {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
       </td>
       <td style={{...cell("sub25"),width:150}}>
         <select value={pokemon.subskills?.[25]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub25",e.target.value)}>
-          <option value="">—</option>
+          <option value="">Choose</option>
           {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
       </td>
@@ -1469,7 +1297,7 @@ function BulkEditRow({pokemon, onUpdateField}) {
           <div style={{display:"flex",alignItems:"center",gap:5}}>
             <IngredientIcon name={pokemon.ingredients?.["30"]} size={14}/>
             <select value={pokemon.ingredients?.["30"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing30",e.target.value)}>
-              <option value="">—</option>
+              <option value="">Choose</option>
               {[...new Set(speciesData.ingredient30.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
             </select>
           </div>
@@ -1480,7 +1308,7 @@ function BulkEditRow({pokemon, onUpdateField}) {
           <div style={{display:"flex",alignItems:"center",gap:5}}>
             <IngredientIcon name={pokemon.ingredients?.["60"]} size={14}/>
             <select value={pokemon.ingredients?.["60"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing60",e.target.value)}>
-              <option value="">—</option>
+              <option value="">Choose</option>
               {[...new Set(speciesData.ingredient60.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
             </select>
           </div>
@@ -1511,20 +1339,20 @@ function BulkEditTable({roster, onUpdateField}) {
           <input value={search} onChange={e=>setSearch(e.target.value)}
             placeholder="Search by name or species" style={{paddingLeft:32}}/>
         </div>
-        <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--text-secondary)",
+        <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,color:"var(--text-secondary)",
           cursor:"pointer",whiteSpace:"nowrap",textTransform:"none",fontWeight:400}}>
           <input type="checkbox" checked={missingOnly} onChange={e=>setMissingOnly(e.target.checked)}
             style={{width:16,height:16,flexShrink:0}}/>
-          Missing anything only
+          Only those with something missing
         </label>
       </div>
 
-      <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:10}}>
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:10}}>
         {rows.length} {missingOnly ? "need attention" : "shown"}
       </div>
 
       {rows.length === 0 ? (
-        <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:13}}>
+        <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:14}}>
           {missingOnly
             ? "Nothing missing — every Pokémon has level, nature, subskills, and ingredients filled in."
             : `No Pokémon match "${search}"`}
@@ -1536,8 +1364,7 @@ function BulkEditTable({roster, onUpdateField}) {
               <tr style={{background:"var(--surface-alt)"}}>
                 {BULK_EDIT_COLUMNS.map(h => (
                   <th key={h} style={{position:"sticky",top:0,background:"var(--surface-alt)",textAlign:"left",
-                    padding:"10px 10px",fontSize:10,color:"var(--text-secondary)",fontWeight:700,
-                    letterSpacing:"0.05em",textTransform:"uppercase",borderBottom:"1px solid var(--border)"}}>{h}</th>
+                    padding:"10px 10px",fontSize:13,color:"var(--text-secondary)",fontWeight:700,textTransform:"uppercase",borderBottom:"1px solid var(--border)"}}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -1554,7 +1381,7 @@ function BulkEditTable({roster, onUpdateField}) {
 const listNames = list => list.slice(0, 6).map(p => p.name).join(", ") + (list.length > 6 ? ` and ${list.length - 6} more` : "");
 
 function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
-  const button = (main) => ({padding:"9px 16px",borderRadius:"var(--radius-control)",fontSize:12,fontWeight:700,
+  const button = (main) => ({padding:"9px 16px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,
     background:main?"var(--accent)":"var(--surface)",color:main?"var(--on-accent)":"var(--text-secondary)",
     border:`1px solid ${main?"var(--accent)":"var(--border)"}`});
   const total = plan ? plan.news.length + plan.changed.length : 0;
@@ -1564,10 +1391,10 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
       <Icon name={status === "on" ? "check-circle" : "magnifying-glass"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
       <div style={{flex:1,minWidth:200}}>
         <div style={{fontSize:15,fontWeight:700}}>
-          {plan ? (total ? "The scanner sent your Pokémon" : "Your roster already has all of it")
+          {plan ? (total ? "The scanner sent your Pokémon" : "Your Box already has all of it")
             : status === "on" ? "Scanner connected" : "Looking for the scanner…"}
         </div>
-        <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:2,lineHeight:1.5}}>
+        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2,lineHeight:1.5}}>
           {plan ? (
             <React.Fragment>
               {plan.news.length > 0 && <div><b>{plan.news.length} new:</b> {listNames(plan.news)}</div>}
@@ -1579,7 +1406,7 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
         </div>
       </div>
       <div style={{display:"flex",gap:8}}>
-        {plan && total > 0 && <button onClick={onAccept} style={button(true)}>Add to roster</button>}
+        {plan && total > 0 && <button onClick={onAccept} style={button(true)}>Add to my Box</button>}
         {plan ? <button onClick={onDiscard} style={button(false)}>{total > 0 ? "Discard" : "OK"}</button>
           : <button onClick={onClose} style={button(false)}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
       </div>
@@ -1587,114 +1414,206 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
   );
 }
 
-function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onExport, onImport, onUpdateIngredient, onUpdateField}) {
-  const fileRef = useRef();
-  const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState("score");
-  const [mode, setMode] = useState("cards");
+// Remembered while the app is open, so coming back from an edit finds the Box as it was left
+const boxMemory = {search: "", sort: "score", kind: ""};
 
-  const filtered = roster.filter(p => {
-    if (!search.trim()) return true;
-    const q = search.trim().toLowerCase();
-    return p.name.toLowerCase().includes(q) || p.species.toLowerCase().includes(q);
-  });
-  const sorted = [...filtered].sort(ROSTER_SORTS[sortKey].cmp);
+function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
+  const fileRef = useRef(), menuRef = useRef();
+  const [search, setSearch] = useState(boxMemory.search);
+  const [sortKey, setSortKey] = useState(boxMemory.sort);
+  const [kind, setKind] = useState(boxMemory.kind);
+  const [menu, setMenu] = useState(false);
+  const [mode, setMode] = useState("cards");
+  Object.assign(boxMemory, {search, sort: sortKey, kind});
+  useEffect(() => {
+    if (!menu) return;
+    const away = e => { if (e.type === "keydown" ? e.key === "Escape" : !menuRef.current?.contains(e.target)) setMenu(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", away);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
+  }, [menu]);
+
+  const q = plainText(search.trim()), sort = ROSTER_SORTS[sortKey];
+  const sorted = roster.filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind)).sort(sort.cmp);
+  const showPower = /^(score|potential)$/.test(sortKey);
+  const opened = openId && roster.find(p => p.id === openId);
+  const option = (icon, label, click) => <button key={label} onClick={()=>{ setMenu(false); click(); }}><Icon name={icon} size={19} style={{color:"var(--accent-strong)"}}/> {label}</button>;
+  const importInput = <ImportInput inputRef={fileRef} onImport={onImport}/>;
+
+  if (roster.length === 0) return (
+    <div className="narrow">
+      <PageHead title="Pokémon Box"/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="poke-roster" size={52} style={{color:"var(--accent-strong)"}}/>
+        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Your Box is empty</div>
+        <p style={{marginBottom:20}}>Add the Pokémon you have in the game to see which ones are your best.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add my first Pokémon</button>
+        <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>fileRef.current?.click()}>Bring in a saved copy</button>
+        {importInput}
+      </div>
+    </div>
+  );
 
   return (
     <div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <div>
-          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>YOUR ROSTER</div>
-          <div className="display" style={{fontSize:18,fontWeight:600}}>{roster.length} Pokémon</div>
-        </div>
-        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          <div style={{display:"flex",border:"1px solid var(--border)",borderRadius:16,overflow:"hidden"}}>
-            {["cards","bulk"].map(m => (
-              <button key={m} onClick={()=>setMode(m)}
-                style={{padding:"8px 12px",border:"none",
-                  background:mode===m?"var(--accent-soft)":"transparent",
-                  color:mode===m?"var(--accent-strong)":"var(--text-secondary)",
-                  fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-                <Icon name={m==="cards"?"squares-four":"table"} size={13}/> {m==="cards"?"CARDS":"BULK EDIT"}
-              </button>
-            ))}
-          </div>
-          {CAN_SCAN && (
-            <button onClick={onScan} aria-pressed={scanning}
-              style={{padding:"8px 12px",background:scanning?"var(--accent)":"var(--accent-soft)",
-                border:"1px solid var(--accent)",borderRadius:16,color:scanning?"var(--on-accent)":"var(--accent-strong)",
-                fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-              <Icon name="device-mobile" size={13}/> SCAN
-            </button>
+      <PageHead title="Pokémon Box" right={(
+        <div className="menu" ref={menuRef}>
+          <button className="btn quiet" aria-expanded={menu} onClick={()=>setMenu(m => !m)} style={{padding:"8px 16px",minHeight:44,fontSize:14}}><Icon name="list" size={18}/> Options</button>
+          {menu && (
+            <div>
+              {option("download", "Save a copy", onExport)}
+              {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
+              {option(mode === "bulk" ? "squares-four" : "table", mode === "bulk" ? "Back to the Box" : "Edit many at once", ()=>setMode(m => m === "bulk" ? "cards" : "bulk"))}
+              {CAN_SCAN && option("device-mobile", scanning ? "Disconnect the scanner" : "Connect the PC scanner", onScan)}
+            </div>
           )}
-          <button onClick={onExport}
-            style={{padding:"8px 12px",background:"var(--surface-alt)",
-              border:"1px solid var(--border-strong)",borderRadius:16,color:"var(--text-primary)",
-              fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="download" size={13}/> EXPORT
-          </button>
-          <button onClick={()=>fileRef.current?.click()}
-            style={{padding:"8px 12px",background:"var(--surface-alt)",
-              border:"1px solid var(--border-strong)",borderRadius:16,color:"var(--text-primary)",
-              fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="upload" size={13}/> IMPORT
-          </button>
-          <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
-            onChange={e => {
-              const f = e.target.files[0];
-              if (!f) return;
-              const r = new FileReader();
-              r.onload = ev => onImport(ev.target.result);
-              r.readAsText(f);
-              e.target.value = "";
-            }}/>
+          {importInput}
         </div>
-      </div>
+      )}>{roster.length} Pokémon</PageHead>
 
-      {roster.length > 0 && mode === "bulk" ? (
-        <BulkEditTable roster={roster} onUpdateField={onUpdateField}/>
-      ) : roster.length === 0 ? (
-        <div style={{textAlign:"center",padding:"50px 20px"}}>
-          <img src="./icon-header.png" alt="" width={48} height={48}
-            style={{borderRadius:"50%",border:"1px solid var(--border)",marginBottom:16}}/>
-          <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your roster is empty</div>
-          <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>
-            Add your first Pokémon to get started
-          </div>
-          <button onClick={onGoAdd}
-            style={{padding:"12px 24px",background:"var(--accent)",
-              border:"none",borderRadius:"var(--radius-control)",color:"var(--on-accent)",fontSize:13,fontWeight:600,
-              display:"inline-flex",alignItems:"center",gap:6}}>
-            <Icon name="plus" size={15}/> ADD POKÉMON
-          </button>
-        </div>
+      {mode === "bulk" ? (
+        <React.Fragment>
+          <button className="btn quiet" style={{marginBottom:14}} onClick={()=>setMode("cards")}>Back to the Box</button>
+          <BulkEditTable roster={roster} onUpdateField={onUpdateField}/>
+        </React.Fragment>
       ) : (
         <React.Fragment>
-          <div style={{display:"flex",gap:8,marginBottom:14}}>
-            <div style={{flex:1,position:"relative"}}>
-              <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:11,top:12,color:"var(--text-muted)"}}/>
-              <input value={search} onChange={e=>setSearch(e.target.value)}
-                placeholder="Search by name or species"
-                style={{paddingLeft:32}}/>
+          <button className="home-tile" onClick={onGoCompare} style={{width:"100%",marginBottom:14,padding:"10px 14px"}}>
+            <span><Icon name="poke-compare" size={26}/></span>
+            <span><b>Compare</b><small>Find out which one to raise</small></span>
+            <Icon name="caret-right" size={18} style={{marginLeft:"auto"}}/>
+          </button>
+          <div style={{display:"flex",gap:8,marginBottom:10}}>
+            <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
+              <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
+              <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
             </div>
-            <select value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{width:"auto",flexShrink:0}}>
+            <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{flex:"1 1 0",minWidth:0}}>
               {Object.entries(ROSTER_SORTS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </div>
+          <div className="chips" role="group" aria-label="Specialty">
+            {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>setKind(k)}>{k || "All"}</button>)}
+          </div>
           {sorted.length === 0 ? (
-            <div style={{textAlign:"center",padding:"30px 20px",color:"var(--text-secondary)",fontSize:13}}>
-              No Pokémon match "{search}"
+            <div className="card" style={{textAlign:"center"}}>
+              <p style={{marginBottom:12}}>Nobody here matches.</p>
+              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); }}>Show everyone</button>
             </div>
           ) : (
-            <div className="card-grid">
+            <div className="tiles">
               {sorted.map(p => (
-                <PokemonCard powerTarget={ROSTER_SORTS[sortKey].target} key={p.id} pokemon={p} onRemoveFromRoster={onRemove} onEdit={onEdit}
-                  onUpdateIngredient={onUpdateIngredient} collapsible/>
+                <button key={p.id} className="tile" onClick={()=>onOpen(p.id)}>
+                  <span className="lv">Lv. {p.level}</span>
+                  <PokemonSprite species={p.species} size={60} isShiny={p.isShiny}/>
+                  <span className="nm">{p.name}</span>
+                  <span className="val">{showPower ? "Power" : "RP"} {showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</span>
+                </button>
               ))}
             </div>
           )}
         </React.Fragment>
       )}
+      {opened && <PokemonSheet pokemon={opened} list={sorted} atLevel={sort.target} onShow={onOpen} onClose={onClose} onEdit={onEdit} onRemove={id=>{ onClose(); onRemove(id); }} onUpdateIngredient={onUpdateIngredient}/>}
+    </div>
+  );
+}
+
+function ImportInput({inputRef, onImport}) {
+  return <input ref={inputRef} type="file" accept=".json" style={{display:"none"}} aria-hidden="true" tabIndex={-1}
+    onChange={e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => onImport(ev.target.result);
+      r.readAsText(f);
+      e.target.value = "";
+    }}/>;
+}
+
+// ── Home ─────────────────────────────────────────────────────────────────────
+function HomeView({roster, onGo, onImport}) {
+  const fileRef = useRef();
+  const week = store.json(WEEK_KEY) || {};
+  const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
+  const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
+  const tile = (icon, title, text, view) => (
+    <button className="home-tile" onClick={()=>onGo(view)}>
+      <span><Icon name={icon} size={26}/></span>
+      <span><b>{title}</b><small>{text}</small></span>
+    </button>
+  );
+  const help = (
+    <details className="card" style={{paddingTop:4,paddingBottom:4,marginTop:16}}>
+      <summary>What do the numbers mean?</summary>
+      <div style={{display:"grid",gap:10,paddingBottom:12}}>
+        <p><b>RP</b> is the number you see in the game.</p>
+        <p><b>Power</b> is ours. It starts from the game's RP formula but leaves out bonuses that don't help your team, like Sleep EXP or Dream Shards. The higher it is, the more berries, ingredients and skill you get.</p>
+        <p><b>Dream Team</b> looks for the biggest dishes your Pokémon can cook this week, and the five you need for each.</p>
+      </div>
+    </details>
+  );
+  const credits = (
+    <p className="hint" style={{textAlign:"center",margin:"22px 8px 0"}}>
+      DrowsyCraft is an unofficial fan app, not connected to The Pokémon Company, Nintendo or SELECT BUTTON. Game data from Neroli's Lab and nitoyon's pokesleep-tool; pictures from PokéAPI. Version {GAME.meta.version}
+    </p>
+  );
+
+  if (roster.length === 0) return (
+    <div className="narrow">
+      <div className="card" style={{padding:"22px 20px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:14}}>
+          <img src="./icon-header.png" alt="" width={64} height={64} style={{borderRadius:"50%"}}/>
+          <h1 className="display" style={{fontSize:23,fontWeight:800,lineHeight:1.2}}>Welcome to DrowsyCraft</h1>
+        </div>
+        <p style={{marginTop:12}}>Your helper for Pokémon Sleep. It tells you which Pokémon to raise and which team to use each week.</p>
+        <ol className="steps">
+          <li><b>Add your Pokémon</b>Record your screen in the game, or type them in.</li>
+          <li><b>Tell us about your week</b>Your island and what Snorlax wants to eat.</li>
+          <li><b>Get your Dream Team</b>The biggest dishes you can cook, and who cooks them.</li>
+        </ol>
+        <button className="btn wide" onClick={()=>onGo(VIEWS.ADD)}>Add my first Pokémon</button>
+        <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>fileRef.current?.click()}>I have a saved copy</button>
+        <ImportInput inputRef={fileRef} onImport={onImport}/>
+      </div>
+      {help}
+      {credits}
+    </div>
+  );
+
+  return (
+    <div className="narrow">
+      <section className="card">
+        <h1 style={{fontSize:19,fontWeight:800}}>This week</h1>
+        {week.island && meal
+          ? <p style={{margin:"2px 0 12px"}}>{week.island} · {meal}</p>
+          : <p style={{margin:"2px 0 12px"}}>Tell us your island and what Snorlax wants to eat, and we'll find your best team.</p>}
+        <button className="btn wide" onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
+      </section>
+
+      <section className="card" style={{marginTop:14}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:10}}>
+          <h2 style={{fontSize:19,fontWeight:800}}>Your strongest</h2>
+          <span className="hint">{roster.length} in your Box</span>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",gap:6}}>
+          {best.map(p => (
+            <button key={p.id} onClick={()=>onGo(VIEWS.ROSTER, p.id)} style={{flex:"1 1 0",minWidth:0,maxWidth:110,border:"none",background:"none",color:"var(--text-primary)",display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+              <PokemonSprite species={p.species} size={54} isShiny={p.isShiny}/>
+              <span style={{width:"100%",fontSize:14,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
+            </button>
+          ))}
+        </div>
+        <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>onGo(VIEWS.ROSTER)}>Open my Box</button>
+      </section>
+
+      <div className="home-grid" style={{marginTop:14}}>
+        {tile("poke-add", "Add", "Scan or type in", VIEWS.ADD)}
+        {tile("poke-compare", "Compare", "Who to raise", VIEWS.COMPARE)}
+        {tile("poke-dex", "Pokédex", "What you're missing", VIEWS.POKEDEX)}
+        {tile("poke-trophy", "Board", "Results with friends", VIEWS.BOARD)}
+      </div>
+      {help}
+      {credits}
     </div>
   );
 }
@@ -1732,15 +1651,10 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
     <div style={{textAlign:"center",padding:"50px 20px"}}>
       <Icon name="poke-dex" size={48} style={{color:"var(--text-muted)",marginBottom:16}}/>
       <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Pokédex is empty</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:24}}>
         Every species you own will show up here
       </div>
-      <button onClick={onGoAdd}
-        style={{padding:"12px 24px",background:"var(--accent)",
-          border:"none",borderRadius:"var(--radius-control)",color:"var(--on-accent)",fontSize:13,fontWeight:600,
-          display:"inline-flex",alignItems:"center",gap:6}}>
-        <Icon name="plus" size={15}/> ADD POKÉMON
-      </button>
+      <button className="btn" onClick={onGoAdd}>Add Pokémon</button>
     </div>
   );
 
@@ -1765,11 +1679,12 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
   const active = Object.values(filters).filter(Boolean).length;
   const filtering = active > 0 || ownedOnly || !!q;
   const clear = () => { setFilters({}); setOwnedOnly(false); setSearch(""); };
-  const select = {padding:"9px 10px",fontSize:13,minWidth:0,width:"100%"};
+  const select = {padding:"9px 10px",fontSize:14,minWidth:0,width:"100%"};
   const found = visible.filter(sp => mine[sp]).length;
 
   return (
     <div>
+      <PageHead title="Pokédex"/>
       <div role="group" aria-label="Which Pokédex" style={{display:"flex",gap:8,marginBottom:16}}>
         {[[false, "Pokédex", "poke-dex"], [true, "Shiny Dex", "sparkle"]].map(([v, label, icon]) => {
           const on = shiny === v, n = count(v), color = v ? "var(--tier-s)" : "var(--accent-strong)";
@@ -1779,7 +1694,7 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
                 display:"flex",alignItems:"center",justifyContent:"center",gap:8,flexWrap:"wrap",
                 "--icon-bg":on?"var(--accent-soft)":"var(--surface)",border:`1px solid ${on?(v?"var(--tier-s)":"var(--accent)"):"var(--border)"}`,
                 background:on?(v?"var(--tier-s-bg)":"var(--accent-soft)"):"var(--surface)",color:on?color:"var(--text-secondary)"}}>
-              <Icon name={icon} size={18}/> {label} <span style={{fontWeight:600,fontSize:12}}>{n.have}/{n.total}</span>
+              <Icon name={icon} size={18}/> {label} <span style={{fontWeight:600,fontSize:14}}>{n.have}/{n.total}</span>
             </button>
           );
         })}
@@ -1788,7 +1703,7 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
       <div style={{marginBottom:14}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6}}>
           <div className="display" style={{fontSize:18,fontWeight:700}}>{shiny ? "Shiny species found" : "Species found"}</div>
-          <div style={{fontSize:13,color:"var(--text-secondary)"}}>{Object.values(mine).flat().length} {shiny ? "shiny Pokémon" : "Pokémon"}</div>
+          <div style={{fontSize:14,color:"var(--text-secondary)"}}>{Object.values(mine).flat().length} {shiny ? "shiny Pokémon" : "Pokémon"}</div>
         </div>
         <div role="progressbar" aria-label={shiny ? "Shiny Dex progress" : "Pokédex progress"} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.have}
           style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
@@ -1806,7 +1721,7 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
           <option value="none">By number</option>
         </select>
         <button aria-expanded={showFilters} onClick={()=>setShowFilters(s => !s)}
-          style={{padding:"9px 14px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",gap:6,
+          style={{padding:"9px 14px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:6,
             border:`1px solid ${active||ownedOnly?"var(--accent)":"var(--border)"}`,background:active||ownedOnly?"var(--accent-soft)":"var(--surface)",
             color:active||ownedOnly?"var(--accent-strong)":"var(--text-primary)"}}>
           <Icon name="funnel" size={15}/> Filters{active + ownedOnly > 0 && ` (${active + ownedOnly})`}
@@ -1824,7 +1739,7 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
               </select>
             ))}
           </div>
-          <label style={{display:"flex",alignItems:"center",gap:8,margin:"12px 2px 0",textTransform:"none",fontSize:13,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
+          <label style={{display:"flex",alignItems:"center",gap:8,margin:"12px 2px 0",textTransform:"none",fontSize:14,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
             <input type="checkbox" checked={ownedOnly} onChange={e=>setOwnedOnly(e.target.checked)} style={{width:18,height:18,flexShrink:0}}/>
             Only the ones I have
           </label>
@@ -1832,15 +1747,15 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
       )}
 
       {filtering && (
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)",marginBottom:6}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,fontSize:14,color:"var(--text-secondary)",marginBottom:6}}>
           <span role="status">{visible.length} species, you have {found}</span>
-          <button onClick={clear} style={{background:"transparent",border:"none",color:"var(--accent-strong)",fontSize:13,fontWeight:700,padding:"6px 4px"}}>Clear filters</button>
+          <button onClick={clear} style={{background:"transparent",border:"none",color:"var(--accent-strong)",fontSize:14,fontWeight:700,padding:"6px 4px"}}>Clear filters</button>
         </div>
       )}
       <div style={{height:8}}/>
 
       {visible.length === 0 ? (
-        <div style={{textAlign:"center",padding:"30px 20px",color:"var(--text-secondary)",fontSize:13}}>No species match these filters</div>
+        <div style={{textAlign:"center",padding:"30px 20px",color:"var(--text-secondary)",fontSize:14}}>No species match these filters</div>
       ) : groups.map(([group, list]) => (
         <div key={group} style={{marginBottom:20}}>
           {group && (
@@ -1866,22 +1781,22 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
                       display:"flex",flexDirection:"column",alignItems:"center",gap:6,position:"relative"}}>
                     {owned && owned.length > 1 && (
                       <div style={{position:"absolute",top:-7,right:-4,background:shiny?"var(--tier-s)":"var(--accent)",
-                        color:shiny?"var(--bg)":"var(--on-accent)",fontSize:10,fontWeight:700,fontFamily:"'JetBrains Mono', monospace",
+                        color:shiny?"var(--bg)":"var(--on-accent)",fontSize:13,fontWeight:700,
                         padding:"2px 7px",borderRadius:20}}>x{owned.length}</div>
                     )}
                     <div style={{filter:owned?"none":shiny?"brightness(0.35) grayscale(1)":"grayscale(1)"}}>
                       <PokemonSprite key={String(shiny)} species={sp} size={44} isShiny={!!owned && owned.some(p=>p.isShiny)}/>
                     </div>
                     <div style={{textAlign:"center",minWidth:0,width:"100%"}}>
-                      <div style={{fontSize:11,fontWeight:600,color:"var(--text-primary)",
+                      <div style={{fontSize:13,fontWeight:600,color:"var(--text-primary)",
                         overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sp}</div>
-                      <div style={{fontSize:10,color:"var(--text-secondary)"}}>#{String(dexNo).padStart(3,"0")}</div>
+                      <div style={{fontSize:13,color:"var(--text-secondary)"}}>#{String(dexNo).padStart(3,"0")}</div>
                     </div>
                   </button>
                   {isOpen && (
                     <div style={{gridColumn:"1 / -1"}}>
                       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,margin:"4px 0 8px"}}>
-                        <div style={{fontSize:13,color:"var(--text-secondary)"}}>
+                        <div style={{fontSize:14,color:"var(--text-secondary)"}}>
                           <b style={{color:"var(--text-primary)"}}>Your {shiny ? "shiny " : ""}{sp} ({owned.length})</b>
                           {" "}{[GAME.species[sp].type, GAME.species[sp].sleepType].filter(Boolean).join(" · ")}
                         </div>
@@ -1889,8 +1804,8 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
                           <button onClick={()=>onCompareFromRoster(owned)}
                             style={{padding:"5px 10px",background:"var(--accent-soft)",
                               border:"1px solid var(--accent)",borderRadius:14,color:"var(--accent-strong)",
-                              fontSize:10,fontWeight:600,display:"flex",alignItems:"center",gap:4}}>
-                            <Icon name="poke-compare" size={13}/> COMPARE THESE {owned.length}
+                              fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:4}}>
+                            <Icon name="poke-compare" size={13}/> Compare these {owned.length}
                           </button>
                         )}
                       </div>
@@ -1916,11 +1831,6 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
 const DISH_TYPE_TO_KEY = { "Curries & Stews": "curry", "Salads": "salad", "Desserts & Drinks": "dessert" };
 
 
-const ROLE_ICONS = { "Dish engine":"bowl-food", "Ingredients":"bowl-food", "Cooking support":"lightning",
-  "Berries (island)":"cherries", "Berries (main favorite)":"cherries", "Berries (sub favorite)":"cherries",
-  "Best available":"star" };
-
-
 // PokeAPI item sprites use a plain lowercase "<name>-berry" slug for all 18 berries - no
 // name remapping needed (verified against gameData.json's berry list).
 function berryIconUrl(name) {
@@ -1941,15 +1851,15 @@ function BerryPicker({label, value, onChange, disabledNames}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="field">
-      <label>{label}</label>
-      <div onClick={()=>setOpen(o=>!o)}
-        style={{display:"flex",alignItems:"center",gap:8,padding:"9px 12px",cursor:"pointer",
+      <div style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",marginBottom:5}}>{label}</div>
+      <button type="button" aria-label={`${label}: ${value || "choose"}`} aria-expanded={open} onClick={()=>setOpen(o=>!o)}
+        style={{width:"100%",minHeight:46,display:"flex",alignItems:"center",gap:8,padding:"9px 12px",cursor:"pointer",
           background:"var(--surface)",border:`1px solid ${open?"var(--accent)":"var(--border)"}`,
           borderRadius:"var(--radius-control)"}}>
         <BerryIcon name={value} size={20}/>
-        <span style={{fontSize:13,color:value?"var(--text-primary)":"var(--text-muted)"}}>{value || "— select —"}</span>
-        <Icon name={open?"caret-up":"caret-down"} size={14} style={{marginLeft:"auto",color:"var(--text-muted)"}}/>
-      </div>
+        <span style={{fontSize:14,color:value?"var(--text-primary)":"var(--text-muted)"}}>{value || "Choose"}</span>
+        <Icon name={open?"caret-up":"caret-down"} size={14} style={{marginLeft:"auto",color:"var(--accent-strong)"}}/>
+      </button>
       {open && (
         <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:6,marginTop:8,
           padding:10,background:"var(--surface-alt)",borderRadius:10,border:"1px solid var(--border)"}}>
@@ -1957,14 +1867,14 @@ function BerryPicker({label, value, onChange, disabledNames}) {
             const disabled = disabledNames.includes(b.name) && b.name !== value;
             const selected = value === b.name;
             return (
-              <div key={b.name} onClick={()=>{ if (disabled) return; onChange(b.name); setOpen(false); }}
-                style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 4px",
+              <button type="button" key={b.name} disabled={disabled} aria-pressed={selected} onClick={()=>{ onChange(b.name); setOpen(false); }}
+                style={{minWidth:0,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 4px",
                   borderRadius:8,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.3:1,
                   background:selected?"var(--accent-soft)":"transparent",
                   border:`1px solid ${selected?"var(--accent)":"transparent"}`}}>
                 <BerryIcon name={b.name} size={28}/>
-                <span style={{fontSize:9,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{b.name}</span>
-              </div>
+                <span style={{fontSize:13,color:"var(--text-secondary)"}}>{b.name}</span>
+              </button>
             );
           })}
         </div>
@@ -2000,54 +1910,17 @@ const INGREDIENT_ICON = {
   "Slowpoke Tail": "fish",
 };
 
+// The color each one has in the game, to find it at a glance (values in index.html)
+const INGREDIENT_COLOR = {
+  "Fancy Apple": "red", "Moomoo Milk": "sky", "Greengrass Soybeans": "green", "Honey": "gold", "Bean Sausage": "red",
+  "Warming Ginger": "gold", "Snoozy Tomato": "red", "Fancy Egg": "brown", "Pure Oil": "gold", "Soft Potato": "brown",
+  "Fiery Herb": "red", "Greengrass Corn": "gold", "Soothing Cacao": "brown", "Rousing Coffee": "brown", "Glossy Avocado": "green",
+  "Tasty Mushroom": "brown", "Large Leek": "green", "Plump Pumpkin": "orange", "Slowpoke Tail": "pink",
+};
+
 function IngredientIcon({name, size}) {
   return <Icon name={INGREDIENT_ICON[name] || "bowl-food"} size={size || 20}
-    style={{color:name?"var(--accent-strong)":"var(--text-muted)"}}/>;
-}
-
-// Sprite-based picker for ingredient slots, same interaction pattern as BerryPicker -
-// shows an icon per option instead of relying on players knowing 19 game-specific
-// item names by text alone.
-function IngredientPicker({label, value, options, onChange, locked}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="field">
-      <label style={{display:"flex",alignItems:"center",gap:4}}>{label} {locked && <Icon name="lock" size={10}/>}</label>
-      <div onClick={()=>!locked && setOpen(o=>!o)}
-        style={{display:"flex",alignItems:"center",gap:8,padding:"9px 12px",cursor:locked?"default":"pointer",
-          background:"var(--surface)",border:`1px solid ${open?"var(--accent)":"var(--border)"}`,
-          borderRadius:"var(--radius-control)",opacity:locked?0.6:1}}>
-        <IngredientIcon name={value} size={18}/>
-        <span style={{fontSize:12,color:value?"var(--text-primary)":"var(--text-muted)",overflow:"hidden",
-          textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{value || "— unknown —"}</span>
-        {!locked && <Icon name={open?"caret-up":"caret-down"} size={14} style={{marginLeft:"auto",color:"var(--text-muted)",flexShrink:0}}/>}
-      </div>
-      {open && !locked && (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(3, 1fr)",gap:6,marginTop:8,
-          padding:10,background:"var(--surface-alt)",borderRadius:10,border:"1px solid var(--border)"}}>
-          <div onClick={()=>{onChange(""); setOpen(false);}}
-            style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 4px",
-              borderRadius:8,cursor:"pointer",background:!value?"var(--accent-soft)":"transparent",
-              border:`1px solid ${!value?"var(--accent)":"transparent"}`}}>
-            <IngredientIcon name={null} size={22}/>
-            <span style={{fontSize:9,color:"var(--text-secondary)"}}>—</span>
-          </div>
-          {options.map(ing => {
-            const selected = value === ing;
-            return (
-              <div key={ing} onClick={()=>{onChange(ing); setOpen(false);}}
-                style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 4px",
-                  borderRadius:8,cursor:"pointer",background:selected?"var(--accent-soft)":"transparent",
-                  border:`1px solid ${selected?"var(--accent)":"transparent"}`}}>
-                <IngredientIcon name={ing} size={22}/>
-                <span style={{fontSize:8,color:"var(--text-secondary)",textAlign:"center",lineHeight:1.2}}>{ing}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+    style={{color:name?`var(--ing-${(INGREDIENT_COLOR[name] || "brown")})`:"var(--text-muted)"}}/>;
 }
 
 // ── Dream Team ───────────────────────────────────────────────────────────────
@@ -2108,13 +1981,13 @@ function WeekForm({week, onChange}) {
           <div role="group" aria-label="This week's bonus" style={{display:"flex",gap:8}}>
             {Object.entries(EXPERT_BONUSES).map(([key, label]) => (
               <button key={key} aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}
-                style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+                style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
                   border:`1px solid ${week.bonus===key?"var(--accent)":"var(--border)"}`,
                   background:week.bonus===key?"var(--accent-soft)":"var(--surface)",
                   color:week.bonus===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
             ))}
           </div>
-          <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
+          <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
         </div>
       )}
       <div className="field">
@@ -2122,7 +1995,7 @@ function WeekForm({week, onChange}) {
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
             <button key={key} aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}
-              style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+              style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
                 border:`1px solid ${week.meal===key?"var(--accent)":"var(--border)"}`,
                 background:week.meal===key?"var(--accent-soft)":"var(--surface)",
                 color:week.meal===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
@@ -2132,9 +2005,9 @@ function WeekForm({week, onChange}) {
       <div className="field">
         <label htmlFor="dt-pot">Pot size</label>
         <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
-        <div style={{fontSize:12,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day. Sunday's double pot is counted for you.</div>
+        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day. Sunday's double pot is counted for you.</div>
       </div>
-      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:13,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
+      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:14,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
         <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:18,height:18,flexShrink:0}}/>
         Only one legendary per team (Latias and Latios may go together)
       </label>
@@ -2162,12 +2035,12 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
         <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
         <div style={{flex:"1 1 180px",minWidth:0}}>
           <div className="display" style={{fontSize:17,fontWeight:700,lineHeight:1.2}}>{pokemon.name}</div>
-          <div style={{fontSize:12,color:"var(--text-secondary)",marginBottom:6,display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
+          <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:6,display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
             {pokemon.species} · Lv. {pokemon.level}
             {member.favorite && <span style={{display:"inline-flex",alignItems:"center",gap:3,color:"var(--specialty-berries)",fontWeight:700}}>· <BerryIcon name={pokemon.berry} size={16}/> Favorite berry</span>}
           </div>
-          {member.reasons.map(r => <div key={r} style={{fontSize:13,lineHeight:1.45}}>{r}</div>)}
-          {!member.counted && <div style={{fontSize:12,color:"var(--text-muted)"}}>Its main skill isn't counted: its effect varies too much.</div>}
+          {member.reasons.map(r => <div key={r} style={{fontSize:14,lineHeight:1.45}}>{r}</div>)}
+          {!member.counted && <div style={{fontSize:14,color:"var(--text-muted)"}}>Its main skill isn't counted: its effect varies too much.</div>}
         </div>
         <div style={{marginLeft:"auto",display:"flex",gap:6}}>
           {tool("push-pin", member.locked ? "Unpin" : "Keep", member.locked, onPin)}
@@ -2178,7 +2051,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
       </div>
       {panel === "swap" && (
         <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid var(--border)"}}>
-          {member.swaps.length === 0 && <div style={{fontSize:13,color:"var(--text-secondary)"}}>Nobody else fits this spot.</div>}
+          {member.swaps.length === 0 && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Nobody else fits this spot.</div>}
           {member.swaps.filter(o => byId.has(o.id)).map(o => {
             const p = byId.get(o.id);
             return (
@@ -2186,8 +2059,8 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
                 style={{width:"100%",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"7px 10px",marginBottom:6,textAlign:"left",
                   background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
                 <PokemonSprite species={p.species} size={30} isShiny={p.isShiny}/>
-                <span style={{flex:"1 1 130px",minWidth:0,fontSize:13,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
-                <span style={{fontSize:12,color:"var(--text-secondary)"}}>{swapText(o, sunday)}</span>
+                <span style={{flex:"1 1 130px",minWidth:0,fontSize:14,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
+                <span style={{fontSize:14,color:"var(--text-secondary)"}}>{swapText(o, sunday)}</span>
               </button>
             );
           })}
@@ -2226,10 +2099,9 @@ function DreamTeamView({roster, onGoAdd}) {
   if (roster.length === 0) return (
     <div style={{textAlign:"center",padding:"60px 20px"}}>
       <Icon name="poke-dream" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
-      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Dream Team starts with your roster</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:24}}>Add or import your Pokémon first</div>
-      <button onClick={onGoAdd} style={{padding:"12px 24px",background:"var(--accent)",border:"none",borderRadius:"var(--radius-control)",
-        color:"var(--on-accent)",fontSize:13,fontWeight:600}}>Add Pokémon</button>
+      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Dream Team starts with your Box</div>
+      <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:24}}>Add the Pokémon you have in the game first</div>
+      <button className="btn" onClick={onGoAdd}>Add Pokémon</button>
     </div>
   );
 
@@ -2240,13 +2112,13 @@ function DreamTeamView({roster, onGoAdd}) {
   const custom = week.locked.length > 0 || week.excluded.length > 0;
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
   const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
-  const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:12,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
+  const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
   const passed = option?.passed && byId.get(option.passed.id);
 
   return (
     <div style={{maxWidth:860,margin:"0 auto"}}>
       <div style={{marginBottom:16}}>
-        <h1 className="display" style={{fontSize:26,fontWeight:700,lineHeight:1.2}}>Dream Team</h1>
+        <h1 className="display" style={{fontSize:24,fontWeight:800,lineHeight:1.2}}>Dream Team</h1>
         <div style={{fontSize:14,color:"var(--text-secondary)"}}>The biggest dishes you can cook this week, and the team for each</div>
       </div>
 
@@ -2254,9 +2126,7 @@ function DreamTeamView({roster, onGoAdd}) {
         {editing || !ready ? (
           <React.Fragment>
             <WeekForm week={week} onChange={change}/>
-            <button disabled={!ready} onClick={()=>setEditing(false)}
-              style={{width:"100%",marginTop:16,padding:13,borderRadius:"var(--radius-pill)",border:"none",fontSize:14,fontWeight:700,
-                background:ready?"var(--accent)":"var(--surface-alt)",color:ready?"var(--on-accent)":"var(--text-muted)"}}>
+            <button className="btn wide" disabled={!ready} onClick={()=>setEditing(false)} style={{marginTop:16}}>
               {ready ? "Show my Dream Team" : !island ? "Choose the island to start" : needsBerries && !week.berries.every(Boolean) ? "Choose the three favorite berries" : !week.meal ? "Choose what Snorlax wants to eat" : "Fill in your pot size"}
             </button>
           </React.Fragment>
@@ -2265,7 +2135,7 @@ function DreamTeamView({roster, onGoAdd}) {
             <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
               <div style={{flex:1,minWidth:180}}>
                 <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
-                <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
                   <span>{mealLabel} · pot of {sunday ? week.pot * 2 : week.pot}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}</span>
                   {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
                 </div>
@@ -2275,7 +2145,7 @@ function DreamTeamView({roster, onGoAdd}) {
             <div role="group" aria-label="Cooking day" style={{display:"flex",gap:8,marginTop:14}}>
               {[[false, "Monday to Saturday"], [true, "Sunday"]].map(([v, label]) => (
                 <button key={label} aria-pressed={sunday===v} onClick={()=>setSunday(v)}
-                  style={{flex:1,padding:"9px 8px",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+                  style={{flex:1,padding:"9px 8px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
                     border:`1px solid ${sunday===v?"var(--accent)":"var(--border)"}`,background:sunday===v?"var(--accent-soft)":"transparent",
                     color:sunday===v?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
               ))}
@@ -2295,7 +2165,7 @@ function DreamTeamView({roster, onGoAdd}) {
         <div aria-busy={!!busy} style={{opacity:busy?0.55:1,transition:"opacity .15s"}}>
           {option.dish ? (
             <React.Fragment>
-              <h2 className="display" style={{fontSize:18,fontWeight:700,marginBottom:10}}>Your biggest dishes</h2>
+              <h2 className="bar">Your biggest dishes</h2>
               <div role="group" aria-label="Dish" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(230px, 1fr))",gap:10,marginBottom:20}}>
                 {options.map(o => {
                   const on = o === option;
@@ -2304,9 +2174,9 @@ function DreamTeamView({roster, onGoAdd}) {
                       style={{textAlign:"left",padding:"14px 16px",borderRadius:"var(--radius-card)",color:"var(--text-primary)",
                         border:`2px solid ${on?"var(--accent)":"var(--border)"}`,background:on?"var(--accent-soft)":"var(--surface)"}}>
                       <div className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</div>
-                      <div style={{fontSize:13,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
+                      <div style={{fontSize:14,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
                       <div style={{fontSize:14,fontWeight:700,marginTop:5,color:"var(--accent-strong)"}}>{howOften(o.times, sunday)}</div>
-                      {o.needsPotSkill && <div style={{fontSize:12,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
+                      {o.needsPotSkill && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
                     </button>
                   );
                 })}
@@ -2318,23 +2188,23 @@ function DreamTeamView({roster, onGoAdd}) {
                   return (
                     <div key={n.name} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",fontSize:14}}>
                       <IngredientIcon name={n.name} size={18}/>
-                      <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{fontSize:12,color:"var(--text-secondary)"}}> · runs out first</span>}</span>
-                      <span style={{color:"var(--text-secondary)",fontSize:13,whiteSpace:"nowrap"}}>finds {shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
+                      <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{fontSize:14,color:"var(--text-secondary)"}}> · runs out first</span>}</span>
+                      <span style={{color:"var(--text-secondary)",fontSize:14,whiteSpace:"nowrap"}}>finds {shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
                     </div>
                   );
                 })}
               </section>
             </React.Fragment>
           ) : (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:13,marginBottom:16}}>
-              No team from your roster can supply a full recipe by itself. This is your strongest team.
+            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:16}}>
+              No team from your Box can supply a full recipe by itself. This is your strongest team.
             </div>
           )}
 
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
-              <h2 className="display" style={{fontSize:18,fontWeight:700}}>The team</h2>
-              <div style={{fontSize:13,color:"var(--text-secondary)"}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
+              <h2 style={{fontSize:19,fontWeight:800}}>The team</h2>
+              <div style={{fontSize:14,color:"var(--text-secondary)"}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
             </div>
             {custom && <button onClick={()=>change({locked: [], excluded: []})} style={pill}>Back to the best team</button>}
           </div>
@@ -2345,17 +2215,17 @@ function DreamTeamView({roster, onGoAdd}) {
               onSwap={id=>change({dish: option.dish || "", locked: ids.map(x => x === m.id ? id : x)})}/>
           ))}
           {passed && (
-            <div style={{fontSize:13,color:"var(--text-secondary)",margin:"0 0 12px",lineHeight:1.5}}>
+            <div style={{fontSize:14,color:"var(--text-secondary)",margin:"0 0 12px",lineHeight:1.5}}>
               {passed.name} would score a little higher, but {option.passed.berry} isn't a favorite berry this week, so it was left out.
             </div>
           )}
           {option.tired && (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:13,marginBottom:12}}>
+            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:12}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
             </div>
           )}
           {week.excluded.some(id => byId.has(id)) && (
-            <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",fontSize:13,marginBottom:14}}>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",fontSize:14,marginBottom:14}}>
               <span style={{color:"var(--text-secondary)"}}>Left out:</span>
               {week.excluded.filter(id => byId.has(id)).map(id => (
                 <button key={id} onClick={()=>change({excluded: week.excluded.filter(x => x !== id)})} aria-label={`Allow ${byId.get(id).name} again`}
@@ -2364,7 +2234,7 @@ function DreamTeamView({roster, onGoAdd}) {
             </div>
           )}
 
-          <p style={{fontSize:12,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
+          <p style={{fontSize:14,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
             Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. They don't include ingredients already in your bag, camp tickets or events{island.expert && !week.bonus ? ", or this week's Expert Mode bonus (choose it in Change week)" : ""}.
           </p>
         </div>
@@ -2424,8 +2294,8 @@ function BoardBar({label, value, max, color}) {
   return (
     <div style={{marginBottom:8}}>
       <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}>
-        <span style={{fontSize:11,color:"var(--text-secondary)"}}>{label}</span>
-        <span style={{fontSize:11,color,fontFamily:"'JetBrains Mono', monospace",fontWeight:700}}>{value}</span>
+        <span style={{fontSize:13,color:"var(--text-secondary)"}}>{label}</span>
+        <span style={{fontSize:13,color,fontWeight:700}}>{value}</span>
       </div>
       <div style={{height:8,background:"var(--surface-alt)",borderRadius:4}}>
         <div style={{height:"100%",width:`${max>0?Math.min(100,(value/max)*100):0}%`,background:color,borderRadius:4}}/>
@@ -2449,8 +2319,7 @@ function WeekEntryForm({board, onAdd}) {
   return (
     <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20}}>
-      <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-        letterSpacing:"0.05em"}}>LOG THIS WEEK'S RESULT</div>
+      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Log this week's result</div>
       <div className="field">
         <label>Week / date range *</label>
         <input value={form.dateLabel} placeholder="e.g. Jul 1 - Jul 7, 2026"
@@ -2459,7 +2328,7 @@ function WeekEntryForm({board, onAdd}) {
       <div className="field">
         <label>Island *</label>
         <select value={form.island} onChange={e=>set("island", e.target.value)}>
-          <option value="">— select —</option>
+          <option value="">Choose</option>
           {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
           <option value="Mix">Mix</option>
         </select>
@@ -2469,7 +2338,7 @@ function WeekEntryForm({board, onAdd}) {
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           {board.players.map(p => (
             <button key={p} onClick={()=>toggleWinner(p)}
-              style={{padding:"8px 14px",borderRadius:20,fontSize:12,fontWeight:600,
+              style={{padding:"8px 14px",borderRadius:20,fontSize:14,fontWeight:600,
                 border:`1px solid ${form.winners.includes(p)?"var(--accent)":"var(--border)"}`,
                 background:form.winners.includes(p)?"var(--accent-soft)":"var(--surface)",
                 color:form.winners.includes(p)?"var(--accent-strong)":"var(--text-secondary)"}}>
@@ -2482,7 +2351,7 @@ function WeekEntryForm({board, onAdd}) {
         <div className="field" style={{flex:1}}>
           <label>Dish type</label>
           <select value={form.dishType} onChange={e=>set("dishType", e.target.value)}>
-            <option value="">—</option>
+            <option value="">Choose</option>
             {Object.keys(DISH_TYPE_TO_KEY).map(d => <option key={d} value={d}>{d}</option>)}
           </select>
         </div>
@@ -2503,7 +2372,7 @@ function WeekEntryForm({board, onAdd}) {
           onChange={e=>set("note", e.target.value)}/>
       </div>
       <button onClick={handleAdd} disabled={!valid}
-        style={{width:"100%",padding:12,border:"none",borderRadius:"var(--radius-control)",fontSize:13,fontWeight:600,
+        style={{width:"100%",padding:12,border:"none",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
           background:valid?"var(--accent)":"var(--surface)",color:valid?"var(--on-accent)":"var(--text-muted)",
           display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
         <Icon name="medal" size={15}/> LOG WEEK
@@ -2524,12 +2393,11 @@ function ShinyLogForm({board, onAdd}) {
   return (
     <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
-      <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-        letterSpacing:"0.05em"}}>LOG A SHINY</div>
+      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>LOG A SHINY</div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
         {board.players.map(p => (
           <button key={p} onClick={()=>set("player", p)}
-            style={{padding:"8px 14px",borderRadius:20,fontSize:12,fontWeight:600,
+            style={{padding:"8px 14px",borderRadius:20,fontSize:14,fontWeight:600,
               border:`1px solid ${form.player===p?"var(--tier-s)":"var(--border)"}`,
               background:form.player===p?"var(--tier-s-bg)":"var(--surface)",
               color:form.player===p?"var(--tier-s)":"var(--text-secondary)"}}>
@@ -2548,7 +2416,7 @@ function ShinyLogForm({board, onAdd}) {
         </div>
       </div>
       <button onClick={handleAdd} disabled={!valid}
-        style={{width:"100%",padding:11,border:"none",borderRadius:"var(--radius-control)",fontSize:12,fontWeight:600,
+        style={{width:"100%",padding:11,border:"none",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
           background:valid?"var(--tier-s)":"var(--surface)",color:valid?"var(--on-accent)":"var(--text-muted)",
           display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
         <Icon name="sparkle" size={14}/> ADD TO SHINY LOG
@@ -2557,7 +2425,7 @@ function ShinyLogForm({board, onAdd}) {
   );
 }
 
-function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport}) {
+function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport}) {
   const fileRef = useRef();
   const [tab, setTab] = useState("standings");
   const standings = computeStandings(board);
@@ -2573,21 +2441,18 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
 
   return (
     <div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <div>
-          <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>WEEKLY RESULTS BOARD</div>
-          <div className="display" style={{fontSize:18,fontWeight:600}}>{board.weeks.length} weeks logged</div>
-        </div>
+      <PageHead title="Board" onBack={onBack}>{board.weeks.length} {board.weeks.length === 1 ? "week" : "weeks"} of results</PageHead>
+      <div style={{display:"flex",justifyContent:"flex-end",marginBottom:16}}>
         <div style={{display:"flex",gap:8}}>
           <button onClick={onExport}
             style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
-              borderRadius:16,color:"var(--text-primary)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="download" size={13}/> EXPORT
+              borderRadius:16,color:"var(--text-primary)",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
+            <Icon name="download" size={13}/> Save a copy
           </button>
           <button onClick={()=>fileRef.current?.click()}
             style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
-              borderRadius:16,color:"var(--text-primary)",fontSize:11,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="upload" size={13}/> IMPORT
+              borderRadius:16,color:"var(--text-primary)",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
+            <Icon name="upload" size={13}/> Bring in a copy
           </button>
           <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
             onChange={e => {
@@ -2604,7 +2469,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
       <div style={{display:"flex",gap:6,marginBottom:16}}>
         {TABS.map(t => (
           <button key={t.key} onClick={()=>setTab(t.key)}
-            style={{flex:1,padding:"8px 4px",borderRadius:8,fontSize:11,fontWeight:600,
+            style={{flex:1,padding:"8px 4px",borderRadius:8,fontSize:13,fontWeight:600,
               border:`1px solid ${tab===t.key?"var(--accent)":"var(--border)"}`,
               background:tab===t.key?"var(--accent-soft)":"var(--surface)",
               color:tab===t.key?"var(--accent-strong)":"var(--text-secondary)",
@@ -2620,14 +2485,13 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
 
           <div style={{background:"var(--surface)",border:"1px solid var(--border)",
             borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-              letterSpacing:"0.05em"}}>STANDINGS</div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Standings</div>
             {standings.map((s,i) => (
               <div key={s.player} style={{marginBottom:10}}>
                 <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
-                  {i===0 && s.points>0 && <Icon name="medal" size={13} style={{color:"var(--tier-s)"}}/>}
-                  <span style={{fontSize:13,fontWeight:600,color:"var(--text-primary)"}}>{s.player}</span>
-                  <span style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginLeft:"auto"}}>
+                  {i===0 && s.points>0 && <Icon name="medal" size={13} style={{color:"var(--gold-line)"}}/>}
+                  <span style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{s.player}</span>
+                  <span style={{fontSize:13,color:"var(--text-secondary)",marginLeft:"auto"}}>
                     {s.points} pts · {s.wins} wins
                   </span>
                 </div>
@@ -2638,21 +2502,20 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
               </div>
             ))}
             {standings.every(s=>s.points===0) && (
-              <div style={{fontSize:12,color:"var(--text-muted)"}}>No weeks logged yet — add one above</div>
+              <div style={{fontSize:14,color:"var(--text-muted)"}}>No weeks logged yet — add one above</div>
             )}
           </div>
 
           <div style={{background:"var(--surface)",border:"1px solid var(--border)",
             borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-              letterSpacing:"0.05em"}}>STREAKS</div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Streaks</div>
             {board.players.map(p => {
               const {current, best} = computeStreaks(board, p);
               return (
                 <div key={p} style={{display:"flex",justifyContent:"space-between",alignItems:"center",
                   padding:"6px 0",borderBottom:"1px solid var(--border)"}}>
-                  <span style={{fontSize:12,color:"var(--text-primary)"}}>{p}</span>
-                  <span style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",display:"flex",alignItems:"center",gap:10}}>
+                  <span style={{fontSize:14,color:"var(--text-primary)"}}>{p}</span>
+                  <span style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:10}}>
                     {current > 0 && <span style={{color:"var(--danger)",display:"flex",alignItems:"center",gap:3}}><Icon name="flame" size={12}/> {current} current</span>}
                     <span>best {best}</span>
                   </span>
@@ -2663,8 +2526,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
 
           <div style={{background:"var(--surface)",border:"1px solid var(--border)",
             borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-              letterSpacing:"0.05em"}}>WINS BY ISLAND</div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Wins by island</div>
             {board.players.map(p => {
               const islandWins = computeIslandWins(board, p);
               const entries = Object.entries(islandWins);
@@ -2672,21 +2534,20 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
               const max = Math.max(...entries.map(([,v])=>v));
               return (
                 <div key={p} style={{marginBottom:12}}>
-                  <div style={{fontSize:12,fontWeight:600,color:"var(--text-primary)",marginBottom:4}}>{p}</div>
+                  <div style={{fontSize:14,fontWeight:600,color:"var(--text-primary)",marginBottom:4}}>{p}</div>
                   {entries.map(([island,count]) => (
                     <BoardBar key={island} label={island} value={count} max={max} color="var(--info)"/>
                   ))}
                 </div>
               );
             })}
-            {board.weeks.length === 0 && <div style={{fontSize:12,color:"var(--text-muted)"}}>—</div>}
+            {board.weeks.length === 0 && <div style={{fontSize:14,color:"var(--text-muted)"}}>—</div>}
           </div>
 
           {Object.keys(dishCounts).length > 0 && (
             <div style={{background:"var(--surface)",border:"1px solid var(--border)",
               borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-              <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-                letterSpacing:"0.05em"}}>DISH TYPE COUNTS</div>
+              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Dish types</div>
               {Object.entries(dishCounts).map(([dish,count]) => (
                 <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--success)"/>
               ))}
@@ -2696,13 +2557,12 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
           {board.weeks.some(w=>w.winnerRP) && (
             <div style={{background:"var(--surface)",border:"1px solid var(--border)",
               borderRadius:"var(--radius-card)",padding:16}}>
-              <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",marginBottom:10,
-                letterSpacing:"0.05em"}}>RP RECORDS</div>
+              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>RP records</div>
               {[...board.weeks].filter(w=>w.winnerRP).sort((a,b)=>b.winnerRP-a.winnerRP).slice(0,5).map(w => (
-                <div key={w.id} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"5px 0",
+                <div key={w.id} style={{display:"flex",justifyContent:"space-between",fontSize:14,padding:"5px 0",
                   borderBottom:"1px solid var(--border)"}}>
                   <span style={{color:"var(--text-primary)"}}>{w.winners.join(" & ")} · {w.dateLabel}</span>
-                  <span style={{color:"var(--text-primary)",fontFamily:"'JetBrains Mono', monospace",fontWeight:600}}>{w.winnerRP.toLocaleString()} RP</span>
+                  <span style={{color:"var(--text-primary)",fontWeight:600}}>{w.winnerRP.toLocaleString()} RP</span>
                 </div>
               ))}
             </div>
@@ -2713,7 +2573,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
       {tab === "history" && (
         <div>
           {recentWeeks.length === 0 ? (
-            <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:13}}>
+            <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:14}}>
               No weeks logged yet
             </div>
           ) : recentWeeks.map(w => (
@@ -2722,7 +2582,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6}}>
                 <div>
                   <div style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{w.dateLabel}</div>
-                  <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{w.island}</div>
+                  <div style={{fontSize:13,color:"var(--text-secondary)"}}>{w.island}</div>
                 </div>
                 <button onClick={()=>onRemoveWeek(w.id)} aria-label={`Remove ${w.dateLabel}`}
                   style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",borderRadius:8,
@@ -2730,15 +2590,15 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
                   <Icon name="trash" size={12}/>
                 </button>
               </div>
-              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--tier-s)",marginBottom:4}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,color:"var(--tier-s)",marginBottom:4}}>
                 <Icon name="medal" size={13}/> {w.winners.join(w.winners.length>1 ? " & " : "")}
               </div>
-              <div style={{fontSize:11,color:"var(--text-secondary)",display:"flex",gap:10,flexWrap:"wrap"}}>
+              <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",gap:10,flexWrap:"wrap"}}>
                 {w.dishType && <span>{w.dishType}</span>}
                 {w.winnerRP && <span>{w.winnerRP.toLocaleString()} RP</span>}
                 {w.closenessMargin && <span>{w.closenessMargin}</span>}
               </div>
-              {w.note && <div style={{fontSize:11,color:"var(--text-muted)",marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
+              {w.note && <div style={{fontSize:13,color:"var(--text-muted)",marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
             </div>
           ))}
         </div>
@@ -2755,20 +2615,20 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
                 borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
                   <span style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{p}</span>
-                  <span style={{fontSize:12,color:"var(--tier-s)",fontFamily:"'JetBrains Mono', monospace",fontWeight:700,
+                  <span style={{fontSize:14,color:"var(--tier-s)",fontWeight:700,
                     display:"flex",alignItems:"center",gap:4}}>
                     <Icon name="sparkle" size={13}/> {entries.length + baseCount} total
                     {baseCount > 0 && <span style={{color:"var(--text-muted)",fontWeight:400}}>({baseCount} pre-log)</span>}
                   </span>
                 </div>
                 {entries.length === 0 ? (
-                  <div style={{fontSize:11,color:"var(--text-muted)"}}>No logged shinies yet</div>
+                  <div style={{fontSize:13,color:"var(--text-muted)"}}>No logged shinies yet</div>
                 ) : entries.map(s => (
                   <div key={s.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",
                     borderBottom:"1px solid var(--border)"}}>
                     <PokemonSprite species={s.species} size={26} isShiny/>
-                    <span style={{fontSize:12,color:"var(--text-primary)",flex:1}}>{s.species}</span>
-                    {s.date && <span style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace"}}>{s.date}</span>}
+                    <span style={{fontSize:14,color:"var(--text-primary)",flex:1}}>{s.species}</span>
+                    {s.date && <span style={{fontSize:13,color:"var(--text-muted)"}}>{s.date}</span>}
                   </div>
                 ))}
               </div>
@@ -2787,7 +2647,9 @@ function App() {
   const [splashDismissed, setSplashDismissed] = useState(false);
   const [splashFading, setSplashFading]       = useState(false);
   const [, forceRerender]           = useState(0);
-  const [view, setView]             = useState(VIEWS.ADD);
+  const [view, setView]             = useState(viewFromAddress);
+  const [sheet, setSheet]           = useState(null); // id of the Pokémon open in the Box
+  const [addOpened, setAddOpened]   = useState(false); // Add stays alive in the background, so a draft or a scan isn't lost
   const [compared, setCompared]     = useState([]);
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState(null); // {msg, undo}
@@ -2803,6 +2665,40 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
+
+  // ── Moving around ──
+  // Every step is in the browser's history, so the phone's Back button works. `sheet` is the
+  // Pokémon open in the Box, and `deep` tells whether there's somewhere inside the app to go back to.
+  const scrolls = useRef({});
+  useEffect(() => {
+    window.history.scrollRestoration = "manual";
+    window.history.replaceState({view, deep: 0}, "", "#" + view);
+    const onPop = e => {
+      const to = e.state?.view || viewFromAddress();
+      setView(to); setSheet(e.state?.sheet || null);
+      if (to !== VIEWS.ADD || !e.state?.edit) setEditTarget(null);
+      setTimeout(() => window.scrollTo(0, scrolls.current[to] || 0), 0);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  function go(to, openId) {
+    scrolls.current[view] = window.scrollY;
+    const deep = (window.history.state?.deep || 0) + 1;
+    if (to !== view || openId || editTarget) window.history.pushState({view: to, sheet: openId, deep}, "", "#" + to);
+    setEditTarget(null); setView(to); setSheet(openId || null);
+    window.scrollTo(0, 0);
+  }
+  function goBack(otherwise) {
+    if (window.history.state?.deep) window.history.back(); else go(otherwise);
+  }
+  function openSheet(id) {
+    const state = window.history.state || {};
+    if (sheet) window.history.replaceState({...state, sheet: id}, "");
+    else { scrolls.current[view] = window.scrollY; window.history.pushState({view, sheet: id, deep: (state.deep || 0) + 1}, ""); }
+    setSheet(id);
+  }
+  useEffect(() => { if (view === VIEWS.ADD) setAddOpened(true); }, [view]);
 
   // Scanner: "off", "looking" for it, or "on". A delivery is a scan waiting for approval here.
   const [scan, setScan]             = useState("off");
@@ -2863,6 +2759,14 @@ function App() {
       .catch(() => { SPRITE_IDS = {}; });
   }, []);
 
+  // The splash leaves by itself; a tap skips it
+  function leaveSplash() {
+    if (!gameLoaded || splashFading) return;
+    setSplashFading(true);
+    setTimeout(() => setSplashDismissed(true), 280);
+  }
+  useEffect(() => { if (!gameLoaded) return; const t = setTimeout(leaveSplash, 900); return () => clearTimeout(t); }, [gameLoaded]);
+
   // Register service worker
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -2898,7 +2802,7 @@ function App() {
     document.documentElement.setAttribute("data-theme", theme);
     store.set("pks_theme", theme);
     const meta = document.getElementById("theme-color-meta");
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#1B1730" : "#FFF8ED");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#17346B" : "#FFFFFF");
   }, [theme]);
 
   const toastTimer = useRef();
@@ -2974,12 +2878,14 @@ function App() {
 
   function compareFromRoster(pokemonList) {
     setCompared(pokemonList);
-    setView(VIEWS.COMPARE);
+    go(VIEWS.COMPARE);
   }
 
   function startEdit(pokemon) {
-    setEditTarget(pokemon);
-    setView(VIEWS.ADD);
+    scrolls.current[view] = window.scrollY;
+    window.history.pushState({view: VIEWS.ADD, edit: true, deep: (window.history.state?.deep || 0) + 1}, "", "#" + VIEWS.ADD);
+    setEditTarget(pokemon); setSheet(null); setView(VIEWS.ADD);
+    window.scrollTo(0, 0);
   }
 
   function exportRoster() {
@@ -3032,7 +2938,7 @@ function App() {
       const plan = window.Formulas.planImport(roster, valid);
       const { news, changed } = plan;
       const applyChanges = changed.length > 0 && window.confirm(
-        `${changed.length} Pokémon in this file differ from your roster. Update them with the file's values?\n\nCancel keeps your roster's versions.`);
+        `${changed.length} Pokémon in this file differ from the ones in your Box. Update them with the file's values?\n\nCancel keeps them as they are in your Box.`);
       const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
       const rejected = arr.length - valid.length;
       let msg = `✓ ${news.length} imported`;
@@ -3103,21 +3009,21 @@ function App() {
           </Notice>
         )}
         {damaged.includes(ROSTER_KEY) && (
-          <Notice tone="warn" title={roster.length ? "Some of your roster couldn't be read" : "Your saved roster couldn't be read"}
+          <Notice tone="warn" title={roster.length ? "Some of your Box couldn't be read" : "Your saved Box couldn't be read"}
             actions={[...(missing.length ? [[`Bring back ${missing.length} Pokémon`, () => bringBack(missing)]] : []), keepFile(ROSTER_KEY), ["Continue without them", () => forgetDamage(ROSTER_KEY)]]}>
             {missing.length ? `There's a copy from ${new Date(point.at).toLocaleDateString()} on this device. Changes made after that may be missing.`
-              : "There's no copy on this device. If you saved one before, use Import in Roster."}
+              : "There's no copy on this device. If you saved one before, use Box > Bring in a saved copy."}
           </Notice>
         )}
         {damaged.includes(BOARD_KEY) && (
           <Notice tone="warn" title="Your saved Board couldn't be read" actions={[keepFile(BOARD_KEY), ["Continue without it", () => forgetDamage(BOARD_KEY)]]}>
-            If you saved a copy before, use Import in Board.
+            If you saved one before, use Bring in a copy in Board.
           </Notice>
         )}
         {view === VIEWS.ROSTER && !rosterUnsaved && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
-          <Notice tone="info" title="Keep a copy of your roster"
+          <Notice tone="info" title="Keep a copy of your Box"
             actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
-            Your {roster.length} Pokémon are saved only on this device. With a copy, you can get them back using Import.
+            Your {roster.length} Pokémon are saved only on this device. With a copy, you can always get them back.
           </Notice>
         )}
       </React.Fragment>
@@ -3127,30 +3033,25 @@ function App() {
   const rosterIds = new Set(roster.map(p => p.id));
 
   const NAV = [
-    { id: VIEWS.ADD,     label: "Add",      icon: "poke-add" },
-    { id: VIEWS.COMPARE, label: "Compare",  icon: "poke-compare" },
-    { id: VIEWS.ROSTER,  label: "Roster",   icon: "poke-roster" },
-    { id: VIEWS.POKEDEX, label: "Pokedex",  icon: "poke-dex" },
+    { id: VIEWS.HOME,    label: "Home",       icon: "poke-home", also: [VIEWS.BOARD] },
+    { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE] },
+    { id: VIEWS.ADD,     label: "Add",        icon: "poke-add", main: true },
     { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream" },
-    { id: VIEWS.BOARD,   label: "Board",    icon: "poke-trophy" },
+    { id: VIEWS.POKEDEX, label: "Pokédex",    icon: "poke-dex" },
   ];
-
+  const inMenu = n => view === n.id || !!n.also?.includes(view);
   if (gameError) return (
     <div style={{padding:40,textAlign:"center"}}>
       <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
       <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
-      <button onClick={()=>window.location.reload()} style={{padding:"12px 24px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Try again</button>
+      <button onClick={()=>window.location.reload()} style={{padding:"12px 24px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:16,fontWeight:800}}>Try again</button>
     </div>
   );
 
   if (!splashDismissed) return (
     <div className={`splash-screen${splashFading ? " splash-fade-out" : ""}`}
-      onClick={() => {
-        if (!gameLoaded || splashFading) return;
-        setSplashFading(true);
-        setTimeout(() => setSplashDismissed(true), 280);
-      }}
+      onClick={leaveSplash}
       style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",
         justifyContent:"center",gap:18,padding:"40px 24px",background:"var(--bg)",textAlign:"center",
         cursor:gameLoaded?"pointer":"default"}}>
@@ -3160,16 +3061,6 @@ function App() {
       <div style={{fontSize:15,color:"var(--text-secondary)",maxWidth:280}}>
         Shhh&hellip; the whole crew's out cold. 😴
       </div>
-      {gameLoaded ? (
-        <div className="splash-tap-hint" style={{fontSize:12,color:"var(--accent-strong)",
-          fontFamily:"'JetBrains Mono', monospace",letterSpacing:"0.08em",fontWeight:700,marginTop:8}}>
-          TAP ANYWHERE TO WAKE THE ROSTER UP ⚡
-        </div>
-      ) : (
-        <div style={{fontSize:13,color:"var(--text-muted)",fontFamily:"'JetBrains Mono', monospace",letterSpacing:"0.06em"}}>
-          Loading game data...
-        </div>
-      )}
     </div>
   );
 
@@ -3178,85 +3069,79 @@ function App() {
 
       {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
 
-      <div style={{background:"var(--surface)",borderBottom:"2px solid var(--brand)",
-        padding:"14px 16px",position:"sticky",top:0,zIndex:20,
+      <header style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
+        padding:"8px 16px",position:"sticky",top:0,zIndex:20,
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-        <div>
-          <div className="display" style={{display:"flex",alignItems:"center",gap:8,fontSize:19,fontWeight:700,color:"var(--text-primary)"}}>
-            <img src="./icon-header.png" alt="" width={28} height={28}
-              style={{borderRadius:"50%",border:"2px solid var(--brand)"}}/> DrowsyCraft
-          </div>
-          <div style={{fontSize:10,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace",letterSpacing:"0.1em"}}>
-            PWA · OFFLINE READY · v{GAME.meta.version}
-          </div>
-        </div>
+        <button onClick={()=>go(VIEWS.HOME)} aria-label="DrowsyCraft, go to Home" style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800,color:"var(--text-primary)",background:"none",border:"none",minHeight:44}}>
+          <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> DrowsyCraft
+        </button>
         <div style={{display:"flex",alignItems:"center",gap:8}}>
           <button onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             style={{background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"50%",
-              width:36,height:36,display:"flex",alignItems:"center",justifyContent:"center"}}>
+              width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center"}}>
             <Icon name={theme === "dark" ? "sun" : "moon-stars"} size={17} style={{color:"var(--text-secondary)"}}/>
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="app-content">
+      <main className="app-content">
         {updateReady && (
           <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
             borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
             <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
-            <button onClick={()=>window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:13,fontWeight:700}}>Update</button>
+            <button onClick={()=>window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
           </div>
         )}
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
-        {view === VIEWS.ADD && (
-          <AddView
-            onSave={p => { saveToRoster(p); }}
-            onCompareAdd={addToCompare}
-            onUndo={removeFromRoster}
-            editTarget={editTarget}
-            onDoneEdit={() => { setEditTarget(null); setView(VIEWS.ROSTER); }}
-            roster={roster} onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery ? null : scannerPanel()} onScan={toggleScan}/>
+        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster}/>}
+        {view === VIEWS.ADD && editTarget && (
+          <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}
         {view === VIEWS.COMPARE && (
-          <CompareView compared={compared} roster={roster} onChange={setCompared} onAddToRoster={p => { saveToRoster(p); }}
+          <CompareView onBack={()=>goBack(VIEWS.ROSTER)} compared={compared} roster={roster} onChange={setCompared} onAddToRoster={p => { saveToRoster(p); }}
             rosterIds={rosterIds} onClear={()=>setCompared([])}
-            onGoAdd={()=>setView(VIEWS.ADD)}/>
+            onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
-            onGoAdd={()=>setView(VIEWS.ADD)} onExport={exportRoster} onImport={importRoster}
+            openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)}
+            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
         {view === VIEWS.POKEDEX && (
           <PokedexView roster={roster} onRemove={removeWithUndo} onEdit={startEdit}
-            onGoAdd={()=>setView(VIEWS.ADD)} onCompareFromRoster={compareFromRoster}
+            onGoAdd={()=>go(VIEWS.ADD)} onCompareFromRoster={compareFromRoster}
             onUpdateIngredient={updateIngredient}/>
         )}
         {view === VIEWS.TEAM && (
-          <DreamTeamView roster={roster} onGoAdd={()=>setView(VIEWS.ADD)}/>
+          <DreamTeamView roster={roster} onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.BOARD && (
-          <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
+          <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
             onAddShiny={addShiny} onExport={exportBoard} onImport={importBoard}/>
         )}
         </ErrorGuard>
-      </div>
+        {(addOpened || view === VIEWS.ADD) && (
+          <div hidden={view !== VIEWS.ADD || !!editTarget}>
+            <ErrorGuard>
+              <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={removeFromRoster} roster={roster}
+                onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery || view !== VIEWS.ADD ? null : scannerPanel()} onScan={toggleScan}/>
+            </ErrorGuard>
+          </div>
+        )}
+      </main>
 
-      <div className="app-nav">
+      <nav className="app-nav" aria-label="Main menu">
         {NAV.map(n => (
-          <button key={n.id} data-active={view===n.id}
-            onClick={()=>{ setView(n.id); if (n.id !== VIEWS.ADD) setEditTarget(null); }}
-            style={{background:"transparent",border:"none",
-              color:view===n.id?"var(--accent-strong)":"var(--text-secondary)",
-              display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
-            <Icon name={n.icon} size={22}/>
-            <span style={{fontSize:10,fontWeight:600,letterSpacing:n.label.length > 8 ? 0 : "0.05em",whiteSpace:"nowrap"}}>{n.label}</span>
+          <button key={n.id} data-active={inMenu(n)} data-main={!!n.main} aria-current={view === n.id ? "page" : undefined} onClick={()=>go(n.id)}>
+            <span><Icon name={n.icon} size={n.main ? 30 : 24}/></span>
+            <span>{n.label}</span>
           </button>
         ))}
-      </div>
+      </nav>
     </div>
   );
 }

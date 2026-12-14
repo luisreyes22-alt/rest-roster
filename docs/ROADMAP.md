@@ -445,3 +445,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-13: Saved rosters are protected (safedata.js, tested). Opening never overwrites damaged data, and a
   daily on-device copy can bring it back. Failed saves warn, tabs stay in sync, imports are checked more strictly,
   removals and imports can be undone, failing screens show a message, and Roster reminds people to save a copy.
+- 2026-12-13: Usability phase: made to feel like Pokémon Sleep for people coming from the game, with our own drawings
+  and open-source type. Home, Box, Add, Dream Team and Pokédex are the tabs; Compare opens from the Box and Board from
+  Home. Roster is called Box on screen (code and saved data keep `roster`). A Pokémon's page and the Add form follow the
+  game's order. Screens are in the browser history, so Back works. DESIGN_SYSTEM.md was rewritten. Sub skill `rarity` in
+  gameData.json was corrected to the game's gold, blue and white, since it now sets their color.
