@@ -216,6 +216,13 @@
 
   const within = (ms, start) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error("timeout")), ms); start(x => { clearTimeout(t); ok(x); }, e => { clearTimeout(t); no(e); }); });
 
+  // Resolves once this page is on screen again
+  const shown = signal => new Promise(ok => {
+    if (!document.hidden || signal.aborted) return ok();
+    const check = () => { if (!document.hidden || signal.aborted) { document.removeEventListener("visibilitychange", check); ok(); } };
+    document.addEventListener("visibilitychange", check);
+  });
+
   // files: recordings and/or screenshots. onProgress({ part: 0..1, found: [names], phase }).
   // Returns [{ key, p, picture, reads }]. Stops early, keeping what it has, if signal aborts.
   async function scanFiles(files, { game, onProgress = () => {}, signal = {} }) {
@@ -250,7 +257,13 @@
             const length = v.duration;
             let last = null, done = null, again = 0;
             for (let t = 0; t < length && !signal.aborted; t += 0.3) {
-              try { await within(8000, ok => { v.onseeked = ok; v.currentTime = t; }); } catch { continue; }
+              // Phones stop videos while another app is open: wait, then try that moment again
+              let left = document.hidden;
+              const leaving = () => { left = true; };
+              document.addEventListener("visibilitychange", leaving);
+              try { await within(8000, ok => { v.onseeked = ok; v.currentTime = t; }); }
+              catch { if (left) { await shown(signal); t -= 0.3; } continue; }
+              finally { document.removeEventListener("visibilitychange", leaving); }
               const bars = show(v, v.videoWidth, v.videoHeight);
               tell(t / length);
               if (!bars) { last = null; continue; }

@@ -466,3 +466,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   capture.ps1 measures the same grid for the PC scanner and scanreader.js names it (`nameOf`). Import entries with `_ownedOnly` never add Pokemon.
 - Next species in the game: Snom and Frosmoth, plus a holiday Riolu, on 2026-12-21 (Holiday 2026 event). Add them once
   their numbers are known; until then a scan of one can't tell its species.
+- 2026-12-13: A recording scan's progress shows on every screen (`scanNow`, `ScanBar`), kept outside App's state so the
+  Box isn't drawn again several times a second. It lives in the page: closing DrowsyCraft still loses it, so the browser asks first.
