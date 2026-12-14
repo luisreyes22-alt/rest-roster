@@ -1927,10 +1927,16 @@ function IngredientIcon({name, size}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", locked: [], excluded: [] };
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [] }; // kept: {dish: ids they chose for it}
 const EXPERT_BONUSES = { ingredient: "Ingredients", berry: "Berries", skill: "Skills" };
 const isSunday = () => new Date().getDay() === 0;
 const shortNumber = n => Math.round(n).toLocaleString();
+
+// Until v45 the Pokémon kept were one list for every dish; they belong to the dish being looked at
+function openWeek() {
+  const {locked, ...saved} = store.json(WEEK_KEY) || {};
+  return {...EMPTY_WEEK, ...(locked?.length && saved.dish ? {kept: {[saved.dish]: locked}} : {}), ...saved};
+}
 
 function useDreamTeam(roster, week, ready) {
   const [answer, setAnswer] = useState({});
@@ -2073,6 +2079,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
 
 // "2.8 a day", "every meal", "about 4 a week"
 function howOften(times, sunday) {
+  if (times < 0.1) return "not with this team";
   if (sunday) return times >= 2.95 ? "all 3 Sunday meals" : times >= 0.95 ? `${Math.floor(times + 0.05)} of 3 Sunday meals` : "not quite one on Sunday";
   if (times >= 2.95) return "every meal";
   if (times >= 0.95) return `about ${Math.round(times * 10) / 10} a day`;
@@ -2080,9 +2087,7 @@ function howOften(times, sunday) {
 }
 
 function DreamTeamView({roster, onGoAdd}) {
-  const [week, setWeek] = useState(() => {
-    try { return {...EMPTY_WEEK, ...JSON.parse(localStorage.getItem(WEEK_KEY))}; } catch { return EMPTY_WEEK; }
-  });
+  const [week, setWeek] = useState(openWeek);
   useEffect(() => { try { localStorage.setItem(WEEK_KEY, JSON.stringify(week)); } catch { /* private window */ } }, [week]);
   const [sunday, setSunday] = useState(isSunday);
   const island = GAME.islands[week.island];
@@ -2109,7 +2114,8 @@ function DreamTeamView({roster, onGoAdd}) {
   const option = options.find(o => o.dish === week.dish) || options[0];
   const members = option ? option.members.filter(m => byId.has(m.id)) : [];
   const ids = members.map(m => m.id);
-  const custom = week.locked.length > 0 || week.excluded.length > 0;
+  const kept = members.filter(m => m.locked).map(m => m.id);
+  const keep = list => change({dish: option.dish || "", kept: {...week.kept, [option.dish || ""]: list}});
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
   const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
@@ -2176,6 +2182,7 @@ function DreamTeamView({roster, onGoAdd}) {
                       <div className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</div>
                       <div style={{fontSize:14,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
                       <div style={{fontSize:14,fontWeight:700,marginTop:5,color:"var(--accent-strong)"}}>{howOften(o.times, sunday)}</div>
+                      {o.members.some(m => m.locked) && <div style={{fontSize:14,color:"var(--text-secondary)"}}>With the Pokémon you kept</div>}
                       {o.needsPotSkill && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
                     </button>
                   );
@@ -2206,13 +2213,13 @@ function DreamTeamView({roster, onGoAdd}) {
               <h2 style={{fontSize:19,fontWeight:800}}>The team</h2>
               <div style={{fontSize:14,color:"var(--text-secondary)"}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
             </div>
-            {custom && <button onClick={()=>change({locked: [], excluded: []})} style={pill}>Back to the best team</button>}
+            {kept.length > 0 && <button onClick={()=>keep([])} style={pill}>Back to the best team</button>}
           </div>
           {members.map(m => (
             <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId} sunday={sunday}
-              onPin={()=>change({locked: m.locked ? week.locked.filter(x => x !== m.id) : [...week.locked.filter(x => ids.includes(x)), m.id]})}
-              onLeaveOut={()=>change({locked: week.locked.filter(x => x !== m.id), excluded: [...week.excluded, m.id]})}
-              onSwap={id=>change({dish: option.dish || "", locked: ids.map(x => x === m.id ? id : x)})}/>
+              onPin={()=>keep(m.locked ? kept.filter(x => x !== m.id) : [...kept, m.id])}
+              onLeaveOut={()=>change({excluded: [...week.excluded, m.id]})}
+              onSwap={id=>keep(ids.map(x => x === m.id ? id : x))}/>
           ))}
           {passed && (
             <div style={{fontSize:14,color:"var(--text-secondary)",margin:"0 0 12px",lineHeight:1.5}}>
