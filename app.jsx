@@ -152,13 +152,137 @@ function RadarBar({label, value, max, color}) {
   );
 }
 
-function Toast({msg}) {
+// ── Saved data ───────────────────────────────────────────────────────────────
+// Storage can be full, blocked or damaged: nothing here may throw. The rules are in safedata.js.
+const ROSTER_KEY = "pks_roster_v2", BOARD_KEY = "pks_board_v1";
+const DAMAGED = { [ROSTER_KEY]: "pks_roster_damaged", [BOARD_KEY]: "pks_board_damaged" }; // what couldn't be read, kept as it was
+const RESTORE_KEY = "pks_roster_restore"; // {at, list}: the roster as it opened on the last day it was used
+const CHANGED_KEY = "pks_roster_changed", BACKUP_KEY = "pks_backup"; // when it last changed; {at, snoozedUntil}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  json(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  remove(k) { try { localStorage.removeItem(k); } catch { /* blocked */ } },
+};
+
+function openRoster() {
+  const text = store.get(ROSTER_KEY);
+  const { list, damaged } = window.SafeData.readRoster(text);
+  if (damaged) store.set(DAMAGED[ROSTER_KEY], text);
+  // While something is still to be brought back, the good copy stays as it is
+  else if (list.length && store.get(DAMAGED[ROSTER_KEY]) === null && window.SafeData.needsRestorePoint(store.json(RESTORE_KEY), Date.now())) store.set(RESTORE_KEY, JSON.stringify({at: Date.now(), list}));
+  return list;
+}
+
+function readBoard(text) {
+  try { return window.SafeData.cleanBoard(JSON.parse(text), EMPTY_BOARD); } catch { return null; }
+}
+function openBoard() {
+  const text = store.get(BOARD_KEY);
+  if (text === null) return EMPTY_BOARD;
+  const board = readBoard(text);
+  if (!board) store.set(DAMAGED[BOARD_KEY], text);
+  return board || EMPTY_BOARD;
+}
+
+// Saves a value whenever it changes and takes in changes made in another tab.
+// Returns whether the last save failed.
+function useSaved(key, value, setValue, read) {
+  const [failed, setFailed] = useState(false);
+  const last = useRef();
+  if (last.current === undefined) last.current = store.get(key);
+  const opening = useRef(true);
+  useEffect(() => {
+    // What was just read isn't written back: if it was damaged, the original must survive
+    if (opening.current) { opening.current = false; return; }
+    const text = JSON.stringify(value);
+    if (text === last.current) return;
+    let ok = store.set(key, text);
+    if (!ok) { store.remove(RESTORE_KEY); ok = store.set(key, text); } // the restore point can make room
+    if (ok) last.current = text;
+    setFailed(!ok);
+  }, [value]);
+  useEffect(() => {
+    const pull = () => {
+      const text = store.get(key);
+      if (text === null || text === last.current) return;
+      const other = read(text);
+      if (!other) return;
+      last.current = text;
+      setValue(other);
+    };
+    const onStorage = e => { if (e.key === key) pull(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", pull);
+    document.addEventListener("visibilitychange", pull);
+    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", pull); };
+  }, []);
+  return failed;
+}
+
+function downloadFile(name, text) {
+  const url = URL.createObjectURL(new Blob([text], {type:"application/json"}));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000); // phones may read it late
+}
+const today = () => new Date().toISOString().slice(0, 10);
+
+const NOTICE_TONES = {
+  warn: ["var(--danger-bg)", "var(--danger)", "warning"],
+  info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
+};
+// A message that stays until it's dealt with. actions: [label, onClick], the first is the main one.
+function Notice({tone, title, children, actions}) {
+  const [bg, line, icon] = NOTICE_TONES[tone];
   return (
-    <div style={{position:"fixed",top:70,left:"50%",transform:"translateX(-50%)",
-      background:"var(--success)",color:"var(--on-accent)",padding:"10px 20px",
+    <section role={tone === "warn" ? "alert" : "status"} style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
+      <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+        <Icon name={icon} size={20} style={{color:tone === "warn" ? "var(--danger)" : "var(--accent-strong)",marginTop:1}}/>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:15,fontWeight:700}}>{title}</div>
+          <div style={{fontSize:14,lineHeight:1.45,marginTop:2}}>{children}</div>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
+        {actions.map(([label, onClick], i) => (
+          <button key={label} onClick={onClick} style={{flex:"1 1 130px",padding:"11px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
+            border:`1px solid ${i ? "var(--border-strong)" : "var(--accent)"}`,background:i ? "var(--surface)" : "var(--accent)",color:i ? "var(--text-primary)" : "var(--on-accent)"}}>{label}</button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// Shows a way out instead of a blank page when a screen fails.
+class ErrorGuard extends React.Component {
+  constructor(props) { super(props); this.state = {failed: false}; }
+  static getDerivedStateFromError() { return {failed: true}; }
+  componentDidCatch(error) { console.error(error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const text = store.get(ROSTER_KEY);
+    return (
+      <div style={this.props.whole ? {padding:20,maxWidth:560,margin:"10vh auto 0"} : undefined}>
+        <Notice tone="warn" title={this.props.whole ? "DrowsyCraft stopped working" : "This screen stopped working"}
+          actions={[["Reload DrowsyCraft", () => window.location.reload()], ...(text ? [["Save a copy of my roster", () => downloadFile(`pks-roster-${today()}.json`, text)]] : [])]}>
+          {text ? "Your saved Pokémon are still on this device." : "Reloading usually fixes it."}{this.props.whole ? "" : " You can also keep using the other screens."}
+        </Notice>
+      </div>
+    );
+  }
+}
+
+function Toast({msg, onUndo}) {
+  return (
+    <div role="status" style={{position:"fixed",top:70,left:"50%",transform:"translateX(-50%)",
+      background:"var(--success)",color:"var(--on-danger)",padding:"10px 20px",
       borderRadius:20,fontSize:13,fontWeight:600,zIndex:100,
-      boxShadow:"0 4px 16px rgba(43,36,23,0.2)",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:8}}>
-      {msg}
+      boxShadow:"0 4px 16px rgba(43,36,23,0.2)",width:"max-content",maxWidth:"calc(100vw - 32px)",display:"flex",alignItems:"center",gap:12}}>
+      <span style={{flex:1}}>{msg}</span>
+      {onUndo && <button onClick={onUndo} style={{padding:"8px 16px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--surface)",color:"var(--text-primary)",fontSize:14,fontWeight:700}}>Undo</button>}
     </div>
   );
 }
@@ -704,7 +828,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
 
   const missing = [];
   if (!form.species) missing.push("species");
-  if (!form.level) missing.push("level");
+  const maxLevel = window.SafeData.MAX_LEVEL;
+  if (!(level >= 1 && level <= maxLevel)) missing.push(form.level ? `a level from 1 to ${maxLevel}` : "level");
   if (!form.nature) missing.push("nature");
   const slotsCanBeEmpty = window.ScanParse.emptySlots({}, form.species);
   if (!form.sub10 && !slotsCanBeEmpty) missing.push("Lv.10 subskill");
@@ -877,7 +1002,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
         </div>
         <div className="field" style={{flex:1}}>
           <label>Level *</label>
-          <input type="number" inputMode="numeric" value={form.level} placeholder="27"
+          <input type="number" inputMode="numeric" min="1" max={maxLevel} value={form.level} placeholder="27"
             onChange={e=>set("level", e.target.value)}/>
         </div>
       </div>
@@ -2599,7 +2724,7 @@ function BoardView({board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImpo
                   <div style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{w.dateLabel}</div>
                   <div style={{fontSize:11,color:"var(--text-secondary)",fontFamily:"'JetBrains Mono', monospace"}}>{w.island}</div>
                 </div>
-                <button onClick={()=>onRemoveWeek(w.id)}
+                <button onClick={()=>onRemoveWeek(w.id)} aria-label={`Remove ${w.dateLabel}`}
                   style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",borderRadius:8,
                     padding:"4px 8px",color:"var(--danger)"}}>
                   <Icon name="trash" size={12}/>
@@ -2665,23 +2790,19 @@ function App() {
   const [view, setView]             = useState(VIEWS.ADD);
   const [compared, setCompared]     = useState([]);
   const [editTarget, setEditTarget] = useState(null);
-  const [toast, setToast]           = useState("");
+  const [toast, setToast]           = useState(null); // {msg, undo}
   const [updateReady, setUpdateReady] = useState(false);
   const [theme, setTheme]           = useState(() => {
-    const saved = localStorage.getItem("pks_theme");
+    const saved = store.get("pks_theme");
     if (saved) return saved;
     return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   });
-  const [roster, setRoster]         = useState(() => {
-    try { return JSON.parse(localStorage.getItem("pks_roster_v2") || "[]"); }
-    catch { return []; }
-  });
-  const [board, setBoard]           = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("pks_board_v1"));
-      return saved ? {...EMPTY_BOARD, ...saved} : EMPTY_BOARD;
-    } catch { return EMPTY_BOARD; }
-  });
+  const [roster, setRoster]         = useState(openRoster);
+  const [board, setBoard]           = useState(openBoard);
+  const [damaged, setDamaged]       = useState(() => [ROSTER_KEY, BOARD_KEY].filter(k => store.get(DAMAGED[k]) !== null));
+  const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
+  const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
+  const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
 
   // Scanner: "off", "looking" for it, or "on". A delivery is a scan waiting for approval here.
   const [scan, setScan]             = useState("off");
@@ -2707,6 +2828,7 @@ function App() {
         } else {
           const d = await askScanner("poll", {have: deliveryRef.current?.id});
           misses = 0;
+          if (!stopped && d.backedUp) noteBackup({at: d.backedUp});
           if (!stopped && d.id !== handledRef.current) {
             if (!d.id) setDelivery(null); else if (d.entries) setDelivery(d);
           }
@@ -2755,22 +2877,47 @@ function App() {
     return () => { navigator.serviceWorker.removeEventListener("controllerchange", onChange); document.removeEventListener("visibilitychange", onReturn); };
   }, []);
 
+  const openedRoster = useRef(roster);
   useEffect(() => {
-    localStorage.setItem("pks_roster_v2", JSON.stringify(roster));
+    if (roster === openedRoster.current) return;
+    store.set(CHANGED_KEY, String(Date.now()));
+    // Asks the browser, once, not to clear this site's data when the device runs low on space
+    if (roster.length && !store.get("pks_keep_asked")) { store.set("pks_keep_asked", "1"); navigator.storage?.persist?.().catch(() => {}); }
   }, [roster]);
 
-  useEffect(() => {
-    localStorage.setItem("pks_board_v1", JSON.stringify(board));
-  }, [board]);
+  function noteBackup(patch) {
+    setBackup(old => {
+      if (Object.keys(patch).every(k => old[k] === patch[k])) return old;
+      const now = {...old, ...patch};
+      store.set(BACKUP_KEY, JSON.stringify(now));
+      return now;
+    });
+  }
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("pks_theme", theme);
+    store.set("pks_theme", theme);
     const meta = document.getElementById("theme-color-meta");
     if (meta) meta.setAttribute("content", theme === "dark" ? "#1B1730" : "#FFF8ED");
   }, [theme]);
 
-  function showToast(m) { setToast(m); setTimeout(()=>setToast(""), 2200); }
+  const toastTimer = useRef();
+  function showToast(msg, undo) {
+    clearTimeout(toastTimer.current);
+    setToast({msg, undo: undo && (() => { undo(); showToast("↩ Undone"); })});
+    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(2200, msg.length * 70));
+  }
+
+  // Puts an item back where it was, unless it's there again
+  const putBack = (list, item, at) => list.some(x => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)];
+
+  // Adds a scan or a file to the roster, and lets it be undone
+  function applyPlan(plan, update, msg) {
+    const added = new Set(plan.news.map(p => p.id));
+    const before = new Map(update ? plan.changed.map(p => [p.id, roster.find(o => o.id === p.id)]) : []);
+    setRoster(prev => plan.apply(prev, update));
+    showToast(msg, (added.size || before.size) && (() => setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p))));
+  }
 
   function saveToRoster(pokemon) {
     setRoster(prev => {
@@ -2784,6 +2931,14 @@ function App() {
 
   function removeFromRoster(id) {
     setRoster(prev => prev.filter(p => p.id !== id));
+  }
+
+  function removeWithUndo(id) {
+    const at = roster.findIndex(p => p.id === id);
+    if (at < 0) return;
+    const gone = roster[at];
+    removeFromRoster(id);
+    showToast(`${gone.name} removed`, () => setRoster(prev => putBack(prev, gone, at)));
   }
 
   // Patches just one pokemon's ingredient roll in place, from the roster card's
@@ -2802,7 +2957,7 @@ function App() {
     setRoster(prev => prev.map(p => {
       if (p.id !== id) return p;
       switch (field) {
-        case "level": return {...p, level: parseInt(value) || 0};
+        case "level": return {...p, level: Math.min(window.SafeData.MAX_LEVEL, Math.max(0, parseInt(value) || 0))};
         case "nature": return {...p, nature: value};
         case "sub10": return {...p, subskills: {...p.subskills, 10: value ? {name: value} : undefined}};
         case "sub25": return {...p, subskills: {...p.subskills, 25: value ? {name: value} : undefined}};
@@ -2828,42 +2983,12 @@ function App() {
   }
 
   function exportRoster() {
-    const blob = new Blob([JSON.stringify(roster, null, 2)], {type:"application/json"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pks-roster-${new Date().toISOString().slice(0,10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`pks-roster-${today()}.json`, JSON.stringify(roster, null, 2));
+    noteBackup({at: Date.now()});
   }
 
-  // Returns null if the entry is safe to import, otherwise a short reason.
-  // Anything that would silently break scoring (unknown species/skill/subskill,
-  // non-numeric level) gets rejected here instead of corrupting localStorage.
-  function invalidReason(p) {
-    if (!p || typeof p !== "object") return "not an object";
-    if (!GAME.species[p.species]) return "unknown species";
-    if (!GAME.mainSkills[p.mainSkill]) return "unknown main skill";
-    for (const entry of Object.values(p.subskills || {})) {
-      if (entry?.name && !GAME.subskills[entry.name]) return "unknown subskill";
-    }
-    for (const ing of Object.values(p.ingredients || {})) {
-      if (ing && !GAME.ingredients.some(i => i.name === ing)) return "unknown ingredient";
-    }
-    if (!Number.isFinite(Number(p.level)) || Number(p.level) <= 0) return "bad level";
-    if (p.rp != null && !Number.isFinite(Number(p.rp))) return "bad RP";
-    return null;
-  }
-
-  function vetEntries(arr) {
-    const reasons = {};
-    const valid = arr.filter(p => {
-      const r = invalidReason(p);
-      if (r) { reasons[r] = (reasons[r] || 0) + 1; return false; }
-      return true;
-    });
-    return { valid, reasons };
-  }
+  // Anything that would break scoring or a screen is refused here, before it reaches the roster.
+  const vetEntries = arr => window.SafeData.checkEntries(arr, GAME);
 
   function planDelivery() {
     const entries = Array.isArray(delivery.entries) ? delivery.entries : [];
@@ -2874,10 +2999,7 @@ function App() {
   function finishDelivery(plan, accepted) {
     const { id } = delivery;
     handledRef.current = id;
-    if (accepted) {
-      setRoster(prev => plan.apply(prev, true));
-      showToast(`✓ ${plan.news.length} added · ${plan.changed.length} updated`);
-    }
+    if (accepted) applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`);
     setDelivery(null);
     askScanner("done", {id, accepted, news: plan.news.length, updated: plan.changed.length}).catch(() => {});
   }
@@ -2891,8 +3013,7 @@ function App() {
 
   function applyScan(entries) {
     const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
-    setRoster(prev => plan.apply(prev, true));
-    showToast(`✓ ${plan.news.length} added · ${plan.changed.length} updated`);
+    applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`);
   }
 
   function scannerPanel() {
@@ -2908,19 +3029,19 @@ function App() {
       if (!Array.isArray(arr)) throw new Error();
       const { valid, reasons } = vetEntries(arr);
       // Entries already in the roster update it only with an explicit OK.
-      const { news, changed, apply } = window.Formulas.planImport(roster, valid);
+      const plan = window.Formulas.planImport(roster, valid);
+      const { news, changed } = plan;
       const applyChanges = changed.length > 0 && window.confirm(
         `${changed.length} Pokémon in this file differ from your roster. Update them with the file's values?\n\nCancel keeps your roster's versions.`);
       const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
-      setRoster(prev => apply(prev, applyChanges));
       const rejected = arr.length - valid.length;
       let msg = `✓ ${news.length} imported`;
       if (applyChanges) msg += ` · ${changed.length} updated`;
       if (dupes > 0) msg += ` · ${dupes} already owned`;
-      if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => `${r} x${c}`).join(", ")})`;
-      showToast(msg);
+      if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => c > 1 ? `${r} ×${c}` : r).join(", ")})`;
+      applyPlan(plan, applyChanges, msg);
     } catch {
-      showToast("⚠ Invalid file");
+      showToast("⚠ That isn't a DrowsyCraft file");
     }
   }
 
@@ -2930,7 +3051,10 @@ function App() {
   }
 
   function removeWeek(id) {
+    const at = board.weeks.findIndex(w => w.id === id), gone = board.weeks[at];
+    if (!gone) return;
     setBoard(prev => ({...prev, weeks: prev.weeks.filter(w => w.id !== id)}));
+    showToast("Week removed", () => setBoard(prev => ({...prev, weeks: putBack(prev.weeks, gone, at)})));
   }
 
   function addShiny(entry) {
@@ -2939,24 +3063,65 @@ function App() {
   }
 
   function exportBoard() {
-    const blob = new Blob([JSON.stringify(board, null, 2)], {type:"application/json"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pks-board-${new Date().toISOString().slice(0,10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`pks-board-${today()}.json`, JSON.stringify(board, null, 2));
   }
 
   function importBoard(text) {
-    try {
-      const data = JSON.parse(text);
-      if (!data || !Array.isArray(data.weeks) || !Array.isArray(data.players)) throw new Error();
-      setBoard({...EMPTY_BOARD, ...data});
-      showToast(`✓ Board imported · ${data.weeks.length} weeks`);
-    } catch {
-      showToast("⚠ Invalid file");
-    }
+    const data = readBoard(text), before = board;
+    if (!data) return showToast("⚠ That isn't a DrowsyCraft board file");
+    setBoard(data);
+    showToast(`✓ Board imported · ${data.weeks.length} ${data.weeks.length === 1 ? "week" : "weeks"}`, () => setBoard(before));
+  }
+
+  // ── Saved data that couldn't be read ──
+  function forgetDamage(key) {
+    // The good part replaces the damaged original
+    store.set(key, JSON.stringify(key === ROSTER_KEY ? roster : board));
+    store.remove(DAMAGED[key]);
+    setDamaged(list => list.filter(k => k !== key));
+  }
+
+  function bringBack(list) {
+    const plan = window.Formulas.planImport(roster, list);
+    setRoster(prev => plan.apply(prev, false));
+    store.remove(DAMAGED[ROSTER_KEY]);
+    setDamaged(keys => keys.filter(k => k !== ROSTER_KEY));
+    showToast(`✓ ${plan.news.length} Pokémon are back`);
+  }
+
+  function dataNotices() {
+    const point = damaged.includes(ROSTER_KEY) ? store.json(RESTORE_KEY) : null;
+    const saved = point ? window.SafeData.readRoster(JSON.stringify(point.list)).list : [];
+    const missing = saved.filter(p => !roster.some(o => o.id === p.id));
+    const keepFile = key => ["Save the damaged file", () => downloadFile(`damaged-${key}-${today()}.json`, store.get(DAMAGED[key]) || store.get(key) || "")];
+    return (
+      <React.Fragment>
+        {(rosterUnsaved || boardUnsaved) && (
+          <Notice tone="warn" title="Your changes aren't being saved"
+            actions={[["Save a copy now", () => { if (rosterUnsaved) exportRoster(); if (boardUnsaved) exportBoard(); }]]}>
+            This device has no room left for DrowsyCraft, or the browser blocks it from saving. Save a copy before closing, then free up some space.
+          </Notice>
+        )}
+        {damaged.includes(ROSTER_KEY) && (
+          <Notice tone="warn" title={roster.length ? "Some of your roster couldn't be read" : "Your saved roster couldn't be read"}
+            actions={[...(missing.length ? [[`Bring back ${missing.length} Pokémon`, () => bringBack(missing)]] : []), keepFile(ROSTER_KEY), ["Continue without them", () => forgetDamage(ROSTER_KEY)]]}>
+            {missing.length ? `There's a copy from ${new Date(point.at).toLocaleDateString()} on this device. Changes made after that may be missing.`
+              : "There's no copy on this device. If you saved one before, use Import in Roster."}
+          </Notice>
+        )}
+        {damaged.includes(BOARD_KEY) && (
+          <Notice tone="warn" title="Your saved Board couldn't be read" actions={[keepFile(BOARD_KEY), ["Continue without it", () => forgetDamage(BOARD_KEY)]]}>
+            If you saved a copy before, use Import in Board.
+          </Notice>
+        )}
+        {view === VIEWS.ROSTER && !rosterUnsaved && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
+          <Notice tone="info" title="Keep a copy of your roster"
+            actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
+            Your {roster.length} Pokémon are saved only on this device. With a copy, you can get them back using Import.
+          </Notice>
+        )}
+      </React.Fragment>
+    );
   }
 
   const rosterIds = new Set(roster.map(p => p.id));
@@ -2973,8 +3138,9 @@ function App() {
   if (gameError) return (
     <div style={{padding:40,textAlign:"center"}}>
       <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
-      <div style={{fontSize:16,fontWeight:600}}>Error loading game data</div>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:8}}>Make sure gameData.json is in the same folder</div>
+      <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
+      <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
+      <button onClick={()=>window.location.reload()} style={{padding:"12px 24px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Try again</button>
     </div>
   );
 
@@ -3010,7 +3176,7 @@ function App() {
   return (
     <div style={{minHeight:"100vh",background:"var(--bg)"}}>
 
-      {toast && <Toast msg={toast}/>}
+      {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
 
       <div style={{background:"var(--surface)",borderBottom:"2px solid var(--brand)",
         padding:"14px 16px",position:"sticky",top:0,zIndex:20,
@@ -3042,6 +3208,8 @@ function App() {
             <button onClick={()=>window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:13,fontWeight:700}}>Update</button>
           </div>
         )}
+        {dataNotices()}
+        <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
         {view === VIEWS.ADD && (
           <AddView
@@ -3058,12 +3226,12 @@ function App() {
             onGoAdd={()=>setView(VIEWS.ADD)}/>
         )}
         {view === VIEWS.ROSTER && (
-          <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeFromRoster} onEdit={startEdit}
+          <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
             onGoAdd={()=>setView(VIEWS.ADD)} onExport={exportRoster} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
         {view === VIEWS.POKEDEX && (
-          <PokedexView roster={roster} onRemove={removeFromRoster} onEdit={startEdit}
+          <PokedexView roster={roster} onRemove={removeWithUndo} onEdit={startEdit}
             onGoAdd={()=>setView(VIEWS.ADD)} onCompareFromRoster={compareFromRoster}
             onUpdateIngredient={updateIngredient}/>
         )}
@@ -3074,6 +3242,7 @@ function App() {
           <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
             onAddShiny={addShiny} onExport={exportBoard} onImport={importBoard}/>
         )}
+        </ErrorGuard>
       </div>
 
       <div className="app-nav">
@@ -3092,4 +3261,4 @@ function App() {
   );
 }
 
-ReactDOM.render(<App/>, document.getElementById("root"));
+ReactDOM.render(<ErrorGuard whole><App/></ErrorGuard>, document.getElementById("root"));

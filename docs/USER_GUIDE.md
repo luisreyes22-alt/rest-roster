@@ -73,7 +73,20 @@ edit/remove buttons.
   bad levels) are rejected, and the confirmation message tells you how many
   came in, were already owned, or were rejected and why.
 - **Remove** asks for a second tap ("tap again to remove") before actually
-  deleting - a stray touch can't wipe out a Pokemon anymore.
+  deleting - a stray touch can't wipe out a Pokemon anymore. Removing, importing and adding a
+  scan also show **Undo** for 8 seconds.
+
+### Keeping your roster safe
+
+- **Copy reminder**: your roster is saved only on this device, so once you have 10 Pokemon,
+  Roster offers to save a copy. It asks again every two weeks, only if something changed.
+  Connecting the Windows scanner counts as a copy when its backup works.
+- **If the saved roster can't be read**: the damaged data is kept, and DrowsyCraft offers to
+  bring back the copy it makes on your device each day you use it.
+- **If the device has no space left**: a warning tells you your changes aren't being saved and
+  lets you save a copy.
+- **If a screen fails**: you get a message with a way out instead of a blank page.
+- **Two tabs open**: changes in one show up in the other.
 
 ## Pokedex
 

@@ -124,7 +124,9 @@ const appCalls = {
   poll({ have }) {
     link.seen = Date.now();
     const d = link.delivery;
-    return !d ? { id: null } : d.id === have ? { id: d.id } : d;
+    // Lets the app know its roster has a copy off this computer, so it doesn't ask for one
+    const backedUp = backup.state === "ok" && !backup.next ? backup.at : null;
+    return { ...(!d ? { id: null } : d.id === have ? { id: d.id } : d), backedUp };
   },
   done({ id, accepted, news, updated }) {
     if (link.delivery && link.delivery.id === id) { link.delivery = null; link.result = { accepted: !!accepted, news: +news || 0, updated: +updated || 0 }; }
