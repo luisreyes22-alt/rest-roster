@@ -1,87 +1,69 @@
 # DrowsyCraft - user guide
 
-A personal PWA to compare Pokemon Sleep helpers, keep a roster, and build the
-best weekly team - built for a running Drowsy Power competition between two
-players. Works offline once installed (Add to Home Screen).
+Your helper for Pokemon Sleep: it tells you which Pokemon to raise and which team to use each
+week. Screens are named and ordered like the game's, so you can copy what you see. Works offline
+once installed (Add to Home Screen).
+
+**RP** is the number you see in the game. **Power** is DrowsyCraft's: it starts from the game's RP
+formula but leaves out bonuses that don't help your team, like Sleep EXP or Dream Shards.
+
+## Home
+
+What to do next. With an empty Box it walks you through the first steps; after that it shows this
+week's island, your strongest Pokemon and shortcuts, including the results **Board**. The phone's
+Back button goes back one screen.
 
 ## Add
 
-Choose **Scan** to add many Pokemon at once, or **Enter manually** for one at a time. Scan reads
+Choose **Scan my screen** to add many Pokemon at once, or **Type it in** for one at a time. Scan reads
 a screen recording (or screenshots) of their pages right on your phone: choose the video, check
 what it found and save. On a Windows computer it can also read your phone live through Phone Link.
 
-To enter one manually, type a species name and pick it from the
-autocomplete - this fills in its main skill, base help frequency, and carry
-limit automatically from real game data, so you only need to type what's
-specific to *your* Pokemon: nickname, level, RP, nature, and subskills.
+Typing one in follows the order of its page in the game: Pokemon (any part of the name works),
+nickname, level, RP, main skill level, sub skills and Nature. If the button is grayed out, the line
+above it says what's still needed.
 
-- **Species / Main Skill / Main Skill Level**: Main Skill is a dropdown of
-  every valid skill in the game (auto-selected from the species, editable if
-  it doesn't match what you see in-game) - no more typos from free-text
-  entry. Main skill level matters a lot for scoring, since a level 1 Bulk Up
-  and a level 6 Bulk Up are very different in practice.
-- **Frequency**: auto-filled with the species' base value. Adjust it only if
-  you've confirmed your specific Pokemon's actual timer differs.
-- **Subskills**: level 10 and level 25 are required to save; 50/70/80 are
-  optional and gray out with a lock icon if your Pokemon isn't high enough
-  level yet.
-- If the Save button is grayed out, a line below it tells you exactly what's
-  missing (e.g. "Missing: nature, Lv.10 subskill").
-- While entering several Pokemon in a row, a counter above the form tracks
-  how many you've saved this session, with an **UNDO LAST** button in case
-  you fat-fingered the last one.
-- **Ingredients (optional)**: record which ingredient your Pokemon actually
-  rolled at Lv.30 and Lv.60 (the dropdowns only offer that species' possible
-  options, and lock below the unlock level). Leaving them as "unknown" is
-  safe - the Team Builder then assumes any of the species' options - but
-  filling them in makes dish matching precise.
-- **Compare** vs **Save to roster**: Compare adds it to a temporary
-  side-by-side list (cleared on refresh); Save to roster keeps it permanently
-  in local storage.
+- **Sub skills** are grouped Gold, Blue and White like the game's colors. Lv. 10 and Lv. 25 are needed.
+- **More details (optional)**: its Lv. 30 and Lv. 60 ingredients, Frequency, Carry Limit, main skill,
+  shiny and mint. Frequency and Carry Limit start with the usual numbers for that Pokemon; copying
+  the real ones makes Power more exact. Ingredients left as "I don't know" are safe.
+- **Save to my Box** keeps it. **Compare it without saving** only adds it to Compare.
+- You can go to another screen and come back: what you typed is still there.
 
-## Compare
+## Box
 
-Opens with your roster: tap a species you own more than once to compare all its
-copies, or search for any Pokemon. Use Add to bring in more. The menu above the species changes
-their order (copies, Power, A to Z, Pokedex number) or groups them (region, specialty, type, sleep
-type, main skill).
+Your Pokemon, like the game's Pokemon Box. Search by name, sort (Power now, Power at Lv. 60, RP, name,
+Pokedex number, level) or show one specialty.
 
-Shows every Pokemon you've added to the comparison list, ranked by power: the
-berries, ingredients and main skill each really produces. Choose Now, or a level
-to see who is the better long-term investment, and whether a mint would change it. Use this before deciding
-which Pokemon to invest candy/subskill resources into - once you're done
-comparing, either add the winner to your roster or clear the list.
+Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
+next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
+ingredients to correct them.
 
-## Roster
+**Options** has:
 
-Your permanent collection. Each entry shows collapsed (sprite, name,
-species, RP) - tap a row to expand it and see full stats, subskills, and the
-edit/remove buttons.
+- **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
+- **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
+  and leaves out those with data the game doesn't recognize, telling you why.
+- **Edit many at once**: a table to fill in what's missing.
+- **Connect the PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
+  here for you to approve, and backs your Box up to your private GitHub repo.
 
-- **Search**: filter by nickname or species as you type.
-- **Sort**: power now, power at Lv. 60 (long-term potential), RP (high or low first), name (A-Z/Z-A),
-  Pokédex number, level, or specialty.
-- **Export**: downloads your whole roster as a `.json` file - useful as a
-  backup, or to move your roster to another device/browser.
-- **Scan** (Windows): connects to DrowsyCraft Scanner running on the same computer, so it
-  compares against your current roster and sends scans here for you to approve. Connecting
-  also backs your roster up to your private GitHub repo.
-- **Import**: loads a `.json` file (your own export, or one shared by someone
-  else) and merges it into your current roster. Pokemon with an ID already in
-  your roster are only updated if you confirm, so importing twice is safe. Entries with data the
-  game doesn't recognize (unknown species, skills, subskills, or ingredients,
-  bad levels) are rejected, and the confirmation message tells you how many
-  came in, were already owned, or were rejected and why.
-- **Remove** asks for a second tap ("tap again to remove") before actually
-  deleting - a stray touch can't wipe out a Pokemon anymore. Removing, importing and adding a
-  scan also show **Undo** for 8 seconds.
+Removing, bringing in a copy and adding a scan show **Undo** for 8 seconds.
 
-### Keeping your roster safe
+### Compare
 
-- **Copy reminder**: your roster is saved only on this device, so once you have 10 Pokemon,
-  Roster offers to save a copy. It asks again every two weeks, only if something changed.
+Open it from the Box or Home. Tap a species you own more than once to compare all its copies, or search
+for any Pokemon. The menu changes the order (copies, Power, A to Z, Pokedex number) or groups them.
+
+It ranks them by Power. Choose Now, or a level to see who is the better long-term investment, and whether
+a mint would change it. **See its skills and stats** opens the rest. **Start over** empties the list.
+
+### Keeping your Box safe
+
+- **Copy reminder**: your Box is saved only on this device, so once you have 10 Pokemon,
+  DrowsyCraft offers to save a copy. It asks again every two weeks, only if something changed.
   Connecting the Windows scanner counts as a copy when its backup works.
-- **If the saved roster can't be read**: the damaged data is kept, and DrowsyCraft offers to
+- **If the saved Box can't be read**: the damaged data is kept, and DrowsyCraft offers to
   bring back the copy it makes on your device each day you use it.
 - **If the device has no space left**: a warning tells you your changes aren't being saved and
   lets you save a copy.
@@ -111,17 +93,18 @@ For each member you can keep it, swap it, leave it out, or see its details.
 ## Common workflows
 
 **Just caught a new Pokemon?** Go to Add, type its species, fill in level and
-nature from the game, set its subskills as you unlock them, save to roster.
+nature from the game, set its sub skills, save to your Box.
 
-**Deciding whether a new catch is worth investing in?** Add it, hit Compare
-instead of Save, then add your current best of the same specialty and see
-which one the recommendation banner favors.
+**Deciding whether a new catch is worth investing in?** In Add, choose
+Compare it without saving, then add your current best of the same specialty and see who comes first.
 
 **Planning this week's team?** Check the island and Snorlax's dish type in-game,
 then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-13 (familiar look)**: Colors, names and order now follow the game. New Home screen, five
+  tabs, Roster is now the Box, a shorter Add form, larger text, and the phone's Back button works.
 - **2026-12-06 (live scanner, mints, new game data)**: A scanner reads Pokemon from
   the phone mirrored in Windows Phone Link while you swipe (`npm run scan`, then
   http://localhost:5180), so roster updates no longer need screenshots or typing.

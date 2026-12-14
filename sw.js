@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v44";
+const CACHE_NAME = "sleep-optimizer-v45";
 
 const ASSETS = [
   "./",
@@ -26,7 +26,7 @@ const ASSETS = [
   "https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js",
-  "https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@600&display=swap",
+  "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&text=%20!%22%23%24%25%26'()*%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%C3%81%C3%89%C3%8D%C3%93%C3%9A%C3%9C%C3%91%C3%A1%C3%A9%C3%AD%C3%B3%C3%BA%C3%BC%C3%B1%C2%A1%C2%BF%C2%B7%C3%97%E2%80%A6%E2%80%93%E2%80%94%E2%88%92%E2%80%99%E2%80%98%E2%80%9C%E2%80%9D%E2%86%A9%E2%9C%93%C2%B0&display=swap",
   "https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css"
 ];
 
