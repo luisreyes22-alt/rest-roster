@@ -463,4 +463,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-13: The recording scanner reads the Lv. 30 and Lv. 60 ingredients by color (`LOOKS` in scanreader.js: 90 averaged
   numbers per ingredient, no game pictures). An unclear one stays empty instead of guessed. New ingredients in the game
   need a new entry there. Ingredients a species can't have mean it was saved wrong, so a new scan offers the right one.
-  The PC scanner (scripts/scan) doesn't read ingredients yet. Import entries with `_ownedOnly` never add Pokemon.
+  capture.ps1 measures the same grid for the PC scanner and scanreader.js names it (`nameOf`). Import entries with `_ownedOnly` never add Pokemon.
+- Next species in the game: Snom and Frosmoth, plus a holiday Riolu, on 2026-12-21 (Holiday 2026 event). Add them once
+  their numbers are known; until then a scan of one can't tell its species.

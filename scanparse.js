@@ -235,11 +235,18 @@ function guessSpecies(scan, game) {
   return named && (fits.includes(named) || !fits.length) ? [named] : fits;
 }
 
+// The species an owned Pokemon should have after a scan, if not the one it was saved with.
+// [] when that one is right, several when they can't be told apart.
+function speciesNow(scan, owned, game) {
+  const into = evolvedInto(scan, owned, game);
+  // Ingredients it could never have mean it was saved as the wrong species
+  if (!into.length && [30, 60].some(s => scan["ing" + s] && !canHave(owned.species, s, scan["ing" + s], game))) return guessSpecies(scan, game).filter(n => n !== owned.species);
+  return into;
+}
+
 // Changes a scan makes to an owned Pokemon, evolution included.
 function ownedPatch(scan, owned, game) {
-  let into = evolvedInto(scan, owned, game);
-  // Ingredients it could never have mean it was saved as the wrong species
-  if (!into.length && [30, 60].some(s => scan["ing" + s] && !canHave(owned.species, s, scan["ing" + s], game))) into = guessSpecies(scan, game).filter(n => n !== owned.species);
+  const into = speciesNow(scan, owned, game);
   const patch = { ...patchFrom(scan, owned), ...(into.length === 1 ? evolutionPatch(owned, into[0], game) : {}) };
   if (scan.ing30 || scan.ing60) patch.ingredients = ingredientsOf(scan, patch.species || owned.species, patch.ingredients || owned.ingredients, game);
   return patch;
@@ -254,7 +261,7 @@ function sameScan(a, b) {
 }
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
+const api = { speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);

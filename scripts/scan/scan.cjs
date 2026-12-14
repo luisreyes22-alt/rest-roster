@@ -178,7 +178,7 @@ function earlierScans() {
 
 function vote(c) {
   const p = {}; c.conflicts = [];
-  for (const f of P.FIELDS) {
+  for (const f of READ) {
     const counts = Object.entries(c.votes[f] || {}).sort((a, b) => b[1].n - a[1].n);
     if (!counts.length) continue;
     p[f] = counts[0][1].v;
@@ -187,6 +187,7 @@ function vote(c) {
   c.p = p;
 }
 
+const READ = [...P.FIELDS, ...P.ING_FIELDS];
 const SUBS = [10, 25, 50, 70, 80].map(s => "sub" + s);
 function sameIndividual(c, p) {
   const known = SUBS.filter(s => c.p[s] && p[s]);
@@ -200,11 +201,12 @@ function sameIndividual(c, p) {
 function onRead(r) {
   const p = P.parseRead({ lines: [].concat(r.lines || []), header: [].concat(r.header || []) }, game);
   const drop = () => fs.rm(path.join(FRAMES, r.frame), () => {});
+  for (const f of P.ING_FIELDS) { const n = r[f] && P.nameOf(r[f]); if (n) p[f] = n; }
   if (!p.name || !p.level || !p.rp) { hint = "Scroll down until the small thumbnail appears"; return drop(); }
   let c = cards.find(c => sameIndividual(c, p));
   if (!c) cards.push(c = { key: "c" + nextKey++, votes: {}, reads: 0, p });
   c.reads++;
-  for (const f of P.FIELDS) if (p[f] != null) { const v = (c.votes[f] ??= {}); (v[p[f]] ??= { v: p[f], n: 0 }).n++; }
+  for (const f of READ) if (p[f] != null) { const v = (c.votes[f] ??= {}); (v[p[f]] ??= { v: p[f], n: 0 }).n++; }
   if (p.noEffect) c.noEffect = true;
   vote(c);
   if (!c.frame || P.missing(p).length <= c.frameMissing) {
@@ -218,7 +220,7 @@ function onRead(r) {
 // Remembered, since the page asks for every card several times a second.
 function evolutionOf(c, owned) {
   const key = JSON.stringify([c.p, c.noEffect, owned.id, owned.species, owned.ingredients]);
-  if (c.evolution?.key !== key) c.evolution = { key, into: P.evolvedInto({ ...c.p, noEffect: c.noEffect }, owned, game) };
+  if (c.evolution?.key !== key) c.evolution = { key, into: P.speciesNow({ ...c.p, noEffect: c.noEffect }, owned, game) };
   return c.evolution.into;
 }
 
@@ -226,7 +228,8 @@ function evolutionOf(c, owned) {
 function patchFor(c, owned) {
   const patch = P.patchFrom(c.p, owned), s = c.suggest || {}, evolved = evolutionOf(c, owned);
   if (evolved.length === 1) { const { mainSkill, ...rest } = P.evolutionPatch(owned, evolved[0], game); Object.assign(patch, rest, { mainSkill }); owned = { ...owned, ...rest }; }
-  if (s.as !== "new" && (s.ing30 || s.ing60)) patch.ingredients = { ...owned.ingredients, ...(s.ing30 && { 30: s.ing30 }), ...(s.ing60 && { 60: s.ing60 }) };
+  const seen = { ing30: c.p.ing30, ing60: c.p.ing60, ...(s.as !== "new" && { ...(s.ing30 && { ing30: s.ing30 }), ...(s.ing60 && { ing60: s.ing60 }) }) };
+  if (seen.ing30 || seen.ing60) patch.ingredients = P.ingredientsOf(seen, owned.species, owned.ingredients, game);
   return patch;
 }
 
@@ -234,15 +237,20 @@ function view(c) {
   const picked = roster.find(o => o.id === c.suggest?.as);
   const m = picked ? { kind: "owned", owned: picked } : c.suggest?.as === "new" ? { kind: "new" } : P.matchRoster(c.p, roster);
   if (c.noEffect) c.p.noEffect = true;
-  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field)) });
+  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field))
+    .map(h => h.field === "species" ? { ...h, evolved: P.descendants(h.from, game).includes(h.to) } : h) });
   const miss = P.missing(c.p, m.owned?.species);
   const problems = [];
   if (miss.length) problems.push("missing " + miss.join(", "));
   if (c.conflicts.length) problems.push("unclear " + c.conflicts.join(", "));
   if (c.reads < 2) problems.push("seen only once");
   const unclear = m.kind === "owned" ? evolutionOf(c, m.owned) : [];
-  if (unclear.length > 1) problems.push(`may have evolved into ${unclear.join(" or ")}: send it, then set the species in DrowsyCraft`);
-  return { key: c.key, p: c.p, frame: c.frame, problems, kind: m.kind, suggest: c.suggest,
+  if (unclear.length > 1) problems.push(`may now be ${unclear.join(" or ")}: send it, then set the species in DrowsyCraft`);
+  // Its numbers and ingredients usually fit only one species
+  const key = JSON.stringify([c.p, c.noEffect]);
+  if (m.kind === "new" && c.guess?.key !== key) c.guess = { key, fits: P.guessSpecies({ ...c.p, noEffect: c.noEffect }, game) };
+  const suggest = m.kind === "new" && !c.suggest?.species && c.guess.fits.length === 1 ? { ...c.suggest, species: c.guess.fits[0] } : c.suggest;
+  return { key: c.key, p: c.p, frame: c.frame, problems, kind: m.kind, suggest,
     options: m.kind === "owned" ? [brief(m.owned)] : (m.candidates || []).map(brief) };
 }
 
@@ -252,7 +260,7 @@ function save() { fs.writeFileSync(path.join(DIR, "scan.json"), JSON.stringify(c
 function resume(dir) {
   for (const { key, reads, frame, noEffect, suggest, ...p } of JSON.parse(fs.readFileSync(path.join(dir, "scan.json"), "utf-8"))) {
     const c = { key: key || "c" + (cards.length + 1), votes: {}, reads, p, noEffect, suggest };
-    for (const k of P.FIELDS) if (p[k] != null) c.votes[k] = { [p[k]]: { v: p[k], n: reads } };
+    for (const k of READ) if (p[k] != null) c.votes[k] = { [p[k]]: { v: p[k], n: reads } };
     vote(c);
     // Keep resumed frames clear of the new session's own frame numbers.
     c.frame = String(90000 + cards.length).slice(-5) + ".jpg"; c.frameMissing = P.missing(p).length;

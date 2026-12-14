@@ -48,8 +48,10 @@ const plural=n=>`${n} Pokémon`;
 const STATUS={ready:["Ready to scan",""],starting:["Starting…",""],nowindow:["Can't see your phone","Open Phone Link's phone screen and don't minimize it."],nopage:["Waiting for a Pokémon","Open one in the game. If the screen is dim, wake your phone."],paused:["Paused","Review below, or resume to add more."]};
 const NAMES={rp:"RP",minted:"mint used",carryLimit:"carry limit",mainSkill:"main skill",mainSkillLevel:"skill level",sub10:"Lv.10 subskill",sub25:"Lv.25 subskill",sub50:"Lv.50 subskill",sub70:"Lv.70 subskill",sub80:"Lv.80 subskill"};
 const nice=s=>s.replace(/\b(rp|minted|carryLimit|mainSkillLevel|mainSkill|sub\d\d)\b/g,m=>NAMES[m]||m);
+// The ingredients the scan saw, when that species can have them
+const seen=(c,d)=>{for(const k of["ing30","ing60"])d[k]=species[d.species]?.[k].includes(c.p[k])?c.p[k]:""};
 const S=c=>{const d=sel[c.key]??={...c.suggest,...usable(c,saved[c.key])};d.as??=c.kind==="owned"?c.options[0].id:c.kind==="new"?"new":"";
- if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new"&&!d.species&&species[c.p.name])d.species=c.p.name}return d};
+ if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new")d.species=c.suggest?.species||(species[c.p.name]?c.p.name:"");if(d.as==="new"&&!c.suggest?.ing30&&!c.suggest?.ing60)seen(c,d)}return d};
 // Drop a remembered choice that no longer fits what the scan is now known to be.
 function usable(c,d){return d&&(d.as==="new"||c.options.some(o=>o.id===d.as))&&!(c.suggest?.species&&!d.species)?d:{}}
 function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length?"Changed":"No changes"}
@@ -57,11 +59,11 @@ function card(c){const d=S(c),edit=!state.running,b=el("div",{className:"body"})
  const opt=c.options.find(o=>o.id===d.as);
  b.append(el("div",{},el("strong",{textContent:c.p.name}),` · Lv. ${c.p.level} · RP ${c.p.rp.toLocaleString()}`+(opt?` · ${opt.species}`:"")));
  if(c.problems.length)b.append(el("div",{className:"ch warn",textContent:"⚠ "+nice(c.problems.join("; "))}));
- if(opt)for(const h of opt.changes)b.append(h.field==="species"?el("div",{className:"ch"},"Evolved: ",el("s",{textContent:h.from})," → ",el("b",{textContent:h.to})):el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
+ if(opt)for(const h of opt.changes)b.append(h.field==="species"?el("div",{className:"ch"},h.evolved?"Evolved: ":"Species corrected: ",el("s",{textContent:h.from})," → ",el("b",{textContent:h.to})):el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
  if(edit&&(c.kind!=="owned"||c.problems.length)){const s=el("select",{ariaLabel:"Who is this?",onchange:e=>{d.as=e.target.value;d.on=!!d.as;redraw()}});
   s.append(new Option("Who is this?",""));for(const o of c.options)s.append(new Option(`${o.name} (${o.species}, Lv. ${o.level})`,o.id));s.append(new Option("New Pokémon","new"));s.value=d.as;b.append(s)}
- if(d.as==="new"&&edit){b.append(el("input",{className:"name",value:d.name??c.p.name,ariaLabel:"Name",onchange:e=>{d.name=e.target.value;d.touched=true;keep()}}));const i=el("input",{placeholder:"Species",ariaLabel:"Species",value:d.species||"",onchange:e=>{d.species=e.target.value;d.ing30=d.ing60="";d.on=!!species[d.species];redraw()}});i.setAttribute("list","species");b.append(i);
-  const sp=species[d.species];if(sp)for(const k of["ing30","ing60"]){const s=el("select",{ariaLabel:"Ingredient "+k.slice(3),onchange:e=>{d[k]=e.target.value;d.touched=true;keep()}});s.append(new Option(`Lv.${k.slice(3)} ingredient: unknown`,""));sp[k].forEach(n=>s.append(new Option(n,n)));s.value=d[k]||"";b.append(s)}
+ if(d.as==="new"&&edit){b.append(el("input",{className:"name",value:d.name??c.p.name,ariaLabel:"Name",onchange:e=>{d.name=e.target.value;d.touched=true;keep()}}));const i=el("input",{placeholder:"Species",ariaLabel:"Species",value:d.species||"",onchange:e=>{d.species=e.target.value;seen(c,d);d.on=!!species[d.species];redraw()}});i.setAttribute("list","species");b.append(i);
+  const sp=species[d.species];if(sp)for(const k of["ing30","ing60"]){const s=el("select",{ariaLabel:"Ingredient "+k.slice(3),onchange:e=>{d[k]=e.target.value;d.touched=true;keep()}});s.append(new Option(`Lv.${k.slice(3)} ingredient: unknown`,""));sp[k].forEach(n=>s.append(new Option(`Lv.${k.slice(3)}: ${n}`,n)));s.value=d[k]||"";b.append(s)}
   const sh=el("input",{type:"checkbox",checked:!!d.isShiny,onchange:e=>{d.isShiny=e.target.checked;d.touched=true;keep()}});b.append(el("label",{style:"display:inline-flex;gap:6px;margin-top:8px"},sh,"Shiny"))}
  const out=el("div",{className:"card"});if(edit)out.append(el("input",{type:"checkbox",checked:!!d.on,ariaLabel:"Include "+c.p.name,onchange:e=>{d.on=e.target.checked;redraw()}}));
  out.append(el("img",{src:"/frame/"+c.frame,alt:"Scan of "+c.p.name,loading:"lazy",onclick:e=>e.target.classList.toggle("zoom")}),b);

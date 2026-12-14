@@ -199,3 +199,13 @@ test("ingredients it could never have reveal a wrong species", () => {
   assert.deepEqual(patch.ingredients, { 30: ing(30), 60: ing(60) });
 });
 function secs(n) { n = Math.floor(n); return `${Math.floor(n / 60)} mins ${n % 60} secs`; }
+
+test("the PC scanner names ingredients from the measurements it takes", () => {
+  const { nameOf } = require("../scripts/scan/parse.cjs");
+  assert.equal(nameOf(Array(90).fill(0)), null);
+  // The look of a Honey jar as it is stored, so it has to come back as Honey
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "scanreader.js"), "utf-8");
+  const look = k => Array.from(atob(src.match(new RegExp(`\\n    "?${k}"?: "([^"]+)"`))[1]), c => (c.charCodeAt(0) - 128) / 200);
+  const mean = look("mean"), honey = look("Honey");
+  assert.equal(nameOf(mean.map((m, i) => (m + honey[i] * 0.7) * 800)), "Honey");
+});

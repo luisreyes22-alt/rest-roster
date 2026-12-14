@@ -120,6 +120,10 @@
       }
       seen.push(...s.map(v => v / n));
     }
+    return nameOf(seen);
+  }
+  // seen: the 90 numbers of the grid. The PC scanner measures them by itself (scripts/scan/capture.ps1).
+  function nameOf(seen) {
     if (Math.hypot(...seen) < 60) return null; // an empty bubble
     if (!looks) { const { mean, ...all } = LOOKS; looks = { mean: unpack(mean), all: Object.entries(all).map(([n, s]) => [n, unit(unpack(s))]) }; }
     const mine = unit(unit(seen).map((x, i) => x - looks.mean[i]));
@@ -265,5 +269,5 @@
     return { found, problems, pages };
   }
 
-  root.ScanReader = { scanFiles, findBars, fieldsOf, ingredientAt, readIngredients };
+  root.ScanReader = { scanFiles, findBars, fieldsOf, nameOf, ingredientAt, readIngredients };
 })(typeof self !== "undefined" ? self : globalThis);
