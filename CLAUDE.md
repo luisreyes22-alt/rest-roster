@@ -25,9 +25,10 @@ Everything lives in one giant client component tree in [app.jsx](app.jsx) (~1500
 
 - **Global game data**: `GAME` (parsed from [gameData.json](gameData.json): species, subskills, natures, main skills, islands, recipes) and `SPRITE_IDS` (from [species-sprite-ids.json](species-sprite-ids.json)) are module-level mutable globals populated by an async fetch in `App()`, not React state — components read them directly (`GAME?.subskills?.[...]`).
 - **Scoring model** (`scoreSubskills`, `scoreMainSkill`, `natureMods`, `totalScore`): a weighted formula combining subskill tier × slot-level weight, help frequency, and main-skill curve value, modified by nature multipliers sourced from Neroli's Lab (not guessed — see comments in app.jsx for the exact values). Subskill lock state is always derived live from `pokemon.level` vs slot level (`isSubskillLocked`), never trusted from stored data, since a stored `locked` flag goes stale once a pokemon levels up.
-- **Views** (`VIEWS` enum: HOME, ADD, COMPARE, ROSTER, POKEDEX, TEAM, BOARD), each a top-level component switched on in `App()`:
+- **Views** (`VIEWS` enum: HOME, ADD, COMPARE, ROSTER, POKEDEX, TEAM, BOARD, SEEDS), each a top-level component switched on in `App()`:
   - `AddView` — validated entry form (species autocomplete via `SpeciesInput`, auto-filled specialty/berry/main skill, subskill slots locked by level, undo).
   - `CompareView` — side-by-side candidate comparison feeding investment recommendations.
+  - `SeedsView` — who gains most from a seed or mint (`rankItem` in formulas.js).
   - `HomeView` — first steps for new people, shortcuts for the rest.
   - `RosterView` — called "Box" on screen: tile grid, `PokemonSheet` for one Pokémon, export/import as JSON.
   - `PokedexView` — owned species overview with counts.

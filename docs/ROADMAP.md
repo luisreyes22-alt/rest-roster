@@ -452,3 +452,11 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   gameData.json was corrected to the game's gold, blue and white, since it now sets their color.
 - 2026-12-13: Pokémon kept or swapped in Dream Team belong to one dish (`week.kept`). They used to count for every dish,
   so a kept team left the others with tiny recipes. The dishes offered never depend on who is kept.
+- 2026-12-13: Good Camp Ticket (`week.campUntil`, `CAMP` in dreamteam.js): pot x1.5 (Sunday and pot skills included),
+  help speed x1.2, Carry Limit x1.2 rounded up; values from Neroli's Lab and nitoyon. It expires by itself after 7 days. Saved
+  pots above the game's biggest (87) had the ticket typed in, so they're converted once, until the next Monday.
+- 2026-12-13: Seeds & Mints ranks by Power gained today (`itemGain`, `rankItem` in formulas.js), only among Pokémon that end
+  up in the top quarter of their specialty. A Sub Skill Seed is random among the unlocked sub skills it can improve, so it
+  uses the average. Ranking at a future level was left out to keep the screen free of settings.
+- 2026-12-13: Dish and ingredient pictures are our own SVG (`dishart.js`): the game's art isn't free to use. A dish's shape comes
+  from its name and its colors and toppings from its ingredients, so new recipes get a picture without extra work.

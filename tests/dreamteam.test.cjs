@@ -126,3 +126,22 @@ test("Expert Mode's weekly bonus helps only Pokemon with a favorite berry", () =
     near(x.eachBerry, y.eachBerry); near(x.skillChance, y.skillChance); near(perHelp(x), perHelp(y));
   }
 });
+
+test("the Good Camp Ticket makes the pot bigger and the helpers faster", () => {
+  const { potRoom } = globalThis.DreamTeam;
+  assert.equal(potRoom({ pot: 81 }), 81);
+  assert.equal(potRoom({ pot: 81, camp: true }), 122); // what the game shows
+  assert.equal(potRoom({ pot: 81, camp: true, sunday: true }), 243);
+  const p = mon("r", "Raichu");
+  const plain = prepare(p, makeContext(game, WEEK)), camp = prepare(p, makeContext(game, { ...WEEK, camp: true }));
+  assert.ok(Math.abs(camp.perHour / plain.perHour - 1.2) < 1e-9);
+  assert.equal(camp.carry, 30);
+});
+
+test("with the ticket, dishes that don't fit the normal pot can be planned", () => {
+  const week = { ...WEEK, pot: 69 };
+  const without = plan(game, roster, week).options, with_ = plan(game, roster, { ...week, camp: true }).options;
+  assert.ok(without.every(o => o.size <= 69 || o.needsPotSkill));
+  assert.ok(with_.every(o => o.size <= 104 || o.needsPotSkill));
+  assert.ok(Math.max(...with_.map(o => o.value)) >= Math.max(...without.map(o => o.value)));
+});

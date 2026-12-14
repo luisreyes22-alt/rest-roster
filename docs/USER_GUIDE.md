@@ -92,6 +92,27 @@ For each member you can keep it, swap it, leave it out, or see its details. Keep
 change the dish you're looking at; **Back to the best team** undoes them there. Swapping keeps the other
 four so they don't move. Leaving someone out counts for every dish.
 
+**Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
+(Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
+shows it while it's on. Type your pot without the ticket; if you type one that already has it, the app
+notices and offers to fix it.
+
+The pictures of dishes and ingredients are our own drawings, not the game's.
+
+## Seeds & Mints
+
+In the Box (or Home). Choose what you have and see who gains the most Power from it, at today's level:
+
+- **Main Skill Seed**: one more main skill level. Levels that evolving gives for free aren't counted, and
+  it warns you when a Skill Level Up about to unlock would waste the seed.
+- **Sub Skill Seed**: improves one unlocked sub skill (S to M, or Inventory Up M to L). With several to
+  choose from the game picks at random, so the number is the average. A Pokémon that already has the
+  better version can't improve the smaller one.
+- **Mint**: removes the Nature. Only those who gain from it are shown.
+
+Only Pokémon that would be among the strongest quarter of their specialty appear (at least the top ten),
+so a rare item isn't spent on one you won't use. Tap one to open its page.
+
 ## Common workflows
 
 **Just caught a new Pokemon?** Go to Add, type its species, fill in level and
@@ -103,7 +124,12 @@ Compare it without saving, then add your current best of the same specialty and 
 **Planning this week's team?** Check the island and Snorlax's dish type in-game,
 then set both in Dream Team.
 
+**Got a seed or a mint?** Open Seeds & Mints in the Box before using it.
+
 ## Session log
+
+- **2026-12-13 (ticket, seeds and dishes)**: Good Camp Ticket in Dream Team, Seeds & Mints, and drawings
+  for every dish and ingredient.
 
 - **2026-12-13 (familiar look)**: Colors, names and order now follow the game. New Home screen, five
   tabs, Roster is now the Box, a shorter Add form, larger text, and the phone's Back button works.

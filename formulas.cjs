@@ -400,15 +400,15 @@
   const OTHER_SUBSKILLS = { "Sleep EXP Bonus": 0.221, "Research EXP Bonus": 0.221, "Dream Shard Bonus": 0.221, "Inventory Up S": 0.071, "Inventory Up M": 0.139, "Inventory Up L": 0.181 };
   const floorTo = (x, d) => Math.floor(x * 10 ** d + 1e-7) / 10 ** d;
 
-  // opts: level / skillLevel / minted override the Pokemon's own; fullRP adds OTHER_SUBSKILLS back.
+  // opts: level / skillLevel / minted / subskills override the Pokemon's own; fullRP adds OTHER_SUBSKILLS back.
   function production(p, opts = {}) {
     const sp = GAME?.species?.[p.species];
     if (!sp) return null;
     const level = opts.level || p.level || 1;
     const nat = ((opts.minted ?? p.minted) ? null : GAME.natures?.[p.nature]) || {};
     const mod = (n, stat, up, down) => n.buff === stat ? up : n.nerf === stat ? down : 1;
-    const subsAt = lv => SLOT_LEVELS.filter(s => s <= lv).map(s => p.subskills?.[s]?.name).filter(Boolean);
-    const subs = subsAt(level);
+    const subsAt = (lv, from = p.subskills) => SLOT_LEVELS.filter(s => s <= lv).map(s => from?.[s]?.name).filter(Boolean);
+    const subs = subsAt(level, opts.subskills);
     const sumOf = (names, table) => names.reduce((t, n) => t + (table[n] || 0), 0);
     const pace = (lv, n, names) => (1 - 0.002 * (lv - 1)) * mod(n, "Speed of help", 0.9, 1.075)
       * Math.max(0.65, 1 - sumOf(names, { "Helping Speed M": 0.14, "Helping Speed S": 0.07 }));
@@ -459,6 +459,57 @@
       const mint = p.minted ? null : production(p, { ...opts(p), minted: true });
       return { pokemon: p, power, mintTotal: mint && mint.total > power.total ? mint.total : null };
     }).sort((a, b) => b.power.total - a.power.total);
+  }
+
+  // ── Seeds and mints ────────────────────────────────────────────────────────
+  // What a Sub Skill Seed turns each sub skill into. The seed picks at random among the unlocked
+  // ones it can improve, and skips those whose better version the Pokemon already has.
+  const SEED_UPGRADES = { "Helping Speed S": "Helping Speed M", "Ingredient Finder S": "Ingredient Finder M", "Skill Trigger S": "Skill Trigger M",
+    "Skill Level Up S": "Skill Level Up M", "Inventory Up S": "Inventory Up M", "Inventory Up M": "Inventory Up L" };
+
+  // What one seed or mint would add to a Pokemon's Power, or null if it can't use it or gains nothing.
+  // item: "main", "sub" or "mint"
+  function itemGain(p, item) {
+    const sp = GAME?.species?.[p.species], now = production(p);
+    if (!now) return null;
+    const result = (after, more) => after.total > now.total ? { pokemon: p, before: now.total, after: after.total, gain: after.total - now.total, ...more } : null;
+    const skill = GAME.mainSkills?.[p.mainSkill] || GAME.mainSkills?.[sp.mainSkill], max = skill?.maxLevel || 1;
+
+    if (item === "mint") return p.minted || !p.nature ? null : result(production(p, { minted: true }));
+    if (item === "main") {
+      // Evolving raises the main skill one level each time, so those levels don't need a seed
+      const seeds = max - (sp.remainingEvolutions || 0) - now.skillLevel;
+      if (seeds < 1) return null;
+      // Same for a Skill Level Up still to unlock, if there won't be room for both
+      const free = SLOT_LEVELS.map(s => ({ slot: s, name: p.subskills?.[s]?.name })).find(s => s.slot > p.level && /^Skill Level Up/.test(s.name || ""));
+      const wait = free && seeds <= (free.name.endsWith("M") ? 2 : 1) ? free : undefined;
+      return result(production(p, { skillLevel: now.skillLevel + 1 }), { from: now.skillLevel, to: now.skillLevel + 1, seeds, wait,
+        full: production(p, { skillLevel: now.skillLevel + seeds }).total - now.total });
+    }
+    const names = SLOT_LEVELS.map(s => p.subskills?.[s]?.name);
+    const able = SLOT_LEVELS.filter(s => { const next = SEED_UPGRADES[p.subskills?.[s]?.name]; return next && !names.includes(next); });
+    const open = able.filter(s => s <= p.level);
+    if (!open.length) return null;
+    const changes = open.map(s => {
+      const from = p.subskills[s].name, to = SEED_UPGRADES[from];
+      const after = production(p, { subskills: { ...p.subskills, [s]: { name: to } }, skillLevel: Math.min(max, now.skillLevel + (from === "Skill Level Up S" ? 1 : 0)) });
+      return { slot: s, from, to, gain: after.total - now.total };
+    });
+    const gain = changes.reduce((t, c) => t + c.gain, 0) / changes.length; // what to expect on average
+    const next = able.find(s => s > p.level); // once it unlocks, it could take the seed instead
+    return result({ total: now.total + gain }, { changes, next: next && { slot: next, name: p.subskills[next].name } });
+  }
+
+  // Where an item helps most. Only Pokemon that end up among the strongest quarter of their
+  // specialty (at least ten) are offered: a big jump on someone who never plays is wasted.
+  function rankItem(roster, item) {
+    const power = new Map(roster.map(p => [p, production(p)?.total || 0]));
+    const bar = {};
+    for (const kind of new Set(roster.map(p => p.specialty))) {
+      const all = roster.filter(p => p.specialty === kind).map(p => power.get(p)).sort((a, b) => b - a);
+      bar[kind] = all[Math.min(all.length, Math.max(10, Math.ceil(all.length / 4))) - 1];
+    }
+    return roster.map(p => itemGain(p, item)).filter(r => r && r.after >= bar[r.pokemon.specialty]).sort((a, b) => b.gain - a.gain);
   }
 
   const TEAM_AXIS_WEIGHTS = {
@@ -954,7 +1005,7 @@
   return {
     setGame, getGame,
     TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS,
-    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore, planImport, production, rankProduction,
+    getTier, isSubskillLocked, hasUnlockedSubskill, scoreSubskills, freqToSecs, scoreMainSkill, natureMods, totalScore, planImport, production, rankProduction, itemGain, rankItem, SEED_UPGRADES,
     SKILL_FUNCTIONS, SKILL_FUNCTION_WEIGHTS, skillFunction, SKILL_TRIGGER_BONUS, skillActivationRate, cookingSkillScore,
     INGREDIENT_FINDER_BONUS, activeIngredientSlots, ingredientChance, ingredientRate, ingredientRatesByName,
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
