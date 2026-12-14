@@ -17,7 +17,8 @@ Back button goes back one screen.
 
 Choose **Scan my screen** to add many Pokemon at once, or **Type it in** for one at a time. Scan reads
 a screen recording (or screenshots) of their pages right on your phone: choose the video, check
-what it found and save. On a Windows computer it can also read your phone live through Phone Link.
+what it found and save. Keep each Pokemon still for a second with its two ingredients in view: Scan reads the Lv. 30 and
+Lv. 60 ones too, even while they're locked. On a Windows computer it can also read your phone live through Phone Link.
 
 Typing one in follows the order of its page in the game: Pokemon (any part of the name works),
 nickname, level, RP, main skill level, sub skills and Nature. If the button is grayed out, the line
@@ -34,6 +35,9 @@ above it says what's still needed.
 
 Your Pokemon, like the game's Pokemon Box. Search by name, sort (Power now, Power at Lv. 60, RP, name,
 Pokedex number, level) or show one specialty.
+
+If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a card says how many. **Scan again** fills them in from a new
+recording once you approve it, and also corrects a species that was saved wrong. **Show them** lists only those.
 
 Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
 next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
@@ -127,6 +131,9 @@ then set both in Dream Team.
 **Got a seed or a mint?** Open Seeds & Mints in the Box before using it.
 
 ## Session log
+
+- **2026-12-13 (ingredients)**: Scan now reads the Lv. 30 and Lv. 60 ingredients, the Box says who is missing them, and
+  the ingredient drawings look closer to the game's.
 
 - **2026-12-13 (ticket, seeds and dishes)**: Good Camp Ticket in Dream Team, Seeds & Mints, and drawings
   for every dish and ingredient.

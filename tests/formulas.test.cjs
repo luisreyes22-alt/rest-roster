@@ -601,3 +601,9 @@ test("EXP and inventory subskills don't raise power", () => {
   const p = { ...RP_SAMPLES[0][0] }, plain = { ...p, subskills: {} };
   assert.equal(Formulas.production(p).total, Formulas.production(plain).total);
 });
+
+test("a file that only completes Pokémon never adds new ones", () => {
+  const plan = Formulas.planImport([{ id: "a", name: "A", level: 9 }], [{ id: "a", ingredients: { 30: "Honey" }, _update: ["ingredients"], _ownedOnly: true }, { id: "gone", _update: ["ingredients"], _ownedOnly: true }]);
+  assert.equal(plan.news.length, 0);
+  assert.deepEqual(plan.apply([{ id: "a", name: "A", level: 9 }], true), [{ id: "a", name: "A", level: 9, ingredients: { 30: "Honey" } }]);
+});

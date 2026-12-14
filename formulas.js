@@ -103,10 +103,10 @@
   function planImport(roster, entries) {
     const owned = new Map(roster.map(p => [p.id, p]));
     const fields = p => p._update || Object.keys(p);
-    const strip = ({ _update, ...p }) => p;
+    const strip = ({ _update, _ownedOnly, ...p }) => p;
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const changed = entries.filter(p => owned.has(p.id) && fields(p).some(k => !same(p[k], owned.get(p.id)[k])));
-    const news = entries.filter(p => !owned.has(p.id)).map(strip);
+    const news = entries.filter(p => !owned.has(p.id) && !p._ownedOnly).map(strip); // _ownedOnly: a file that only completes what's there
     const patches = new Map(changed.map(p => [p.id, Object.fromEntries(fields(p).map(k => [k, p[k]]))]));
     return { news, changed, apply: (list, update) => [...list.map(p => update && patches.has(p.id) ? { ...p, ...patches.get(p.id) } : p), ...news] };
   }

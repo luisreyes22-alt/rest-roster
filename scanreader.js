@@ -77,6 +77,63 @@
     return { lines: out, header };
   }
 
+  // ── Ingredients ────────────────────────────────────────────────────────────
+  // The game shows them as pictures, so they're told apart by their colors: a 6x5 grid of how far
+  // each part is from the bubble behind it. A locked one is only paler, which makes no difference
+  // once scaled. LOOKS are averages of real readings ((value + .64) x 200, in base64).
+  const GRID = { cols: 6, rows: 5, w: 18, h: 17 }, BUBBLE = [254, 251, 226];
+  const LOOKS = {
+    mean: "gH98h4qIj5iXkpyfjJaYhIWDg4SBi5iZiZWbjJWejpqiiI6OhYiHiJebhpSeiJahjJuliZGThIaFi5qfiJWdh5eei5qfh42MgYF+i5KUi5idipeciZKUgoOA",
+    "Fancy Apple": "f4CDlZijlHqVjnp8cGJXdG1teHJ0c4N3b62Lf7CEaJ12dHZvdmtpdqiLc7KDbq97YJ9tc5GCdWxscpt9cbOIdq6FbqaDf5ONfHp9cnptdZ+IdJ2Ke6ecgYWH",
+    "Moomoo Milk": "gH57eHJuqa6Su7F6j49/e3dzfXl1gnpzeWpVc2RQgn13dmxmenNuioFzfWpOemtPh35xdWhge3ZxjINwnpJkjIpspJp5eG1ofnx5hYV8dWNQdmRWiIiKfnp3",
+    "Greengrass Soybeans": "f39+dW1raltWcHF6f5CdeXNxe3V0gYOMgoWNfIuPaXWHj5qrkpqmeH2UhHuNh3eEfHGMj5itlqO0kYOwlouugnmaaXOKhJGVfXt6a1xRclpHgX1xfpGZho2O",
+    Honey: "f39/l4mGkXB1gWJhn3VqfXt6e3V1oHZuvmtZsmlUt2pTe3RvfHdzenGQe3ume3qfaXWbfHd+fHh2dXWOcn6vdHuta3+rgYCLfXt7e3p6dICcc4Onf46kgIGB",
+    "Bean Sausage": "f39/b2VjcXN1X32Fcp+mhI+PenR0dWNddYCAaoZ+ZpCLgJOReXFtfoqKd42GdIyAdZ2Lc2hfiI6NbI6Qc5uYfKSce3lqcF5ag4WGi7q2fq2kgY1/alNIe3d3",
+    "Warming Ginger": "gICBh520coKTYXKRX3Svi52oe3Z2dIKseI6uYXeabISecmZfcWRggH2IcHeXbX6Xan2RfICGfHh2bXeXbHWZdnyfeoiWe3p+fn1+epCoeZGqfH+ibllNenV1",
+    "Snoozy Tomato": "f4CCeX18f4iKg3x4eHdsdnFxfnt9baSPmq2VqaSMZqB4eJSIgYF/aqqIb7eCarB2W51nc6aTenV0bJ5+a66Db6Z+Y6SAfZ2We3p8a2tdcpd2dqiEdZWBfn6A",
+    "Fancy Egg": "f314fXhyi5SJfn1whYR6enRufHdxjIuBc19Jb11GiYh7dWhfeXBpjoh8dl1LdFxIiIZ9dWleenNsjIp/dmRfeGZmjpied2xlfnp1fHZskJ6dkaSrjpmXfXhz",
+    "Pure Oil": "gH58dGtnlo2QqY+XcGBWeXNvfHZzf3NwhHijfnCji4WPcmRcd25piXt/gW2mgW6uk4CicGFXeXFtfm5bfV9OiGRgh255dWlkfnt4hoWMfGaKgmmNmZK7fnt5",
+    "Soft Potato": "f359gIWHa3mLZHB+dnh4eXRxh4qKcICjZXGQXHKHWm2Hhp2pjqCmbHiecH2SaXaHXWh7gqK8goOBf521cYejeYilc4yvjaKte3h3dHBog5KTip2hg4uJe3d1",
+    "Fiery Herb": "gIGDb2VlY1dSZJh0b7OQiZmXh42OfqeQh6uId7aEbq99e3t0f317i7CQip2Eh7CBe49ka1dOf4B+eoF0gYaBgquAdayCgY2HfHt9e4GMfH9pfp17foN1e3d5",
+    "Greengrass Corn": "gIGCiImOal9gaGKDbWiRiZOVfnt8mH6PfHKcaVyTa2eQdGpml5aksHOcimmZcGCTem6Ki3qCiouPqGOUlWabdW2cj3aKiH2EjpKYsH+sm3CbmH2YcmJbfHh5",
+    "Soothing Cacao": "f4CCdG5vaniHZHyJlKCegH6AeXR1d4CLboaZa4yRio2JtKCsfXh3d4iXfZOTeZGJl45+w6OvgYGBcoeOgJqUhpaQinhrmY2RgICDg5yaf4N1emhWZUk9enZ4",
+    "Rousing Coffee": "f4CBeHR0dIGLam90bV1Vd3FxfXp7gHh0ho6LeX92gH9vgYB9i5ebgHp8nKGRl5yFjI97lqemkqivgIB+n6KVoqCPh4J9m62zhImLfn94e2pZf25flJ2Ymauu",
+    "Glossy Avocado": "gIGCq5yxromikHGMhoSSeXV0goKDpYycimiVgVaPgVaLfHNydm5siWqEi1eRj1eQlVWFgXFzd3Fvl2yIiVWJkVWLl1qJgXd6fXx9iXh/qW6Vo2eRn4CXfXt8",
+    "Tasty Mushroom": "f3+Aho6PgJuhdZeUfpONenZ2e3Z2kJaWlqyki6qchqCSgISAdmxpd1xOkpSHlqGRkaCMhouGd3BucFREdm1xkIV1iIB0e3RyfXt8bmBXeXd6eWtfbFZNfHh4",
+    "Large Leek": "gH+AdnFweXFxnoKKr5Cbn6GnfHl5cF5ZgnVsvYOTvoWRmZCTeXNxdmJZh3lwonqHpYSBhnx7enZ1fXFognNtgG5je2hfenJwjJWVjI6OgHZvc19Uc2VffXt7",
+    "Plump Pumpkin": "g4WGf5KecX+QfnqAcHh+foGCi5yrZG+ccn6YdYGQXm6Ke5Ksg5q2bHWdcXSRbHOMYWqEc461hZSnZGeQbXWYcG6UZnGVfZq7g4aIdYKcb3OUbm6WeI+oh5Oc",
+    "Slowpoke Tail": "hYiQibOgZ4dkepR/cmVlenZ9kJ+kbohic4xdg6iBhIV1iZKQjJqcc4ted41YiaZ9hH5qhYp+f3+Ef6B7dY1bd4dXcFpDj5qSfn2EfYN/hauIgauBipWGjpyg",
+    "Snackable Nuts": "gIB3fHtydHByW2CAgX1wipWVl7WyepKYd4OQeZOSaFhafpWtlLate6CZi6SSg4B2aWpxgaGokKCViqyWfYSEdW9/eoqOeHJmfHtwe3xogYh/gJWXfoR4enVr",
+  };
+  const unpack = s => Array.from(atob(s), c => (c.charCodeAt(0) - 128) / 200);
+  const unit = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  let looks = null;
+  // The ingredient in the bubble centered at cx, cy of the picture, or null if it isn't clear
+  function ingredientAt(data, w, h, cx, cy) {
+    const x0 = Math.round(cx) - 55, y0 = Math.round(cy) - 43, seen = [];
+    if (y0 < 0 || x0 < 0 || y0 + GRID.rows * GRID.h > h || x0 + GRID.cols * GRID.w > w) return null;
+    for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) {
+      const s = [0, 0, 0]; let n = 0;
+      for (let y = 0; y < GRID.h; y += 2) for (let x = 0; x < GRID.w; x += 2, n++) {
+        const i = ((y0 + r * GRID.h + y) * w + x0 + c * GRID.w + x) * 4;
+        for (let q = 0; q < 3; q++) s[q] += BUBBLE[q] - data[i + q];
+      }
+      seen.push(...s.map(v => v / n));
+    }
+    if (Math.hypot(...seen) < 60) return null; // an empty bubble
+    if (!looks) { const { mean, ...all } = LOOKS; looks = { mean: unpack(mean), all: Object.entries(all).map(([n, s]) => [n, unit(unpack(s))]) }; }
+    const mine = unit(unit(seen).map((x, i) => x - looks.mean[i]));
+    const [best, next] = looks.all.map(([n, v]) => [n, v.reduce((t, x, i) => t + x * mine[i], 0)]).sort((a, b) => b[1] - a[1]);
+    return best[1] >= 0.7 && best[1] - next[1] >= 0.05 ? best[0] : null;
+  }
+  // Those of Lv. 30 and 60 sit to the right of the little card, above Frequency
+  function readIngredients(src, bars) {
+    const { data } = src.getContext("2d").getImageData(0, 0, src.width, Math.min(src.height, 700)), out = {};
+    const y = bars.main - 496;
+    for (const [f, x] of [["ing30", 712], ["ing60", 890]]) { const n = ingredientAt(data, src.width, Math.min(src.height, 700), x, y); if (n) out[f] = n; }
+    return out;
+  }
+
   // ── Reading ────────────────────────────────────────────────────────────────
   const OCR = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
   const OCR_HASH = "sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED";
@@ -115,6 +172,7 @@
     const input = toLines(plan, lines), textOf = f => { const x = plan.rows.find(y => y.f === f); return lines.filter(l => { const cy = (l.bbox.y0 + l.bbox.y1) / 2; return cy >= x.top && cy <= x.top + x.h * x.k; }).map(l => l.text.trim()).join(""); };
     const p = root.ScanParse.parseRead(input, game);
     if (!p.level || !p.name) return p;
+    Object.assign(p, readIngredients(src, bars));
     if (!/^(\d{1,2},\d{3}|\d{3})$/.test(textOf("rp"))) { const t = await rereadNumber(worker, src, plan.rows.find(x => x.f === "rp"), /^(\d{1,2},?\d{3}|\d{2,3})$/); if (t) p.rp = +t.replace(",", ""); else delete p.rp; }
     if (!/^\d{2}$/.test(textOf("carry"))) { const t = await rereadNumber(worker, src, plan.rows.find(x => x.f === "carry"), /^\d{1,2}$/); if (t && t.length > String(p.carryLimit || "").length) p.carryLimit = +t; }
     return p;
@@ -144,9 +202,9 @@
     if (!c) found.push(c = { key: "s" + (found.length + 1), votes: {}, reads: 0, p, picture: thumbnail(src) });
     c.reads++;
     if (p.noEffect) c.noEffect = true;
-    for (const f of P.FIELDS) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
+    for (const f of [...P.FIELDS, ...P.ING_FIELDS]) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
     const best = {};
-    for (const f of P.FIELDS) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n); if (o.length) best[f] = o[0].v; }
+    for (const f of [...P.FIELDS, ...P.ING_FIELDS]) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n); if (o.length) best[f] = o[0].v; }
     if (c.noEffect) best.noEffect = true;
     c.p = best;
     return c;
@@ -207,5 +265,5 @@
     return { found, problems, pages };
   }
 
-  root.ScanReader = { scanFiles, findBars, fieldsOf };
+  root.ScanReader = { scanFiles, findBars, fieldsOf, ingredientAt, readIngredients };
 })(typeof self !== "undefined" ? self : globalThis);
