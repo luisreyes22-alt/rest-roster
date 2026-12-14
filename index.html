@@ -42,7 +42,6 @@
   --on-coral: #3F150A;
   --coral-text: #C23F18;
   --bubble: #FFF9DB;        /* circles behind Pokemon, berries and ingredients */
-  --ing-red: #D23B2B; --ing-orange: #D9680F; --ing-gold: #C98500; --ing-green: #3C8F2F; --ing-brown: #8D5A33; --ing-sky: #3587C9; --ing-pink: #D85A86;
   --brand: #E58C9C;
   --success: #0A7338;
   --success-bg: #E1F7E7;
@@ -82,7 +81,6 @@
   --on-danger: #2B0D06;
   --coral-text: #FFA78E;
   --bubble: #2B4F92;
-  --ing-red: #FF8E80; --ing-orange: #FFB067; --ing-gold: #FFD968; --ing-green: #8FE07F; --ing-brown: #E9BE95; --ing-sky: #A5D6FF; --ing-pink: #FFAFC9;
   --brand: #F4A3AE;
   --success: #74EDA3;
   --success-bg: #184A5A;
@@ -200,7 +198,18 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .home-tile > span:first-child { width: 46px; height: 46px; border-radius: 50%; background: var(--bubble); --icon-bg: var(--bubble); color: var(--accent-strong); display: grid; place-items: center; flex-shrink: 0; }
 .home-tile b { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; }
 .home-tile small { font-size: 13px; color: var(--text-secondary); line-height: 1.3; display: block; }
-.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.home-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 359px) { .home-grid { grid-template-columns: 1fr; } }
+.seed { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.seed[data-best] { border: 2px solid var(--accent); background: var(--accent-soft); }
+.camp { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); text-transform: none; }
+.camp[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
+.camp > i { color: var(--text-secondary); } .camp[aria-checked=true] > i { color: var(--accent-strong); }
+.camp b { display: block; font-size: 15px; font-weight: 800; } .camp small { display: block; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
+.camp .knob { width: 46px; height: 28px; border-radius: 99px; background: var(--border-strong); flex-shrink: 0; position: relative; transition: background .15s; }
+.camp .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+.camp[aria-checked=true] .knob { background: var(--accent); } .camp[aria-checked=true] .knob::after { transform: translateX(18px); }
 .steps { list-style: none; counter-reset: s; display: grid; gap: 14px; margin: 14px 0 18px; }
 .steps li { counter-increment: s; position: relative; padding-left: 46px; min-height: 34px; font-size: 15px; }
 .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--tag); color: var(--on-tag); display: grid; place-items: center; font-weight: 800; font-size: 17px; }
@@ -254,6 +263,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 <body>
 <div id="root"></div>
 <script src="./formulas.js"></script>
+<script src="./dreamteam.js"></script>
+<script src="./dishart.js"></script>
 <script src="./safedata.js"></script>
 <script src="./scanparse.js"></script>
 <script src="./scanreader.js"></script>

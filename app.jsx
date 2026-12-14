@@ -18,7 +18,7 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -1229,6 +1229,81 @@ const ROSTER_SORTS = {
   specialty:{ label: "Specialty",            cmp: (a,b) => (a.specialty||"").localeCompare(b.specialty||"") },
 };
 
+// ── Seeds and mints ──────────────────────────────────────────────────────────
+// Who gets the most from a seed or mint. The math is rankItem in formulas.js.
+const SEED_ITEMS = {
+  main: { label: "Main Skill Seed", does: "Raises the main skill one level. It can't go past its highest level.", none: "Nobody strong in your Box needs one: their main skills are as high as a seed should take them." },
+  sub: { label: "Sub Skill Seed", does: "Improves one sub skill that's already unlocked, like Helping Speed S to M. If it can improve several, the game picks one at random.", none: "Nobody strong in your Box has an unlocked sub skill that a seed can improve." },
+  mint: { label: "Mint", does: "A Neutralizing Mint removes everything the Nature does, good and bad, for good.", none: "Nobody strong in your Box is held back by their Nature." },
+};
+const NATURE_WORDS = { "Speed of help": "helps at normal speed", "Ingredient finding": "finds ingredients normally", "Main skill chance": "uses its main skill normally", "Energy recovery": "recovers energy normally" };
+
+function seedReasons(item, r) {
+  const p = r.pokemon, plus = n => `${n < 0 ? "−" : "+"}${shortNumber(Math.abs(n))}`;
+  if (item === "main") return [
+    `${p.mainSkill} Lv.\u00a0${r.from}\u00a0→\u00a0${r.to}`,
+    r.seeds > 1 && `It can take ${r.seeds} seeds: ${plus(r.full)} in all.`,
+    r.wait && `Wait if you plan to reach Lv. ${r.wait.slot}: ${r.wait.name} raises it for free.`,
+  ].filter(Boolean);
+  if (item === "sub") return [
+    ...r.changes.map(c => `${c.from}\u00a0→\u00a0${c.to.slice(-1)}${r.changes.length > 1 ? ` (${Math.round(c.gain) ? plus(c.gain) : "no extra Power"})` : ""}`),
+    r.changes.length > 1 && `The game picks one of them. ${plus(r.gain)} is the average.`,
+    r.next && `Use it before Lv. ${r.next.slot}: from there it could go to ${r.next.name} instead.`,
+  ].filter(Boolean);
+  const n = GAME.natures[p.nature] || {};
+  return [`${p.nature} Nature: ${NATURE_WORDS[n.nerf] || "goes back to normal"}${NATURE_WORDS[n.buff] ? `, but loses its bonus to ${n.buff.toLowerCase()}` : ""}`];
+}
+
+function SeedsView({roster, onBack, onGoAdd, onOpen}) {
+  const [item, setItem] = useState("main");
+  const [all, setAll] = useState(false);
+  const ranked = React.useMemo(() => window.Formulas.rankItem(roster, item), [roster, item]);
+  const {label, does, none} = SEED_ITEMS[item];
+  if (roster.length === 0) return (
+    <div className="narrow">
+      <PageHead title="Seeds & Mints" onBack={onBack}/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="plant" size={52} style={{color:"var(--accent-strong)"}}/>
+        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to use a seed or mint on.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="narrow">
+      <PageHead title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
+      <div className="chips" role="group" aria-label="What you have">
+        {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>{ setItem(k); setAll(false); }}>{v.label}</button>)}
+      </div>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}</p>
+      {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>{none}</div>}
+      <ol aria-label={`Best for a ${label}`} style={{listStyle:"none",display:"grid",gap:10}}>
+        {ranked.slice(0, all ? 40 : 8).map((r, i) => (
+          <li key={r.pokemon.id}>
+            <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
+              <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+              <span style={{flex:1,minWidth:0}}>
+                {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+                <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
+                  <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
+                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
+                </span>
+                <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
+                  <span style={{minWidth:0}}>{r.pokemon.name !== r.pokemon.species && `${r.pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[r.pokemon.specialty],fontWeight:700}}>{r.pokemon.specialty === "All" ? "All-rounder" : r.pokemon.specialty}</span></span>
+                  <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
+                </span>
+                {seedReasons(item, r).map((t, n) => <span key={t} style={{display:"block",fontSize:14,lineHeight:1.4,marginTop:n ? 1 : 5,color:n ? "var(--text-secondary)" : "var(--text-primary)"}}>{t}</span>)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {!all && ranked.length > 8 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>setAll(true)}>Show more</button>}
+      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Only Pokémon among your strongest of their specialty are shown, at the level they have today. Seeds and mints can't be undone, so check the sub skills and Nature in the game first.</p>
+    </div>
+  );
+}
+
 // Fields that get re-entered/corrected after initial import and commonly go stale:
 // level, nature, the two required subskill slots, and the level-gated ingredient
 // rolls (only "missing" once the pokemon is actually old enough to have rolled them).
@@ -1417,7 +1492,7 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
 // Remembered while the app is open, so coming back from an edit finds the Box as it was left
 const boxMemory = {search: "", sort: "score", kind: ""};
 
-function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
+function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
   const fileRef = useRef(), menuRef = useRef();
   const [search, setSearch] = useState(boxMemory.search);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
@@ -1477,11 +1552,16 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
         </React.Fragment>
       ) : (
         <React.Fragment>
-          <button className="home-tile" onClick={onGoCompare} style={{width:"100%",marginBottom:14,padding:"10px 14px"}}>
-            <span><Icon name="poke-compare" size={26}/></span>
-            <span><b>Compare</b><small>Find out which one to raise</small></span>
-            <Icon name="caret-right" size={18} style={{marginLeft:"auto"}}/>
-          </button>
+          <div className="home-grid" style={{marginBottom:14}}>
+            <button className="home-tile" onClick={onGoCompare}>
+              <span><Icon name="poke-compare" size={26}/></span>
+              <span><b>Compare</b><small>Who to raise</small></span>
+            </button>
+            <button className="home-tile" onClick={onGoSeeds}>
+              <span><Icon name="plant" size={26}/></span>
+              <span><b>Seeds & Mints</b><small>Who to use them on</small></span>
+            </button>
+          </div>
           <div style={{display:"flex",gap:8,marginBottom:10}}>
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
               <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
@@ -1533,7 +1613,7 @@ function ImportInput({inputRef, onImport}) {
 // ── Home ─────────────────────────────────────────────────────────────────────
 function HomeView({roster, onGo, onImport}) {
   const fileRef = useRef();
-  const week = store.json(WEEK_KEY) || {};
+  const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
   const tile = (icon, title, text, view) => (
@@ -1585,7 +1665,13 @@ function HomeView({roster, onGo, onImport}) {
       <section className="card">
         <h1 style={{fontSize:19,fontWeight:800}}>This week</h1>
         {week.island && meal
-          ? <p style={{margin:"2px 0 12px"}}>{week.island} · {meal}</p>
+          ? <div style={{display:"flex",alignItems:"center",gap:12,margin:"2px 0 12px"}}>
+              <div style={{flex:1,minWidth:0}}>
+                <p>{week.island} · {meal}</p>
+                {campOn(week) && <p style={{marginTop:4,display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--accent-strong)"}}><Icon name="ticket" size={18}/> Good Camp Ticket until {campEnd(week)}</p>}
+              </div>
+              {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={72}/>}
+            </div>
           : <p style={{margin:"2px 0 12px"}}>Tell us your island and what Snorlax wants to eat, and we'll find your best team.</p>}
         <button className="btn wide" onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
       </section>
@@ -1609,6 +1695,7 @@ function HomeView({roster, onGo, onImport}) {
       <div className="home-grid" style={{marginTop:14}}>
         {tile("poke-add", "Add", "Scan or type in", VIEWS.ADD)}
         {tile("poke-compare", "Compare", "Who to raise", VIEWS.COMPARE)}
+        {tile("plant", "Seeds & Mints", "Who to use them on", VIEWS.SEEDS)}
         {tile("poke-dex", "Pokédex", "What you're missing", VIEWS.POKEDEX)}
         {tile("poke-trophy", "Board", "Results with friends", VIEWS.BOARD)}
       </div>
@@ -1883,51 +1970,19 @@ function BerryPicker({label, value, onChange, disabledNames}) {
   );
 }
 
-// Pokemon Sleep's 19 cooking ingredients are game-specific assets - unlike berries
-// (real Pokemon items already hosted on PokeAPI), no open sprite source exists for
-// these. Each maps to the closest-fit icon in Phosphor's existing generic set
-// (verified present in the library, not guessed) rather than hotlinking a
-// wiki's game-art scans of uncertain license.
-const INGREDIENT_ICON = {
-  "Fancy Apple": "orange",
-  "Moomoo Milk": "cow",
-  "Greengrass Soybeans": "leaf",
-  "Honey": "jar",
-  "Bean Sausage": "cooking-pot",
-  "Warming Ginger": "flame",
-  "Snoozy Tomato": "orange-slice",
-  "Fancy Egg": "egg",
-  "Pure Oil": "drop",
-  "Soft Potato": "carrot",
-  "Fiery Herb": "pepper",
-  "Greengrass Corn": "grains",
-  "Soothing Cacao": "coffee-bean",
-  "Rousing Coffee": "coffee",
-  "Glossy Avocado": "avocado",
-  "Tasty Mushroom": "potted-plant",
-  "Large Leek": "plant",
-  "Plump Pumpkin": "acorn",
-  "Slowpoke Tail": "fish",
-};
-
-// The color each one has in the game, to find it at a glance (values in index.html)
-const INGREDIENT_COLOR = {
-  "Fancy Apple": "red", "Moomoo Milk": "sky", "Greengrass Soybeans": "green", "Honey": "gold", "Bean Sausage": "red",
-  "Warming Ginger": "gold", "Snoozy Tomato": "red", "Fancy Egg": "brown", "Pure Oil": "gold", "Soft Potato": "brown",
-  "Fiery Herb": "red", "Greengrass Corn": "gold", "Soothing Cacao": "brown", "Rousing Coffee": "brown", "Glossy Avocado": "green",
-  "Tasty Mushroom": "brown", "Large Leek": "green", "Plump Pumpkin": "orange", "Slowpoke Tail": "pink",
-};
-
-function IngredientIcon({name, size}) {
-  return <Icon name={INGREDIENT_ICON[name] || "bowl-food"} size={size || 20}
-    style={{color:name?`var(--ing-${(INGREDIENT_COLOR[name] || "brown")})`:"var(--text-muted)"}}/>;
+// Our own drawings, from dishart.js
+const Drawing = ({svg, size}) => <span aria-hidden="true" style={{display:"inline-block",width:size,height:size,flexShrink:0,verticalAlign:"middle",lineHeight:0}} dangerouslySetInnerHTML={{__html: svg}}/>;
+const IngredientIcon = ({name, size = 20}) => <Drawing svg={window.DishArt.ingredient(name)} size={size}/>;
+function DishPicture({name, size}) {
+  const recipe = GAME.recipes.find(r => r.name === name);
+  return recipe ? <Drawing svg={window.DishArt.dish(recipe)} size={size}/> : null;
 }
 
 // ── Dream Team ───────────────────────────────────────────────────────────────
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [] }; // kept: {dish: ids they chose for it}
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [], campUntil: 0 }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends
 const EXPERT_BONUSES = { ingredient: "Ingredients", berry: "Berries", skill: "Skills" };
 const isSunday = () => new Date().getDay() === 0;
 const shortNumber = n => Math.round(n).toLocaleString();
@@ -1935,7 +1990,34 @@ const shortNumber = n => Math.round(n).toLocaleString();
 // Until v45 the Pokémon kept were one list for every dish; they belong to the dish being looked at
 function openWeek() {
   const {locked, ...saved} = store.json(WEEK_KEY) || {};
-  return {...EMPTY_WEEK, ...(locked?.length && saved.dish ? {kept: {[saved.dish]: locked}} : {}), ...saved};
+  // Before there was a ticket switch, people typed the pot with the ticket already in it
+  const typedTicket = saved.campUntil === undefined && withoutTicket(saved.pot);
+  return {...EMPTY_WEEK, ...(locked?.length && saved.dish ? {kept: {[saved.dish]: locked}} : {}), ...saved, ...(typedTicket ? {pot: typedTicket, campUntil: nextMonday()} : {})};
+}
+
+// ── Good Camp Ticket ─────────────────────────────────────────────────────────
+// Lasts 7 days, so it turns itself off. What it does to a team is in dreamteam.js (CAMP).
+const CAMP_LENGTH = 7 * 24 * 3600 * 1000, BIGGEST_POT = 87;
+// For a ticket already in use, whose first day we don't know: the end of the game's week
+const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.setHours(4, 0, 0, 0); };
+const campOn = week => week?.campUntil > Date.now();
+const campEnd = week => new Date(week.campUntil).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"});
+// A pot too big for the game has the ticket in it: 122 is 81 with it. 0 if that doesn't explain it.
+const withoutTicket = pot => pot > BIGGEST_POT && Math.round(pot / 1.5) <= BIGGEST_POT ? Math.round(pot / 1.5) : 0;
+const potToday = (week, sunday) => window.DreamTeam.potRoom({pot: week.pot, sunday, camp: campOn(week)});
+
+function CampSwitch({week, onChange}) {
+  const on = campOn(week);
+  return (
+    <button className="camp" role="switch" aria-checked={on} onClick={()=>onChange({campUntil: on ? 0 : Date.now() + CAMP_LENGTH})}>
+      <Icon name="ticket" size={26}/>
+      <span style={{flex:1,minWidth:0}}>
+        <b>Good Camp Ticket</b>
+        <small>{on ? `Counted until ${campEnd(week)}. Bigger pot, faster helpers, and they carry more.` : "Using one this week? Turn it on."}</small>
+      </span>
+      <span className="knob" aria-hidden="true"/>
+    </button>
+  );
 }
 
 function useDreamTeam(roster, week, ready) {
@@ -2011,8 +2093,15 @@ function WeekForm({week, onChange}) {
       <div className="field">
         <label htmlFor="dt-pot">Pot size</label>
         <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
-        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day. Sunday's double pot is counted for you.</div>
+        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day, without a camp ticket. Sunday's double pot is counted for you.</div>
+        {week.pot > BIGGEST_POT && (
+          <div role="status" style={{marginTop:8,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",fontSize:14}}>
+            The game's biggest pot is {BIGGEST_POT}.{withoutTicket(week.pot) > 0 && <React.Fragment> {week.pot} looks like a pot of {withoutTicket(week.pot)} with a Good Camp Ticket.
+              <button className="btn quiet" onClick={()=>onChange({pot: withoutTicket(week.pot), campUntil: campOn(week) ? week.campUntil : Date.now() + CAMP_LENGTH})} style={{display:"flex",marginTop:8,minHeight:44,fontSize:14}}>Yes, use {withoutTicket(week.pot)} and the ticket</button></React.Fragment>}
+          </div>
+        )}
       </div>
+      <div className="field"><CampSwitch week={week} onChange={onChange}/></div>
       <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:14,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
         <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:18,height:18,flexShrink:0}}/>
         Only one legendary per team (Latias and Latios may go together)
@@ -2095,8 +2184,9 @@ function DreamTeamView({roster, onGoAdd}) {
   const ready = roster.length > 0 && !!island && !!week.meal && week.pot > 0 && (!needsBerries || week.berries.every(Boolean));
   const [editing, setEditing] = useState(!ready);
   // Choosing which dish to look at doesn't need a new search
-  const {dish, ...asked} = week;
-  const question = React.useMemo(() => ({...asked, sunday}), [JSON.stringify(asked), sunday]);
+  const {dish, campUntil, ...asked} = week;
+  const camp = campOn(week);
+  const question = React.useMemo(() => ({...asked, sunday, camp}), [JSON.stringify(asked), sunday, camp]);
   const {plan, busy, error} = useDreamTeam(roster, question, ready);
   const change = patch => setWeek(w => ({...w, ...patch}));
   const byId = new Map(roster.map(p => [p.id, p]));
@@ -2142,7 +2232,7 @@ function DreamTeamView({roster, onGoAdd}) {
               <div style={{flex:1,minWidth:180}}>
                 <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
                 <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                  <span>{mealLabel} · pot of {sunday ? week.pot * 2 : week.pot}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}</span>
+                  <span>{mealLabel} · pot of {potToday(week, sunday)}{camp ? " with the ticket" : ""}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}</span>
                   {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
                 </div>
               </div>
@@ -2156,6 +2246,7 @@ function DreamTeamView({roster, onGoAdd}) {
                     color:sunday===v?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
               ))}
             </div>
+            <div style={{marginTop:10}}><CampSwitch week={week} onChange={change}/></div>
           </React.Fragment>
         )}
       </section>
@@ -2177,13 +2268,16 @@ function DreamTeamView({roster, onGoAdd}) {
                   const on = o === option;
                   return (
                     <button key={o.dish} aria-pressed={on} onClick={()=>change({dish: o.dish})}
-                      style={{textAlign:"left",padding:"14px 16px",borderRadius:"var(--radius-card)",color:"var(--text-primary)",
+                      style={{display:"flex",alignItems:"center",gap:12,textAlign:"left",padding:"10px 14px 10px 10px",borderRadius:"var(--radius-card)",color:"var(--text-primary)",
                         border:`2px solid ${on?"var(--accent)":"var(--border)"}`,background:on?"var(--accent-soft)":"var(--surface)"}}>
+                      <DishPicture name={o.dish} size={84}/>
+                      <div style={{flex:1,minWidth:0}}>
                       <div className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</div>
                       <div style={{fontSize:14,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
                       <div style={{fontSize:14,fontWeight:700,marginTop:5,color:"var(--accent-strong)"}}>{howOften(o.times, sunday)}</div>
                       {o.members.some(m => m.locked) && <div style={{fontSize:14,color:"var(--text-secondary)"}}>With the Pokémon you kept</div>}
                       {o.needsPotSkill && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
+                      </div>
                     </button>
                   );
                 })}
@@ -2194,7 +2288,7 @@ function DreamTeamView({roster, onGoAdd}) {
                   const short = n.found / n.need === Math.min(...option.needs.map(x => x.found / x.need)) && option.times < 2.95;
                   return (
                     <div key={n.name} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",fontSize:14}}>
-                      <IngredientIcon name={n.name} size={18}/>
+                      <IngredientIcon name={n.name} size={26}/>
                       <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{fontSize:14,color:"var(--text-secondary)"}}> · runs out first</span>}</span>
                       <span style={{color:"var(--text-secondary)",fontSize:14,whiteSpace:"nowrap"}}>finds {shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
                     </div>
@@ -2242,7 +2336,7 @@ function DreamTeamView({roster, onGoAdd}) {
           )}
 
           <p style={{fontSize:14,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
-            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. They don't include ingredients already in your bag, camp tickets or events{island.expert && !week.bonus ? ", or this week's Expert Mode bonus (choose it in Change week)" : ""}.
+            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. {camp ? "The Good Camp Ticket is counted. " : ""}They don't include ingredients already in your bag{camp ? "" : ", a camp ticket"} or events{island.expert && !week.bonus ? ", or this week's Expert Mode bonus (choose it in Change week)" : ""}.
           </p>
         </div>
       )}
@@ -3041,7 +3135,7 @@ function App() {
 
   const NAV = [
     { id: VIEWS.HOME,    label: "Home",       icon: "poke-home", also: [VIEWS.BOARD] },
-    { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE] },
+    { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE, VIEWS.SEEDS] },
     { id: VIEWS.ADD,     label: "Add",        icon: "poke-add", main: true },
     { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream" },
     { id: VIEWS.POKEDEX, label: "Pokédex",    icon: "poke-dex" },
@@ -3112,9 +3206,10 @@ function App() {
             rosterIds={rosterIds} onClear={()=>setCompared([])}
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
+        {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
-            openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)}
+            openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)} onGoSeeds={()=>go(VIEWS.SEEDS)}
             onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}

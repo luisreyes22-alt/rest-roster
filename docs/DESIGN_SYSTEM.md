@@ -2,6 +2,7 @@
 
 People come here from Pokémon Sleep, so DrowsyCraft should feel like the next screen of the game:
 same words, same order, same color meanings. Nothing is copied from it: icons are ours or Phosphor's,
+dishes and ingredients are our drawings (`dishart.js`: `IngredientIcon`, `DishPicture`),
 the type is open source, and sprites come from PokéAPI.
 
 Colors, sizes and component classes live in the `<style>` block of `index.html`. This file explains
@@ -45,6 +46,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `.tiles`, `.tile` | The Box grid |
 | `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its coral bottom bar |
 | `.home-tile`, `.steps` | Home shortcuts and first steps |
+| `.camp` | Good Camp Ticket switch |
+| `.seed` | Someone in Seeds & Mints; `data-best` on the first |
 | `.chip` | Choices and filters, with `aria-pressed` |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 

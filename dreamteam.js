@@ -14,6 +14,10 @@
   // against berries and skills. A priority, not an estimate: real dishes are worth 1 to 3.58
   // times, depending on their level.
   const DISH_FIRST = 3;
+  // Good Camp Ticket: the pot (Sunday's double and pot skills included), helping speed and Carry
+  // Limit. The game shows frequencies and Carry Limits without it, so it's added here.
+  const CAMP = { pot: 1.5, speed: 1.2, carry: 1.2 };
+  const potRoom = week => Math.round(week.pot * (week.sunday ? 2 : 1) * (week.camp ? CAMP.pot : 1));
   const MUST = 1e7; // outweighs everything else until the dish can be made daily
   // A legendary whose berry isn't a favorite must beat the alternative by more than this.
   const LEGENDARY_MARGIN = 0.15;
@@ -33,6 +37,7 @@
     const favorite = ctx.favorites.includes(sp.berry);
     let perHour = 3600 / F.freqToSecs(p.frequency);
     const rules = week.expert;
+    if (week.camp) perHour *= CAMP.speed;
     if (rules) perHour /= rank === 0 ? rules.mainFrequency : favorite ? 1 : rules.offFrequency;
 
     // Expert Mode's weekly bonus, for Pokemon with a favorite berry
@@ -79,7 +84,7 @@
       itemsPerHelp: ingChance * ings.reduce((a, b) => a + b, 0) + (1 - ingChance) * drops,
       skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1),
       storedSkills: sp.specialty === "Skills" || sp.specialty === "All" ? 2 : 1, // ready after a night
-      carry: (p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0),
+      carry: Math.ceil(((p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0)) * (week.camp ? CAMP.carry : 1)),
       helpingBonus: has("Helping Bonus"), erb: has("Energy Recovery Bonus"),
       sleep: nature.buff === "Energy recovery" ? 1.2 : nature.nerf === "Energy recovery" ? 0.88 : 1,
       pool: pool.map(n => ctx.ingIndex[n]), skillLevel: level,
@@ -124,7 +129,7 @@
         const table = F.HELPER_BOOST_TABLE[Math.min(6, fx.helperBoost)];
         for (let j = 0; j < n; j++) extra[j] += k * table[Math.min(5, Math.max(1, mates)) - 1];
       }
-      pot += k * fx.pot; tasty += k * fx.tasty;
+      pot += k * fx.pot * (ctx.week.camp ? CAMP.pot : 1); tasty += k * fx.tasty;
     }
     for (let i = 0; i < n; i++) {
       const m = team[i], { fx } = m, k = procs[i];
@@ -144,7 +149,7 @@
     }
     // How often the dish can be made from what they find. Sunday's pot is double, and a week's
     // finds can be saved for it.
-    const dish = ctx.dish, room = ctx.week.sunday ? ctx.week.pot * 2 : ctx.week.pot;
+    const dish = ctx.dish, room = potRoom(ctx.week);
     let times = 0, covered = 0;
     if (dish) for (const [x, need] of dish.needs) covered += Math.min(1, supply[x] * (ctx.week.sunday ? 7 / MEALS : 1) / need) / dish.needs.length;
     if (dish && dish.size <= room + pot / MEALS + 1e-9) {
@@ -182,7 +187,7 @@
     const base = makeContext(game, week);
     const all = roster.filter(p => !(week.excluded || []).includes(p.id)).map(p => prepare(p, base)).filter(Boolean);
     const solo = new Map(all.map(m => [m, evaluate([m], base, true)]));
-    const room = week.sunday ? week.pot * 2 : week.pot;
+    const room = potRoom(week);
     const extraRoom = Math.max(0, ...all.map(m => solo.get(m).pot));
     const reliable = o => o.times >= 0.95 && o.dish.size <= room;
 
@@ -262,7 +267,7 @@
         if (m) cooks.push(m);
       }
       const starts = [fixed, cooks];
-      const opener = dish && dish.size > (week.sunday ? week.pot * 2 : week.pot) && [...pool].sort((a, b) => solo.get(b).pot - solo.get(a).pot)[0];
+      const opener = dish && dish.size > potRoom(week) && [...pool].sort((a, b) => solo.get(b).pot - solo.get(a).pot)[0];
       if (opener && fixed.length < TEAM_SIZE) starts.push([...fixed, opener, ...cooks.filter(m => m !== opener && !fixed.includes(m))].slice(0, TEAM_SIZE));
       let best = starts.map(t => climb(fill(t))).reduce((a, b) => b.score > a.score ? b : a);
       // Some better teams need two changes at once, so retry with each pair removed
@@ -333,5 +338,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { plan, evaluate, prepare, makeContext, bestFor, DISH_FIRST };
+  root.DreamTeam = { potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, DISH_FIRST };
 })(typeof self !== "undefined" ? self : globalThis);
