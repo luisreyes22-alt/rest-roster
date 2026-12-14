@@ -72,6 +72,38 @@ public static class Scan {
     }
     return o;
   }
+  // The colors of the Lv. 30 and Lv. 60 ingredient bubbles, as scanreader.js (ingredientAt, findBars)
+  // measures them: 90 numbers each, named later by its nameOf. null = the green bars aren't in view.
+  public static double[][] Ingredients(Bitmap n) {
+    int w = n.Width, h = n.Height, from = -1; double main = -1;
+    var d = n.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+    var p = new byte[d.Stride * h]; Marshal.Copy(d.Scan0, p, 0, p.Length); n.UnlockBits(d);
+    var bars = new System.Collections.Generic.List<double>();
+    for (int y = 300; y <= h; y++) {
+      int all = 0, hit = 0;
+      if (y < h) for (int x = 620; x < 980; x += 12) { int i = y * d.Stride + x * 4; all++; if (p[i + 1] > 190 && p[i + 2] < 140 && p[i] < 190 && p[i + 1] - p[i + 2] > 80) hit++; }
+      bool on = all > 0 && hit > all * 0.9;
+      if (on && from < 0) from = y;
+      if (!on && from >= 0) { if (y - from > 35 && y - from < 90) bars.Add((from + y) / 2.0); from = -1; }
+    }
+    foreach (var a in bars) foreach (var b in bars) if (main < 0 && b - a > 850 && b - a < 1400) main = a;
+    int top = (int)Math.Floor(main - 496 + 0.5) - 43;
+    if (main < 0 || top < 0 || top + 85 > 700) return null;
+    var o = new double[2][];
+    for (int k = 0; k < 2; k++) {
+      o[k] = new double[90];
+      int left = (k == 0 ? 712 : 890) - 55;
+      for (int r = 0; r < 5; r++) for (int c = 0; c < 6; c++) {
+        double s0 = 0, s1 = 0, s2 = 0; int m = 0;
+        for (int y = 0; y < 17; y += 2) for (int x = 0; x < 18; x += 2) {
+          int i = (top + r * 17 + y) * d.Stride + (left + c * 18 + x) * 4; m++;
+          s0 += 254 - p[i + 2]; s1 += 251 - p[i + 1]; s2 += 226 - p[i];
+        }
+        int at = (r * 6 + c) * 3; o[k][at] = Math.Round(s0 / m, 2); o[k][at + 1] = Math.Round(s1 / m, 2); o[k][at + 2] = Math.Round(s2 / m, 2);
+      }
+    }
+    return o;
+  }
   public static byte[] Sig(Bitmap n) {
     using (var t = new Bitmap(54, 117)) {
       using (var g = Graphics.FromImage(t)) { g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(n, 0, 0, 54, 117); }
@@ -137,7 +169,8 @@ while ($true) {
           $frame = Join-Path $Out ('{0:00000}.jpg' -f $n); $hp = Join-Path $Out 'header.png'
           $norm.Save($frame, [Drawing.Imaging.ImageFormat]::Jpeg)
           $hb = [Scan]::Header($norm); $hb.Save($hp, [Drawing.Imaging.ImageFormat]::Png); $hb.Dispose()
-          Send @{ type = 'read'; frame = [IO.Path]::GetFileName($frame); lines = @(Read-Text $frame); header = @(Read-Text $hp) }
+          $ing = [Scan]::Ingredients($norm); $ing30 = $null; $ing60 = $null; if ($ing) { $ing30 = $ing[0]; $ing60 = $ing[1] }
+          Send @{ type = 'read'; ing30 = $ing30; ing60 = $ing60; frame = [IO.Path]::GetFileName($frame); lines = @(Read-Text $frame); header = @(Read-Text $hp) }
         }
       }
     }
