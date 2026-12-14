@@ -81,10 +81,21 @@ test("a legendary with a favorite berry is preferred unless it's much worse", ()
 });
 
 test("pinned members stay, even a legendary without a favorite berry; left-out ones never appear", () => {
-  const pinned = plan(game, everyone, { ...WEEK, island: "Lapis Lakeside", locked: ["darkrai"] });
-  for (const o of pinned.options) assert.ok(o.members.some(m => m.id === "darkrai" && m.locked));
+  const week = { ...WEEK, island: "Lapis Lakeside" }, { dish } = plan(game, everyone, week).options[0];
+  const pinned = plan(game, everyone, { ...week, kept: { [dish]: ["darkrai"] } }).options[0];
+  assert.ok(pinned.members.some(m => m.id === "darkrai" && m.locked));
   const gone = plan(game, everyone, WEEK).options[0].members[0].id;
   for (const o of plan(game, everyone, { ...WEEK, excluded: [gone] }).options) assert.ok(!o.members.some(m => m.id === gone));
+});
+
+test("keeping a whole team for one dish changes nothing else", () => {
+  const free = plan(game, everyone, WEEK).options;
+  const odd = everyone.filter(p => !free[0].members.some(m => m.id === p.id)).slice(-5).map(p => p.id);
+  const kept = plan(game, everyone, { ...WEEK, kept: { [free[0].dish]: odd, "Not on the list": odd } }).options;
+  assert.deepEqual(kept.map(o => o.dish), free.map(o => o.dish));
+  assert.deepEqual(kept[0].members.map(m => m.id).sort(), [...odd].sort());
+  assert.ok(kept[0].members.every(m => m.locked));
+  assert.deepEqual(kept.slice(1), free.slice(1));
 });
 
 test("a short roster still gets an answer, on every island", () => {

@@ -181,11 +181,9 @@
     F.setGame(game);
     const base = makeContext(game, week);
     const all = roster.filter(p => !(week.excluded || []).includes(p.id)).map(p => prepare(p, base)).filter(Boolean);
-    const locked = (week.locked || []).map(id => all.find(m => m.id === id)).filter(Boolean).slice(0, TEAM_SIZE);
-    const free = all.filter(m => !locked.includes(m));
-    const solo = new Map(free.map(m => [m, evaluate([m], base, true)]));
+    const solo = new Map(all.map(m => [m, evaluate([m], base, true)]));
     const room = week.sunday ? week.pot * 2 : week.pot;
-    const extraRoom = Math.max(0, ...free.map(m => solo.get(m).pot), ...locked.map(m => evaluate([m], base).pot));
+    const extraRoom = Math.max(0, ...all.map(m => solo.get(m).pot));
     const reliable = o => o.times >= 0.95 && o.dish.size <= room;
 
     const options = [];
@@ -193,7 +191,7 @@
     for (const dish of base.recipes) {
       if (dish.size > room + extraRoom || good >= 3 || tried >= 24) continue;
       tried++;
-      const found = bestFor({ ...base, dish }, free, locked, solo);
+      const found = bestFor({ ...base, dish }, all, [], solo);
       if (found.times < 0.3) continue;
       const option = { dish, ...found };
       if (reliable(option)) good++;
@@ -202,7 +200,13 @@
     // Up to three they can count on, plus the biggest one that depends on luck or saving up
     let chosen = [...options.filter(reliable).slice(0, 3), ...options.filter(o => !reliable(o)).slice(0, 1)];
     if (!chosen.some(reliable)) chosen = options.slice(0, 4);
-    if (!chosen.length && all.length) chosen = [{ dish: null, ...bestFor(base, free, locked, solo) }];
+    if (!chosen.length && all.length) chosen = [{ dish: null, ...bestFor(base, all, [], solo) }];
+    // week.kept = {dish name: ids they chose for it}. Applied last, so it changes that dish's
+    // team but never which dishes are offered or who cooks the others.
+    chosen = chosen.map(o => {
+      const locked = ((week.kept || {})[o.dish ? o.dish.name : ""] || []).map(id => all.find(m => m.id === id)).filter(Boolean).slice(0, TEAM_SIZE);
+      return locked.length ? { dish: o.dish, ...bestFor({ ...base, dish: o.dish }, all.filter(m => !locked.includes(m)), locked, solo) } : o;
+    });
     return { options: chosen.map(o => describe({ ...base, dish: o.dish }, o, room)) };
   }
 

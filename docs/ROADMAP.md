@@ -450,3 +450,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Home. Roster is called Box on screen (code and saved data keep `roster`). A Pokémon's page and the Add form follow the
   game's order. Screens are in the browser history, so Back works. DESIGN_SYSTEM.md was rewritten. Sub skill `rarity` in
   gameData.json was corrected to the game's gold, blue and white, since it now sets their color.
+- 2026-12-13: Pokémon kept or swapped in Dream Team belong to one dish (`week.kept`). They used to count for every dish,
+  so a kept team left the others with tiny recipes. The dishes offered never depend on who is kept.

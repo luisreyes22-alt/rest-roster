@@ -88,7 +88,9 @@ Each dish shows how often that team can make it and which ingredient runs out fi
 picked to cook the dish daily first; then for favorite berries, skills and energy. A legendary
 whose berry isn't a favorite only gets in if the alternative is much worse.
 
-For each member you can keep it, swap it, leave it out, or see its details.
+For each member you can keep it, swap it, leave it out, or see its details. Keeping and swapping only
+change the dish you're looking at; **Back to the best team** undoes them there. Swapping keeps the other
+four so they don't move. Leaving someone out counts for every dish.
 
 ## Common workflows
 
