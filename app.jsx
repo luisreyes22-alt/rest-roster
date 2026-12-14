@@ -1254,9 +1254,10 @@ function seedReasons(item, r) {
   return [`${p.nature} Nature: ${NATURE_WORDS[n.nerf] || "goes back to normal"}${NATURE_WORDS[n.buff] ? `, but loses its bonus to ${n.buff.toLowerCase()}` : ""}`];
 }
 
+let seedsShown = {item: "main", all: false}; // so Back from a Pokémon returns to the same list
 function SeedsView({roster, onBack, onGoAdd, onOpen}) {
-  const [item, setItem] = useState("main");
-  const [all, setAll] = useState(false);
+  const [{item, all}, setShown] = useState(seedsShown);
+  const show = next => { seedsShown = next; setShown(next); };
   const ranked = React.useMemo(() => window.Formulas.rankItem(roster, item), [roster, item]);
   const {label, does, none} = SEED_ITEMS[item];
   if (roster.length === 0) return (
@@ -1273,7 +1274,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
     <div className="narrow">
       <PageHead title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
       <div className="chips" role="group" aria-label="What you have">
-        {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>{ setItem(k); setAll(false); }}>{v.label}</button>)}
+        {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>show({item: k, all: false})}>{v.label}</button>)}
       </div>
       <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}</p>
       {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>{none}</div>}
@@ -1298,7 +1299,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
           </li>
         ))}
       </ol>
-      {!all && ranked.length > 8 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>setAll(true)}>Show more</button>}
+      {!all && ranked.length > 8 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>show({item, all: true})}>Show more</button>}
       <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Only Pokémon among your strongest of their specialty are shown, at the level they have today. Seeds and mints can't be undone, so check the sub skills and Nature in the game first.</p>
     </div>
   );
