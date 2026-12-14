@@ -440,3 +440,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   from nitoyon/pokesleep-tool). `manual: true` keeps them until it does. Mew's skill got its real RP, and
   Mew and Darkrai may have empty subskill slots when scanned or entered.
 - 2026-12-08: Compare's repeated species can be sorted or grouped, not only by number of copies.
+- 2026-12-13: Full audit. Agreed order: 1) protect saved rosters, 2) usability (Home, fewer tabs, shorter Add
+  form, dropdown arrows, larger text), 3) a build step, smaller files and automatic tests, 4) user accounts.
+- 2026-12-13: Saved rosters are protected (safedata.js, tested). Opening never overwrites damaged data, and a
+  daily on-device copy can bring it back. Failed saves warn, tabs stay in sync, imports are checked more strictly,
+  removals and imports can be undone, failing screens show a message, and Roster reminds people to save a copy.
