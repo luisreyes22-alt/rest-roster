@@ -460,3 +460,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   uses the average. Ranking at a future level was left out to keep the screen free of settings.
 - 2026-12-13: Dish and ingredient pictures are our own SVG (`dishart.js`): the game's art isn't free to use. A dish's shape comes
   from its name and its colors and toppings from its ingredients, so new recipes get a picture without extra work.
+- 2026-12-13: The recording scanner reads the Lv. 30 and Lv. 60 ingredients by color (`LOOKS` in scanreader.js: 90 averaged
+  numbers per ingredient, no game pictures). An unclear one stays empty instead of guessed. New ingredients in the game
+  need a new entry there. Ingredients a species can't have mean it was saved wrong, so a new scan offers the right one.
+  The PC scanner (scripts/scan) doesn't read ingredients yet. Import entries with `_ownedOnly` never add Pokemon.

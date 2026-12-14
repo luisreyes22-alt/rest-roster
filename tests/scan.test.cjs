@@ -160,3 +160,42 @@ test("Hisuian Growlithe isn't taken for the regular one, and evolves into its ow
   assert.deepEqual(P.guessSpecies(at("Growlithe (Hisuian Form)", 4312), game), ["Growlithe (Hisuian Form)"]);
   assert.deepEqual(P.evolvedInto(at("Arcanine (Hisuian Form)", 2548), { id: "x", name: "Growlithe", species: "Growlithe (Hisuian Form)" }, game), ["Arcanine (Hisuian Form)"]);
 });
+
+test("the ingredients seen in a scan are saved, and only those the species can have", () => {
+  const pikachu = game.species.Pikachu, can = s => pikachu["ingredient" + s].find(o => o.amount > 0).ingredient;
+  const never = game.ingredients.find(i => !pikachu.ingredient30.some(o => o.ingredient === i.name)).name;
+  assert.deepEqual(P.ingredientsOf({ ing30: can(30), ing60: can(60) }, "Pikachu", {}, game), { 30: can(30), 60: can(60) });
+  assert.deepEqual(P.ingredientsOf({ ing30: never }, "Pikachu", { 30: can(30) }, game), { 30: can(30) });
+  assert.deepEqual(P.ingredientsOf({}, "Pikachu", { 60: can(60) }, game), { 60: can(60) });
+});
+
+test("scanning again fills in missing ingredients", () => {
+  const ing = game.species.Pikachu.ingredient60.find(o => o.amount > 0).ingredient;
+  const owned = { id: "a", name: "Pika", species: "Pikachu", level: 20, rp: 500, nature: "Hardy", mainSkill: game.species.Pikachu.mainSkill, subskills: {}, ingredients: {} };
+  const patch = P.ownedPatch({ name: "Pika", level: 20, rp: 500, nature: "Hardy", ing60: ing }, owned, game);
+  assert.deepEqual(P.changes(patch, owned), [{ field: "Lv.60 ingredient", from: null, to: ing }]);
+  assert.ok(!("ingredients" in P.ownedPatch({ name: "Pika", level: 20, rp: 500, nature: "Hardy" }, owned, game)));
+});
+
+test("a bubble that isn't clear is left unread", () => {
+  require("node:vm").runInThisContext(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "scanreader.js"), "utf-8"));
+  const { ingredientAt } = globalThis.ScanReader, fill = (r, g, b) => { const d = new Uint8ClampedArray(160 * 160 * 4); for (let i = 0; i < d.length; i += 4) { d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; } return d; };
+  assert.equal(ingredientAt(fill(254, 251, 226), 160, 160, 80, 80), null);
+  assert.equal(ingredientAt(fill(60, 90, 200), 160, 160, 80, 80), null);
+  assert.equal(ingredientAt(fill(0, 0, 0), 160, 160, 80, 10), null); // off the picture
+});
+
+test("ingredients it could never have reveal a wrong species", () => {
+  const F = require("../formulas.cjs"); F.setGame(game);
+  const sp = game.species.Glaceon, ing = s => sp["ingredient" + s].find(o => o.amount > 0 && !game.species.Salamence["ingredient" + s].some(x => x.ingredient === o.ingredient)).ingredient;
+  const real = { species: "Glaceon", specialty: sp.specialty, mainSkill: sp.mainSkill, mainSkillLevel: 4, level: 60, nature: "Hardy", frequency: secs(sp.baseFrequency * (1 - 0.002 * 59)), carryLimit: 20,
+    subskills: { 10: { name: "Helping Bonus" }, 25: { name: "Skill Trigger M" }, 50: { name: "Inventory Up S" }, 70: { name: "Skill Trigger S" }, 80: { name: "Inventory Up M" } }, ingredients: { 30: ing(30), 60: ing(60) } };
+  const rp = Math.round(F.production(real, { fullRP: true }).total);
+  const scan = { name: "Frosty", level: 60, rp, frequency: real.frequency, carryLimit: 20, mainSkill: sp.mainSkill, mainSkillLevel: 4, nature: "Hardy", ing30: ing(30), ing60: ing(60),
+    ...Object.fromEntries(Object.entries(real.subskills).map(([k, v]) => ["sub" + k, v.name])) };
+  const patch = P.ownedPatch(scan, { ...real, id: "a", name: "Frosty", rp, species: "Salamence", ingredients: {} }, game);
+  assert.equal(patch.species, "Glaceon");
+  assert.equal(patch.berry, sp.berry);
+  assert.deepEqual(patch.ingredients, { 30: ing(30), 60: ing(60) });
+});
+function secs(n) { n = Math.floor(n); return `${Math.floor(n / 60)} mins ${n % 60} secs`; }

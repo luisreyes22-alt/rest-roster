@@ -550,7 +550,7 @@ const EMPTY_FORM = {
 };
 
 const RECORD_STEPS = [
-  "In the game, open a Pokémon and scroll until Frequency is right below its small picture.",
+  "In the game, open a Pokémon and scroll until Frequency is right below its small picture. Two ingredients should show beside it.",
   "Start your phone's screen recorder.",
   "Swipe through your Pokémon, pausing a second on each one.",
   "Stop recording and choose the video here. Screenshots work too.",
@@ -606,6 +606,7 @@ function RecordingScan({roster, onApply}) {
   const same = rows.filter(r => r.x.owned && !r.x.changes.length);
   const shown = rows.filter(r => !same.includes(r));
   const FIELD = {rp: "RP", carryLimit: "carry limit", mainSkill: "main skill", mainSkillLevel: "skill level", minted: "mint used"};
+  const ingredientsSeen = (c, x) => Object.entries(P.ingredientsOf(c.p, x.species, {}, GAME));
   const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv.$1 subskill");
 
   function apply() {
@@ -619,7 +620,7 @@ function RecordingScan({roster, onApply}) {
       }
       const sp = GAME.species[x.species];
       return {id: `scan_${stamp}_${i}_${x.species.replace(/[^a-zA-Z0-9]/g, "")}`, name: c.p.name, species: x.species, specialty: sp.specialty, berry: sp.berry,
-        ...P.patchFrom(c.p, null), mainSkill: sp.mainSkill, isShiny: !!x.isShiny, ingredients: {}};
+        ...P.patchFrom(c.p, null), mainSkill: sp.mainSkill, isShiny: !!x.isShiny, ingredients: P.ingredientsOf(c.p, x.species, {}, GAME)};
     }).filter(Boolean);
     onApply(entries);
     setResult(null); setPicks({});
@@ -660,7 +661,13 @@ function RecordingScan({roster, onApply}) {
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:15,fontWeight:700}}>{c.p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>Lv. {c.p.level} · RP {c.p.rp.toLocaleString()}</span></div>
               <img src={c.picture} alt={`${c.p.name} in the recording`} style={{width:200,maxWidth:"100%",borderRadius:8,margin:"6px 0",display:"block"}}/>
-              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field === "species" ? "Evolved" : nice(h.field)}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
+              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field !== "species" ? nice(h.field) : P.descendants(h.from, GAME).includes(h.to) ? "Evolved" : "Species corrected"}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
+              {x.as === "new" && x.species && !P.emptySlots(c.p, x.species) && (
+                <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:4}}>
+                  {ingredientsSeen(c, x).map(([lv, n]) => <span key={lv} style={{display:"inline-flex",alignItems:"center",gap:4}}><IngredientIcon name={n} size={24}/>Lv. {lv} {n}</span>)}
+                  {ingredientsSeen(c, x).length < 2 && <span>Some ingredients weren't visible. You can fill them in later.</span>}
+                </div>
+              )}
               {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
               {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:14,color:"var(--danger)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
               {c.kind !== "owned" && (
@@ -1310,6 +1317,8 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
 // rolls (only "missing" once the pokemon is actually old enough to have rolled them).
 // Drives both the Bulk Edit table's red-cell highlighting and its default
 // "missing anything" filter.
+// The game shows the Lv. 30 and 60 ingredients even while locked, so any Pokémon should have both
+const missesIngredients = p => !!GAME.species[p.species] && !window.ScanParse.emptySlots({}, p.species) && !(p.ingredients?.["30"] && p.ingredients?.["60"]);
 function pokemonMissingFields(p) {
   const missing = [];
   const level = parseInt(p.level) || 0;
@@ -1498,9 +1507,10 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
   const [search, setSearch] = useState(boxMemory.search);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
   const [kind, setKind] = useState(boxMemory.kind);
+  const [fillIn, setFillIn] = useState(boxMemory.fillIn);
   const [menu, setMenu] = useState(false);
   const [mode, setMode] = useState("cards");
-  Object.assign(boxMemory, {search, sort: sortKey, kind});
+  Object.assign(boxMemory, {search, sort: sortKey, kind, fillIn});
   useEffect(() => {
     if (!menu) return;
     const away = e => { if (e.type === "keydown" ? e.key === "Escape" : !menuRef.current?.contains(e.target)) setMenu(false); };
@@ -1509,7 +1519,9 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
   }, [menu]);
 
   const q = plainText(search.trim()), sort = ROSTER_SORTS[sortKey];
-  const sorted = roster.filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind)).sort(sort.cmp);
+  const unfilled = React.useMemo(() => roster.filter(missesIngredients), [roster]);
+  const onlyUnfilled = fillIn && unfilled.length > 0;
+  const sorted = (onlyUnfilled ? unfilled : roster).filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind)).sort(sort.cmp);
   const showPower = /^(score|potential)$/.test(sortKey);
   const opened = openId && roster.find(p => p.id === openId);
   const option = (icon, label, click) => <button key={label} onClick={()=>{ setMenu(false); click(); }}><Icon name={icon} size={19} style={{color:"var(--accent-strong)"}}/> {label}</button>;
@@ -1563,6 +1575,16 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
               <span><b>Seeds & Mints</b><small>Who to use them on</small></span>
             </button>
           </div>
+          {unfilled.length > 0 && (
+            <section className="card" style={{marginBottom:14,padding:"12px 14px"}}>
+              <div style={{fontSize:15,fontWeight:800}}>{unfilled.length === 1 ? "1 Pokémon is missing ingredients" : `${unfilled.length} Pokémon are missing ingredients`}</div>
+              <p className="hint" style={{fontSize:14,margin:"2px 0 10px"}}>{onlyUnfilled ? "Open one and tap each ? to choose its ingredient." : "Their Lv. 30 or Lv. 60 ingredient shows a ?. Scan them again and they'll fill in by themselves, or choose them one by one."}</p>
+              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                <button className="btn quiet" style={{flex:"1 1 130px",padding:"8px 12px",minHeight:44,fontSize:14}} onClick={onGoAdd}>Scan again</button>
+                <button className="btn quiet" style={{flex:"1 1 130px",padding:"8px 12px",minHeight:44,fontSize:14}} onClick={()=>setFillIn(v => !v)}>{onlyUnfilled ? "Show everyone" : "Show them"}</button>
+              </div>
+            </section>
+          )}
           <div style={{display:"flex",gap:8,marginBottom:10}}>
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
               <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
@@ -1578,7 +1600,7 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
           {sorted.length === 0 ? (
             <div className="card" style={{textAlign:"center"}}>
               <p style={{marginBottom:12}}>Nobody here matches.</p>
-              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); }}>Show everyone</button>
+              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); setFillIn(false); }}>Show everyone</button>
             </div>
           ) : (
             <div className="tiles">

@@ -54,6 +54,7 @@ function levelFromText(text, skill, game) {
 }
 
 const FIELDS = ["name", "level", "rp", "frequency", "carryLimit", "mainSkill", "mainSkillLevel", "nature", "sub10", "sub25", "sub50", "sub70", "sub80"];
+const ING_FIELDS = ["ing30", "ing60"]; // read from their pictures; a scan is still good without them
 
 function parseRead({ lines, header }, game) {
   const p = {};
@@ -204,6 +205,14 @@ function evolvedInto(scan, owned, game) {
   return later.filter(n => fitsSpecies(scan, n, owned.ingredients, game));
 }
 
+// The Lv. 30 and 60 ingredients after a scan: what it saw, if that species can have it; else what was there.
+const canHave = (name, slot, ingredient, game) => !!game.species[name]?.["ingredient" + slot].some(o => o.ingredient === ingredient && o.amount > 0);
+function ingredientsOf(scan, name, before, game) {
+  const out = { ...before };
+  for (const slot of [30, 60]) if (scan["ing" + slot] && canHave(name, slot, scan["ing" + slot], game)) out[slot] = scan["ing" + slot];
+  return out;
+}
+
 // What changes along with the species. Ingredients stay when the new species can have them.
 function evolutionPatch(owned, name, game) {
   const sp = game.species[name], patch = { species: name, specialty: sp.specialty, berry: sp.berry, mainSkill: sp.mainSkill };
@@ -217,7 +226,10 @@ function guessSpecies(scan, game) {
   if (missing(scan).some(f => f !== "mainSkill")) return [];
   F.setGame(game);
   const named = Object.keys(game.species).find(n => norm(n) === norm(scan.name));
-  let fits = Object.keys(game.species).filter(n => fitsSpecies(scan, n, null, game));
+  let fits = Object.keys(game.species).filter(n => fitsSpecies(scan, n, { 30: scan.ing30, 60: scan.ing60 }, game));
+  // Its ingredients can settle which one it is
+  const carries = fits.filter(n => [30, 60].every(s => !scan["ing" + s] || canHave(n, s, scan["ing" + s], game)));
+  if (carries.length) fits = carries;
   // A main skill only one species has gives it away
   if (!fits.length && scan.mainSkill) { const own = Object.keys(game.species).filter(n => game.species[n].mainSkill === scan.mainSkill); if (own.length === 1) fits = own; }
   return named && (fits.includes(named) || !fits.length) ? [named] : fits;
@@ -225,8 +237,12 @@ function guessSpecies(scan, game) {
 
 // Changes a scan makes to an owned Pokemon, evolution included.
 function ownedPatch(scan, owned, game) {
-  const into = evolvedInto(scan, owned, game);
-  return { ...patchFrom(scan, owned), ...(into.length === 1 ? evolutionPatch(owned, into[0], game) : {}) };
+  let into = evolvedInto(scan, owned, game);
+  // Ingredients it could never have mean it was saved as the wrong species
+  if (!into.length && [30, 60].some(s => scan["ing" + s] && !canHave(owned.species, s, scan["ing" + s], game))) into = guessSpecies(scan, game).filter(n => n !== owned.species);
+  const patch = { ...patchFrom(scan, owned), ...(into.length === 1 ? evolutionPatch(owned, into[0], game) : {}) };
+  if (scan.ing30 || scan.ing60) patch.ingredients = ingredientsOf(scan, patch.species || owned.species, patch.ingredients || owned.ingredients, game);
+  return patch;
 }
 
 // The same Pokemon seen again, even if its name was misread once.
@@ -238,7 +254,7 @@ function sameScan(a, b) {
 }
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
+const api = { descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);
