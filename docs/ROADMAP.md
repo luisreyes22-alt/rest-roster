@@ -19,7 +19,7 @@ decisions change instead of letting it rot._
 - **Data**: localStorage per device; luis-roster.json (gitignored) rebuilt
   by scripts/build-roster.cjs.
 - **Known debt**: no unit tests (score rounding frozen only by habit),
-  Babel-in-browser slow on cheap phones, localStorage fragile (no backup
+  localStorage fragile (no backup
   nudges).
 
 ## Next features (priority order)
@@ -150,8 +150,8 @@ Implementation plan:
   behavior in a test. First step toward a real build; on the critical path.
 
 ### 8. Build step (Vite) — before Android packaging
-- Replace Babel-in-browser with a Vite build. Faster cold start on phones
-  (Play pre-launch reports flag this), enables modules/tests properly.
+- Done in part on 2026-12-14 (v57): app.jsx is translated ahead of time into app.js, so the
+  in-browser Babel is gone. A full Vite build (modules) is still open.
 
 ## Android / Play Store guide (Luis's homework)
 
@@ -483,3 +483,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14 (v56): Event forms (Holiday, Halloween, Captain) share PokeAPI's regular picture, so `PokemonSprite`
   gives them one shared background (`.event-form`, purple with sparkles). We tried drawing costumes on top; a plain
   background was preferred. A new event form only needs its name added to `isEventForm`.
+- 2026-12-14 (v57): Faster start. `scripts/build-app.cjs` (esbuild, `npm run build:app`) turns app.jsx into app.js:
+  only JSX is translated and spaces dropped, names kept. Phones no longer download Babel (2.7 MB) nor translate on
+  every open: Home showed in ~1.3 s instead of ~2.1 s on a computer. `tests/build.test.cjs` catches a stale app.js.

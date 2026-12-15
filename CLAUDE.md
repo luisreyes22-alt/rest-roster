@@ -8,7 +8,7 @@ DrowsyCraft (RestRoster) — a personal, unofficial Progressive Web App companio
 
 ## Running the app
 
-There is no build step and no package.json. React, ReactDOM, and Babel are loaded from CDN in [index.html](index.html), and [app.jsx](app.jsx) is compiled in-browser via Babel `<script type="text/babel">`.
+React and ReactDOM are loaded from CDN in [index.html](index.html). You edit [app.jsx](app.jsx), but the page runs `app.js`, built from it ahead of time: **after any change to app.jsx, run `npm run build:app`** (esbuild; `npm install` once first). `tests/build.test.cjs` fails while app.js is out of date. Commit both files.
 
 To preview locally, serve the directory root with any static file server (e.g. `npx serve .` or `python -m http.server`) and open `index.html` — opening the file directly (`file://`) will break fetches for `gameData.json`/`species-sprite-ids.json`.
 

@@ -159,6 +159,8 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (faster start)**: DrowsyCraft opens faster, above all on simpler phones, and downloads less the first
+  time.
 - **2026-12-14 (event Pokemon)**: Holiday, Halloween and Captain Pokemon sit on a purple, sparkly background, so
   they no longer look like the regular ones.
 - **2026-12-14 (sounds)**: Soft sounds, off until you turn them on with the speaker button at the top.
