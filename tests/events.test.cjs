@@ -41,3 +41,18 @@ test("the game's day starts at 4 a.m.", () => {
   assert.strictEqual(E.gameDay(new Date(2026, 11, 21, 3, 59).getTime()), "2026-12-20");
   assert.strictEqual(E.gameDay(new Date(2026, 11, 21, 4, 0).getTime()), "2026-12-21");
 });
+
+test("calendar file: next Good Sleep Days, all day, with a 6 p.m. reminder and stable ids", () => {
+  const E = globalThis.SleepEvents;
+  const ics = E.calendarFile("2026-12-14", 13, new Date(Date.UTC(2026, 11, 14)));
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.ok(ics.startsWith("BEGIN:VCALENDAR\r\n") && ics.endsWith("END:VCALENDAR\r\n"));
+  assert.ok(ics.split("\r\n").every(l => Buffer.byteLength(l) <= 75));
+  assert.strictEqual((unfolded.match(/BEGIN:VEVENT/g) || []).length, 13);
+  assert.ok(unfolded.includes("UID:good-sleep-day-2026-12-24@drowsycraft"));
+  assert.ok(unfolded.includes("DTSTART;VALUE=DATE:20261223\r\nDTEND;VALUE=DATE:20261226"));
+  assert.ok(unfolded.includes("TRIGGER:PT18H"));
+  assert.ok(unfolded.includes("Thursday night: Drowsy Power x2\\, EXP x3"));
+  const link = E.googleCalendarLink(E.goodSleepDays("2026-12-14", 1)[0]);
+  assert.ok(link.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=") && link.includes("&dates=20261223/20261226"));
+});

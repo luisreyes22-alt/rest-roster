@@ -712,6 +712,15 @@ const SLEEP_EXP = 100;
 const sleepExpRate = nature => { const n = GAME.natures[nature] || {}; return n.buff === "EXP gains" ? 1.18 : n.nerf === "EXP gains" ? 0.82 : 1; };
 let eventsIncense = false;
 
+// The next 13 Good Sleep Days (about a year) as a file the phone's calendar opens
+function addMoonsToCalendar() {
+  const text = window.SleepEvents.calendarFile(window.SleepEvents.gameDay());
+  const url = URL.createObjectURL(new Blob([text], {type: "text/calendar"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = "good-sleep-days.ics"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 function EventsView({roster, onBack, onGo, onOpen}) {
   const E = window.SleepEvents, today = E.gameDay();
   const [gsd, after] = E.goodSleepDays(today, 2);
@@ -742,6 +751,13 @@ function EventsView({roster, onBack, onGo, onOpen}) {
           ))}
         </div>
         <p className="hint" style={{fontSize:13,marginTop:8}}>The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
+          <button className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14}} onClick={addMoonsToCalendar}>
+            <Icon name="calendar-plus" size={18}/> Add a year to my calendar</button>
+          <a className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}} href={E.googleCalendarLink(gsd)} target="_blank" rel="noopener">
+            <Icon name="google-logo" size={18}/> This one in Google Calendar</a>
+        </div>
+        <p className="hint" style={{fontSize:13,marginTop:6}}>Your calendar reminds you at 6 p.m. on the first night. Adding the year again updates it instead of doubling it.</p>
       </section>
 
       <h2 className="bar" style={{marginTop:20}}>Your team for the full moon</h2>
