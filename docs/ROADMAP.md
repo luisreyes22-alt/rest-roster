@@ -480,3 +480,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   nights, as nitoyon's tool does. Add new events to `EVENTS` when they're announced.
 - 2026-12-14 (v55): Sounds (`sounds.js`), made with Web Audio, off by default (`pks_sound`). Played on save, scan done,
   screen change, and once on a full moon night after the first tap. This finishes the 2026-12-14 batch.
+- 2026-12-14 (v56): Event forms (Holiday, Halloween, Captain) share PokeAPI's regular picture, so `PokemonSprite`
+  gives them one shared background (`.event-form`, purple with sparkles). We tried drawing costumes on top; a plain
+  background was preferred. A new event form only needs its name added to `isEventForm`.

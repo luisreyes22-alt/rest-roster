@@ -107,6 +107,9 @@ function Icon({name, size, style}) {
   return <i className={`ph-fill ph-${name}`} style={{fontSize:size||16,lineHeight:1,...style}} aria-hidden="true"/>;
 }
 
+// Event forms (Holiday, Halloween, Captain) share their regular picture, so they get their own background
+const isEventForm = species => /\((Holiday|Halloween|Captain)\)/.test(species || "");
+
 function PokemonSprite({species, size, isShiny}) {
   const [broken, setBroken] = useState(false);
   const url = spriteUrl(species, isShiny);
@@ -122,7 +125,8 @@ function PokemonSprite({species, size, isShiny}) {
     );
   }
   return (
-    <div style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
+    <div className={isEventForm(species) ? "event-form" : undefined} title={isEventForm(species) ? "Event Pokémon" : undefined}
+      style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
       border:isShiny?"2px solid var(--gold-line)":"none",flexShrink:0,position:"relative"}}>
       <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)}
         style={{width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
