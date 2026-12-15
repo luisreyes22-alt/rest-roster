@@ -18,7 +18,7 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -476,6 +476,8 @@ function LevelUp({pokemon}) {
   if (pokemon.level >= F.TOP_LEVEL) return null;
   const goal = Math.round(+target);
   const cost = F.levelUpCost(pokemon, goal, +left);
+  const boostEvent = window.SleepEvents.runningOn(window.SleepEvents.gameDay()).find(e => e.candyBoost);
+  const boosted = boostEvent && F.levelUpCost(pokemon, goal, +left, boostEvent.candyBoost);
   return (
     <div>
       <h3 className="bar">Level up</h3>
@@ -498,12 +500,147 @@ function LevelUp({pokemon}) {
         <div style={{marginTop:12}}>
           <div className="row"><span className="tag">Candies</span><b style={{fontSize:18}}>{cost.candy.toLocaleString()}</b></div>
           <div className="row"><span className="tag">Dream Shards</span><span>{cost.shards.toLocaleString()}</span></div>
+          {boosted && <div className="row"><span className="tag">Candy Boost</span><span>{boosted.candy.toLocaleString()} candies and {boosted.shards.toLocaleString()} Dream Shards during {boostEvent.name}</span></div>}
           <div className="row"><span className="tag">Nap Island</span><span>{dayCount(F.napDays(cost.exp, pokemon.nature))}, or {dayCount(F.napDays(cost.exp, pokemon.nature, true))} with a Relaxing Nap Ticket</span></div>
           <p className="hint" style={{fontSize:13,marginTop:4}}>
             {cost.exp.toLocaleString()} EXP. Each candy gives {F.candyExp(pokemon.level, pokemon.nature)} EXP now{pokemon.level < 25 ? ", less from Lv. 25 and again from Lv. 30" : pokemon.level < 30 ? ", less from Lv. 30" : ""}{left ? "." : `. Counted from the start of Lv. ${pokemon.level}: type the EXP the game shows for the exact number.`}
           </p>
         </div>
       ) : <p className="hint" style={{marginTop:10}}>Choose a level from {pokemon.level + 1} to {F.TOP_LEVEL}.</p>}
+    </div>
+  );
+}
+
+// Who gains the most Power from this much EXP (Nap Island, a Good Sleep Day)
+function expGains(roster, expOf) {
+  const F = window.Formulas;
+  return roster.filter(p => p.level < F.TOP_LEVEL).map(p => {
+    const to = F.levelWithExp(p, expOf(p));
+    const before = powerOf(p).total, after = to > p.level ? (F.production(p, {level: to})?.total || before) : before;
+    const unlock = F.nextUnlocks(p).filter(l => l <= to).pop();
+    return {pokemon: p, to, gain: after - before, before, unlock};
+  }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain);
+}
+function ExpGainList({ranked, count = 8, label, onOpen}) {
+  return (
+    <ol aria-label={label} style={{listStyle:"none",display:"grid",gap:10}}>
+      {ranked.slice(0, count).map((r, i) => (
+        <li key={r.pokemon.id}>
+          <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
+            <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+            <span style={{flex:1,minWidth:0}}>
+              {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+              <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
+                <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
+                <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
+              </span>
+              <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
+                <span style={{minWidth:0}}>Reaches Lv. {r.to}</span>
+                <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
+              </span>
+              {r.unlock && <span style={{display:"block",fontSize:14,marginTop:5}}>Unlocks its Lv. {r.unlock} {unlockName(r.unlock)}</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ── Events and Good Sleep Days ───────────────────────────────────────────────
+// Dates are game days, "YYYY-MM-DD" (events.js)
+const dayLabel = (d, long) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {timeZone: "UTC", weekday: long ? "long" : "short", month: "short", day: "numeric"});
+const daysUntil = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
+const whenLabel = (start, end, today) => {
+  const n = daysUntil(start, today);
+  return today >= start && today <= end ? "Now" : n === 1 ? "Tomorrow" : `In ${n} days`;
+};
+// The event whose bonus counts this game week (Monday 4 a.m. to Monday 4 a.m.)
+function weekEvent(today = window.SleepEvents.gameDay()) {
+  const d = new Date(today + "T00:00:00Z"), monday = new Date(d - ((d.getUTCDay() + 6) % 7) * 864e5), next = new Date(+monday + 7 * 864e5);
+  const iso = x => x.toISOString().slice(0, 10);
+  return window.SleepEvents.EVENTS.find(e => e.bonus && e.start < iso(next) && e.end > iso(monday) && e.end > today) || null;
+}
+// What to tell on Home: a Good Sleep Day or an event within a week
+function eventNews(today = window.SleepEvents.gameDay()) {
+  const E = window.SleepEvents, [g] = E.goodSleepDays(today, 1);
+  const out = [];
+  if (daysUntil(g.start, today) <= 7) out.push({icon: "moon", text: `Good Sleep Day ${dayLabel(g.start)} – ${dayLabel(g.end)} · full moon x${g.nights[1].power}`});
+  for (const e of E.comingFrom(today)) if (daysUntil(e.start, today) <= 7) out.push({icon: "calendar-star", text: e.start <= today ? `${e.name} is on now` : `${e.name} starts ${dayLabel(e.start)}`});
+  return out;
+}
+
+// Sleep EXP for a helper on the team: about its sleep score each night (100 here), more or less with its Nature
+const SLEEP_EXP = 100;
+const sleepExpRate = nature => { const n = GAME.natures[nature] || {}; return n.buff === "EXP gains" ? 1.18 : n.nerf === "EXP gains" ? 0.82 : 1; };
+let eventsIncense = false;
+
+function EventsView({roster, onBack, onGo, onOpen}) {
+  const E = window.SleepEvents, today = E.gameDay();
+  const [gsd, after] = E.goodSleepDays(today, 2);
+  const events = E.comingFrom(today);
+  const [incense, setIncenseState] = useState(eventsIncense);
+  const setIncense = v => { eventsIncense = v; setIncenseState(v); };
+  const nightsExp = gsd.nights.reduce((a, n) => a + n.exp, 0);
+  const ranked = React.useMemo(() => expGains(roster, p => SLEEP_EXP * nightsExp * sleepExpRate(p.nature) * (incense ? 2 : 1)), [roster, incense, nightsExp]);
+  const ends = e => dayLabel(new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10));
+  return (
+    <div className="narrow">
+      <PageHead title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
+
+      <section className="card">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+          <h2 style={{fontSize:19,fontWeight:800}}>Good Sleep Day</h2>
+          <span className="tag">{whenLabel(gsd.start, gsd.end, today)}</span>
+        </div>
+        <p style={{margin:"2px 0 10px"}}>Full moon on {dayLabel(gsd.moon, true)}. Three nights with more Drowsy Power (Snorlax's strength times your sleep score) and EXP:</p>
+        <div style={{display:"grid",gap:6}}>
+          {gsd.nights.map(n => (
+            <div key={n.date} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
+              background:n.date === gsd.moon ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:n.date === gsd.moon ? 800 : 600}}>
+              <Icon name={n.date === gsd.moon ? "moon-stars" : "moon"} size={18}/>
+              <span style={{flex:1,whiteSpace:"nowrap"}}>{dayLabel(n.date)}</span>
+              <span style={{textAlign:"right"}}>Power x{n.power}<span style={{display:"block",fontSize:13,fontWeight:600,color:"var(--text-secondary)"}}>EXP x{n.exp}</span></span>
+            </div>
+          ))}
+        </div>
+        <p className="hint" style={{fontSize:13,marginTop:8}}>The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
+      </section>
+
+      <h2 className="bar" style={{marginTop:20}}>Your team for the full moon</h2>
+      <div className="card">
+        <h3 style={{fontSize:16,fontWeight:800}}>For Drowsy Power: your Dream Team</h3>
+        <p style={{margin:"4px 0 12px"}}>The bonus multiplies Snorlax's strength, so the team that makes it strongest is still the best. Everything it gathered and cooked by that night counts.</p>
+        <button className="btn quiet wide" onClick={()=>onGo(VIEWS.TEAM)}>See my Dream Team</button>
+      </div>
+      <div className="card" style={{marginTop:12}}>
+        <h3 style={{fontSize:16,fontWeight:800}}>For EXP: who to bring</h3>
+        <p style={{margin:"4px 0 10px"}}>Helpers on your team get {nightsExp}x the usual sleep EXP over the three nights: about {(SLEEP_EXP * nightsExp * (incense ? 2 : 1)).toLocaleString()} with a sleep score of 100{incense ? ", with Growth Incense every night" : ""}. These gain the most Power from it.</p>
+        <div className="chips" role="group" aria-label="Growth Incense">
+          <button className="chip" aria-pressed={!incense} onClick={()=>setIncense(false)}>Without incense</button>
+          <button className="chip" aria-pressed={incense} onClick={()=>setIncense(true)}>With Growth Incense</button>
+        </div>
+        {roster.length ? <ExpGainList ranked={ranked} count={5} label="Best for the full moon's EXP" onOpen={onOpen}/> : <p className="hint">Add your Pokémon to see who gains the most.</p>}
+        <p className="hint" style={{fontSize:13,marginTop:8}}>Swapping them in costs strength on those nights. Bring them if leveling matters more to you this week.</p>
+      </div>
+
+      <h2 className="bar" style={{marginTop:20}}>Events</h2>
+      {events.length === 0 && <div className="card">No events announced yet.</div>}
+      {events.map(e => (
+        <section key={e.id} className="card" style={{marginBottom:12}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+            <h3 style={{fontSize:17,fontWeight:800}}>{e.name}</h3>
+            <span className="tag">{whenLabel(e.start, new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10), today)}</span>
+          </div>
+          <p className="hint">{dayLabel(e.start)} – {ends(e)}</p>
+          {e.bonus && <p style={{marginTop:8,fontWeight:700}}>{e.bonus.label}. Your Dream Team counts it that week.</p>}
+          <ul style={{margin:"8px 0 0 18px",display:"grid",gap:4}}>{e.notes.map(n => <li key={n}>{n}</li>)}</ul>
+          {e.link && <a href={e.link} target="_blank" rel="noopener" style={{display:"inline-block",marginTop:10,fontWeight:700,color:"var(--accent-strong)"}}>Official news</a>}
+        </section>
+      ))}
+      <p className="hint" style={{textAlign:"center",marginTop:12}}>
+        For everything else, see the <a href="https://www.pokemonsleep.net/en/news/" target="_blank" rel="noopener" style={{color:"var(--accent-strong)",fontWeight:700}}>official Pokémon Sleep news</a>.
+      </p>
     </div>
   );
 }
@@ -515,12 +652,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen}) {
   const F = window.Formulas;
   const [ticket, setTicketState] = useState(napTicket);
   const setTicket = t => { napTicket = t; setTicketState(t); };
-  const ranked = React.useMemo(() => roster.filter(p => p.level < F.TOP_LEVEL).map(p => {
-    const exp = F.napExpPerDay(p.nature, ticket) * NAP_WEEK, to = F.levelWithExp(p, exp);
-    const before = powerOf(p).total, after = to > p.level ? (F.production(p, {level: to})?.total || before) : before;
-    const unlock = F.nextUnlocks(p).filter(l => l <= to).pop();
-    return {pokemon: p, to, gain: after - before, before, unlock};
-  }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain), [roster, ticket]);
+  const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]);
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Nap Island" onBack={onBack}/>
@@ -541,27 +673,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen}) {
       <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
         A week there gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP (a little more with a Nature that raises EXP), whatever its level, so it helps most where few levels cost little. Bring it back after the full week: before that it gets half.
       </p>
-      <ol aria-label="Best for Nap Island" style={{listStyle:"none",display:"grid",gap:10}}>
-        {ranked.slice(0, 8).map((r, i) => (
-          <li key={r.pokemon.id}>
-            <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
-              <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
-              <span style={{flex:1,minWidth:0}}>
-                {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
-                <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
-                  <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
-                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
-                </span>
-                <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
-                  <span style={{minWidth:0}}>Comes back at Lv. {r.to}</span>
-                  <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
-                </span>
-                {r.unlock && <span style={{display:"block",fontSize:14,marginTop:5}}>Unlocks its Lv. {r.unlock} {unlockName(r.unlock)}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      <ExpGainList ranked={ranked} label="Best for Nap Island" onOpen={onOpen}/>
       {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
     </div>
   );
@@ -1851,6 +1963,12 @@ function HomeView({roster, onGo, onImport}) {
             </div>
           : <p style={{margin:"2px 0 12px"}}>Tell us your island and what Snorlax wants to eat, and we'll find your best team.</p>}
         <button className="btn wide" onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
+        {eventNews().map(n => (
+          <button key={n.text} onClick={()=>onGo(VIEWS.EVENTS)} style={{width:"100%",display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
+            border:"1px solid var(--border)",background:"var(--accent-soft)",color:"var(--text-primary)",fontSize:14,fontWeight:700,textAlign:"left"}}>
+            <Icon name={n.icon} size={18} style={{color:"var(--accent-strong)"}}/><span style={{flex:1}}>{n.text}</span><Icon name="caret-right" size={14}/>
+          </button>
+        ))}
         {GAME_LINK && <a className="btn quiet wide game-link" href={GAME_LINK.href} style={{marginTop:10}}><Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
       </section>
 
@@ -1875,6 +1993,7 @@ function HomeView({roster, onGo, onImport}) {
         {tile("poke-compare", "Compare", "Who to raise", VIEWS.COMPARE)}
         {tile("plant", "Seeds & Mints", "Who to use them on", VIEWS.SEEDS)}
         {tile("island", "Nap Island", "Who to send", VIEWS.NAP)}
+        {tile("moon-stars", "Events", "Full moon and news", VIEWS.EVENTS)}
         {tile("poke-dex", "Pokédex", "What you're missing", VIEWS.POKEDEX)}
         {tile("poke-trophy", "Board", "Results with friends", VIEWS.BOARD)}
       </div>
@@ -2360,8 +2479,13 @@ function DreamTeamView({roster, onGoAdd}) {
   // Choosing which dish to look at doesn't need a new search
   const {dish, campUntil, ...asked} = week;
   const camp = campOn(week);
-  const question = React.useMemo(() => ({...asked, sunday, camp}), [JSON.stringify(asked), sunday, camp]);
+  // This week's event bonus counts unless it's turned off
+  const event = weekEvent(), eventOn = !!event && week.skipEvent !== event.id;
+  const question = React.useMemo(() => ({...asked, sunday, camp, event: eventOn ? event.bonus : null}), [JSON.stringify(asked), sunday, camp, eventOn]);
   const {plan, busy, error} = useDreamTeam(roster, question, ready);
+  // The same week without it, to say what the event changes
+  const regularQuestion = React.useMemo(() => ({...question, event: null}), [question]);
+  const regular = useDreamTeam(roster, regularQuestion, ready && eventOn).plan;
   const change = patch => setWeek(w => ({...w, ...patch}));
   const byId = new Map(roster.map(p => [p.id, p]));
 
@@ -2384,6 +2508,11 @@ function DreamTeamView({roster, onGoAdd}) {
   const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
   const passed = option?.passed && byId.get(option.passed.id);
+  // What the event changes for this dish, against a regular week
+  const regularOption = eventOn && regular && option?.dish ? regular.options.find(o => o.dish === option.dish) : null;
+  const joined = regularOption ? members.filter(m => !regularOption.members.some(x => x.id === m.id)).map(m => byId.get(m.id).name) : [];
+  const leaving = regularOption ? regularOption.members.filter(x => !ids.includes(x.id) && byId.has(x.id)).map(x => byId.get(x.id).name) : [];
+  const listNames = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
 
   return (
     <div style={{maxWidth:860,margin:"0 auto"}}>
@@ -2421,6 +2550,16 @@ function DreamTeamView({roster, onGoAdd}) {
               ))}
             </div>
             <div style={{marginTop:10}}><CampSwitch week={week} onChange={change}/></div>
+            {event && (
+              <button className="camp" role="switch" aria-checked={eventOn} style={{marginTop:10}} onClick={()=>change({skipEvent: eventOn ? event.id : ""})}>
+                <Icon name="calendar-star" size={26}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <b>{event.name}</b>
+                  <small>{eventOn ? `Counted: ${event.bonus.label}.` : "Not counted. Turn it on to plan with its bonus."}</small>
+                </span>
+                <span className="knob" aria-hidden="true"/>
+              </button>
+            )}
           </React.Fragment>
         )}
       </section>
@@ -2457,6 +2596,17 @@ function DreamTeamView({roster, onGoAdd}) {
                 })}
               </div>
 
+              {eventOn && regular && (
+                <div role="note" style={{display:"flex",gap:10,alignItems:"flex-start",padding:"12px 14px",marginBottom:16,borderRadius:"var(--radius-card)",background:"var(--accent-soft)",border:"1px solid var(--accent)",fontSize:14}}>
+                  <Icon name="calendar-star" size={20} style={{color:"var(--accent-strong)",marginTop:1}}/>
+                  <span>
+                    <b>{event.name} vs. a regular week: </b>
+                    {!regularOption ? "this dish is only within reach with the event's bonus."
+                      : joined.length ? `${listNames(joined)} ${joined.length > 1 ? "join" : "joins"} the team for it${leaving.length ? `, instead of ${listNames(leaving)}` : ""}.`
+                      : "the same team is best either way."}
+                  </span>
+                </div>
+              )}
               <section aria-label="Ingredients" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"14px 18px",marginBottom:20}}>
                 {option.needs.map(n => {
                   const short = n.found / n.need === Math.min(...option.needs.map(x => x.found / x.need)) && option.times < 2.95;
@@ -3387,6 +3537,7 @@ function App() {
             rosterIds={rosterIds} onClear={()=>setCompared([])}
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
+        {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (

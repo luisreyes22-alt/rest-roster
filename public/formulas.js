@@ -1026,15 +1026,16 @@
     return e > 0 ? up : e < 0 ? down : normal;
   }
   // Candies and Dream Shards from its level to `target`. expLeft: the "EXP to next level" the game shows (optional).
-  function levelUpCost(p, target, expLeft) {
+  // boost: an event's Candy Boost, {exp, shards} multipliers.
+  function levelUpCost(p, target, expLeft, boost) {
     const from = Math.max(1, Math.round(p.level || 1));
     if (!(target > from) || target > TOP_LEVEL) return null;
     let carry = expLeft > 0 ? Math.max(0, expBetween(p.species, from, from + 1) - expLeft) : 0;
     const exp = expBetween(p.species, from, target) - carry;
     let candy = 0, shards = 0;
     for (let lv = from; lv < target; lv++) {
-      const need = expBetween(p.species, lv, lv + 1) - carry, each = candyExp(lv, p.nature), n = Math.max(0, Math.ceil(need / each));
-      candy += n; shards += SHARDS_PER_CANDY[lv + 1] * n; carry = each * n - need;
+      const need = expBetween(p.species, lv, lv + 1) - carry, each = candyExp(lv, p.nature) * (boost ? boost.exp : 1), n = Math.max(0, Math.ceil(need / each));
+      candy += n; shards += SHARDS_PER_CANDY[lv + 1] * n * (boost ? boost.shards : 1); carry = each * n - need;
     }
     return { exp, candy, shards };
   }
