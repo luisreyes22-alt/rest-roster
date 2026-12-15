@@ -105,6 +105,18 @@ notices and offers to fix it.
 
 The pictures of dishes and ingredients are our own drawings, not the game's.
 
+## Events
+
+On Home, **Events** shows the next **Good Sleep Day**: the three nights around the full moon, with their
+Drowsy Power and EXP bonuses (the full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday, x2 otherwise).
+DrowsyCraft works the dates out itself, so they never run out. For Drowsy Power the best team is still your Dream Team;
+for EXP, it lists who gains the most Power from those nights, with or without Growth Incense.
+
+Below it are the game's events, typed in from the official news. When an event's bonus changes teams (like Ice-type
+helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, and says what it changes
+against a regular week. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
+Home shows a reminder a week before.
+
 ## Levelling up and Nap Island
 
 A Pokemon's page in the Box has **Level up**: pick a level (the next ones that unlock a sub skill or an
@@ -145,6 +157,8 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (events and full moon)**: **Events** shows the next Good Sleep Day, who to bring for its EXP and the
+  game's events. Dream Team counts an event's bonus in its week and says what it changes.
 - **2026-12-14 (candies and Nap Island)**: A Pokemon's page says how many candies, Dream Shards and Nap Island
   days it needs to reach a level, and **Nap Island** (on Home) says who gains the most from a week there.
 - **2026-12-14 (open the game, backgrounds, berries)**: A button opens Pokemon Sleep, every screen has a drawing

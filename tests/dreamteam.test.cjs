@@ -145,3 +145,15 @@ test("with the ticket, dishes that don't fit the normal pot can be planned", () 
   assert.ok(with_.every(o => o.size <= 104 || o.needsPotSkill));
   assert.ok(Math.max(...with_.map(o => o.value)) >= Math.max(...without.map(o => o.value)));
 });
+
+test("an event's bonus helps only the types it names", () => {
+  const event = { types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 };
+  const ice = mon("w", "Walrein", { mainSkillLevel: 2 }), other = mon("d", "Dodrio");
+  const ctx = makeContext(game, WEEK), evCtx = makeContext(game, { ...WEEK, event });
+  const [a, b] = [prepare(ice, ctx), prepare(ice, evCtx)];
+  assert.ok(b.boosted && !a.boosted);
+  assert.ok(Math.abs(b.skillChance / a.skillChance - 1.25) < 1e-9);
+  assert.strictEqual(b.skillLevel, Math.min(5, game.mainSkills[ice.mainSkill].maxLevel));
+  assert.ok(b.itemsPerHelp > a.itemsPerHelp);
+  assert.deepStrictEqual({ ...prepare(other, evCtx), ings: null, p: null }, { ...prepare(other, ctx), ings: null, p: null });
+});

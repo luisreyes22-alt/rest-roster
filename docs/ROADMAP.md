@@ -474,3 +474,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14 (v53): Candies and Nap Island. EXP table, candy EXP by Nature and Dream Shards from nitoyon's pokesleep-tool
   (MIT; Neroli's Lab has no EXP data); tests check its own numbers. Levels go to 70, the end of that table. Nap Island
   ranks by Power gained from a week there (`production` at the level reached).
+- 2026-12-14 (v54): Events (`events.js`). Full moons by Meeus (ch. 49), dated in Japan time; tests check 2026's 13 dates
+  and the weekday multipliers. Events are typed in by hand from the official news: only team-changing rules go in `bonus`
+  (dreamteam.js `week.event`). Full-moon EXP assumes ~100 sleep EXP a night (sleep score 100) and x2/x3/x2 over the three
+  nights, as nitoyon's tool does. Add new events to `EVENTS` when they're announced.

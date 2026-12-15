@@ -42,7 +42,9 @@
 
     // Expert Mode's weekly bonus, for Pokemon with a favorite berry
     const bonus = rules && favorite ? week.bonus : null;
-    const extraIngs = bonus !== "ingredient" ? 0 : sp.specialty === "Ingredients" || sp.specialty === "All" ? 1.5 : 1;
+    // An event's bonus (events.js), for the types it names or for everyone
+    const ev = week.event && (!week.event.types || week.event.types.includes(sp.type)) ? week.event : null;
+    const extraIngs = (bonus !== "ingredient" ? 0 : sp.specialty === "Ingredients" || sp.specialty === "All" ? 1.5 : 1) + (ev && ev.ingredients || 0);
     const mods = F.natureMods(p.nature, p.minted);
     const nature = (!p.minted && game.natures[p.nature]) || {};
     const has = n => F.hasUnlockedSubskill(p, n);
@@ -57,7 +59,7 @@
     }
 
     const skill = game.mainSkills[p.mainSkill];
-    const bonusLevel = week.expert && rank === 0 ? 1 : 0;
+    const bonusLevel = (week.expert && rank === 0 ? 1 : 0) + (ev && ev.skillLevels || 0);
     const level = Math.max(1, Math.min((p.mainSkillLevel || 1) + bonusLevel, skill ? skill.maxLevel : 1));
     const at = (key, l = level) => (skill && skill.activations[key] ? skill.activations[key].valuesByLevel[l - 1] || 0 : 0);
     const name = p.mainSkill || "";
@@ -77,12 +79,12 @@
 
     const pool = [...new Set([...sp.ingredient0, ...sp.ingredient30, ...sp.ingredient60].filter(i => i.amount > 0).map(i => i.ingredient))];
     const drops = F.berriesPerDrop({ ...p, specialty: sp.specialty });
-    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (bonus === "berry" ? 2.4 : favorite ? 2 : 1) : 0;
+    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (bonus === "berry" ? 2.4 : favorite ? 2 : 1) * (ev && ev.berry || 1) : 0;
     return {
-      id: p.id, p, species: p.species, type: sp.type, legendary: LEGENDARY.has(p.species), favorite, perHour, ingChance, ings, fx, eachBerry,
+      id: p.id, p, species: p.species, type: sp.type, boosted: !!ev, legendary: LEGENDARY.has(p.species), favorite, perHour, ingChance, ings, fx, eachBerry,
       berryPerHelp: (1 - ingChance) * drops * eachBerry,
       itemsPerHelp: ingChance * ings.reduce((a, b) => a + b, 0) + (1 - ingChance) * drops,
-      skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1),
+      skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1) * (ev && ev.skill || 1),
       storedSkills: sp.specialty === "Skills" || sp.specialty === "All" ? 2 : 1, // ready after a night
       carry: Math.ceil(((p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0)) * (week.camp ? CAMP.carry : 1)),
       helpingBonus: has("Helping Bonus"), erb: has("Energy Recovery Bonus"),

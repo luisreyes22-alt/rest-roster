@@ -1,0 +1,43 @@
+// Good Sleep Days from the full moon, and the event list.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "events.js"), "utf8"));
+const E = globalThis.SleepEvents;
+
+test("full moons of 2026, as Japan dates them", () => {
+  const moons = E.goodSleepDays("2026-01-01", 13).map(g => g.moon);
+  assert.deepStrictEqual(moons, ["2026-01-03", "2026-02-02", "2026-03-03", "2026-04-02", "2026-05-02", "2026-05-31", "2026-06-30",
+    "2026-07-29", "2026-08-28", "2026-09-27", "2026-10-26", "2026-11-24", "2026-12-24"]);
+});
+
+test("December 2026: Dec 23 to 25, x2 on Thursday the 24th", () => {
+  const [g] = E.goodSleepDays("2026-12-14", 1);
+  assert.deepStrictEqual(g.nights, [
+    { date: "2026-12-23", power: 1.5, exp: 2 }, { date: "2026-12-24", power: 2, exp: 3 }, { date: "2026-12-25", power: 1.5, exp: 2 }]);
+});
+
+test("the multiplier follows the weekday", () => {
+  const power = moon => E.goodSleepDays("2026-01-01", 13).find(g => g.moon === moon).nights[1].power;
+  assert.strictEqual(power("2026-10-26"), 4);   // Monday
+  assert.strictEqual(power("2026-11-24"), 3);   // Tuesday
+  assert.strictEqual(power("2026-07-29"), 2.5); // Wednesday
+  assert.strictEqual(power("2026-08-28"), 2);   // Friday
+});
+
+test("a Good Sleep Day still shows on its last night", () => {
+  assert.strictEqual(E.goodSleepDays("2026-12-25", 1)[0].moon, "2026-12-24");
+  assert.strictEqual(E.goodSleepDays("2026-12-26", 1)[0].moon, "2027-01-22");
+});
+
+test("events running and coming", () => {
+  assert.deepStrictEqual(E.runningOn("2026-12-21").map(e => e.id), ["holiday-2026"]);
+  assert.deepStrictEqual(E.runningOn("2026-12-28"), []);
+  assert.deepStrictEqual(E.comingFrom("2026-12-14").map(e => e.id), ["holiday-2026"]);
+});
+
+test("the game's day starts at 4 a.m.", () => {
+  assert.strictEqual(E.gameDay(new Date(2026, 11, 21, 3, 59).getTime()), "2026-12-20");
+  assert.strictEqual(E.gameDay(new Date(2026, 11, 21, 4, 0).getTime()), "2026-12-21");
+});

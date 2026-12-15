@@ -46,3 +46,9 @@ test("levels reached and next unlocks", () => {
   assert.strictEqual(F.levelWithExp(p, 407), 13);
   assert.deepStrictEqual(F.nextUnlocks({ level: 24 }).slice(0, 3), [25, 30, 50]);
 });
+
+test("Candy Boost: double EXP per candy, more Dream Shards each", () => {
+  // pokesleep-tool's "unlimited" boost: 488 candies, 413,765 shards for Ralts 12 to 50
+  const r = F.levelUpCost({ species: "Ralts", level: 12, nature: "Bashful" }, 50, 0, { exp: 2, shards: 5 });
+  assert.deepStrictEqual([r.candy, r.shards], [488, 413765]);
+});
