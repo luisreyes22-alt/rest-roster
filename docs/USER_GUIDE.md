@@ -105,6 +105,17 @@ notices and offers to fix it.
 
 The pictures of dishes and ingredients are our own drawings, not the game's.
 
+## Levelling up and Nap Island
+
+A Pokemon's page in the Box has **Level up**: pick a level (the next ones that unlock a sub skill or an
+ingredient are ready to tap) to see the candies, Dream Shards and days on Nap Island it takes. The game shows the
+EXP left to its next level; type it in for the exact number. Each candy gives less EXP from Lv. 25 and again from
+Lv. 30, and Natures that raise or lower EXP change it. Numbers go up to Lv. 70.
+
+**Nap Island** (on Home) lists who gains the most Power from a week there, with or without a Relaxing Nap Ticket.
+Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
+back after the full week: earlier it gets half.
+
 ## Seeds & Mints
 
 In the Box (or Home). Choose what you have and see who gains the most Power from it, at today's level:
@@ -134,6 +145,8 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (candies and Nap Island)**: A Pokemon's page says how many candies, Dream Shards and Nap Island
+  days it needs to reach a level, and **Nap Island** (on Home) says who gains the most from a week there.
 - **2026-12-14 (open the game, backgrounds, berries)**: A button opens Pokemon Sleep, every screen has a drawing
   behind it (awake by day, asleep at night), and the berries are new drawings like the ingredients.
 - **2026-12-13 (scan on every screen)**: A bar shows the scan's progress wherever you are, and updating DrowsyCraft
