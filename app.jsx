@@ -93,6 +93,15 @@ const POKE_ICONS = {
   "poke-trophy": <g><path fillRule="evenodd" d="M5.500 1.500h13v2H22v3a5 5 0 0 1-4.300 5 6.500 6.500 0 0 1-4.200 3.300v3.700H17a1 1 0 0 1 1 1v3H6v-3a1 1 0 0 1 1-1h3.500v-3.700a6.500 6.500 0 0 1-4.200-3.300A5 5 0 0 1 2 6.500v-3h3.500zm-1.700 3.700v1.300a3.200 3.200 0 0 0 1.700 2.800V5.200zm16.400 0h-1.700v4.100a3.200 3.200 0 0 0 1.700-2.800z"/><circle cx="12" cy="7.600" r="4.900" fill="var(--icon-bg, var(--surface))"/><Ball x={12} y={7.600} r={4.200}/></g>,
 };
 
+// Opens the game on Android, or its App Store page on iPhone (it has no link that opens it there).
+// Nothing on a computer, where the game can't run.
+const GAME_LINK = (() => {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return {href: "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=jp.pokemon.pokemonsleep;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Djp.pokemon.pokemonsleep;end", label: "Open Pokémon Sleep"};
+  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return {href: "https://apps.apple.com/app/id1579464667", label: "Pokémon Sleep in the App Store"};
+  return null;
+})();
+
 function Icon({name, size, style}) {
   if (POKE_ICONS[name]) return <svg viewBox="0 0 24 24" width={size||16} height={size||16} fill="currentColor" aria-hidden="true" style={{flexShrink:0,...style}}>{POKE_ICONS[name]}</svg>;
   return <i className={`ph-fill ph-${name}`} style={{fontSize:size||16,lineHeight:1,...style}} aria-hidden="true"/>;
@@ -1736,6 +1745,7 @@ function HomeView({roster, onGo, onImport}) {
             </div>
           : <p style={{margin:"2px 0 12px"}}>Tell us your island and what Snorlax wants to eat, and we'll find your best team.</p>}
         <button className="btn wide" onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
+        {GAME_LINK && <a className="btn quiet wide game-link" href={GAME_LINK.href} style={{marginTop:10}}><Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
       </section>
 
       <section className="card" style={{marginTop:14}}>
@@ -1982,16 +1992,11 @@ const DISH_TYPE_TO_KEY = { "Curries & Stews": "curry", "Salads": "salad", "Desse
 
 // PokeAPI item sprites use a plain lowercase "<name>-berry" slug for all 18 berries - no
 // name remapping needed (verified against gameData.json's berry list).
-function berryIconUrl(name) {
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${name.toLowerCase()}-berry.png`;
-}
-
+// Our own drawings, like the ingredients (dishart.js)
 function BerryIcon({name, size}) {
-  const [broken, setBroken] = useState(false);
   const s = size || 20;
-  if (!name || broken) return <Icon name="cherries" size={s} style={{color:"var(--text-muted)"}}/>;
-  return <img src={berryIconUrl(name)} width={s} height={s} alt="" onError={()=>setBroken(true)}
-    style={{objectFit:"contain"}}/>;
+  if (!name) return <Icon name="cherries" size={s} style={{color:"var(--text-muted)"}}/>;
+  return <Drawing svg={window.DishArt.berry(name)} size={s}/>;
 }
 
 // Sprite-based picker for Expert Mode's 3 favorite-berry fields - a native <select> can't
@@ -3229,7 +3234,7 @@ function App() {
   );
 
   return (
-    <div style={{minHeight:"100vh",background:"var(--bg)"}}>
+    <div style={{minHeight:"100vh"}}>
 
       {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
 
@@ -3241,6 +3246,9 @@ function App() {
           <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> DrowsyCraft
         </button>
         <div style={{display:"flex",alignItems:"center",gap:8}}>
+          {GAME_LINK && <a href={GAME_LINK.href} aria-label={GAME_LINK.label} title={GAME_LINK.label} className="round-button">
+            <Icon name="game-controller" size={18} style={{color:"var(--text-secondary)"}}/>
+          </a>}
           <button onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             style={{background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"50%",
