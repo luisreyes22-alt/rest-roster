@@ -478,3 +478,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   and the weekday multipliers. Events are typed in by hand from the official news: only team-changing rules go in `bonus`
   (dreamteam.js `week.event`). Full-moon EXP assumes ~100 sleep EXP a night (sleep score 100) and x2/x3/x2 over the three
   nights, as nitoyon's tool does. Add new events to `EVENTS` when they're announced.
+- 2026-12-14 (v55): Sounds (`sounds.js`), made with Web Audio, off by default (`pks_sound`). Played on save, scan done,
+  screen change, and once on a full moon night after the first tap. This finishes the 2026-12-14 batch.
