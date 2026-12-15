@@ -1060,6 +1060,20 @@
   function nextUnlocks(p) {
     return [...new Set([...SLOT_LEVELS, 30, 60])].filter(l => l > p.level && l <= TOP_LEVEL).sort((a, b) => a - b);
   }
+  // Who gets the most from candies this week: among the strongest of the Box, the next unlock
+  // that adds the most Power for each candy it costs. skip: ids already given another job.
+  function bestCandySteps(roster, skip = new Set(), strongest = 20) {
+    const now = p => production(p)?.total || 0;
+    return roster.filter(p => p.level < TOP_LEVEL && !skip.has(p.id))
+      .sort((a, b) => now(b) - now(a)).slice(0, strongest)
+      .map(p => {
+        const to = nextUnlocks(p)[0], cost = to && levelUpCost(p, to);
+        if (!cost || !cost.candy) return null;
+        const before = now(p), gain = (production(p, { level: to })?.total || before) - before;
+        return gain > 0 ? { pokemon: p, to, candy: cost.candy, shards: cost.shards, gain, perCandy: gain / cost.candy } : null;
+      })
+      .filter(Boolean).sort((a, b) => b.perCandy - a.perCandy);
+  }
 
   return {
     setGame, getGame,
@@ -1070,6 +1084,6 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, levelWithExp, nextUnlocks,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, levelWithExp, nextUnlocks, bestCandySteps,
   };
 });
