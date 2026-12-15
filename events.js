@@ -65,5 +65,41 @@
   // Today as the game counts it: a day starts at 4 a.m. here
   const gameDay = (now = Date.now()) => { const d = new Date(now - 4 * 36e5); return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, runningOn, comingFrom, gameDay, MOON_POWER };
+  // ── Good Sleep Days for a calendar app ──
+  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const compact = date => date.replace(/-/g, "");
+  const dayAfter = date => iso(Date.parse(date) + DAY);
+  function calendarText(g) {
+    const moonDay = WEEKDAYS[new Date(Date.parse(g.moon)).getUTCDay()];
+    return {
+      title: `Good Sleep Day: full moon x${g.nights[1].power} (Pokémon Sleep)`,
+      details: g.nights.map(n => `${WEEKDAYS[new Date(Date.parse(n.date)).getUTCDay()]} night: Drowsy Power x${n.power}, EXP x${n.exp}`).join("\n")
+        + `\nThe full moon is on ${moonDay}. Bring your Dream Team, and the Pokémon you want to level up.`,
+    };
+  }
+  // An .ics file with the next Good Sleep Days, each with a reminder at 6 p.m. on its first night.
+  // Their ids stay the same, so adding the file again updates them instead of doubling them.
+  function calendarFile(from, count = 13, stamp = new Date()) {
+    const esc = s => s.replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\n/g, "\\n");
+    const now = stamp.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DrowsyCraft//Good Sleep Days//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Good Sleep Days"];
+    for (const g of goodSleepDays(from, count)) {
+      const { title, details } = calendarText(g);
+      lines.push("BEGIN:VEVENT", `UID:good-sleep-day-${g.moon}@drowsycraft`, `DTSTAMP:${now}`,
+        `DTSTART;VALUE=DATE:${compact(g.start)}`, `DTEND;VALUE=DATE:${compact(dayAfter(g.end))}`,
+        `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(details)}`, "TRANSP:TRANSPARENT",
+        "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(title)}`, "TRIGGER:PT18H", "END:VALARM", "END:VEVENT");
+    }
+    lines.push("END:VCALENDAR");
+    // Lines longer than 75 bytes go on as indented ones, as calendar apps expect
+    return lines.map(l => l.match(/.{1,70}/g).join("\r\n ")).join("\r\n") + "\r\n";
+  }
+  // One Good Sleep Day in Google Calendar (Android phones open it in the app)
+  function googleCalendarLink(g) {
+    const { title, details } = calendarText(g);
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(title)
+      + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
+  }
+
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -129,6 +129,9 @@ On Home, **Events** shows the next **Good Sleep Day**: the three nights around t
 Drowsy Power and EXP bonuses (the full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday, x2 otherwise).
 DrowsyCraft works the dates out itself, so they never run out. For Drowsy Power the best team is still your Dream Team;
 for EXP, it lists who gains the most Power from those nights, with or without Growth Incense.
+**Add a year to my calendar** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
+calendar adds them, with a reminder at 6 p.m. on each first night. Adding it again updates them instead of doubling
+them. **This one in Google Calendar** adds just the next one there.
 
 Below it are the game's events, typed in from the official news. When an event's bonus changes teams (like Ice-type
 helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, and says what it changes
@@ -175,6 +178,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (full moons in your calendar)**: Events can add the next year of Good Sleep Days to your calendar.
 - **2026-12-14 (to do this week)**: Home lists this week's best moves: Nap Island, candies, the full moon and seeds.
 - **2026-12-14 (sync)**: Sign in with Google in Box → Options to keep the same Box on every device.
 - **2026-12-14 (faster start)**: DrowsyCraft opens faster, above all on simpler phones, and downloads less the first

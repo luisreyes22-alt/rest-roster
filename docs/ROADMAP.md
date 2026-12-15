@@ -495,3 +495,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14 (v59): "To do this week" on Home (`weekTodo`): the top pick of Nap Island, candies
   (`bestCandySteps`: next unlock with the most Power per candy among the 20 strongest), a Good Sleep Day within 7 days
   and the seed or mint with the biggest % gain. One job per Pokemon. ~50 ms for a 500 Box on a computer, memoized.
+- 2026-12-14 (v60): Good Sleep Days to the calendar. `SleepEvents.calendarFile` builds an .ics of the next 13 (all-day,
+  6 p.m. reminder on the first night, UID per full moon so re-adding updates), downloaded from Events; plus a Google
+  Calendar link for the next one. A subscribable feed would need the file hosted and refreshed; not worth it yet.
