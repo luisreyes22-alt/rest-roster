@@ -13,6 +13,8 @@ What to do next. With an empty Box it walks you through the first steps; after t
 week's island, your strongest Pokemon and shortcuts, including the results **Board**. The phone's
 Back button goes back one screen. On a phone, **Open Pokemon Sleep** (and the controller button at the top)
 opens the game on Android, or its App Store page on iPhone, where there's no way to open it directly.
+The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
+bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
 
 ## Add
 
@@ -157,6 +159,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (sounds)**: Soft sounds, off until you turn them on with the speaker button at the top.
 - **2026-12-14 (events and full moon)**: **Events** shows the next Good Sleep Day, who to bring for its EXP and the
   game's events. Dream Team counts an event's bonus in its week and says what it changes.
 - **2026-12-14 (candies and Nap Island)**: A Pokemon's page says how many candies, Dream Shards and Nap Island

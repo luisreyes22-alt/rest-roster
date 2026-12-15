@@ -788,7 +788,10 @@ const RECORD_STEPS = [
 const scanNow = {
   state: null, // {busy, part, count, phase} | {done: how many} | {failed: true}
   listeners: new Set(),
-  set(s) { scanNow.state = s; scanNow.listeners.forEach(f => f()); },
+  set(s) {
+    if (s?.done && !scanNow.state?.done) window.Sound.play("done");
+    scanNow.state = s; scanNow.listeners.forEach(f => f());
+  },
   listen(f) { scanNow.listeners.add(f); return () => scanNow.listeners.delete(f); },
 };
 
@@ -3080,6 +3083,15 @@ function App() {
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState(null); // {msg, undo}
   const [updateReady, setUpdateReady] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => window.Sound.isOn());
+  // Bells on a Good Sleep Day's full moon, once that day, when sounds are on
+  useEffect(() => {
+    const E = window.SleepEvents, today = E.gameDay();
+    if (E.goodSleepDays(today, 1)[0].moon !== today || store.get("pks_moon_rung") === today) return;
+    const ring = () => { if (window.Sound.isOn()) { window.Sound.play("moon"); store.set("pks_moon_rung", today); } };
+    window.addEventListener("pointerdown", ring, {once: true}); // browsers play sound only after a tap
+    return () => window.removeEventListener("pointerdown", ring);
+  }, []);
   const [theme, setTheme]           = useState(() => {
     const saved = store.get("pks_theme");
     if (saved) return saved;
@@ -3112,6 +3124,7 @@ function App() {
     scrolls.current[view] = window.scrollY;
     const deep = (window.history.state?.deep || 0) + 1;
     if (to !== view || openId || editTarget) window.history.pushState({view: to, sheet: openId, deep}, "", "#" + to);
+    if (to !== view) window.Sound.play("tab");
     setEditTarget(null); setView(to); setSheet(openId || null);
     window.scrollTo(0, 0);
   }
@@ -3245,11 +3258,13 @@ function App() {
   function applyPlan(plan, update, msg) {
     const added = new Set(plan.news.map(p => p.id));
     const before = new Map(update ? plan.changed.map(p => [p.id, roster.find(o => o.id === p.id)]) : []);
+    if (added.size || before.size) window.Sound.play("save");
     setRoster(prev => plan.apply(prev, update));
     showToast(msg, (added.size || before.size) && (() => setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p))));
   }
 
   function saveToRoster(pokemon) {
+    window.Sound.play("save");
     setRoster(prev => {
       const idx = prev.findIndex(p => p.id === pokemon.id);
       if (idx >= 0) {
@@ -3506,6 +3521,10 @@ function App() {
           {GAME_LINK && <a href={GAME_LINK.href} aria-label={GAME_LINK.label} title={GAME_LINK.label} className="round-button">
             <Icon name="game-controller" size={18} style={{color:"var(--text-secondary)"}}/>
           </a>}
+          <button className="round-button" role="switch" aria-checked={soundOn} aria-label="Sounds" title={soundOn ? "Sounds on" : "Sounds off"}
+            onClick={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}>
+            <Icon name={soundOn ? "speaker-high" : "speaker-slash"} size={17} style={{color:"var(--text-secondary)"}}/>
+          </button>
           <button onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             style={{background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"50%",
