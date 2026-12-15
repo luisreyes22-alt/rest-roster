@@ -11,7 +11,8 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 What to do next. With an empty Box it walks you through the first steps; after that it shows this
 week's island, your strongest Pokemon and shortcuts, including the results **Board**. The phone's
-Back button goes back one screen.
+Back button goes back one screen. On a phone, **Open Pokemon Sleep** (and the controller button at the top)
+opens the game on Android, or its App Store page on iPhone, where there's no way to open it directly.
 
 ## Add
 
@@ -133,6 +134,8 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (open the game, backgrounds, berries)**: A button opens Pokemon Sleep, every screen has a drawing
+  behind it (awake by day, asleep at night), and the berries are new drawings like the ingredients.
 - **2026-12-13 (scan on every screen)**: A bar shows the scan's progress wherever you are, and updating DrowsyCraft
   waits until the scan is done.
 - **2026-12-13 (PC scanner)**: DrowsyCraft Scanner reads the Lv. 30 and Lv. 60 ingredients too, suggests the species

@@ -98,6 +98,13 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text-primary); font: 500 15px/1.45 'M PLUS Rounded 1c', 'Nunito', -apple-system, 'Segoe UI', sans-serif; -webkit-text-size-adjust: 100%; }
+/* Our drawings, behind every screen: awake by day, asleep at night */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .17;
+  background: url(./bg-day.jpg) center 35% / cover no-repeat; }
+[data-theme="dark"] body::before { background-image: url(./bg-night.jpg); opacity: .24; }
+@media (min-width: 900px) { body::before { background-size: auto 100%; background-position: right bottom; -webkit-mask-image: linear-gradient(to right, transparent 35%, #000 70%); mask-image: linear-gradient(to right, transparent 35%, #000 70%); } }
+a.game-link { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.round-button { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .display { letter-spacing: -0.01em; }
 button, input, select, textarea { font-family: inherit; }
 input, select, textarea {
@@ -265,6 +272,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 @media (min-width: 1400px) {
   .app-content { padding-right: 48px; }
 }
+/* Cards and tiles let a little of the drawing through */
+.card, .home-tile { background: color-mix(in srgb, var(--surface) 84%, transparent); }
 </style>
 </head>
 <body>
