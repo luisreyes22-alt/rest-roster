@@ -42,6 +42,7 @@
   --on-coral: #3F150A;
   --coral-text: #C23F18;
   --bubble: #FFF9DB;        /* circles behind Pokemon, berries and ingredients */
+  --event-a: #F6EDFF; --event-b: #D9C2FF; --event-dot: #FFFFFF; /* behind event Pokemon */
   --brand: #E58C9C;
   --success: #0A7338;
   --success-bg: #E1F7E7;
@@ -81,6 +82,7 @@
   --on-danger: #2B0D06;
   --coral-text: #FFA78E;
   --bubble: #2B4F92;
+  --event-a: #7A5BC4; --event-b: #46307F; --event-dot: #FFE9A8;
   --brand: #F4A3AE;
   --success: #74EDA3;
   --success-bg: #184A5A;
@@ -146,6 +148,13 @@ button:disabled { cursor: not-allowed; }
 .tag { display: inline-block; background: var(--tag); color: var(--on-tag); border-radius: 99px; font-size: 13px; font-weight: 800; padding: 3px 12px; text-align: center; }
 .row { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; margin-bottom: 14px; font-size: 16px; font-weight: 700; }
 .bubbles { display: flex; gap: 10px; flex-wrap: wrap; }
+/* Event Pokemon: one shared background, a soft purple with a few sparkles */
+.event-form { background:
+  radial-gradient(circle at 18% 28%, var(--event-dot) 0 1.5px, transparent 2.5px),
+  radial-gradient(circle at 82% 22%, var(--event-dot) 0 1px, transparent 2px),
+  radial-gradient(circle at 78% 80%, var(--event-dot) 0 1.5px, transparent 2.5px),
+  radial-gradient(circle at 24% 76%, var(--event-dot) 0 1px, transparent 2px),
+  radial-gradient(circle at 50% 40%, var(--event-a), var(--event-b)) !important; }
 .bubble { position: relative; width: 56px; height: 56px; border-radius: 50%; background: var(--bubble); display: grid; place-items: center; border: none; color: var(--text-primary); padding: 0; flex-shrink: 0; }
 button.bubble { box-shadow: inset 0 0 0 2px var(--border); }
 button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
