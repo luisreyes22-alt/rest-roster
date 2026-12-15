@@ -492,3 +492,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   synced before reconciles against fingerprints of the last agreed Box (`pks_cloud.base`), so each side's edits win
   where only it changed and the account's wins a tie. The SDK (~1 MB) loads only when signed in; sw.js lets
   Firebase traffic through uncached. Still open: a shared Board, and sign-in from an iPhone home-screen app.
+- 2026-12-14 (v59): "To do this week" on Home (`weekTodo`): the top pick of Nap Island, candies
+  (`bestCandySteps`: next unlock with the most Power per candy among the 20 strongest), a Good Sleep Day within 7 days
+  and the seed or mint with the biggest % gain. One job per Pokemon. ~50 ms for a 500 Box on a computer, memoized.

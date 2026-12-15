@@ -2046,6 +2046,68 @@ function ImportInput({inputRef, onImport}) {
 }
 
 // ── Home ─────────────────────────────────────────────────────────────────────
+// ── To do this week ───────────────────────────────────────────────────────────
+// One list on Home with the best move from each screen: Nap Island, candies, a Good Sleep Day
+// and seeds or mints. Each Pokémon gets one job, so the list never says the same name twice.
+function weekTodo(roster, today = window.SleepEvents.gameDay()) {
+  const F = window.Formulas, used = new Set(), out = [];
+  const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
+  const nap = expGains(roster, p => F.napExpPerDay(p.nature, false) * NAP_WEEK)[0];
+  if (nap) {
+    used.add(nap.pokemon.id);
+    out.push({key: "nap", pokemon: nap.pokemon, view: VIEWS.NAP, title: `Send ${nap.pokemon.name} to Nap Island`,
+      text: `Comes back at Lv. ${nap.to} · ${pct(nap)}% more Power`});
+  }
+  const candy = F.bestCandySteps(roster, used)[0];
+  if (candy) {
+    used.add(candy.pokemon.id);
+    out.push({key: "candy", pokemon: candy.pokemon, open: true, title: `Give ${candy.pokemon.name} ${shortNumber(candy.candy)} candies`,
+      text: `Lv. ${candy.to} unlocks its ${unlockName(candy.to)} · ${pct({gain: candy.gain, before: powerOf(candy.pokemon).total || 1})}% more Power`});
+  }
+  const [g] = window.SleepEvents.goodSleepDays(today, 1);
+  if (daysUntil(g.start, today) <= 7) {
+    const nightsExp = g.nights.reduce((a, n) => a + n.exp, 0);
+    const moon = expGains(roster.filter(p => !used.has(p.id)), p => SLEEP_EXP * nightsExp * sleepExpRate(p.nature))[0];
+    if (moon) {
+      used.add(moon.pokemon.id);
+      out.push({key: "moon", pokemon: moon.pokemon, view: VIEWS.EVENTS, title: `Bring ${moon.pokemon.name} on the full moon`,
+        text: `${dayLabel(g.start)} – ${dayLabel(g.end)}: reaches Lv. ${moon.to} with the extra EXP`});
+    }
+  }
+  const seed = Object.keys(SEED_ITEMS).map(item => ({item, r: F.rankItem(roster, item).find(r => !used.has(r.pokemon.id))}))
+    .filter(s => s.r).sort((a, b) => b.r.gain / b.r.before - a.r.gain / a.r.before)[0];
+  if (seed) out.push({key: "seed", pokemon: seed.r.pokemon, view: VIEWS.SEEDS, item: seed.item,
+    title: `Got a ${SEED_ITEMS[seed.item].label}? Use it on ${seed.r.pokemon.name}`, text: `${pct(seed.r)}% more Power`});
+  return out;
+}
+
+function WeekTodo({roster, onGo}) {
+  const today = window.SleepEvents.gameDay();
+  const list = React.useMemo(() => weekTodo(roster, today), [roster, today]);
+  if (!list.length) return null;
+  return (
+    <section className="card" style={{marginTop:14}}>
+      <h2 style={{fontSize:19,fontWeight:800,marginBottom:10}}>To do this week</h2>
+      <ul style={{listStyle:"none",display:"grid",gap:8}}>
+        {list.map(t => (
+          <li key={t.key}>
+            <button onClick={()=>{ if (t.item) seedsShown = {item: t.item, all: false}; t.open ? onGo(VIEWS.ROSTER, t.pokemon.id) : onGo(t.view); }}
+              style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"8px 10px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",
+                background:"var(--surface)",color:"var(--text-primary)",textAlign:"left"}}>
+              <PokemonSprite species={t.pokemon.species} size={46} isShiny={t.pokemon.isShiny}/>
+              <span style={{flex:1,minWidth:0}}>
+                <span style={{display:"block",fontSize:15,fontWeight:800,overflowWrap:"anywhere"}}>{t.title}</span>
+                <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{t.text}</span>
+              </span>
+              <Icon name="caret-right" size={14}/>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HomeView({roster, onGo, onImport, onSignIn}) {
   const fileRef = useRef();
   const week = openWeek();
@@ -2118,6 +2180,8 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
         ))}
         {GAME_LINK && <a className="btn quiet wide game-link" href={GAME_LINK.href} style={{marginTop:10}}><Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
       </section>
+
+      <WeekTodo roster={roster} onGo={onGo}/>
 
       <section className="card" style={{marginTop:14}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:10}}>

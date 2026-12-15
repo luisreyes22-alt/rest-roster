@@ -16,6 +16,11 @@ opens the game on Android, or its App Store page on iPhone, where there's no way
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
 bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
 
+**To do this week** (on Home) puts the best move from each screen in one list: who to send to Nap Island, who
+gets the most from candies (the next unlock that adds the most Power for each candy, among your strongest), who to
+bring on a Good Sleep Day when one is a week away, and who to give a seed or mint if you have one. Each Pokemon gets
+one job, and each row opens where you can do it.
+
 ## Add
 
 Choose **Scan my screen** to add many Pokemon at once, or **Type it in** for one at a time. Scan reads
@@ -170,6 +175,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (to do this week)**: Home lists this week's best moves: Nap Island, candies, the full moon and seeds.
 - **2026-12-14 (sync)**: Sign in with Google in Box → Options to keep the same Box on every device.
 - **2026-12-14 (faster start)**: DrowsyCraft opens faster, above all on simpler phones, and downloads less the first
   time.

@@ -52,3 +52,25 @@ test("Candy Boost: double EXP per candy, more Dream Shards each", () => {
   const r = F.levelUpCost({ species: "Ralts", level: 12, nature: "Bashful" }, 50, 0, { exp: 2, shards: 5 });
   assert.deepStrictEqual([r.candy, r.shards], [488, 413765]);
 });
+
+test("candies this week: the next unlock that adds the most Power per candy", () => {
+  const sub = (n10, n25, n50) => ({ 10: { name: n10 }, 25: { name: n25 }, 50: { name: n50 }, 70: { name: "Inventory Up S" }, 80: { name: "Inventory Up S" } });
+  const roster = [
+    { id: "t0", species: "Venusaur", specialty: "Ingredients", berry: "Durin", mainSkill: "Ingredient Magnet S", mainSkillLevel: 3, level: 45, nature: "Timid",
+      subskills: sub("Inventory Up L", "Energy Recovery Bonus", "Dream Shard Bonus"), ingredients: { 30: "Honey" } },
+    { id: "t1", species: "Pikachu", specialty: "Berries", berry: "Grepa", mainSkill: "Charge Strength S", mainSkillLevel: 4, level: 22, nature: "Jolly",
+      subskills: sub("Research EXP Bonus", "Helping Speed S", "Ingredient Finder S"), ingredients: {} },
+    { id: "t2", species: "Aggron", specialty: "Ingredients", berry: "Belue", mainSkill: "Charge Energy S", mainSkillLevel: 2, level: 47, nature: "Impish",
+      subskills: sub("Helping Speed S", "Ingredient Finder S", "Berry Finding S"), ingredients: {} },
+  ];
+  const steps = F.bestCandySteps(roster);
+  assert.ok(steps.length > 0);
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i - 1].perCandy >= steps[i].perCandy);
+  for (const s of steps) {
+    assert.strictEqual(s.to, F.nextUnlocks(s.pokemon)[0]);
+    assert.strictEqual(s.candy, F.levelUpCost(s.pokemon, s.to).candy);
+    assert.ok(s.gain > 0);
+  }
+  const first = steps[0].pokemon.id;
+  assert.ok(!F.bestCandySteps(roster, new Set([first])).some(s => s.pokemon.id === first));
+});
