@@ -1,0 +1,135 @@
+// The Box in the cloud (Firebase), for people who sign in. Firebase itself (~1 MB) is loaded only
+// then, so DrowsyCraft stays as quick as before for everyone else. What to send and what to take
+// is decided in sync.js; this file only talks to Firebase. Plain script: window.Cloud.
+(function (root) {
+  "use strict";
+  // The project's web settings. They're public by design (they name the project, they don't
+  // unlock it): firestore.rules decides who can read and write.
+  const CONFIG = {
+    apiKey: "AIzaSyAsPAzOk76IYESwWt71Lk74X-oad-DPZF4",
+    authDomain: "drowsycraft-eb517.firebaseapp.com",
+    projectId: "drowsycraft-eb517",
+    storageBucket: "drowsycraft-eb517.firebasestorage.app",
+    messagingSenderId: "392035434119",
+    appId: "1:392035434119:web:31bf016f56743787c74222",
+  };
+  const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
+
+  let F = null, Au = null, app = null, auth = null, db = null;
+  const unsubs = [];
+
+  async function load() {
+    if (!CONFIG) throw new Error("not-configured");
+    if (!F) {
+      const [A, auth_, store_] = await Promise.all([
+        import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js")]);
+      Au = auth_; F = store_;
+      app = A.getApps().length ? A.getApp() : A.initializeApp(CONFIG);
+      auth = Au.getAuth(app);
+    }
+    if (!db) {
+      // Kept on the device too, so edits made without internet go up when it's back
+      try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+      catch (e) { db = F.getFirestore(app); }
+    }
+  }
+
+  // Document names can't hold every character a Pokémon's id may have
+  const key = id => encodeURIComponent(id).replace(/\./g, "%2E");
+  const pokemonOf = uid => F.collection(db, "users", uid, "pokemon");
+  const weekOf = uid => F.doc(db, "users", uid, "settings", "week");
+
+  // The person signed in on this device last time, once Firebase has had a look (null if none)
+  async function savedUser() {
+    await load();
+    await auth.authStateReady();
+    return auth.currentUser;
+  }
+
+  async function signIn() {
+    await load();
+    const provider = new Au.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return (await Au.signInWithPopup(auth, provider)).user;
+  }
+
+  // true, false, or null when there's no internet to ask
+  async function isAllowed(user) {
+    try {
+      return (await F.getDoc(F.doc(db, "allowed", (user.email || "").toLowerCase()))).exists();
+    } catch (e) {
+      return e && e.code === "unavailable" ? null : false;
+    }
+  }
+
+  async function readAll(user) {
+    const snap = await F.getDocs(pokemonOf(user.uid));
+    const week = await F.getDoc(weekOf(user.uid)).catch(() => null);
+    return {
+      pokemon: snap.docs.map(d => ({ id: d.data().id, text: d.data().text })).filter(p => p.id && p.text),
+      week: week && week.exists() ? week.data().text : null,
+    };
+  }
+
+  // Not awaited: without internet, Firebase keeps them on the device and sends them later
+  function write(user, set, remove, onError) {
+    const ops = set.map(s => ["set", s]).concat(remove.map(id => ["delete", id]));
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = F.writeBatch(db);
+      for (const [kind, v] of ops.slice(i, i + 400)) {
+        if (kind === "set") batch.set(F.doc(pokemonOf(user.uid), key(v.id)), { id: v.id, text: v.text, at: F.serverTimestamp() });
+        else batch.delete(F.doc(pokemonOf(user.uid), key(v)));
+      }
+      batch.commit().catch(onError);
+    }
+  }
+  function writeWeek(user, text, onError) {
+    F.setDoc(weekOf(user.uid), { text, at: F.serverTimestamp() }).catch(onError);
+  }
+
+  // onPokemon(changes, {offline, saving}) with changes from other devices; onWeek(text)
+  function listen(user, onPokemon, onWeek, onError) {
+    stop();
+    unsubs.push(F.onSnapshot(pokemonOf(user.uid), { includeMetadataChanges: true }, snap => {
+      const changes = snap.docChanges()
+        .filter(c => !c.doc.metadata.hasPendingWrites)
+        .map(c => ({ type: c.type, id: c.doc.data().id, text: c.doc.data().text }))
+        .filter(c => c.id);
+      onPokemon(changes, { offline: snap.metadata.fromCache, saving: snap.metadata.hasPendingWrites });
+    }, onError));
+    unsubs.push(F.onSnapshot(weekOf(user.uid), d => {
+      if (d.exists() && !d.metadata.hasPendingWrites) onWeek(d.data().text);
+    }, onError));
+  }
+  function stop() { while (unsubs.length) unsubs.pop()(); }
+
+  // Leaves the Box on this device; forgets the account's copy kept here
+  async function signOut() {
+    stop();
+    if (!auth) return;
+    await Au.signOut(auth);
+    try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* another tab still has it */ }
+    db = null;
+  }
+
+  async function deleteAccount(user) {
+    stop();
+    const snap = await F.getDocs(pokemonOf(user.uid));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const batch = F.writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+      await batch.commit();
+    }
+    await F.deleteDoc(weekOf(user.uid));
+    try { await Au.deleteUser(user); }
+    catch (e) {
+      if (e.code !== "auth/requires-recent-login") throw e;
+      await Au.reauthenticateWithPopup(user, new Au.GoogleAuthProvider());
+      await Au.deleteUser(user);
+    }
+    try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* fine */ }
+    db = null;
+  }
+
+  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, listen, stop, signOut, deleteAccount };
+})(typeof self !== "undefined" ? self : globalThis);
