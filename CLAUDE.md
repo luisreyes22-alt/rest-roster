@@ -35,6 +35,7 @@ Everything lives in one giant client component tree in [app.jsx](app.jsx) (~1500
   - `TeamView` — island/recipe-aware team builder (`buildTeam`, `individualIngredientPool`, `expertBerryTier`, `TopDishesGallery`) that picks a balanced 5-member team and surfaces gaps.
 - **Moving around**: `go(view, openId)`, `openSheet` and `goBack` in `App()` keep every screen in the browser history; don't call `setView` directly.
 - **Persistence**: roster is stored under `localStorage["pks_roster_v2"]`; theme under `localStorage["pks_theme"]`. `App()` owns this state and passes roster/callbacks down to views as props — there's no global store or context.
+- **Cloud sync** (optional, Firebase project `drowsycraft-eb517`): `useCloud` in app.jsx mirrors the roster and the Dream Team week to Firestore (`users/{uid}/pokemon/{id}` holding each Pokémon's JSON text). What to send/take is pure logic in [sync.js](sync.js) (tested); Firebase calls are in [cloud.js](cloud.js), whose SDK loads only for signed-in people. Who may sync is the `allowed` collection in Firestore (emails live only there, never in the repo); [firestore.rules](firestore.rules) must be pasted into the console when changed.
 - **Offline/PWA**: [sw.js](sw.js) is a hand-written cache-first service worker; bump `CACHE_NAME` (e.g. `sleep-optimizer-v45`) whenever cached asset contents change, or clients will keep serving stale files. [manifest.json](manifest.json) defines install metadata.
 
 ## Docs

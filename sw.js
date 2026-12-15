@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v57";
+const CACHE_NAME = "sleep-optimizer-v58";
 
 const ASSETS = [
   "./",
@@ -10,6 +10,8 @@ const ASSETS = [
   "./dishart.js",
   "./events.js",
   "./sounds.js",
+  "./sync.js",
+  "./cloud.js",
   "./bg-day.jpg",
   "./bg-night.jpg",
   "./safedata.js",
@@ -56,6 +58,9 @@ self.addEventListener("activate", (event) => {
 // Fetch: cache-first, fallback to network, update cache in background
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // The cloud Box (Firebase sign-in and data) must always be live, never kept here
+  const host = new URL(event.request.url).hostname;
+  if (host !== "fonts.googleapis.com" && /(^|\.)(googleapis\.com|firebaseapp\.com|google\.com)$/.test(host)) return;
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const ours = new URL(event.request.url).origin === self.location.origin;

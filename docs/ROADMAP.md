@@ -24,7 +24,7 @@ decisions change instead of letting it rot._
 
 ## Next features (priority order)
 
-### Next up: User accounts (planned 2026-12-06, not started)
+### Done 2026-12-14 (v58): User accounts — Firebase, only accounts in the `allowed` list (see decision log)
 Let people sign in and keep their roster in the cloud, so it's the same on phone and computer.
 - **Recommended, awaiting Luis's decision:** Firebase (Google sign-in + Firestore), still hosted on
   GitHub Pages. Alternatives considered: Supabase (free plan pauses when idle, offline mode to build),
@@ -486,3 +486,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14 (v57): Faster start. `scripts/build-app.cjs` (esbuild, `npm run build:app`) turns app.jsx into app.js:
   only JSX is translated and spaces dropped, names kept. Phones no longer download Babel (2.7 MB) nor translate on
   every open: Home showed in ~1.3 s instead of ~2.1 s on a computer. `tests/build.test.cjs` catches a stale app.js.
+- 2026-12-14 (v58): Box sync with Firebase (Google sign-in + Firestore), only the people in Firestore's `allowed`
+  collection (emails kept out of the repo). One document per Pokémon holding its JSON text; localStorage stays the
+  app's copy. `sync.js` decides: first sign-in uploads/downloads/asks (join, account's, device's); a device that
+  synced before reconciles against fingerprints of the last agreed Box (`pks_cloud.base`), so each side's edits win
+  where only it changed and the account's wins a tie. The SDK (~1 MB) loads only when signed in; sw.js lets
+  Firebase traffic through uncached. Still open: a shared Board, and sign-in from an iPhone home-screen app.

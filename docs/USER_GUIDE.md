@@ -78,6 +78,17 @@ a mint would change it. **See its skills and stats** opens the rest. **Start ove
 - **If a screen fails**: you get a message with a way out instead of a blank page.
 - **Two tabs open**: changes in one show up in the other.
 
+## Sync between devices
+
+In **Box → Options → Sync with Google**, sign in with Google to keep the same Box on your phone and your computer.
+Only accounts added to the project can sync. Changes go both ways by themselves, and while you're offline they wait
+and go up when you're back. The Box line says **Synced**, **Saving…** or **Offline**.
+
+The first time on a device that already has Pokemon, when your account has some too, you choose: **Join them**
+(everyone; if the same Pokemon differs, the account's wins), the account's or this device's. A copy of this device's
+Box is kept first. **Stop syncing** leaves the Box on the device. **Delete the cloud copy** removes it from the cloud
+and the sync account; the Box on the device stays. On a new phone, the Home welcome has **I sync with Google: sign in**.
+
 ## Pokedex
 
 Every species in the game, with the ones you don't have dimmed. Tap one you own to see all your
@@ -159,6 +170,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-14 (sync)**: Sign in with Google in Box → Options to keep the same Box on every device.
 - **2026-12-14 (faster start)**: DrowsyCraft opens faster, above all on simpler phones, and downloads less the first
   time.
 - **2026-12-14 (event Pokemon)**: Holiday, Halloween and Captain Pokemon sit on a purple, sparkly background, so

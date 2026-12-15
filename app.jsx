@@ -243,6 +243,139 @@ function useSaved(key, value, setValue, read) {
   return failed;
 }
 
+// ── The Box in the cloud ──────────────────────────────────────────────────────
+// For people who sign in with Google (only those added in Firebase). The Box on this device stays
+// the one the app uses; this keeps the account's copy the same, both ways. What to send and take
+// is in sync.js, the Firebase part in cloud.js. pks_cloud: {uid, base}, base being what both last
+// agreed on, so a device that was away knows which side changed what.
+const CLOUD_KEY = "pks_cloud", BEFORE_SYNC_KEY = "pks_roster_before_sync";
+function useCloud(roster, setRoster, notify) {
+  const S = window.Sync, C = window.Cloud;
+  const [cloud, setCloud] = useState(() => ({status: store.json(CLOUD_KEY)?.uid ? "starting" : "off", user: null, ask: null}));
+  const live = useRef(null);          // {user, last: Map id -> text as the account has it}
+  const rosterNow = useRef(roster);
+  rosterNow.current = roster;
+  const lastWeek = useRef(null);
+  const patch = p => setCloud(c => ({...c, ...p}));
+  const failed = e => { console.warn("Sync:", e); patch({status: "error"}); };
+
+  function remember(user, last) {
+    const base = {};
+    for (const [id, text] of last) base[id] = S.hash(text);
+    store.set(CLOUD_KEY, JSON.stringify({uid: user.uid, base}));
+  }
+  function goLive(user, last) {
+    live.current = {user, last};
+    remember(user, last);
+    patch({status: "synced", user: {name: user.displayName, email: user.email}, ask: null});
+    C.listen(user, (changes, {offline, saving}) => {
+      if (changes.length) {
+        const L = live.current.last;
+        for (const ch of changes) ch.type === "removed" ? L.delete(ch.id) : L.set(ch.id, ch.text);
+        setRoster(prev => S.applyRemote(prev, changes));
+        remember(user, L);
+      }
+      patch({status: offline ? "offline" : saving ? "saving" : "synced"});
+    }, text => {
+      if (text === store.get(WEEK_KEY)) return;
+      lastWeek.current = text;
+      store.set(WEEK_KEY, text);
+      window.dispatchEvent(new Event("pks-week-arrived"));
+    }, failed);
+  }
+  function uploadWeek(user, text) {
+    if (text == null || text === lastWeek.current) return;
+    lastWeek.current = text;
+    C.writeWeek(user, text, failed);
+  }
+
+  async function begin(user) {
+    const saved = store.json(CLOUD_KEY);
+    const allowed = await C.isAllowed(user);
+    if (allowed === false || (allowed === null && saved?.uid !== user.uid)) {
+      await C.signOut(); store.remove(CLOUD_KEY);
+      patch({status: "off", user: null});
+      notify(allowed === false ? "This Google account can't sync yet. Ask whoever set up DrowsyCraft to add it." : "Sync needs internet the first time");
+      return;
+    }
+    const remote = await C.readAll(user);
+    const cloudMap = new Map(remote.pokemon.map(p => [p.id, p.text]));
+    if (remote.week) { lastWeek.current = remote.week; if (remote.week !== store.get(WEEK_KEY)) { store.set(WEEK_KEY, remote.week); window.dispatchEvent(new Event("pks-week-arrived")); } }
+    else uploadWeek(user, store.get(WEEK_KEY));
+    if (saved?.uid === user.uid) {
+      const r = S.reconcile(saved.base || {}, rosterNow.current, remote.pokemon);
+      C.write(user, r.set, r.remove, failed);
+      for (const s of r.set) cloudMap.set(s.id, s.text);
+      for (const id of r.remove) cloudMap.delete(id);
+      setRoster(r.roster);
+      return goLive(user, cloudMap);
+    }
+    const local = rosterNow.current;
+    const step = S.firstStep(remote.pokemon.length, local.length);
+    const cloudList = remote.pokemon.map(p => { try { return JSON.parse(p.text); } catch { return null; } }).filter(Boolean);
+    if (step === "ask") { live.current = {user, cloudMap, cloudList}; return patch({status: "ask", user: {name: user.displayName, email: user.email}, ask: {cloud: cloudList.length, local: local.length}}); }
+    finish(user, cloudMap, step === "upload" ? local : cloudList);
+  }
+  // Makes the account hold `list` and this device too, then keeps them together
+  function finish(user, cloudMap, list) {
+    const d = S.diffRoster(cloudMap, list);
+    C.write(user, d.set, d.remove, failed);
+    setRoster(list);
+    goLive(user, d.next);
+  }
+  function choose(choice) {
+    const {user, cloudMap, cloudList} = live.current;
+    store.set(BEFORE_SYNC_KEY, JSON.stringify({at: Date.now(), list: rosterNow.current}));
+    finish(user, cloudMap, S.mergeRosters(cloudList, rosterNow.current, choice));
+  }
+
+  // Signed in on this device before: carry on without asking
+  useEffect(() => {
+    if (!C.ready || !store.json(CLOUD_KEY)?.uid) return;
+    C.savedUser().then(u => u ? begin(u) : (store.remove(CLOUD_KEY), patch({status: "off"}))).catch(failed);
+    return () => C.stop();
+  }, []);
+  useEffect(() => {
+    const onWeek = () => live.current?.last && uploadWeek(live.current.user, store.get(WEEK_KEY));
+    window.addEventListener("pks-week-saved", onWeek);
+    return () => window.removeEventListener("pks-week-saved", onWeek);
+  }, []);
+
+  // Every change to the Box goes up, only what changed
+  useEffect(() => {
+    const L = live.current;
+    if (!L?.last) return;
+    const d = S.diffRoster(L.last, roster);
+    if (!d.set.length && !d.remove.length) return;
+    C.write(L.user, d.set, d.remove, failed);
+    L.last = d.next;
+    remember(L.user, d.next);
+  }, [roster]);
+
+  async function signIn() {
+    patch({status: "starting"});
+    try { await begin(await C.signIn()); }
+    catch (e) {
+      patch({status: "off"});
+      if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") notify("Couldn't sign in. Try again in a moment.");
+    }
+  }
+  async function signOut() {
+    live.current = null; store.remove(CLOUD_KEY);
+    await C.signOut().catch(() => {});
+    patch({status: "off", user: null, ask: null});
+    notify("Sync is off. Your Box stays on this device.");
+  }
+  async function deleteAccount() {
+    if (!window.confirm("Delete your Box from the cloud and your sync account? The Box on this device stays.")) return;
+    const user = live.current?.user;
+    live.current = null;
+    try { await C.deleteAccount(user); store.remove(CLOUD_KEY); patch({status: "off", user: null}); notify("Cloud copy deleted. Your Box stays on this device."); }
+    catch (e) { failed(e); notify("Couldn't delete it. Try again with internet."); }
+  }
+  return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose};
+}
+
 function downloadFile(name, text) {
   const url = URL.createObjectURL(new Blob([text], {type:"application/json"}));
   const a = document.createElement("a");
@@ -1775,7 +1908,8 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
 // Remembered while the app is open, so coming back from an edit finds the Box as it was left
 const boxMemory = {search: "", sort: "score", kind: ""};
 
-function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
+const SYNC_WORDS = {starting: "Connecting…", synced: "Synced", saving: "Saving…", offline: "Offline: syncs when you're back", error: "Sync paused: try again later", ask: "Choose a Box to keep"};
+function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
   const fileRef = useRef(), menuRef = useRef();
   const [search, setSearch] = useState(boxMemory.search);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
@@ -1825,11 +1959,16 @@ function RosterView({roster, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCo
               {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
               {option(mode === "bulk" ? "squares-four" : "table", mode === "bulk" ? "Back to the Box" : "Edit many at once", ()=>setMode(m => m === "bulk" ? "cards" : "bulk"))}
               {CAN_SCAN && option("device-mobile", scanning ? "Disconnect the scanner" : "Connect the PC scanner", onScan)}
+              {cloud.ready && !cloud.user && option("cloud-arrow-up", "Sync with Google", cloud.signIn)}
+              {cloud.user && option("cloud-slash", "Stop syncing", cloud.signOut)}
+              {cloud.user && option("trash", "Delete the cloud copy", cloud.deleteAccount)}
             </div>
           )}
           {importInput}
         </div>
-      )}>{roster.length} Pokémon</PageHead>
+      )}>{roster.length} Pokémon{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
+        <span style={{whiteSpace:"nowrap"}}> · <Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
+          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
         <React.Fragment>
@@ -1907,7 +2046,7 @@ function ImportInput({inputRef, onImport}) {
 }
 
 // ── Home ─────────────────────────────────────────────────────────────────────
-function HomeView({roster, onGo, onImport}) {
+function HomeView({roster, onGo, onImport, onSignIn}) {
   const fileRef = useRef();
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
@@ -1949,6 +2088,7 @@ function HomeView({roster, onGo, onImport}) {
         </ol>
         <button className="btn wide" onClick={()=>onGo(VIEWS.ADD)}>Add my first Pokémon</button>
         <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>fileRef.current?.click()}>I have a saved copy</button>
+        {onSignIn && <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn}><Icon name="cloud-arrow-down" size={18}/> I sync with Google: sign in</button>}
         <ImportInput inputRef={fileRef} onImport={onImport}/>
       </div>
       {help}
@@ -2477,7 +2617,17 @@ function howOften(times, sunday) {
 
 function DreamTeamView({roster, onGoAdd}) {
   const [week, setWeek] = useState(openWeek);
-  useEffect(() => { try { localStorage.setItem(WEEK_KEY, JSON.stringify(week)); } catch { /* private window */ } }, [week]);
+  useEffect(() => {
+    const text = JSON.stringify(week);
+    if (text === store.get(WEEK_KEY)) return;
+    store.set(WEEK_KEY, text);
+    window.dispatchEvent(new Event("pks-week-saved")); // the cloud copy follows (useCloud)
+  }, [week]);
+  useEffect(() => { // the week changed on another device
+    const take = () => setWeek(openWeek());
+    window.addEventListener("pks-week-arrived", take);
+    return () => window.removeEventListener("pks-week-arrived", take);
+  }, []);
   const [sunday, setSunday] = useState(isSunday);
   const island = GAME.islands[week.island];
   const needsBerries = island && (island.expert || island.weeklyBerries);
@@ -3107,6 +3257,7 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
+  const cloud = useCloud(roster, setRoster, m => showToast(m));
 
   // ── Moving around ──
   // Every step is in the browser's history, so the phone's Back button works. `sheet` is the
@@ -3465,7 +3616,13 @@ function App() {
             If you saved one before, use Bring in a copy in Board.
           </Notice>
         )}
-        {view === VIEWS.ROSTER && !rosterUnsaved && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
+        {cloud.ask && (
+          <Notice tone="info" title="Your account already has a Box"
+            actions={[["Join them", () => cloud.choose("join")], [`Use the account's (${cloud.ask.cloud})`, () => cloud.choose("cloud")], [`Use this device's (${cloud.ask.local})`, () => cloud.choose("local")]]}>
+            Your account has {cloud.ask.cloud} Pokémon and this device {cloud.ask.local}. Joining keeps everyone; if the same Pokémon differs, the account's wins. Whatever you choose, both will then match.
+          </Notice>
+        )}
+        {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
           <Notice tone="info" title="Keep a copy of your Box"
             actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
             Your {roster.length} Pokémon are saved only on this device. With a copy, you can always get them back.
@@ -3551,7 +3708,7 @@ function App() {
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
-        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster}/>}
+        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}
@@ -3564,7 +3721,7 @@ function App() {
         {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (
-          <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
+          <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
             openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)} onGoSeeds={()=>go(VIEWS.SEEDS)}
             onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>

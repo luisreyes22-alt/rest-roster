@@ -1,0 +1,22 @@
+rules_version = '2';
+// Who can use the cloud Box. Paste this in Firebase → Firestore → Rules.
+// The people allowed are documents in the "allowed" collection, named by their Google email
+// in lowercase; their emails live only in Firebase, never in this public repo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowedPerson() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/allowed/$(request.auth.token.email.lower()));
+    }
+
+    // Each person can only ask whether they themselves are allowed; nobody can change the list from the app
+    match /allowed/{email} {
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+    }
+
+    // Each person's Box and settings: theirs alone
+    match /users/{uid}/{rest=**} {
+      allow read, write: if allowedPerson() && request.auth.uid == uid;
+    }
+  }
+}
