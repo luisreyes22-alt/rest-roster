@@ -471,3 +471,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14: New batch of features planned in 4 releases (v52-v55): open the game + backgrounds + berry drawings;
   candies and Nap Island; events, full moon and Dream Team event weeks; sounds (off by default). v52: berries are our own
   drawings (`DishArt.berry`), no longer PokeAPI's item art; the backgrounds are drawings the players supplied.
+- 2026-12-14 (v53): Candies and Nap Island. EXP table, candy EXP by Nature and Dream Shards from nitoyon's pokesleep-tool
+  (MIT; Neroli's Lab has no EXP data); tests check its own numbers. Levels go to 70, the end of that table. Nap Island
+  ranks by Power gained from a week there (`production` at the level reached).

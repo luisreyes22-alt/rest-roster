@@ -1002,6 +1002,64 @@
     return ranked;
   }
 
+  // â”€â”€ Levelling up: candies and Nap Island â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Total EXP to reach each level (index = level) and Dream Shards per candy, from nitoyon's
+  // pokesleep-tool (MIT, src/util/Exp.ts). It ends at Lv. 70, the highest level it knows.
+  const EXP_TO_LEVEL = [0, 0, 54, 125, 233, 361, 525, 727, 971, 1245, 1560, 1905, 2281, 2688, 3107,
+    3536, 3976, 4430, 4899, 5382, 5879, 6394, 6931, 7489, 8068, 8668, 9290, 9933, 10598, 11284, 11992, 12721, 13469, 14235, 15020, 15823, 16644, 17483, 18340,
+    19215, 20108, 21018, 21946, 22891, 23854, 24834, 25831, 26846, 27878, 28927, 29993, 31355, 32917, 34664, 36610, 38805, 41084, 43488, 46021, 48687, 51493,
+    54358, 57280, 60257, 63286, 66363, 69458, 72574, 75718, 78907, 82162];
+  const SHARDS_PER_CANDY = [0, 0, 14, 18, 22, 27, 30, 34, 39, 44, 48, 50, 52, 53, 56, 59, 62, 66, 68, 71, 74, 78, 81, 85, 88, 92, 95, 100, 105, 111, 117, 122, 126, 130, 136, 143, 151,
+    160, 167, 174, 184, 192, 201, 211, 221, 227, 236, 250, 264, 279, 295, 309, 323, 338, 356, 372, 391, 437, 486, 538, 593, 651, 698, 750, 804, 866, 932, 1004, 1084, 1173, 1272];
+  const TOP_LEVEL = EXP_TO_LEVEL.length - 1;
+  // Pokemon that need more EXP than the rest (pseudo-legendaries, legendaries, mythicals)
+  const EXP_HEAVY = { Dratini: 1.5, Dragonair: 1.5, Dragonite: 1.5, Larvitar: 1.5, Pupitar: 1.5, Tyranitar: 1.5, Bagon: 1.5, Shelgon: 1.5, Salamence: 1.5,
+    Mewtwo: 1.8, Raikou: 1.8, Entei: 1.8, Suicune: 1.8, Latias: 1.8, Latios: 1.8, Cresselia: 1.8, Mew: 2.2, Darkrai: 2.2 };
+  const expEffect = nature => { const n = GAME && GAME.natures && GAME.natures[nature]; return !n ? 0 : n.buff === "EXP gains" ? 1 : n.nerf === "EXP gains" ? -1 : 0; };
+  function expBetween(species, from, to) {
+    const rate = EXP_HEAVY[species] || 1;
+    return Math.round(EXP_TO_LEVEL[to] * rate) - Math.round(EXP_TO_LEVEL[from] * rate);
+  }
+  // EXP one candy gives at this level
+  function candyExp(level, nature) {
+    const e = expEffect(nature), [up, normal, down] = level < 25 ? [47, 40, 33] : level < 30 ? [41, 35, 29] : [30, 25, 21];
+    return e > 0 ? up : e < 0 ? down : normal;
+  }
+  // Candies and Dream Shards from its level to `target`. expLeft: the "EXP to next level" the game shows (optional).
+  function levelUpCost(p, target, expLeft) {
+    const from = Math.max(1, Math.round(p.level || 1));
+    if (!(target > from) || target > TOP_LEVEL) return null;
+    let carry = expLeft > 0 ? Math.max(0, expBetween(p.species, from, from + 1) - expLeft) : 0;
+    const exp = expBetween(p.species, from, target) - carry;
+    let candy = 0, shards = 0;
+    for (let lv = from; lv < target; lv++) {
+      const need = expBetween(p.species, lv, lv + 1) - carry, each = candyExp(lv, p.nature), n = Math.max(0, Math.ceil(need / each));
+      candy += n; shards += SHARDS_PER_CANDY[lv + 1] * n; carry = each * n - need;
+    }
+    return { exp, candy, shards };
+  }
+  // Nap Island: 150 EXP a day, a little more with an EXP nature; a Relaxing Nap Ticket makes it 600.
+  // Picked up before its 7 days are over, it gets half.
+  const NAP_EXP = 150, NAP_TICKET = 4;
+  function napExpPerDay(nature, ticket) { return NAP_EXP * (expEffect(nature) > 0 ? 1.18 : 1) * (ticket ? NAP_TICKET : 1); }
+  function napDays(exp, nature, ticket) {
+    const day = napExpPerDay(nature, ticket), week = day * 7;
+    if (exp <= 0) return 0;
+    if (exp < week / 2) return exp * 2 / day;
+    if (exp <= week) return 7;
+    return exp / day;
+  }
+  // The level reached with this much EXP from where it is now
+  function levelWithExp(p, exp) {
+    let lv = Math.max(1, Math.round(p.level || 1));
+    while (lv < TOP_LEVEL && expBetween(p.species, p.level, lv + 1) <= exp) lv++;
+    return lv;
+  }
+  // The next levels that unlock something: a sub skill or an ingredient
+  function nextUnlocks(p) {
+    return [...new Set([...SLOT_LEVELS, 30, 60])].filter(l => l > p.level && l <= TOP_LEVEL).sort((a, b) => a - b);
+  }
+
   return {
     setGame, getGame,
     TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS,
@@ -1011,5 +1069,6 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, levelWithExp, nextUnlocks,
   };
 });

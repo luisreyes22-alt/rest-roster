@@ -18,7 +18,7 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -462,6 +462,111 @@ function RemoveButton({onRemove, short, ...rest}) {
   return <button {...rest} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Sure?" : short ? "" : "Remove"}</button>;
 }
 
+// ── Levelling up ─────────────────────────────────────────────────────────────
+// What a level unlocks, in the game's words
+const unlockName = lv => [SLOT_LEVELS.includes(lv) && "sub skill", (lv === 30 || lv === 60) && "ingredient"].filter(Boolean).join(" + ");
+const dayCount = d => d <= 0 ? "now" : d < 1 ? "less than a day" : d > 6.99 && d <= 7 ? "1 week" : Math.ceil(d) === 1 ? "1 day" : `${Math.ceil(d)} days`;
+
+// Candies, Dream Shards and Nap Island days to reach a level. Shown on a Pokémon's sheet.
+function LevelUp({pokemon}) {
+  const F = window.Formulas;
+  const unlocks = F.nextUnlocks(pokemon);
+  const [target, setTarget] = useState(unlocks[0] || "");
+  const [left, setLeft] = useState("");
+  if (pokemon.level >= F.TOP_LEVEL) return null;
+  const goal = Math.round(+target);
+  const cost = F.levelUpCost(pokemon, goal, +left);
+  return (
+    <div>
+      <h3 className="bar">Level up</h3>
+      {unlocks.length > 0 && (
+        <div className="chips" role="group" aria-label="Level to reach">
+          {unlocks.slice(0, 4).map(lv => <button key={lv} className="chip" aria-pressed={goal === lv} onClick={()=>setTarget(lv)}>Lv. {lv} · {unlockName(lv)}</button>)}
+        </div>
+      )}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+        <div className="field" style={{margin:0}}>
+          <label htmlFor="lv-goal">Up to level</label>
+          <input id="lv-goal" type="number" inputMode="numeric" min={pokemon.level + 1} max={F.TOP_LEVEL} value={target} onChange={e=>setTarget(e.target.value)}/>
+        </div>
+        <div className="field" style={{margin:0}}>
+          <label htmlFor="lv-left">EXP to next level</label>
+          <input id="lv-left" type="number" inputMode="numeric" min={1} placeholder="Optional" value={left} onChange={e=>setLeft(e.target.value)}/>
+        </div>
+      </div>
+      {cost ? (
+        <div style={{marginTop:12}}>
+          <div className="row"><span className="tag">Candies</span><b style={{fontSize:18}}>{cost.candy.toLocaleString()}</b></div>
+          <div className="row"><span className="tag">Dream Shards</span><span>{cost.shards.toLocaleString()}</span></div>
+          <div className="row"><span className="tag">Nap Island</span><span>{dayCount(F.napDays(cost.exp, pokemon.nature))}, or {dayCount(F.napDays(cost.exp, pokemon.nature, true))} with a Relaxing Nap Ticket</span></div>
+          <p className="hint" style={{fontSize:13,marginTop:4}}>
+            {cost.exp.toLocaleString()} EXP. Each candy gives {F.candyExp(pokemon.level, pokemon.nature)} EXP now{pokemon.level < 25 ? ", less from Lv. 25 and again from Lv. 30" : pokemon.level < 30 ? ", less from Lv. 30" : ""}{left ? "." : `. Counted from the start of Lv. ${pokemon.level}: type the EXP the game shows for the exact number.`}
+          </p>
+        </div>
+      ) : <p className="hint" style={{marginTop:10}}>Choose a level from {pokemon.level + 1} to {F.TOP_LEVEL}.</p>}
+    </div>
+  );
+}
+
+// Nap Island: who gains the most Power from a week there
+const NAP_WEEK = 7;
+let napTicket = false;
+function NapIslandView({roster, onBack, onGoAdd, onOpen}) {
+  const F = window.Formulas;
+  const [ticket, setTicketState] = useState(napTicket);
+  const setTicket = t => { napTicket = t; setTicketState(t); };
+  const ranked = React.useMemo(() => roster.filter(p => p.level < F.TOP_LEVEL).map(p => {
+    const exp = F.napExpPerDay(p.nature, ticket) * NAP_WEEK, to = F.levelWithExp(p, exp);
+    const before = powerOf(p).total, after = to > p.level ? (F.production(p, {level: to})?.total || before) : before;
+    const unlock = F.nextUnlocks(p).filter(l => l <= to).pop();
+    return {pokemon: p, to, gain: after - before, before, unlock};
+  }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain), [roster, ticket]);
+  if (roster.length === 0) return (
+    <div className="narrow">
+      <PageHead title="Nap Island" onBack={onBack}/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="island" size={52} style={{color:"var(--accent-strong)"}}/>
+        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to send to Nap Island.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="narrow">
+      <PageHead title="Nap Island" onBack={onBack}>Who to send this week</PageHead>
+      <div className="chips" role="group" aria-label="Relaxing Nap Ticket">
+        <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>Without a ticket</button>
+        <button className="chip" aria-pressed={ticket} onClick={()=>setTicket(true)}>With a Relaxing Nap Ticket</button>
+      </div>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
+        A week there gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP (a little more with a Nature that raises EXP), whatever its level, so it helps most where few levels cost little. Bring it back after the full week: before that it gets half.
+      </p>
+      <ol aria-label="Best for Nap Island" style={{listStyle:"none",display:"grid",gap:10}}>
+        {ranked.slice(0, 8).map((r, i) => (
+          <li key={r.pokemon.id}>
+            <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
+              <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+              <span style={{flex:1,minWidth:0}}>
+                {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+                <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
+                  <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
+                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
+                </span>
+                <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
+                  <span style={{minWidth:0}}>Comes back at Lv. {r.to}</span>
+                  <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
+                </span>
+                {r.unlock && <span style={{display:"block",fontSize:14,marginTop:5}}>Unlocks its Lv. {r.unlock} {unlockName(r.unlock)}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
+    </div>
+  );
+}
+
 // One Pokémon over the whole screen, opened from the Box. `list` is what the arrows go through.
 function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove, onUpdateIngredient}) {
   const frame = useRef(), body = useRef();
@@ -494,6 +599,7 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
           <MonHead pokemon={pokemon} size={64}/>
           <div className="in" style={{marginTop:18}}>
             <PokemonStats key={pokemon.id} pokemon={pokemon} power={power} atLevel={atLevel > pokemon.level ? atLevel : null} barMax={Math.max(1, power.berries, power.ingredients, power.skill)} onUpdateIngredient={onUpdateIngredient}/>
+            <LevelUp key={pokemon.id} pokemon={pokemon}/>
           </div>
         </div>
         <div className="sheet-foot">
@@ -1768,6 +1874,7 @@ function HomeView({roster, onGo, onImport}) {
         {tile("poke-add", "Add", "Scan or type in", VIEWS.ADD)}
         {tile("poke-compare", "Compare", "Who to raise", VIEWS.COMPARE)}
         {tile("plant", "Seeds & Mints", "Who to use them on", VIEWS.SEEDS)}
+        {tile("island", "Nap Island", "Who to send", VIEWS.NAP)}
         {tile("poke-dex", "Pokédex", "What you're missing", VIEWS.POKEDEX)}
         {tile("poke-trophy", "Board", "Results with friends", VIEWS.BOARD)}
       </div>
@@ -3280,6 +3387,7 @@ function App() {
             rosterIds={rosterIds} onClear={()=>setCompared([])}
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
+        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
