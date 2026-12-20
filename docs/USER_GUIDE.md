@@ -11,7 +11,7 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
 the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events** and the results
-**Board**), this week's island and Dream Team, what to do this week, and your strongest Pokemon (tap "in your Box"
+**Board**), this week's island and Dream Team (signed in, with how the Board stands), what to do this week, and your strongest Pokemon (tap "in your Box"
 to open it). The phone's Back button goes back one screen. On a phone, the controller button at the top
 opens the game on Android, or its App Store page on iPhone, where there's no way to open it directly.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
@@ -206,6 +206,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Home review)**: Home shows how the Board stands this week; quieter news rows; full names under Your strongest.
 - **2026-12-20 (more reminders)**: Board reminders also on Wednesday and Friday at 9 p.m., with who's ahead; none if you updated that day.
 - **2026-12-20 (Sunday reminder)**: the Board can remind you on Sunday at 9 p.m. if you haven't posted your Drowsy Power.
 - **2026-12-20 (who's on Nap Island)**: Nap Island remembers who you sent and when to bring them back; Home reminds you.

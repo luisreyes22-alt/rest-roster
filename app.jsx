@@ -2277,7 +2277,9 @@ function WeekTodo({roster, onGo}) {
               <PokemonSprite species={t.pokemon.species} size={38} isShiny={t.pokemon.isShiny}/>
               <span style={{flex:1,minWidth:0}}>
                 <span style={{display:"block",fontSize:14,fontWeight:800,lineHeight:1.25,overflowWrap:"anywhere"}}>{t.title}</span>
-                <span style={{display:"block",fontSize:13,lineHeight:1.3,color:"var(--text-secondary)"}}>{t.text}</span>
+                <span style={{display:"block",fontSize:13,lineHeight:1.3,color:"var(--text-secondary)"}}>
+                  {t.text.split(" · ").map((part, i) => <React.Fragment key={i}>{i > 0 && " · "}<span style={{whiteSpace:"nowrap"}}>{part}</span></React.Fragment>)}
+                </span>
               </span>
               <Icon name="caret-right" size={14}/>
             </button>
@@ -2288,7 +2290,30 @@ function WeekTodo({roster, onGo}) {
   );
 }
 
-function HomeView({roster, onGo, onImport, onSignIn}) {
+// A quiet row under This week's main button: news and the Board, a step below the button itself
+function HomeRow({icon, onClick, children}) {
+  return (
+    <button className="home-row" onClick={onClick}>
+      <Icon name={icon} size={18} style={{color:"var(--accent-strong)",flexShrink:0}}/><span style={{flex:1,minWidth:0}}>{children}</span><Icon name="caret-right" size={14}/>
+    </button>
+  );
+}
+// How the group's competition stands this week (the Board), in one line
+const millions = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n.toLocaleString("en-US");
+function HomeBoard({shared, onGo}) {
+  const S = window.Sync, week = S.postingWeek(new Date());
+  const [scores, setScores] = useState(null);
+  useEffect(() => window.Cloud.listenBoardWeek(shared.user, week, true, {meta: () => {}, posted: () => {}, mine: () => {}, scores: setScores},
+    e => console.warn("Board:", e)), [week]);
+  if (!scores) return null;
+  const ranked = [...scores].sort((a, b) => b.power - a.power), at = ranked.findIndex(s => s.name === shared.name), top = ranked[0];
+  const text = !top ? "Board: nobody has posted yet. Be the first"
+    : at < 0 ? `Board: ${top.name} leads with ${millions(top.power)}. Post yours`
+    : at === 0 ? (ranked[1] ? `Board: you're ahead by ${millions(top.power - ranked[1].power)}` : `Board: you're ahead with ${millions(top.power)}`)
+    : `Board: you're ${["", "2nd", "3rd"][at] || `${at + 1}th`}, ${millions(top.power - ranked[at].power)} behind ${top.name}`;
+  return <HomeRow icon="poke-trophy" onClick={()=>onGo(VIEWS.BOARD)}>{text}</HomeRow>;
+}
+function HomeView({roster, onGo, onImport, onSignIn, shared}) {
   const fileRef = useRef();
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
@@ -2358,12 +2383,10 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
           {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={52}/>}
         </div>
         <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
-        {eventNews().map(n => (
-          <button key={n.text} onClick={()=>onGo(VIEWS.EVENTS)} style={{width:"100%",minHeight:44,display:"flex",alignItems:"center",gap:8,marginTop:8,padding:"6px 10px",borderRadius:"var(--radius-control)",
-            border:"1px solid var(--border)",background:"var(--accent-soft)",color:"var(--text-primary)",fontSize:13,fontWeight:700,textAlign:"left"}}>
-            <Icon name={n.icon} size={16} style={{color:"var(--accent-strong)"}}/><span style={{flex:1}}>{n.text}</span><Icon name="caret-right" size={14}/>
-          </button>
-        ))}
+        <div style={{marginTop:8}}>
+          {shared && shared.name && <HomeBoard shared={shared} onGo={onGo}/>}
+          {eventNews().map(n => <HomeRow key={n.text} icon={n.icon} onClick={()=>onGo(VIEWS.EVENTS)}>{n.text}</HomeRow>)}
+        </div>
       </section>
 
       <WeekTodo roster={roster} onGo={onGo}/>
@@ -2378,7 +2401,7 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
           {best.map(p => (
             <button key={p.id} onClick={()=>onGo(VIEWS.ROSTER, p.id)} style={{flex:"1 1 0",minWidth:0,maxWidth:110,border:"none",background:"none",color:"var(--text-primary)",display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
               <PokemonSprite species={p.species} size={54} isShiny={p.isShiny}/>
-              <span style={{width:"100%",fontSize:14,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
+              <span style={{width:"100%",fontSize:13,fontWeight:700,lineHeight:1.2,overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.name}</span>
             </button>
           ))}
         </div>
@@ -4170,7 +4193,7 @@ function App() {
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
-        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null}/>}
+        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} shared={shared}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}
