@@ -24,13 +24,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/allowed/$(request.auth.token.email.lower())).data.name;
     }
 
-    // A Board week is named by its Monday ("2026-12-21"). Its numbers show the Monday after at
-    // noon UTC-4 (the group's time zone, no daylight saving), the same moment the app uses (sync.js revealAt).
-    function revealed(week) {
-      let d = week.split('-');
-      return request.time >= timestamp.date(int(d[0]), int(d[1]), int(d[2])) + duration.value(7 * 24 + 16, 'h');
-    }
-
     // The shared Board: everyone allowed reads and keeps it
     match /boards/{board} {
       allow read, write: if allowedPerson();
@@ -42,10 +35,9 @@ service cloud.firestore {
           allow read: if allowedPerson();
           allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName();
         }
-        // Each person's Drowsy Power: their own any time, everyone's once the week is revealed
+        // Each person's Drowsy Power: everyone in the group sees them as they come in
         match /scores/{uid} {
-          allow get: if allowedPerson() && (request.auth.uid == uid || revealed(week));
-          allow list: if allowedPerson() && revealed(week);
+          allow read: if allowedPerson();
           allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName()
             && request.resource.data.power is int && request.resource.data.power >= 0;
         }

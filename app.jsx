@@ -3144,8 +3144,8 @@ function ShinyLogForm({board, onAdd}) {
 }
 
 // ── This week on the shared Board ──
-// Everyone posts their Drowsy Power; nobody sees anyone else's until the Monday after at noon,
-// when the week is written into the Board with its winner.
+// Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes the Monday
+// after at noon, when it's written into the Board with its winner.
 const powerText = n => Number(n).toLocaleString("en-US");
 const revealWords = date => `${date.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at noon`;
 
@@ -3154,12 +3154,12 @@ function BoardWeek({shared, board, setBoard, notify}) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
   const week = S.postingWeek(new Date(now)), prev = S.addDays(week, -7);
-  const [meta, setMeta] = useState({}), [posted, setPosted] = useState([]), [mine, setMine] = useState(null);
+  const [meta, setMeta] = useState({}), [posted, setPosted] = useState([]), [mine, setMine] = useState(null), [scores, setScores] = useState([]);
   const [prevMeta, setPrevMeta] = useState({}), [prevScores, setPrevScores] = useState(null);
   const [draft, setDraft] = useState("");
   const warn = e => console.warn("Board:", e), skip = () => {};
-  useEffect(() => { setMeta({}); setPosted([]); setMine(null);
-    return C.listenBoardWeek(shared.user, week, false, {meta: setMeta, posted: setPosted, mine: setMine, scores: skip}, warn); }, [week]);
+  useEffect(() => { setMeta({}); setPosted([]); setMine(null); setScores([]);
+    return C.listenBoardWeek(shared.user, week, true, {meta: setMeta, posted: setPosted, mine: setMine, scores: setScores}, warn); }, [week]);
   useEffect(() => { setPrevMeta({}); setPrevScores(null);
     return C.listenBoardWeek(shared.user, prev, true, {meta: setPrevMeta, posted: skip, mine: skip, scores: setPrevScores}, warn); }, [prev]);
   useEffect(() => { if (prevScores && prevScores.length) setBoard(b => S.closeWeek(b, prev, prevMeta, prevScores)); }, [prevScores, prevMeta]);
@@ -3169,11 +3169,15 @@ function BoardWeek({shared, board, setBoard, notify}) {
     if (!typed) return;
     C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again."); });
     setDraft("");
-    notify("Saved. Everyone's numbers show " + revealWords(reveal) + ".");
+    notify("Saved. Everyone in your group can see it now.");
   }
   const setWeekInfo = (k, v) => C.setBoardWeek(week, {[k]: v}, warn);
   const postedBy = name => posted.find(p => p.name === name);
-  const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))];
+  const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
+  const leaders = S.winnersOf(scores);
+  // Highest number first; who hasn't posted yet goes last
+  const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
+    .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
   const sorted = prevScores ? [...prevScores].sort((a, b) => b.power - a.power) : [];
   const winners = S.winnersOf(sorted);
   const when = at => new Date(at).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"});
@@ -3210,16 +3214,20 @@ function BoardWeek({shared, board, setBoard, notify}) {
           </div>
         </div>
         <p className="hint" style={{fontSize:13}}>
-          {mine != null ? `Yours: ${powerText(mine)}. ` : ""}You can change it until {revealWords(reveal)}, when everyone's numbers show.
+          Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
         </p>
         <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
           {players.map(name => {
-            const p = postedBy(name);
+            const p = postedBy(name), power = powerOfPlayer(name), ahead = leaders.includes(name);
             return (
-              <li key={name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",background:"var(--surface-alt)"}}>
-                <Icon name={p ? "check-circle" : "clock"} size={18} style={{color:p ? "var(--success)" : "var(--text-muted)"}}/>
-                <span style={{flex:1,fontWeight:700}}>{name}</span>
-                <span style={{fontSize:13,color:"var(--text-secondary)"}}>{p ? `Posted ${when(p.at)}` : "Not yet"}</span>
+              <li key={name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
+                background:ahead ? "var(--accent-soft)" : "var(--surface-alt)"}}>
+                <Icon name={ahead ? "crown" : p ? "check-circle" : "clock"} size={18} style={{color:ahead ? "var(--gold-line)" : p ? "var(--success)" : "var(--text-muted)"}}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <span style={{display:"block",fontWeight:700}}>{name}</span>
+                  <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p ? `Updated ${when(p.at)}` : "Not posted yet"}</span>
+                </span>
+                <span style={{fontWeight:800}}>{power != null ? powerText(power) : "–"}</span>
               </li>
             );
           })}
@@ -3261,7 +3269,7 @@ function BoardJoin({cloud}) {
     <section className="card" style={{marginBottom:16}}>
       <h2 style={{fontSize:19,fontWeight:800}}>Play with your group</h2>
       <p style={{margin:"4px 0 10px"}}>
-        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, and on Monday at noon DrowsyCraft shows everyone's numbers and the winner."}
+        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and on Monday at noon DrowsyCraft writes down the winner."}
       </p>
       {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
     </section>

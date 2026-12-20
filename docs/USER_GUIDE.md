@@ -169,10 +169,9 @@ so a rare item isn't spent on one you won't use. Tap one to open its page.
 The weekly competition with your group: everyone goes to the same island, and whoever ends the week with the
 most Drowsy Power wins. Signed in with Google (see Sync between devices), the Board is shared by the whole group:
 
-- **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. You can
-  change it as often as you like until the Monday after at noon. Until then nobody sees anyone else's number,
-  only who has posted.
-- **Last week**: on Monday at noon everyone's numbers show, and the week goes into the Board with its winner.
+- **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. Update it as
+  often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
+- **Last week**: the week closes the Monday after at noon and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
@@ -197,6 +196,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (open numbers)**: On the Board everyone sees everyone's Drowsy Power during the week, not only on Monday.
 - **2026-12-20 (tidier Home)**: Shortcuts moved to the top of Home in one row; This week and To do this week take a third less room.
 - **2026-12-20 (shared Board)**: The Board is shared by the group: post your Drowsy Power, numbers show Monday at noon with the winner. Each year is a new season, with past champions kept.
 - **2026-12-14 (full moons in your calendar)**: Events can add the next year of Good Sleep Days to your calendar.
