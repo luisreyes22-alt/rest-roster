@@ -111,7 +111,7 @@ function Icon({name, size, style}) {
 const isEventForm = species => /\((Holiday|Halloween|Captain)\)/.test(species || "");
 
 function PokemonSprite({species, size, isShiny}) {
-  const [broken, setBroken] = useState(false);
+  const [broken, setBroken] = useState(false), [loaded, setLoaded] = useState(false);
   const url = spriteUrl(species, isShiny);
   const s = size || 40;
   if (!url || broken) {
@@ -128,8 +128,9 @@ function PokemonSprite({species, size, isShiny}) {
     <div className={isEventForm(species) ? "event-form" : undefined} title={isEventForm(species) ? "Event Pokémon" : undefined}
       style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
       border:isShiny?"2px solid var(--gold-line)":"none",flexShrink:0,position:"relative"}}>
-      <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)}
-        style={{width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
+      {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)"}}>{species?.[0]}</span>}
+      <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)} onLoad={e=>{ const img = e.currentTarget; (img.decode ? img.decode() : Promise.resolve()).catch(()=>{}).then(()=>setLoaded(true)); }}
+        style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
       {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-line)",
         filter:"drop-shadow(0 0 2px var(--surface))"}}/>}
     </div>
@@ -2768,34 +2769,26 @@ function WeekForm({week, onChange}) {
       {island?.expert && (
         <div className="field">
           <label>This week's bonus</label>
-          <div role="group" aria-label="This week's bonus" style={{display:"flex",gap:8}}>
+          <div className="chips" role="group" aria-label="This week's bonus" style={{marginBottom:0}}>
             {Object.entries(EXPERT_BONUSES).map(([key, label]) => (
-              <button key={key} aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}
-                style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-                  border:`1px solid ${week.bonus===key?"var(--accent)":"var(--border)"}`,
-                  background:week.bonus===key?"var(--accent-soft)":"var(--surface)",
-                  color:week.bonus===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+              <button key={key} className="chip" style={{flex:"1 1 0",minWidth:0}} aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}>{label}</button>
             ))}
           </div>
-          <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
+          <div className="hint" style={{fontSize:14,marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
         </div>
       )}
       <div className="field">
-        <label>What Snorlax wants to eat</label>
-        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <label id="dt-meal">What Snorlax wants to eat</label>
+        <div className="chips" role="group" aria-labelledby="dt-meal" style={{marginBottom:0,overflow:"visible"}}>
           {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
-            <button key={key} aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}
-              style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-                border:`1px solid ${week.meal===key?"var(--accent)":"var(--border)"}`,
-                background:week.meal===key?"var(--accent-soft)":"var(--surface)",
-                color:week.meal===key?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+            <button key={key} className="chip" style={{flex:"1 1 0",minWidth:0,padding:"6px 8px",lineHeight:1.2}} aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}>{label}</button>
           ))}
         </div>
       </div>
       <div className="field">
         <label htmlFor="dt-pot">Pot size</label>
         <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
-        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:5}}>Your pot on a normal day, without a camp ticket. Sunday's double pot is counted for you.</div>
+        <div className="hint" style={{fontSize:14,marginTop:5}}>Your pot on a normal day, without a camp ticket. Sunday's double pot is counted for you.</div>
         {week.pot > BIGGEST_POT && (
           <div role="status" style={{marginTop:8,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",fontSize:14}}>
             The game's biggest pot is {BIGGEST_POT}.{withoutTicket(week.pot) > 0 && <React.Fragment> {week.pot} looks like a pot of {withoutTicket(week.pot)} with a Good Camp Ticket.
@@ -2804,10 +2797,11 @@ function WeekForm({week, onChange}) {
         )}
       </div>
       <div className="field"><CampSwitch week={week} onChange={onChange}/></div>
-      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:14,fontWeight:600,letterSpacing:0,cursor:"pointer"}}>
-        <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:18,height:18,flexShrink:0}}/>
-        Only one legendary per team (Latias and Latios may go together)
+      <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,margin:0,textTransform:"none",fontSize:15,fontWeight:700,color:"var(--text-primary)",letterSpacing:0,cursor:"pointer"}}>
+        <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:22,height:22,minHeight:0,flexShrink:0}}/>
+        One legendary per team
       </label>
+      <div className="hint" style={{fontSize:14,marginLeft:32}}>Latias and Latios may still go together.</div>
     </div>
   );
 }
@@ -2822,9 +2816,8 @@ function swapText({times, strength}, sunday) {
 function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap}) {
   const [panel, setPanel] = useState("");
   const tool = (icon, label, on, click) => (
-    <button onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on} title={label}
-      style={{width:38,height:38,borderRadius:"50%",display:"grid",placeItems:"center",border:`1px solid ${on?"var(--accent)":"var(--border)"}`,
-        background:on?"var(--accent-soft)":"transparent",color:on?"var(--accent-strong)":"var(--text-secondary)"}}><Icon name={icon} size={17}/></button>
+    <button className="chip" onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on}
+      style={{flex:"1 0 auto",padding:"6px 10px",fontSize:14}}><Icon name={icon} size={16}/> {label}</button>
   );
   return (
     <div style={{background:"var(--surface)",border:`1px solid ${member.locked?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10,boxShadow:"var(--shadow-card)"}}>
@@ -2839,12 +2832,12 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
           {member.reasons.map(r => <div key={r} style={{fontSize:14,lineHeight:1.45}}>{r}</div>)}
           {!member.counted && <div style={{fontSize:14,color:"var(--text-muted)"}}>Its main skill isn't counted: its effect varies too much.</div>}
         </div>
-        <div style={{marginLeft:"auto",display:"flex",gap:6}}>
-          {tool("push-pin", member.locked ? "Unpin" : "Keep", member.locked, onPin)}
-          {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
-          {tool("prohibit", "Leave out", false, onLeaveOut)}
-          {tool("info", "Details of", panel === "info", ()=>setPanel(p => p === "info" ? "" : "info"))}
-        </div>
+      </div>
+      <div className="dt-tools">
+        {tool("push-pin", "Keep", member.locked, onPin)}
+        {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
+        {tool("prohibit", "Leave out", undefined, onLeaveOut)}
+        {tool("info", "Details", panel === "info", ()=>setPanel(p => p === "info" ? "" : "info"))}
       </div>
       {panel === "swap" && (
         <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid var(--border)"}}>
@@ -2933,14 +2926,22 @@ function DreamTeamView({roster, onGoAdd}) {
   const leaving = regularOption ? regularOption.members.filter(x => !ids.includes(x.id) && byId.has(x.id)).map(x => byId.get(x.id).name) : [];
   const listNames = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
 
+  const showing = ready && !editing && !!option;
+  const busyStyle = {opacity:busy?0.55:1,transition:"opacity .15s"};
+  // What the estimate leaves out, said only when it applies
+  const notCounted = ["ingredients already in your bag", !camp && "a camp ticket",
+    island?.expert && !week.bonus && "this week's Expert Mode bonus (choose it in Change week)"].filter(Boolean);
+
   return (
-    <div style={{maxWidth:860,margin:"0 auto"}}>
+    <div className="dt-page">
       <div style={{marginBottom:16}}>
         <h1 className="display" style={{fontSize:24,fontWeight:800,lineHeight:1.2}}>Dream Team</h1>
-        <div style={{fontSize:14,color:"var(--text-secondary)"}}>The biggest dishes you can cook this week, and the team for each</div>
+        <div className="hint" style={{fontSize:14}}>The biggest dishes you can cook this week, and the team for each</div>
       </div>
 
-      <section aria-label="This week" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"16px 18px",marginBottom:16}}>
+      <div className={showing ? "dt-cols" : undefined}>
+      <div>
+      <section aria-label="This week" className="card" style={{marginBottom:16}}>
         {editing || !ready ? (
           <React.Fragment>
             <WeekForm week={week} onChange={change}/>
@@ -2950,22 +2951,24 @@ function DreamTeamView({roster, onGoAdd}) {
           </React.Fragment>
         ) : (
           <React.Fragment>
-            <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-              <div style={{flex:1,minWidth:180}}>
-                <div className="display" style={{fontSize:17,fontWeight:700}}>{week.island}</div>
-                <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                  <span>{mealLabel} · pot of {potToday(week, sunday)}{camp ? " with the ticket" : ""}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}</span>
-                  {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
-                </div>
-              </div>
-              <button onClick={()=>setEditing(true)} style={pill}>Change week</button>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:4}}>
+              <h2 className="card-title" style={{flex:1,minWidth:0,marginBottom:0}}>{week.island}</h2>
+              <button className="btn quiet" onClick={()=>setEditing(true)} style={{minHeight:44,padding:"8px 14px",fontSize:14,flexShrink:0}}>Change week</button>
             </div>
-            <div role="group" aria-label="Cooking day" style={{display:"flex",gap:8,marginTop:14}}>
+            <div>
+                <div className="hint" style={{fontSize:14}}>
+                  {mealLabel} · {sunday ? `Sunday pot: ${potToday(week, sunday)} (double)` : `pot: ${potToday(week, sunday)}`}{camp ? ", with the ticket" : ""}{island.expert && week.bonus ? ` · ${EXPERT_BONUSES[week.bonus]} bonus` : ""}
+                </div>
+                {favorites.length > 0 && (
+                  <div className="hint" style={{fontSize:14,display:"flex",alignItems:"center",gap:"2px 8px",flexWrap:"wrap",marginTop:2}}>
+                    <span>Favorite berries:</span>
+                    {favorites.map(b => <span key={b} style={{display:"inline-flex",alignItems:"center",gap:3}}><BerryIcon name={b} size={18}/>{b}</span>)}
+                  </div>
+                )}
+            </div>
+            <div className="chips" role="group" aria-label="Cooking day" style={{marginTop:14,marginBottom:0}}>
               {[[false, "Monday to Saturday"], [true, "Sunday"]].map(([v, label]) => (
-                <button key={label} aria-pressed={sunday===v} onClick={()=>setSunday(v)}
-                  style={{flex:1,padding:"9px 8px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-                    border:`1px solid ${sunday===v?"var(--accent)":"var(--border)"}`,background:sunday===v?"var(--accent-soft)":"transparent",
-                    color:sunday===v?"var(--accent-strong)":"var(--text-secondary)"}}>{label}</button>
+                <button key={label} className="chip" style={{flex:"1 1 0"}} aria-pressed={sunday===v} onClick={()=>setSunday(v)}>{label}</button>
               ))}
             </div>
             <div style={{marginTop:10}}><CampSwitch week={week} onChange={change}/></div>
@@ -2990,12 +2993,12 @@ function DreamTeamView({roster, onGoAdd}) {
       )}
       {ready && !editing && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>Finding your biggest dishes…</div>}
 
-      {ready && !editing && option && (
-        <div aria-busy={!!busy} style={{opacity:busy?0.55:1,transition:"opacity .15s"}}>
+      {showing && (
+        <div aria-busy={!!busy} style={busyStyle}>
           {option.dish ? (
             <React.Fragment>
               <h2 className="bar">Your biggest dishes</h2>
-              <div role="group" aria-label="Dish" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(230px, 1fr))",gap:10,marginBottom:20}}>
+              <div role="group" aria-label="Dish" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(260px, 1fr))",gap:10,marginBottom:16}}>
                 {options.map(o => {
                   const on = o === option;
                   return (
@@ -3026,14 +3029,18 @@ function DreamTeamView({roster, onGoAdd}) {
                   </span>
                 </div>
               )}
-              <section aria-label="Ingredients" style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"14px 18px",marginBottom:20}}>
+              <section aria-label="Ingredients" className="card" style={{marginBottom:20}}>
+                <h2 className="card-title">For {option.dish}</h2>
+                <div style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,fontWeight:700,color:"var(--text-secondary)",paddingBottom:4}}>
+                  <span>Recipe</span><span>Your team finds</span>
+                </div>
                 {option.needs.map(n => {
                   const short = n.found / n.need === Math.min(...option.needs.map(x => x.found / x.need)) && option.times < 2.95;
                   return (
-                    <div key={n.name} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",fontSize:14}}>
+                    <div key={n.name} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",fontSize:14,borderTop:"1px solid var(--border)"}}>
                       <IngredientIcon name={n.name} size={26}/>
-                      <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{fontSize:14,color:"var(--text-secondary)"}}> · runs out first</span>}</span>
-                      <span style={{color:"var(--text-secondary)",fontSize:14,whiteSpace:"nowrap"}}>finds {shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
+                      <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{short && <span style={{color:"var(--text-secondary)"}}> · runs out first</span>}</span>
+                      <span style={{color:"var(--text-secondary)",whiteSpace:"nowrap"}}>{shortNumber(n.found)} {sunday ? "in a week" : "a day"}</span>
                     </div>
                   );
                 })}
@@ -3044,14 +3051,24 @@ function DreamTeamView({roster, onGoAdd}) {
               No team from your Box can supply a full recipe by itself. This is your strongest team.
             </div>
           )}
+        </div>
+      )}
+      </div>
 
+      {showing && (
+        <div aria-busy={!!busy} style={busyStyle}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
               <h2 style={{fontSize:19,fontWeight:800}}>The team</h2>
-              <div style={{fontSize:14,color:"var(--text-secondary)"}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
+              <div className="hint" style={{fontSize:14}}>Besides the dish, about {shortNumber(option.berries + option.skills)} strength a day from berries and skills</div>
             </div>
-            {kept.length > 0 && <button onClick={()=>keep([])} style={pill}>Back to the best team</button>}
+            {kept.length > 0 && <button className="btn quiet" onClick={()=>keep([])} style={{minHeight:44,padding:"8px 14px",fontSize:14}}>Back to the best team</button>}
           </div>
+          {option.tired && (
+            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
+              Nobody here restores the team's energy. The estimate already counts them slowing down.
+            </div>
+          )}
           {members.map(m => (
             <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId} sunday={sunday}
               onPin={()=>keep(m.locked ? kept.filter(x => x !== m.id) : [...kept, m.id])}
@@ -3059,30 +3076,26 @@ function DreamTeamView({roster, onGoAdd}) {
               onSwap={id=>keep(ids.map(x => x === m.id ? id : x))}/>
           ))}
           {passed && (
-            <div style={{fontSize:14,color:"var(--text-secondary)",margin:"0 0 12px",lineHeight:1.5}}>
+            <p className="hint" style={{fontSize:14,margin:"0 0 12px",lineHeight:1.5}}>
               {passed.name} would score a little higher, but {option.passed.berry} isn't a favorite berry this week, so it was left out.
-            </div>
-          )}
-          {option.tired && (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:12}}>
-              Nobody here restores the team's energy. The estimate already counts them slowing down.
-            </div>
+            </p>
           )}
           {week.excluded.some(id => byId.has(id)) && (
             <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",fontSize:14,marginBottom:14}}>
               <span style={{color:"var(--text-secondary)"}}>Left out:</span>
               {week.excluded.filter(id => byId.has(id)).map(id => (
-                <button key={id} onClick={()=>change({excluded: week.excluded.filter(x => x !== id)})} aria-label={`Allow ${byId.get(id).name} again`}
-                  style={{...pill,padding:"5px 11px"}}>{byId.get(id).name} <Icon name="x" size={10}/></button>
+                <button key={id} className="chip" style={{flex:"0 0 auto"}} onClick={()=>change({excluded: week.excluded.filter(x => x !== id)})} aria-label={`Allow ${byId.get(id).name} again`}>
+                  {byId.get(id).name} <Icon name="x-circle" size={16}/></button>
               ))}
             </div>
           )}
 
-          <p style={{fontSize:14,color:"var(--text-muted)",lineHeight:1.6,margin:"16px 0"}}>
-            Estimates from what each team finds{sunday ? " and saves during the week" : ""}, with a full night's sleep. {camp ? "The Good Camp Ticket is counted. " : ""}They don't include ingredients already in your bag{camp ? "" : ", a camp ticket"} or events{island.expert && !week.bonus ? ", or this week's Expert Mode bonus (choose it in Change week)" : ""}.
+          <p className="hint" style={{fontSize:14,lineHeight:1.5,margin:"16px 0"}}>
+            Estimates assume a full night's sleep{sunday ? " and count what the team saves during the week" : ""}. Not counted: {listNames(notCounted)}.
           </p>
         </div>
       )}
+      </div>
     </div>
   );
 }

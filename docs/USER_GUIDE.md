@@ -113,9 +113,10 @@ Each dish shows how often that team can make it and which ingredient runs out fi
 picked to cook the dish daily first; then for favorite berries, skills and energy. A legendary
 whose berry isn't a favorite only gets in if the alternative is much worse.
 
-For each member you can keep it, swap it, leave it out, or see its details. Keeping and swapping only
+Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
 change the dish you're looking at; **Back to the best team** undoes them there. Swapping keeps the other
-four so they don't move. Leaving someone out counts for every dish.
+four so they don't move. Leaving someone out counts for every dish; tap their name under **Left out** to bring them back.
+On a computer the team sits in a second column beside the dishes and their ingredients.
 
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
 (Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
@@ -210,6 +211,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Dream Team review)**: Each team member has Keep, Swap, Leave out and Details buttons with words; on a computer the team sits beside the dishes.
 - **2026-12-20 (Board review)**: The Board shows standings first, says Drowsy Power everywhere, fits two columns on a computer, and puts Wins by island in one table.
 - **2026-12-20 (Home review)**: Home shows how the Board stands this week; quieter news rows; full names under Your strongest.
 - **2026-12-20 (more reminders)**: Board reminders also on Wednesday and Friday at 9 p.m., with who's ahead; none if you updated that day.
