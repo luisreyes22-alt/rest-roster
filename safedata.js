@@ -90,7 +90,8 @@ function cleanBoard(data, empty) {
   const players = (data.players || empty.players).filter(isText);
   if (!players.length) return null;
   const weeks = data.weeks.filter(isObject).map((w, i) => ({ ...plain(w), id: w.id != null && typeof w.id !== "object" ? w.id : `week_fixed_${i}`,
-    winners: Array.isArray(w.winners) ? w.winners.filter(isText) : [] }));
+    winners: Array.isArray(w.winners) ? w.winners.filter(isText) : [],
+    ...(isObject(w.scores) ? { scores: Object.fromEntries(Object.entries(w.scores).filter(([, v]) => isNumber(v)).map(([k, v]) => [k, +v])) } : {}) }));
   const shinyLog = (Array.isArray(data.shinyLog) ? data.shinyLog : []).filter(s => isObject(s) && isText(s.species))
     .map((s, i) => ({ ...plain(s), id: s.id != null && typeof s.id !== "object" ? s.id : `shiny_fixed_${i}` }));
   const shinyBaseCounts = Object.fromEntries(Object.entries(isObject(data.shinyBaseCounts) ? data.shinyBaseCounts : {}).filter(([, v]) => isNumber(v)).map(([k, v]) => [k, +v]));
