@@ -610,7 +610,7 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
       </div>
       <RadarBar label="Berries"     value={Math.round(power.berries)}     max={barMax} color="var(--specialty-berries)"/>
       <RadarBar label="Ingredients" value={Math.round(power.ingredients)} max={barMax} color="var(--specialty-ingredients)"/>
-      <RadarBar label={`Main skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
+      <RadarBar label={`Main Skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
       {mintTotal >= power.total * 1.03 && (
         <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--success)"}}>
           <Icon name="leaf" size={15}/> With a mint: {Math.round(mintTotal).toLocaleString()} (+{Math.round((mintTotal / power.total - 1) * 100)}%)
@@ -638,15 +638,15 @@ function MonHead({pokemon, right, size, ...button}) {
 }
 
 // comparison: {power, mintTotal, max} from Compare, where the rank matters and the details are folded
-function PokemonCard({pokemon, rank, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, comparison}) {
+function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, comparison}) {
   const power = comparison ? comparison.power : powerOf(pokemon);
   const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
   const [open, setOpen] = useState(!collapsible);
   return (
-    <div className={collapsible ? undefined : "card"} style={rank === 0 ? {border:"3px solid var(--accent)"} : undefined}>
+    <div className={collapsible ? undefined : "card"} style={rank === 0 || tied ? {border:"3px solid var(--accent)"} : undefined}>
       {rank !== undefined && (
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-          <span className="tag" style={rank === 0 ? undefined : {background:"var(--surface-alt)",color:"var(--text-primary)"}}>{rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
+          <span className="tag" style={rank === 0 || tied ? undefined : {background:"var(--surface-alt)",color:"var(--text-primary)"}}>{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
         </div>
       )}
       <MonHead pokemon={pokemon} {...(collapsible ? {onClick: () => setOpen(o => !o), "aria-expanded": open} : {})}
@@ -1651,8 +1651,7 @@ const COMPARE_GROUPS = ["region", "specialty", "type", "sleep", "skill"];
 
 // Chooses Compare candidates from the roster: any Pokémon by search, or every copy of a
 // species owned more than once with one tap.
-function ComparePicker({roster, compared, onChange, onDone}) {
-  const [search, setSearch] = useState("");
+function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) {
   const picked = new Set(compared.map(p => p.id));
   const query = plainText(search.trim());
   const matches = query
@@ -1671,6 +1670,26 @@ function ComparePicker({roster, compared, onChange, onDone}) {
     .map(([sp, list]) => [sp, list, Math.max(...list.map(p => powerOf(p).total))])
     .sort((COMPARE_SORTS[view] || COMPARE_SORTS.dex).cmp);
   const groups = facet ? dexValues(facet).map(v => [v, repeated.filter(([sp]) => facet.of(GAME.species[sp]).includes(v))]).filter(g => g[1].length) : [["", repeated]];
+  // With nothing repeated, the strongest are a place to start
+  const strongest = !query && repeated.length === 0 ? [...roster].sort((a,b) => powerOf(b).total - powerOf(a).total).slice(0, 8) : [];
+
+  const pickRow = p => {
+    const on = picked.has(p.id);
+    return (
+      <button key={p.id} aria-pressed={on}
+        onClick={()=>onChange(on ? compared.filter(c => c.id !== p.id) : [...compared, p])}
+        style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",marginBottom:6,textAlign:"left",
+          background:on?"var(--accent-soft)":"var(--surface)",border:`1px solid ${on?"var(--accent)":"var(--border)"}`,
+          borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
+        <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
+        <span style={{flex:1,minWidth:0}}>
+          <span style={{display:"block",fontSize:14,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
+          <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
+        </span>
+        <Icon name={on?"check-circle":"plus-circle"} size={20} style={{color:on?"var(--accent-strong)":"var(--text-muted)"}}/>
+      </button>
+    );
+  };
 
   return (
     <div>
@@ -1683,31 +1702,22 @@ function ComparePicker({roster, compared, onChange, onDone}) {
       {query && matches.length === 0 && (
         <div style={{fontSize:14,color:"var(--text-secondary)",padding:"8px 0 16px"}}>No Pokémon in your Box match "{search.trim()}".</div>
       )}
-      {query && matches.slice(0, PICKER_LIMIT).map(p => {
-        const on = picked.has(p.id);
-        return (
-          <button key={p.id} aria-pressed={on}
-            onClick={()=>onChange(on ? compared.filter(c => c.id !== p.id) : [...compared, p])}
-            style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",marginBottom:6,textAlign:"left",
-              background:on?"var(--accent-soft)":"var(--surface)",border:`1px solid ${on?"var(--accent)":"var(--border)"}`,
-              borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
-            <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
-            <span style={{flex:1,minWidth:0}}>
-              <span style={{display:"block",fontSize:14,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
-              <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
-            </span>
-            <Icon name={on?"check-circle":"plus-circle"} size={20} style={{color:on?"var(--accent-strong)":"var(--text-muted)"}}/>
-          </button>
-        );
-      })}
+      {query && matches.slice(0, PICKER_LIMIT).map(pickRow)}
       {query && matches.length > PICKER_LIMIT && (
         <div style={{fontSize:14,color:"var(--text-muted)",padding:"4px 0 12px"}}>Showing {PICKER_LIMIT} of {matches.length}. Type more to narrow it down.</div>
+      )}
+
+      {strongest.length > 0 && (
+        <React.Fragment>
+          <h2 style={{fontSize:14,fontWeight:700,margin:"4px 0 10px"}}>Your strongest</h2>
+          {strongest.map(pickRow)}
+        </React.Fragment>
       )}
 
       {!query && repeated.length > 0 && (
         <React.Fragment>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"6px 12px",flexWrap:"wrap",margin:"4px 0 12px"}}>
-            <div style={{fontSize:14,fontWeight:700}}>You have more than one <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{repeated.length}</span></div>
+            <div style={{fontSize:14,fontWeight:700}}>{repeated.length} you have more than one of</div>
             <select aria-label="Show species by" value={view} onChange={e=>chooseView(e.target.value)} style={{width:"auto",flex:"0 1 190px",padding:"9px 10px",fontSize:14}}>
               <optgroup label="Sort">{Object.entries(COMPARE_SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</optgroup>
               <optgroup label="Group">{COMPARE_GROUPS.map(k => <option key={k} value={k}>By {DEX_FACETS[k].label.toLowerCase()}</option>)}</optgroup>
@@ -1743,23 +1753,52 @@ function ComparePicker({roster, compared, onChange, onDone}) {
   );
 }
 
+// The ones chosen, each removable, as chips
+function ComparePicked({compared, onChange, children}) {
+  return (
+    <div className="chips compare-picked" role="group" aria-label="Being compared">
+      {compared.map(p => (
+        <button key={p.id} className="chip" onClick={()=>onChange(compared.filter(c => c.id !== p.id))}
+          aria-label={`Remove ${p.name} from the comparison`}>
+          {p.name} <Icon name="x-circle" size={16}/>
+        </button>
+      ))}
+      {children}
+    </div>
+  );
+}
+
 function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onClear, onGoAdd, onBack}) {
   const [adding, setAdding] = useState(false);
+  // Kept here so the search survives going from picking to results
+  const [search, setSearch] = useState("");
   const pickerOpen = adding && compared.length > 0;
   const highest = Math.max(1, ...compared.map(p => p.level || 1));
   const levels = COMPARE_LEVELS.filter(lv => lv >= highest);
   const [chosen, setTarget] = useState(null);
   const target = chosen === "now" || levels.includes(chosen) ? chosen : (levels[0] || "now");
-  if (compared.length === 0 && roster.length > 0) return (
-    <div>
-      <PageHead title="Compare" onBack={onBack}>Tap a Pokémon you have more than one of, or search for any.</PageHead>
-      {/* Keep the picker open after the first pick, so several can be chosen in a row */}
-      <ComparePicker roster={roster} compared={compared} onChange={list => { onChange(list); setAdding(list.length === 1); }}/>
-      <div style={{textAlign:"center",marginTop:20}}>
-        <button className="btn quiet" onClick={onGoAdd} style={{fontSize:14}}>Compare one that isn't in my Box</button>
+  if (compared.length < 2 && roster.length > 0) {
+    const counts = {};
+    roster.forEach(p => { counts[p.species] = (counts[p.species] || 0) + 1; });
+    const repeats = Object.entries(counts).some(([sp, n]) => n > 1 && GAME.species[sp]);
+    return (
+      <div className="narrow">
+        <PageHead title="Compare" onBack={onBack}>{repeats ? "Tap a Pokémon you have more than one of, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
+        {compared.length === 1 && (
+          <React.Fragment>
+            <ComparePicked compared={compared} onChange={onChange}/>
+            <p className="hint" style={{fontSize:14,margin:"0 2px 12px"}}>Pick at least one more to compare.</p>
+          </React.Fragment>
+        )}
+        {/* Searching keeps the picker open when results show; a species tile goes straight to them */}
+        <ComparePicker roster={roster} compared={compared} search={search} setSearch={setSearch}
+          onChange={list => { onChange(list); setAdding(true); }} onDone={()=>setAdding(false)}/>
+        <div style={{textAlign:"center",marginTop:20}}>
+          <button className="btn quiet" onClick={onGoAdd} style={{fontSize:14}}>Compare one that isn't in my Box</button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   if (compared.length === 0) return (
     <div className="narrow">
@@ -1776,73 +1815,74 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   const ranked = window.Formulas.rankProduction(compared, target);
   const [first, second] = ranked;
   const lead = second && second.power.total > 0 ? first.power.total / second.power.total - 1 : null;
+  // Within half a percent is a tie: no winner to pick
+  const tiedWithFirst = r => first.power.total > 0 && Math.round((first.power.total / Math.max(1, r.power.total) - 1) * 100) === 0;
+  const tied = lead !== null && tiedWithFirst(second);
   const max = Math.max(1, ...ranked.flatMap(r => [r.power.berries, r.power.ingredients, r.power.skill]));
   // Someone who would overtake the leader once minted (the leader may be minted too)
   const bestMinted = [...ranked].sort((a,b) => (b.mintTotal || b.power.total) - (a.mintTotal || a.power.total))[0];
   const when = target === "now" ? "right now" : `at Lv. ${target}`;
   const mintGain = bestMinted.mintTotal ? Math.round((bestMinted.mintTotal / first.power.total - 1) * 100) : 0;
+  const COLS = [["total", "Power"], ["berries", "Berries"], ["ingredients", "Ingredients"], ["skill", "Main Skill"]];
+  const top = Object.fromEntries(COLS.map(([k]) => [k, Math.max(...ranked.map(r => Math.round(r.power[k])))]));
   return (
-    <div>
+    <div className="compare-page">
       <PageHead title="Compare" onBack={onBack}/>
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
-        {compared.map(p => (
-          <button key={p.id} onClick={()=>{ onChange(compared.filter(c => c.id !== p.id)); if (compared.length === 1) setAdding(false); }}
-            aria-label={`Remove ${p.name} from the comparison`}
-            style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:14,fontSize:14,fontWeight:600,
-              background:"var(--surface)",border:"1px solid var(--border)",color:"var(--text-primary)"}}>
-            {p.name} <Icon name="x" size={11} style={{color:"var(--text-muted)"}}/>
-          </button>
-        ))}
-        <button onClick={()=>setAdding(a => !a)} aria-expanded={pickerOpen}
-          style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:14,fontSize:14,fontWeight:600,
-            background:"var(--accent-soft)",border:"1px solid var(--accent)",color:"var(--accent-strong)"}}>
-          <Icon name={pickerOpen?"check":"plus"} size={12}/> {pickerOpen ? "Done" : "Add"}
+      <ComparePicked compared={compared} onChange={list => { onChange(list); if (list.length === 0) setAdding(false); }}>
+        <button className="chip" onClick={()=>setAdding(a => !a)} aria-expanded={pickerOpen} aria-pressed={pickerOpen}>
+          <Icon name={pickerOpen ? "check-circle" : "plus-circle"} size={16}/> {pickerOpen ? "Done" : "Add"}
         </button>
-      </div>
+        <button className="chip" onClick={onClear}><Icon name="arrow-counter-clockwise" size={16}/> Start over</button>
+      </ComparePicked>
       {pickerOpen && (
         <div style={{background:"var(--surface-alt)",borderRadius:"var(--radius-control)",padding:14,marginBottom:16}}>
-          <ComparePicker roster={roster} compared={compared} onChange={onChange} onDone={()=>setAdding(false)}/>
+          <ComparePicker roster={roster} compared={compared} onChange={onChange} onDone={()=>setAdding(false)} search={search} setSearch={setSearch}/>
         </div>
       )}
-      <div role="group" aria-label="Compare at" style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+      <div className="chips" role="group" aria-label="Compare at">
         {["now", ...levels].map(t => (
-          <button key={t} onClick={()=>setTarget(t)} aria-pressed={t===target}
-            style={{flex:1,padding:"9px 10px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-              background:t===target?"var(--accent)":"var(--surface)",color:t===target?"var(--on-accent)":"var(--text-secondary)",
-              border:`1px solid ${t===target?"var(--accent)":"var(--border)"}`}}>
-            {t === "now" ? "Now" : `Lv. ${t}`}
-          </button>
+          <button key={t} className="chip" onClick={()=>setTarget(t)} aria-pressed={t===target}>{t === "now" ? "Now" : `Lv. ${t}`}</button>
         ))}
       </div>
-      <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",
-        borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20,
-        display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-        <div style={{minWidth:0,marginRight:12}}>
-          <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
-          <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{first.pokemon.name}</div>
-          {lead !== null && (
-            <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
-              {lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
-            </div>
-          )}
-          {mintGain >= 3 && (
-            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
-              <Icon name="leaf" size={13}/> {bestMinted === first
-                ? `A mint would add ${mintGain}% more`
-                : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
-            </div>
-          )}
-        </div>
-        <button className="btn quiet" onClick={onClear} style={{fontSize:14,padding:"8px 16px",flexShrink:0}}>Start over</button>
+      <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
+        <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
+        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${first.pokemon.name} and ${second.pokemon.name}` : first.pokemon.name}</div>
+        {lead !== null && (
+          <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
+            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
+          </div>
+        )}
+        {mintGain >= 3 && (
+          <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
+            <Icon name="leaf" size={13}/> {bestMinted === first
+              ? `A mint would add ${mintGain}% more`
+              : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
+          </div>
+        )}
+      </div>
+      <div className="card" style={{marginBottom:16,padding:"8px 10px",overflowX:"auto"}}>
+        <table className="board-table compare-table">
+          <thead><tr><th scope="col">Pokémon</th>{COLS.map(([k, label]) => <th key={k} scope="col">{label}</th>)}</tr></thead>
+          <tbody>
+            {ranked.map(r => (
+              <tr key={r.pokemon.id}>
+                <th scope="row"><button onClick={()=>document.getElementById(`cmp-${r.pokemon.id}`)?.scrollIntoView({behavior:"smooth",block:"start"})}>{r.pokemon.name}</button></th>
+                {COLS.map(([k]) => <td key={k} data-top={ranked.length > 1 && Math.round(r.power[k]) === top[k]}>{Math.round(r.power[k]).toLocaleString()}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <div className="card-grid">
-      {ranked.map(({pokemon: p, power, mintTotal}, i) => (
-        <PokemonCard key={p.id} pokemon={p} rank={i} comparison={{power, mintTotal, max}}
-          onAddToRoster={onAddToRoster} inRoster={rosterIds.has(p.id)}/>
+      {ranked.map((r, i) => (
+        <div key={r.pokemon.id} id={`cmp-${r.pokemon.id}`} style={{scrollMarginTop:80}}>
+          <PokemonCard pokemon={r.pokemon} rank={i} tied={i > 0 && tiedWithFirst(r) || (i === 0 && tied)} comparison={{power: r.power, mintTotal: r.mintTotal, max}}
+            onAddToRoster={onAddToRoster} inRoster={rosterIds.has(r.pokemon.id)}/>
+        </div>
       ))}
       </div>
       <div className="hint" style={{marginTop:14}}>
-        Power adds up berries, ingredients and main skill with the game's own RP formula, leaving out bonuses that don't help your team.{target !== "now" && " At a higher level, it counts the sub skills unlocked by then and a maxed main skill, without evolving."}
+        Power adds up berries, ingredients and Main Skill with the game's own RP formula, leaving out bonuses that don't help your team.{target !== "now" && " At a higher level, it counts the Sub Skills unlocked by then and a maxed Main Skill, without evolving."}
       </div>
     </div>
   );
@@ -4219,7 +4259,7 @@ function App() {
         )}
         {view === VIEWS.COMPARE && (
           <CompareView onBack={()=>goBack(VIEWS.ROSTER)} compared={compared} roster={roster} onChange={setCompared} onAddToRoster={p => { saveToRoster(p); }}
-            rosterIds={rosterIds} onClear={()=>setCompared([])}
+            rosterIds={rosterIds} onClear={()=>{ const before = compared; setCompared([]); showToast("Comparison cleared", () => setCompared(before)); }}
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}

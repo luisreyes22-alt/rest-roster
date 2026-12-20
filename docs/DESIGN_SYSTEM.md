@@ -53,6 +53,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `.chips.fit` | A chip row where every choice must show: under 375 px the chips get smaller instead of scrolling |
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
 | `.board-table` | Small number table, best of each row in green and bold |
+| `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
+| `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |
 | `.check` | A tick box in a 48 px row, green border when ticked; a `.hint` inside explains it |
