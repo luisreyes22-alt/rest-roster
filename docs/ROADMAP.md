@@ -538,3 +538,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Shiny Log dates are a date picker shown as "Oct 2". Removing a week takes two taps (`RemoveButton`). From 1100 px
   the Standings tab is two columns (`.board-cols`), History and Shiny Log use `.card-grid`.
   Signed-in "This week" checked only in code: no account in the test browser.
+- 2026-12-20 (v69): Dream Team design review (Luis, all 9). Member tools are `.chip` buttons with words (Keep, Swap,
+  Leave out, Details; icons hidden under 420 px) instead of 38 px icons. Meal, bonus, day and Left out use `.chip`;
+  Change week and Back to the best team are `.btn quiet`; everything 44 px. The week card says the pot and the
+  favorite berries on their own lines; the ingredients card is titled "For <dish>" with Recipe / Your team finds.
+  The energy warning sits under The team. From 1100 px the results are two columns (`.dt-cols`). The closing note
+  no longer says events aren't counted (they are, when on). `PokemonSprite` shows the species' first letter until
+  the picture is decoded, everywhere.
