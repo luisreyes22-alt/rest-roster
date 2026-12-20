@@ -150,8 +150,8 @@
   function listenBoard(onText, onError) {
     return F.onSnapshot(boardDoc(), d => { if (d.exists() && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
   }
-  // One week: its island and dish, who has posted, this person's own number, and (once the
-  // week is revealed) everyone's numbers
+  // One week: its island and dish, who has posted, this person's own number, and (when asked)
+  // everyone's numbers
   function listenBoardWeek(user, week, revealed, on, onError) {
     const stops = [
       F.onSnapshot(boardWeek(week), d => on.meta(d.exists() ? d.data() : {}), onError),

@@ -511,3 +511,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Shortcuts are one row of five at the top, only for screens not in the tab bar (Add and Pokedex tiles dropped,
   "Open my Box" became the "in your Box" link, the big "Open Pokemon Sleep" button dropped since the header has it).
   This week and To do rows are compacter, with shorter texts. The Box keeps its own .home-tile cards.
+- 2026-12-20 (v63): Board numbers are no longer secret (the group asked): the rules let everyone allowed read
+  `scores`, and This week lists everyone's Drowsy Power live, highest first, crown on who's ahead. The week still
+  closes the Monday after at noon (`revealAt`) and is written with its winner as before.
