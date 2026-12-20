@@ -48,7 +48,9 @@ ones to the address in both `index.html` and `sw.js`.
 | `.home-tile`, `.steps` | Home shortcuts and first steps |
 | `.camp` | Good Camp Ticket switch |
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |
-| `.chip` | Choices and filters, with `aria-pressed` |
+| `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
+| `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
+| `.board-table` | Small number table, best of each row in green and bold |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 
 ## When you change something

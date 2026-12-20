@@ -531,3 +531,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   "you're 2nd, X behind Y", "Y leads... Post yours"), signed-in only. News and Board are quiet `.home-row` lines so the
   Dream Team button is the one button. Your strongest shows full names on two lines; To do keeps each " · " part
   whole. Not done: a clearer "open the game" header button, a wider Home on computers.
+- 2026-12-20 (v68): Board design review (Luis, all 10). Standings come first and the hand form is folded for everyone
+  ("Log a week by hand"); backups moved to the bottom. Tabs, seasons and winners are `.chip` (now 44 px everywhere),
+  forms use `.btn`, cards use the new `.card-title`. RP renamed Drowsy Power in the Board (the stored field is still
+  `winnerRP`). "4 wins" instead of "4 pts · 4 wins" when equal; Wins by island is one table (`.board-table`);
+  Shiny Log dates are a date picker shown as "Oct 2". Removing a week takes two taps (`RemoveButton`). From 1100 px
+  the Standings tab is two columns (`.board-cols`), History and Shiny Log use `.card-grid`.
+  Signed-in "This week" checked only in code: no account in the test browser.

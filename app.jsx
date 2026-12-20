@@ -3120,14 +3120,6 @@ function computeStreaks(board, player) {
   return { current, best };
 }
 
-function computeIslandWins(board, player) {
-  const counts = {};
-  board.weeks.filter(w => w.winners.includes(player)).forEach(w => {
-    if (w.island) counts[w.island] = (counts[w.island]||0) + 1;
-  });
-  return counts;
-}
-
 function computeDishCounts(board) {
   const counts = {};
   board.weeks.forEach(w => { if (w.dishType) counts[w.dishType] = (counts[w.dishType]||0) + 1; });
@@ -3161,73 +3153,58 @@ function WeekEntryForm({board, onAdd}) {
     setForm(EMPTY_WEEK_FORM);
   }
   return (
-    <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
-      borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20}}>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Log this week's result</div>
+    <div style={{paddingTop:8}}>
       <div style={{display:"flex",gap:10}}>
         <div className="field" style={{flex:2}}>
-          <label>Week / date range *</label>
-          <input value={form.dateLabel} placeholder="e.g. Jul 1 - Jul 7"
+          <label htmlFor="week-label">Week</label>
+          <input id="week-label" value={form.dateLabel} placeholder="e.g. Jul 1 - Jul 7"
             onChange={e=>set("dateLabel", e.target.value)}/>
         </div>
         <div className="field" style={{flex:1}}>
-          <label>Season</label>
-          <input type="number" inputMode="numeric" value={form.year} placeholder={String(window.Sync.seasonNow())}
+          <label htmlFor="week-year">Season</label>
+          <input id="week-year" type="number" inputMode="numeric" value={form.year} placeholder={String(window.Sync.seasonNow())}
             onChange={e=>set("year", e.target.value)}/>
         </div>
       </div>
       <div className="field">
-        <label>Island *</label>
-        <select value={form.island} onChange={e=>set("island", e.target.value)}>
+        <label htmlFor="week-island">Island</label>
+        <select id="week-island" value={form.island} onChange={e=>set("island", e.target.value)}>
           <option value="">Choose</option>
           {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
           <option value="Mix">Mix</option>
         </select>
       </div>
       <div className="field">
-        <label>Winner(s) * — tap all that tied</label>
-        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <label id="week-winners">Winner (tap all who tied)</label>
+        <div role="group" aria-labelledby="week-winners" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           {board.players.map(p => (
-            <button key={p} onClick={()=>toggleWinner(p)}
-              style={{padding:"8px 14px",borderRadius:20,fontSize:14,fontWeight:600,
-                border:`1px solid ${form.winners.includes(p)?"var(--accent)":"var(--border)"}`,
-                background:form.winners.includes(p)?"var(--accent-soft)":"var(--surface)",
-                color:form.winners.includes(p)?"var(--accent-strong)":"var(--text-secondary)"}}>
-              {p}
-            </button>
+            <button key={p} className="chip" style={{flex:"0 0 auto"}} aria-pressed={form.winners.includes(p)} onClick={()=>toggleWinner(p)}>{p}</button>
           ))}
         </div>
       </div>
-      <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:1}}>
-          <label>Dish type</label>
-          <select value={form.dishType} onChange={e=>set("dishType", e.target.value)}>
-            <option value="">Choose</option>
-            {Object.keys(DISH_TYPE_TO_KEY).map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-        </div>
-        <div className="field" style={{flex:1}}>
-          <label>Winner RP</label>
-          <input type="number" inputMode="numeric" value={form.winnerRP} placeholder="optional"
-            onChange={e=>set("winnerRP", e.target.value)}/>
-        </div>
+      <div className="field">
+        <label htmlFor="week-dish">Dish type</label>
+        <select id="week-dish" value={form.dishType} onChange={e=>set("dishType", e.target.value)}>
+          <option value="">Choose</option>
+          {Object.keys(DISH_TYPE_TO_KEY).map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
       </div>
       <div className="field">
-        <label>Closeness margin</label>
-        <input value={form.closenessMargin} placeholder="e.g. won by 3,200 RP"
+        <label htmlFor="week-power">Winner's Drowsy Power</label>
+        <input id="week-power" type="number" inputMode="numeric" value={form.winnerRP} placeholder="optional"
+          onChange={e=>set("winnerRP", e.target.value)}/>
+      </div>
+      <div className="field">
+        <label htmlFor="week-margin">Margin</label>
+        <input id="week-margin" value={form.closenessMargin} placeholder="optional, e.g. won by 3.2M"
           onChange={e=>set("closenessMargin", e.target.value)}/>
       </div>
-      <div className="field" style={{marginBottom:10}}>
-        <label>Note</label>
-        <input value={form.note} placeholder="optional"
+      <div className="field">
+        <label htmlFor="week-note">Note</label>
+        <input id="week-note" value={form.note} placeholder="optional"
           onChange={e=>set("note", e.target.value)}/>
       </div>
-      <button onClick={handleAdd} disabled={!valid}
-        style={{width:"100%",padding:12,border:"none",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-          background:valid?"var(--accent)":"var(--surface)",color:valid?"var(--on-accent)":"var(--text-muted)",
-          display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-        <Icon name="medal" size={15}/> LOG WEEK
-      </button>
+      <button className="btn wide" onClick={handleAdd} disabled={!valid}><Icon name="medal" size={18}/> Log week</button>
     </div>
   );
 }
@@ -3242,37 +3219,28 @@ function ShinyLogForm({board, onAdd}) {
     setForm(EMPTY_SHINY_FORM);
   }
   return (
-    <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
-      borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
-      <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>LOG A SHINY</div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
-        {board.players.map(p => (
-          <button key={p} onClick={()=>set("player", p)}
-            style={{padding:"8px 14px",borderRadius:20,fontSize:14,fontWeight:600,
-              border:`1px solid ${form.player===p?"var(--tier-s)":"var(--border)"}`,
-              background:form.player===p?"var(--tier-s-bg)":"var(--surface)",
-              color:form.player===p?"var(--tier-s)":"var(--text-secondary)"}}>
-            {p}
-          </button>
-        ))}
+    <section className="card" style={{marginBottom:16}}>
+      <h2 className="card-title">Log a shiny</h2>
+      <div className="field">
+        <label id="shiny-who">Who found it</label>
+        <div role="group" aria-labelledby="shiny-who" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {board.players.map(p => (
+            <button key={p} className="chip" style={{flex:"0 0 auto"}} aria-pressed={form.player===p} onClick={()=>set("player", p)}>{p}</button>
+          ))}
+        </div>
       </div>
       <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:1}}>
-          <label>Species</label>
-          <input value={form.species} placeholder="e.g. Vaporeon" onChange={e=>set("species", e.target.value)}/>
+        <div className="field" style={{flex:1,minWidth:0}}>
+          <label htmlFor="shiny-species">Species</label>
+          <input id="shiny-species" value={form.species} placeholder="e.g. Vaporeon" onChange={e=>set("species", e.target.value)}/>
         </div>
-        <div className="field" style={{flex:1}}>
-          <label>Date</label>
-          <input value={form.date} placeholder="optional" onChange={e=>set("date", e.target.value)}/>
+        <div className="field" style={{flex:1,minWidth:0}}>
+          <label htmlFor="shiny-date">Date</label>
+          <input id="shiny-date" type="date" value={form.date} onChange={e=>set("date", e.target.value)}/>
         </div>
       </div>
-      <button onClick={handleAdd} disabled={!valid}
-        style={{width:"100%",padding:11,border:"none",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:600,
-          background:valid?"var(--tier-s)":"var(--surface)",color:valid?"var(--on-accent)":"var(--text-muted)",
-          display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-        <Icon name="sparkle" size={14}/> ADD TO SHINY LOG
-      </button>
-    </div>
+      <button className="btn wide" onClick={handleAdd} disabled={!valid}><Icon name="sparkle" size={18}/> Add shiny</button>
+    </section>
   );
 }
 
@@ -3354,7 +3322,7 @@ function BoardWeek({shared, board, setBoard, notify}) {
     <React.Fragment>
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
-          <h2 style={{fontSize:19,fontWeight:800}}>This week</h2>
+          <h2 className="card-title" style={{marginBottom:0}}>This week</h2>
           <span className="tag">{S.weekLabel(week)}</span>
         </div>
         <div style={{display:"flex",gap:10,marginTop:10}}>
@@ -3405,7 +3373,7 @@ function BoardWeek({shared, board, setBoard, notify}) {
 
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
-          <h2 style={{fontSize:19,fontWeight:800}}>Last week</h2>
+          <h2 className="card-title" style={{marginBottom:0}}>Last week</h2>
           <span className="tag">{S.weekLabel(prev)}</span>
         </div>
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
@@ -3436,13 +3404,22 @@ function BoardJoin({cloud}) {
   const signedIn = ["synced", "saving", "offline", "starting"].includes(cloud.status);
   return (
     <section className="card" style={{marginBottom:16}}>
-      <h2 style={{fontSize:19,fontWeight:800}}>Play with your group</h2>
+      <h2 className="card-title" style={{marginBottom:0}}>Play with your group</h2>
       <p style={{margin:"4px 0 10px"}}>
         {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and on Monday at noon DrowsyCraft writes down the winner."}
       </p>
       {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
     </section>
   );
+}
+
+const countText = (n, one) => `${n} ${n === 1 ? one : one + "s"}`;
+// A date picked in the Shiny Log ("2026-10-02") the way the rest of the app says it ("Oct 2")
+function shortDate(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
+  if (!m) return text;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.toLocaleDateString("en-US", {month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? {year: "numeric"} : {})});
 }
 
 function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport, shared, cloud, setBoard, notify}) {
@@ -3459,7 +3436,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
     return {year: y, names: st.filter(s => top > 0 && s.points === top).map(s => s.player), points: top};
   }).filter(c => c.names.length);
   const seasonPicker = (
-    <div role="group" aria-label="Season" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+    <div className="chips" role="group" aria-label="Season">
       {[...seasons, "all"].map(y => (
         <button key={y} className="chip" aria-pressed={season === y} onClick={()=>setSeason(y)}>{y === "all" ? "All time" : y}</button>
       ))}
@@ -3469,6 +3446,9 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
   const dishCounts = computeDishCounts(board);
   const maxPoints = Math.max(1, ...standings.map(s=>s.points));
   const recentWeeks = [...board.weeks].reverse();
+  // Wins by island: one row per island, one column per player
+  const islandRows = [...new Set(board.weeks.map(w => w.island).filter(Boolean))].map(island => ({
+    island, wins: board.players.map(p => board.weeks.filter(w => w.island === island && w.winners.includes(p)).length)}));
 
   const TABS = [
     { key: "standings", label: "Standings", icon: "medal" },
@@ -3478,230 +3458,210 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
 
   return (
     <div>
-      <PageHead title="Board" onBack={onBack}>{fullBoard.weeks.length} {fullBoard.weeks.length === 1 ? "week" : "weeks"} of results</PageHead>
-      <div style={{display:"flex",justifyContent:"flex-end",marginBottom:16}}>
-        <div style={{display:"flex",gap:8}}>
-          <button onClick={onExport}
-            style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
-              borderRadius:16,color:"var(--text-primary)",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="download" size={13}/> Save a copy
-          </button>
-          <button onClick={()=>fileRef.current?.click()}
-            style={{padding:"8px 12px",background:"var(--surface-alt)",border:"1px solid var(--border-strong)",
-              borderRadius:16,color:"var(--text-primary)",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:5}}>
-            <Icon name="upload" size={13}/> Bring in a copy
-          </button>
-          <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
-            onChange={e => {
-              const f = e.target.files[0];
-              if (!f) return;
-              const r = new FileReader();
-              r.onload = ev => onImport(ev.target.result);
-              r.readAsText(f);
-              e.target.value = "";
-            }}/>
-        </div>
-      </div>
+      <PageHead title="Board" onBack={onBack}>{countText(fullBoard.weeks.length, "week")} of results</PageHead>
 
-      <div style={{display:"flex",gap:6,marginBottom:16}}>
+      <div className="chips board-tabs" role="group" aria-label="Board" style={{marginBottom:16}}>
         {TABS.map(t => (
-          <button key={t.key} onClick={()=>setTab(t.key)}
-            style={{flex:1,padding:"8px 4px",borderRadius:8,fontSize:13,fontWeight:600,
-              border:`1px solid ${tab===t.key?"var(--accent)":"var(--border)"}`,
-              background:tab===t.key?"var(--accent-soft)":"var(--surface)",
-              color:tab===t.key?"var(--accent-strong)":"var(--text-secondary)",
-              display:"flex",alignItems:"center",justifyContent:"center",gap:5}}>
-            <Icon name={t.icon} size={13}/> {t.label}
+          <button key={t.key} className="chip" style={{flex:"1 1 0",minWidth:0,padding:"6px 8px"}} aria-pressed={tab === t.key} onClick={()=>setTab(t.key)}>
+            <Icon name={t.icon} size={16}/> {t.label}
           </button>
         ))}
       </div>
 
       {tab === "standings" && (
-        <React.Fragment>
-          {shared && shared.name ? <BoardWeek shared={shared} board={board} setBoard={setBoard} notify={notify}/>
-            : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
-            : <BoardJoin cloud={cloud}/>}
-          {shared && shared.name ? (
-            <details style={{marginBottom:16}}>
-              <summary style={{cursor:"pointer",fontWeight:700,padding:"6px 0"}}>Add or fix a week by hand</summary>
+        <div className="board-cols">
+          <div>
+            {shared && shared.name ? <BoardWeek shared={shared} board={board} setBoard={setBoard} notify={notify}/>
+              : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
+              : <BoardJoin cloud={cloud}/>}
+
+            {seasonPicker}
+            <section className="card" style={{marginBottom:16}}>
+              <h2 className="card-title">
+                {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season, final`}</h2>
+              {standings.map((s,i) => (
+                <div key={s.player} style={{marginBottom:12}}>
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
+                    {i===0 && s.points>0 && <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>}
+                    <span style={{fontSize:15,fontWeight:700}}>{s.player}</span>
+                    <span style={{fontSize:14,color:"var(--text-secondary)",marginLeft:"auto"}}>
+                      {s.points === s.wins ? countText(s.wins, "win") : `${countText(s.points, "point")} · ${countText(s.wins, "win")}`}
+                    </span>
+                  </div>
+                  <div style={{height:8,background:"var(--surface-alt)",borderRadius:4}}>
+                    <div style={{height:"100%",width:`${maxPoints>0?(s.points/maxPoints)*100:0}%`,
+                      background:i===0?"var(--tier-s)":"var(--accent)",borderRadius:4}}/>
+                  </div>
+                </div>
+              ))}
+              {standings.every(s=>s.points===0) && (
+                <p className="hint">
+                  {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>
+              )}
+            </section>
+
+            {champions.length > 0 && (
+              <section className="card" style={{marginBottom:16}}>
+                <h2 className="card-title">Champions</h2>
+                {champions.map(c => (
+                  <div key={c.year} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderTop:"1px solid var(--border)"}}>
+                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>
+                    <span style={{fontWeight:800,width:44}}>{c.year}</span>
+                    <span style={{flex:1,fontWeight:700}}>{c.names.join(" & ")}</span>
+                    <span style={{fontSize:14,color:"var(--text-secondary)"}}>{countText(c.points, "point")}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            <details className="card" style={{marginBottom:16}}>
+              <summary style={{cursor:"pointer",fontWeight:800,fontSize:16,padding:"12px 0"}}>Log a week by hand</summary>
               <WeekEntryForm board={board} onAdd={onAddWeek}/>
             </details>
-          ) : <WeekEntryForm board={board} onAdd={onAddWeek}/>}
+          </div>
 
-          {seasonPicker}
-          <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-            borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>
-              {season === "all" ? "All-time standings" : season === current ? `${season} season standings` : `${season} season, final`}</div>
-            {standings.map((s,i) => (
-              <div key={s.player} style={{marginBottom:10}}>
-                <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
-                  {i===0 && s.points>0 && <Icon name="medal" size={13} style={{color:"var(--gold-line)"}}/>}
-                  <span style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{s.player}</span>
-                  <span style={{fontSize:13,color:"var(--text-secondary)",marginLeft:"auto"}}>
-                    {s.points} pts · {s.wins} wins
-                  </span>
-                </div>
-                <div style={{height:8,background:"var(--surface-alt)",borderRadius:4}}>
-                  <div style={{height:"100%",width:`${maxPoints>0?(s.points/maxPoints)*100:0}%`,
-                    background:i===0?"var(--tier-s)":"var(--accent)",borderRadius:4}}/>
-                </div>
-              </div>
-            ))}
-            {standings.every(s=>s.points===0) && (
-              <div style={{fontSize:14,color:"var(--text-muted)"}}>
-                {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</div>
+          <div>
+            <section className="card" style={{marginBottom:16}}>
+              <h2 className="card-title">Streaks</h2>
+              {board.players.map(p => {
+                const {current, best} = computeStreaks(board, p);
+                return (
+                  <div key={p} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,
+                    padding:"8px 0",borderTop:"1px solid var(--border)"}}>
+                    <span style={{fontWeight:700}}>{p}</span>
+                    <span style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:10}}>
+                      {current > 0 && <span style={{color:"var(--danger)",display:"flex",alignItems:"center",gap:4}}><Icon name="flame" size={14}/> {current} in a row</span>}
+                      <span>Best {best}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+
+            <section className="card" style={{marginBottom:16}}>
+              <h2 className="card-title">Wins by island</h2>
+              {islandRows.length === 0 ? <p className="hint">No weeks logged yet.</p> : (
+                <table className="board-table">
+                  <thead><tr><th scope="col">Island</th>{board.players.map(p => <th key={p} scope="col">{p}</th>)}</tr></thead>
+                  <tbody>
+                    {islandRows.map(r => {
+                      const top = Math.max(...r.wins);
+                      return (
+                        <tr key={r.island}>
+                          <th scope="row">{r.island}</th>
+                          {r.wins.map((n, i) => <td key={board.players[i]} data-top={n > 0 && n === top}>{n || "–"}</td>)}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            {Object.keys(dishCounts).length > 0 && (
+              <section className="card" style={{marginBottom:16}}>
+                <h2 className="card-title">Dish types</h2>
+                {Object.entries(dishCounts).map(([dish,count]) => (
+                  <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--success)"/>
+                ))}
+              </section>
+            )}
+
+            {board.weeks.some(w=>w.winnerRP) && (
+              <section className="card" style={{marginBottom:16}}>
+                <h2 className="card-title">Top Drowsy Power</h2>
+                {[...board.weeks].filter(w=>w.winnerRP).sort((a,b)=>b.winnerRP-a.winnerRP).slice(0,5).map(w => (
+                  <div key={w.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:14,padding:"8px 0",
+                    borderTop:"1px solid var(--border)"}}>
+                    <span><b>{w.winners.join(" & ")}</b> · {w.dateLabel}</span>
+                    <span style={{fontWeight:800}}>{powerText(w.winnerRP)}</span>
+                  </div>
+                ))}
+              </section>
             )}
           </div>
-
-          {champions.length > 0 && (
-            <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-              borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Champions</div>
-              {champions.map(c => (
-                <div key={c.year} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:"1px solid var(--border)"}}>
-                  <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>
-                  <span style={{fontWeight:700,width:44}}>{c.year}</span>
-                  <span style={{flex:1}}>{c.names.join(" & ")}</span>
-                  <span style={{fontSize:13,color:"var(--text-secondary)"}}>{c.points} pts</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-            borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Streaks</div>
-            {board.players.map(p => {
-              const {current, best} = computeStreaks(board, p);
-              return (
-                <div key={p} style={{display:"flex",justifyContent:"space-between",alignItems:"center",
-                  padding:"6px 0",borderBottom:"1px solid var(--border)"}}>
-                  <span style={{fontSize:14,color:"var(--text-primary)"}}>{p}</span>
-                  <span style={{fontSize:13,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:10}}>
-                    {current > 0 && <span style={{color:"var(--danger)",display:"flex",alignItems:"center",gap:3}}><Icon name="flame" size={12}/> {current} current</span>}
-                    <span>best {best}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-            borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Wins by island</div>
-            {board.players.map(p => {
-              const islandWins = computeIslandWins(board, p);
-              const entries = Object.entries(islandWins);
-              if (entries.length === 0) return null;
-              const max = Math.max(...entries.map(([,v])=>v));
-              return (
-                <div key={p} style={{marginBottom:12}}>
-                  <div style={{fontSize:14,fontWeight:600,color:"var(--text-primary)",marginBottom:4}}>{p}</div>
-                  {entries.map(([island,count]) => (
-                    <BoardBar key={island} label={island} value={count} max={max} color="var(--info)"/>
-                  ))}
-                </div>
-              );
-            })}
-            {board.weeks.length === 0 && <div style={{fontSize:14,color:"var(--text-muted)"}}>—</div>}
-          </div>
-
-          {Object.keys(dishCounts).length > 0 && (
-            <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-              borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Dish types</div>
-              {Object.entries(dishCounts).map(([dish,count]) => (
-                <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--success)"/>
-              ))}
-            </div>
-          )}
-
-          {board.weeks.some(w=>w.winnerRP) && (
-            <div style={{background:"var(--surface)",border:"1px solid var(--border)",
-              borderRadius:"var(--radius-card)",padding:16}}>
-              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>RP records</div>
-              {[...board.weeks].filter(w=>w.winnerRP).sort((a,b)=>b.winnerRP-a.winnerRP).slice(0,5).map(w => (
-                <div key={w.id} style={{display:"flex",justifyContent:"space-between",fontSize:14,padding:"5px 0",
-                  borderBottom:"1px solid var(--border)"}}>
-                  <span style={{color:"var(--text-primary)"}}>{w.winners.join(" & ")} · {w.dateLabel}</span>
-                  <span style={{color:"var(--text-primary)",fontWeight:600}}>{w.winnerRP.toLocaleString()} RP</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </React.Fragment>
+        </div>
       )}
 
       {tab === "history" && (
         <div>
           {seasonPicker}
           {recentWeeks.length === 0 ? (
-            <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:14}}>
-              No weeks logged yet
+            <p className="hint" style={{textAlign:"center",padding:"40px 20px",fontSize:14}}>No weeks logged yet</p>
+          ) : (
+            <div className="card-grid">
+              {recentWeeks.map(w => (
+                <section key={w.id} className="card">
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,marginBottom:6}}>
+                    <div style={{minWidth:0}}>
+                      <h2 style={{fontSize:16,fontWeight:800}}>{w.dateLabel}</h2>
+                      <div className="hint">{w.island}</div>
+                    </div>
+                    <RemoveButton short className="btn danger" style={{minHeight:44,padding:"0 12px",fontSize:14}} onRemove={()=>onRemoveWeek(w.id)}/>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
+                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/> {w.winners.join(" & ")}
+                  </div>
+                  <div className="hint" style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                    {w.dishType && <span>{w.dishType}</span>}
+                    {w.winnerRP && <span>{powerText(w.winnerRP)}</span>}
+                    {w.closenessMargin && <span>{w.closenessMargin}</span>}
+                  </div>
+                  {w.scores && <div className="hint" style={{marginTop:4}}>
+                    {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${powerText(v)}`).join(" · ")}</div>}
+                  {w.note && <div className="hint" style={{marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
+                </section>
+              ))}
             </div>
-          ) : recentWeeks.map(w => (
-            <div key={w.id} style={{background:"var(--surface)",border:"1px solid var(--border)",
-              borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:6}}>
-                <div>
-                  <div style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{w.dateLabel}</div>
-                  <div style={{fontSize:13,color:"var(--text-secondary)"}}>{w.island}</div>
-                </div>
-                <button onClick={()=>onRemoveWeek(w.id)} aria-label={`Remove ${w.dateLabel}`}
-                  style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",borderRadius:8,
-                    padding:"4px 8px",color:"var(--danger)"}}>
-                  <Icon name="trash" size={12}/>
-                </button>
-              </div>
-              <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,color:"var(--tier-s)",marginBottom:4}}>
-                <Icon name="medal" size={13}/> {w.winners.join(w.winners.length>1 ? " & " : "")}
-              </div>
-              <div style={{fontSize:13,color:"var(--text-secondary)",display:"flex",gap:10,flexWrap:"wrap"}}>
-                {w.dishType && <span>{w.dishType}</span>}
-                {w.winnerRP && <span>{w.winnerRP.toLocaleString()} RP</span>}
-                {w.closenessMargin && <span>{w.closenessMargin}</span>}
-              </div>
-              {w.scores && <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:4}}>
-                {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${powerText(v)}`).join(" · ")}</div>}
-              {w.note && <div style={{fontSize:13,color:"var(--text-muted)",marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
-            </div>
-          ))}
+          )}
         </div>
       )}
 
       {tab === "shiny" && (
         <div>
           <ShinyLogForm board={board} onAdd={onAddShiny}/>
-          {board.players.map(p => {
-            const entries = board.shinyLog.filter(s => s.player === p);
-            const baseCount = board.shinyBaseCounts?.[p] || 0;
-            return (
-              <div key={p} style={{background:"var(--surface)",border:"1px solid var(--border)",
-                borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                  <span style={{fontSize:14,fontWeight:600,color:"var(--text-primary)"}}>{p}</span>
-                  <span style={{fontSize:14,color:"var(--tier-s)",fontWeight:700,
-                    display:"flex",alignItems:"center",gap:4}}>
-                    <Icon name="sparkle" size={13}/> {entries.length + baseCount} total
-                    {baseCount > 0 && <span style={{color:"var(--text-muted)",fontWeight:400}}>({baseCount} pre-log)</span>}
-                  </span>
-                </div>
-                {entries.length === 0 ? (
-                  <div style={{fontSize:13,color:"var(--text-muted)"}}>No logged shinies yet</div>
-                ) : entries.map(s => (
-                  <div key={s.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",
-                    borderBottom:"1px solid var(--border)"}}>
-                    <PokemonSprite species={s.species} size={26} isShiny/>
-                    <span style={{fontSize:14,color:"var(--text-primary)",flex:1}}>{s.species}</span>
-                    {s.date && <span style={{fontSize:13,color:"var(--text-muted)"}}>{s.date}</span>}
+          <div className="card-grid">
+            {board.players.map(p => {
+              const entries = board.shinyLog.filter(s => s.player === p);
+              const baseCount = board.shinyBaseCounts?.[p] || 0;
+              return (
+                <section key={p} className="card">
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6}}>
+                    <h2 style={{fontSize:16,fontWeight:800}}>{p}</h2>
+                    <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
+                      <Icon name="sparkle" size={14} style={{color:"var(--gold-line)"}}/> {entries.length + baseCount}
+                      {baseCount > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({baseCount} before the log)</span>}
+                    </span>
                   </div>
-                ))}
-              </div>
-            );
-          })}
+                  {entries.length === 0 ? (
+                    <p className="hint">No shinies logged yet</p>
+                  ) : entries.map(s => (
+                    <div key={s.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid var(--border)"}}>
+                      <PokemonSprite species={s.species} size={28} isShiny/>
+                      <span style={{fontSize:14,flex:1}}>{s.species}</span>
+                      {s.date && <span className="hint">{shortDate(s.date)}</span>}
+                    </div>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
         </div>
       )}
+
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"center",marginTop:20}}>
+        <button className="btn quiet" style={{padding:"10px 16px",fontSize:15}} onClick={onExport}><Icon name="download" size={18}/> Save a copy</button>
+        <button className="btn quiet" style={{padding:"10px 16px",fontSize:15}} onClick={()=>fileRef.current?.click()}><Icon name="upload" size={18}/> Bring in a copy</button>
+        <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
+          onChange={e => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = ev => onImport(ev.target.result);
+            r.readAsText(f);
+            e.target.value = "";
+          }}/>
+      </div>
     </div>
   );
 }
