@@ -152,14 +152,15 @@ ingredient are ready to tap) to see the candies, Dream Shards and days on Nap Is
 EXP left to its next level; type it in for the exact number. Each candy gives less EXP from Lv. 25 and again from
 Lv. 30, and Natures that raise or lower EXP change it. Numbers go up to Lv. 70.
 
-**Nap Island** (on Home) lists who gains the most Power from a week there, with or without a Relaxing Nap Ticket.
+**Nap Island** (on Home) lists who gains the most Power from a week there. **No ticket** / **With a ticket** at the top
+is for a Relaxing Nap Ticket, and counts both for the list and for who you send.
 Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
 back after the full week: earlier it gets half.
 
-**On Nap Island now** keeps who you sent: choose them, the day you sent them and whether you used a ticket. It
+**On Nap Island now** keeps who you sent: tap **I sent one**, then choose them and the day you sent them. It
 shows the day of the week they're on, when the full week is done and about what level they come back at, and To do
 this week on Home reminds you instead of suggesting someone new. Tap **It's back** when you bring them home; their
-page opens so you can update the level. It syncs between your devices like your Dream Team week.
+page opens so you can update the level, and **Undo** puts them back for 8 seconds. On a computer it's two columns. It syncs between your devices like your Dream Team week.
 
 ## Seeds & Mints
 
@@ -216,6 +217,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Nap Island review)**: Nap Island shows who to send first, asks about the ticket once, and **It's back** can be undone.
 - **2026-12-20 (Add review)**: Typing a Pokémon in asks for its Lv. 30 and Lv. 60 ingredients right after its level, says under the level when it's out of range, and uses two columns on a computer.
 - **2026-12-20 (Box review)**: The Box shows your Pokémon sooner; a Pokémon's page names its ingredients and says how much Power the next level brings.
 - **2026-12-20 (Dream Team review)**: Each team member has Keep, Swap, Leave out and Details buttons with words; on a computer the team sits beside the dishes.

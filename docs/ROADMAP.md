@@ -557,3 +557,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   so hand-added Pokemon stop arriving "missing ingredients". Game words ("Lv. 10 Sub Skill", "Main Skill"), also
   in the scan's change list. Undo is 44 px; tab icons hide under 360 px (`.add-tabs`); shiny/mint use the new
   `.check`. From 1100 px the form is two columns (`.add-page`, `.add-cols`): 1,447 px tall down to 1,078.
+- 2026-12-20 (v72): Nap Island design review (Luis, all 8). With nobody there, "On Nap Island now" is one line with
+  I sent one, so the first suggestion is at ~460 px instead of ~640 below a form. One ticket choice at the top (No
+  ticket / With a ticket, fits 320 px) for both the list and the stay. The stay card puts It's back on its own row
+  (`.nap-stay`), in two short lines; It's back can be undone (toast, 8 s). Shorter EXP note, `.card-title`, the date
+  read back as "Sun, Dec 20 · 5 days ago", Save instead of a two-line button. Two columns from 1100 px (`.nap-cols`).
