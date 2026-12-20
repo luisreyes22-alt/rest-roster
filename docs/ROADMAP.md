@@ -545,3 +545,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   The energy warning sits under The team. From 1100 px the results are two columns (`.dt-cols`). The closing note
   no longer says events aren't counted (they are, when on). `PokemonSprite` shows the species' first letter until
   the picture is decoded, everywhere.
+- 2026-12-20 (v70): Box design review (Luis, all 8). The first Pokemon row is at ~520 px on a phone instead of ~900:
+  Compare and Seeds & Mints are two `.btn quiet` instead of `.home-tile` cards, "missing ingredients" is one line with
+  a Show them chip (the scan hint shows only once filtered), and the backup reminder uses `Notice compact`. Under
+  360 px search takes its own row (`.box-find`). `unlockName` says "Sub Skill" and "Ingredient" (game words).
+  Level up shows Power at the chosen level and the % gain (`Formulas.production`). Ingredient bubbles have their
+  name under them (`.bubble-item`, 64 px), everywhere they're used.
