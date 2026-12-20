@@ -524,3 +524,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   `scripts/board-reminder.cjs` (no packages: JWT from the FIREBASE_SERVICE_ACCOUNT secret, Firestore REST, FCM v1)
   notifies whoever has it on and hasn't posted; dead tokens are deleted. sw.js shows the push and opens the Board.
   Manual run: dry run by default, or `test_to` sends one test. GitHub may run the schedule some minutes late.
+- 2026-12-20 (v66): Board reminders also Wednesday and Friday at 9 p.m. (asked by Luis, to keep updating during the
+  week). All three skip whoever updated that day (`posted.at`, local day) and say the standing ("You're ahead...",
+  "X leads with N; you have M"). Cron `0 1 * * 4,6,1`.
