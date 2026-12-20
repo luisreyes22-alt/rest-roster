@@ -150,6 +150,11 @@ Lv. 30, and Natures that raise or lower EXP change it. Numbers go up to Lv. 70.
 Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
 back after the full week: earlier it gets half.
 
+**On Nap Island now** keeps who you sent: choose them, the day you sent them and whether you used a ticket. It
+shows the day of the week they're on, when the full week is done and about what level they come back at, and To do
+this week on Home reminds you instead of suggesting someone new. Tap **It's back** when you bring them home; their
+page opens so you can update the level. It syncs between your devices like your Dream Team week.
+
 ## Seeds & Mints
 
 In the Box (or Home). Choose what you have and see who gains the most Power from it, at today's level:
@@ -196,6 +201,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (who's on Nap Island)**: Nap Island remembers who you sent and when to bring them back; Home reminds you.
 - **2026-12-20 (open numbers)**: On the Board everyone sees everyone's Drowsy Power during the week, not only on Monday.
 - **2026-12-20 (tidier Home)**: Shortcuts moved to the top of Home in one row; This week and To do this week take a third less room.
 - **2026-12-20 (shared Board)**: The Board is shared by the group: post your Drowsy Power, numbers show Monday at noon with the winner. Each year is a new season, with past champions kept.

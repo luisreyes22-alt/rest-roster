@@ -852,14 +852,73 @@ function EventsView({roster, onBack, onGo, onOpen}) {
   );
 }
 
-// Nap Island: who gains the most Power from a week there
+// Nap Island: who gains the most Power from a week there, and who is there now
 const NAP_WEEK = 7;
 let napTicket = false;
-function NapIslandView({roster, onBack, onGoAdd, onOpen}) {
-  const F = window.Formulas;
+// Who is on Nap Island, kept with the week (pks_week_v1) so it syncs between devices like it:
+// [{id, since: game day "YYYY-MM-DD", ticket}]
+const napStays = () => (openWeek().nap || []);
+function saveNapStays(list) {
+  store.set(WEEK_KEY, JSON.stringify({...(store.json(WEEK_KEY) || {}), nap: list}));
+  window.dispatchEvent(new Event("pks-week-saved")); // the cloud copy follows (useCloud)
+}
+function useNapStays() {
+  const [stays, setStays] = useState(napStays);
+  useEffect(() => {
+    const take = () => setStays(napStays());
+    window.addEventListener("pks-week-arrived", take);
+    return () => window.removeEventListener("pks-week-arrived", take);
+  }, []);
+  return [stays, list => { saveNapStays(list); setStays(list); }];
+}
+
+function NapStayCard({stay, pokemon, today, onBack, onOpen}) {
+  const F = window.Formulas, s = F.napStay(stay.since, today);
+  const to = F.levelWithExp(pokemon, F.napExpPerDay(pokemon.nature, stay.ticket) * NAP_WEEK);
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderRadius:"var(--radius-control)",background:s.ready ? "var(--accent-soft)" : "var(--surface-alt)"}}>
+      <button onClick={()=>onOpen(pokemon.id)} aria-label={`Open ${pokemon.name}`} style={{border:"none",background:"none",padding:0}}>
+        <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
+      </button>
+      <span style={{flex:1,minWidth:0}}>
+        <span style={{display:"block",fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {pokemon.level}</span> {pokemon.name}</span>
+        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>
+          {s.ready ? "The full week is done: bring it back" : `Day ${s.days} of 7 · ready ${dayLabel(s.readyOn)}`}
+          {to > pokemon.level ? ` · comes back about Lv. ${to}` : ""}{stay.ticket ? " · with a ticket" : ""}
+        </span>
+        <span aria-hidden="true" style={{display:"block",height:6,borderRadius:3,background:"var(--surface)",marginTop:6}}>
+          <span style={{display:"block",height:"100%",width:`${s.days / 7 * 100}%`,borderRadius:3,background:"var(--accent)"}}/>
+        </span>
+      </span>
+      <button className="btn quiet" style={{padding:"8px 14px",fontSize:14}} onClick={onBack}>It's back</button>
+    </div>
+  );
+}
+
+function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
+  const F = window.Formulas, today = window.SleepEvents.gameDay();
   const [ticket, setTicketState] = useState(napTicket);
   const setTicket = t => { napTicket = t; setTicketState(t); };
-  const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]);
+  const [stays, setStays] = useNapStays();
+  const here = stays.map(s => ({stay: s, pokemon: roster.find(p => p.id === s.id)})).filter(x => x.pokemon);
+  const away = new Set(here.map(x => x.pokemon.id));
+  const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]).filter(r => !away.has(r.pokemon.id));
+  const [picking, setPicking] = useState(false);
+  const [pick, setPick] = useState({id: "", since: today, ticket: false});
+  const choices = React.useMemo(() => {
+    const top = ranked.slice(0, 8).map(r => r.pokemon), topIds = new Set(top.map(p => p.id));
+    return {top, rest: roster.filter(p => !topIds.has(p.id) && !away.has(p.id)).sort((a, b) => (a.name || "").localeCompare(b.name || ""))};
+  }, [ranked, roster, stays]);
+  function send() {
+    if (!pick.id) return;
+    setStays([...stays.filter(s => s.id !== pick.id), {id: pick.id, since: pick.since > today ? today : pick.since, ticket: pick.ticket}]);
+    setPick({id: "", since: today, ticket: false}); setPicking(false);
+  }
+  function back(x) {
+    setStays(stays.filter(s => s !== x.stay));
+    notify(`${x.pokemon.name} is back. Update its level when you see it in the game.`);
+    onOpen(x.pokemon.id);
+  }
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Nap Island" onBack={onBack}/>
@@ -870,9 +929,51 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen}) {
       </div>
     </div>
   );
+  const showPicker = picking || here.length === 0;
   return (
     <div className="narrow">
-      <PageHead title="Nap Island" onBack={onBack}>Who to send this week</PageHead>
+      <PageHead title="Nap Island" onBack={onBack}>Who is there, and who to send</PageHead>
+
+      <section className="card" style={{marginBottom:16}}>
+        <h2 style={{fontSize:19,fontWeight:800,marginBottom:8}}>On Nap Island now</h2>
+        {here.length > 0 && <div style={{display:"grid",gap:8}}>
+          {here.map(x => <NapStayCard key={x.pokemon.id} stay={x.stay} pokemon={x.pokemon} today={today} onBack={()=>back(x)} onOpen={onOpen}/>)}
+        </div>}
+        {showPicker ? (
+          <div style={{marginTop:here.length ? 12 : 0}}>
+            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+              <div className="field" style={{flex:"2 1 180px",marginBottom:8}}>
+                <label htmlFor="nap-who">{here.length ? "Who else did you send?" : "Who did you send?"}</label>
+                <select id="nap-who" value={pick.id} onChange={e=>setPick({...pick, id: e.target.value})}>
+                  <option value="">Choose a Pokémon</option>
+                  {choices.top.length > 0 && <optgroup label="Best for Nap Island">
+                    {choices.top.map(p => <option key={p.id} value={p.id}>{p.name} · Lv. {p.level}</option>)}
+                  </optgroup>}
+                  <optgroup label="Everyone else">
+                    {choices.rest.map(p => <option key={p.id} value={p.id}>{p.name} · Lv. {p.level}</option>)}
+                  </optgroup>
+                </select>
+              </div>
+              <div className="field" style={{flex:"1 1 120px",marginBottom:8}}>
+                <label htmlFor="nap-since">Sent on</label>
+                <input id="nap-since" type="date" value={pick.since} max={today} onChange={e=>setPick({...pick, since: e.target.value || today})}/>
+              </div>
+            </div>
+            <div className="chips" role="group" aria-label="Did you use a Relaxing Nap Ticket?" style={{marginBottom:10}}>
+              <button className="chip" aria-pressed={!pick.ticket} onClick={()=>setPick({...pick, ticket: false})}>No ticket</button>
+              <button className="chip" aria-pressed={pick.ticket} onClick={()=>setPick({...pick, ticket: true})}>With a ticket</button>
+            </div>
+            <div style={{display:"flex",gap:8}}>
+              <button className="btn" style={{flex:1}} disabled={!pick.id} onClick={send}><Icon name="island" size={18}/> It's on Nap Island</button>
+              {here.length > 0 && <button className="btn quiet" onClick={()=>setPicking(false)}>Cancel</button>}
+            </div>
+          </div>
+        ) : (
+          <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setPicking(true)}>I sent someone else too</button>
+        )}
+      </section>
+
+      <h2 className="bar">Who to send</h2>
       <div className="chips" role="group" aria-label="Relaxing Nap Ticket">
         <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>Without a ticket</button>
         <button className="chip" aria-pressed={ticket} onClick={()=>setTicket(true)}>With a Relaxing Nap Ticket</button>
@@ -2122,7 +2223,16 @@ function ImportInput({inputRef, onImport}) {
 function weekTodo(roster, today = window.SleepEvents.gameDay()) {
   const F = window.Formulas, used = new Set(), out = [];
   const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
-  const nap = expGains(roster, p => F.napExpPerDay(p.nature, false) * NAP_WEEK)[0];
+  // Someone already on Nap Island: when to bring them back, instead of who to send
+  const there = napStays().map(s => ({stay: s, pokemon: roster.find(p => p.id === s.id)})).filter(x => x.pokemon);
+  for (const x of there) {
+    const s = F.napStay(x.stay.since, today);
+    used.add(x.pokemon.id);
+    out.push({key: "nap-" + x.pokemon.id, pokemon: x.pokemon, view: VIEWS.NAP,
+      title: s.ready ? `Bring ${x.pokemon.name} back from Nap Island` : `${x.pokemon.name} is on Nap Island`,
+      text: s.ready ? "The full week is done" : `Day ${s.days} of 7 · ready ${dayLabel(s.readyOn)}`});
+  }
+  const nap = there.length ? null : expGains(roster, p => F.napExpPerDay(p.nature, false) * NAP_WEEK)[0];
   if (nap) {
     used.add(nap.pokemon.id);
     out.push({key: "nap", pokemon: nap.pokemon, view: VIEWS.NAP, title: `Send ${nap.pokemon.name} to Nap Island`,
@@ -4034,7 +4144,7 @@ function App() {
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
-        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
+        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={m => showToast(m)}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
