@@ -46,12 +46,16 @@ above it says what's still needed.
 Your Pokemon, like the game's Pokemon Box. Search by name, sort (Power now, Power at Lv. 60, RP, name,
 Pokedex number, level) or show one specialty.
 
-If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a card says how many. **Scan again** fills them in from a new
-recording once you approve it, and also corrects a species that was saved wrong. **Show them** lists only those.
+If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a line says how many. **Show them** lists only those;
+then **scan them again** fills them in from a new recording once you approve it, and also corrects a species that
+was saved wrong. **Compare** and **Seeds & Mints** are the two buttons under the title.
 
 Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
 next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
-ingredients to correct them.
+ingredients to correct them. Each ingredient has its name under it.
+
+**Level up** (at the bottom of the page) says the Power at the level you pick and how much more that is,
+then the candies, Dream Shards and Nap Island days to get there.
 
 **Options** has:
 
@@ -211,6 +215,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Box review)**: The Box shows your Pokémon sooner; a Pokémon's page names its ingredients and says how much Power the next level brings.
 - **2026-12-20 (Dream Team review)**: Each team member has Keep, Swap, Leave out and Details buttons with words; on a computer the team sits beside the dishes.
 - **2026-12-20 (Board review)**: The Board shows standings first, says Drowsy Power everywhere, fits two columns on a computer, and puts Wins by island in one table.
 - **2026-12-20 (Home review)**: Home shows how the Board stands this week; quieter news rows; full names under Your strongest.

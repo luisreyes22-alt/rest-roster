@@ -446,8 +446,23 @@ const NOTICE_TONES = {
   info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
 };
 // A message that stays until it's dealt with. actions: [label, onClick], the first is the main one.
-function Notice({tone, title, children, actions}) {
+function Notice({tone, title, children, actions, compact}) {
   const [bg, line, icon] = NOTICE_TONES[tone];
+  // Compact: a smaller box whose buttons sit under the words, for reminders that shouldn't cover a screen
+  if (compact) return (
+    <section role="status" style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"10px 14px",marginBottom:14,display:"flex",gap:10,alignItems:"flex-start"}}>
+      <Icon name={icon} size={20} style={{color:"var(--accent-strong)",marginTop:2}}/>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:15,fontWeight:700}}>{title}</div>
+        <div style={{fontSize:14,lineHeight:1.4}}>{children}</div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}>
+          {actions.map(([label, onClick], i) => (
+            <button key={label} className={i ? "btn quiet" : "btn"} onClick={onClick} style={{minHeight:44,padding:"8px 16px",fontSize:14}}>{label}</button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
   return (
     <section role={tone === "warn" ? "alert" : "status"} style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
       <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
@@ -521,9 +536,14 @@ function IngredientBubbles({pokemon, speciesData, onUpdateIngredient}) {
             </React.Fragment>
           );
           const label = `${s.at ? `Lv. ${s.at} ingredient: ` : ""}${s.name || "not filled in"}`;
-          return onUpdateIngredient && s.at
-            ? <button key={s.key} className="bubble" aria-label={`${label}. Change`} title={s.name || "Not filled in"} aria-expanded={editing === s.key} onClick={()=>setEditing(e => e === s.key ? null : s.key)}>{inside}</button>
-            : <span key={s.key} className="bubble" role="img" aria-label={label} title={s.name || "Not filled in"}>{inside}</span>;
+          return (
+            <span key={s.key} className="bubble-item">
+              {onUpdateIngredient && s.at
+                ? <button className="bubble" aria-label={`${label}. Change`} aria-expanded={editing === s.key} onClick={()=>setEditing(e => e === s.key ? null : s.key)}>{inside}</button>
+                : <span className="bubble" role="img" aria-label={label}>{inside}</span>}
+              <span className="bubble-name" aria-hidden="true">{s.name || "Not filled in"}</span>
+            </span>
+          );
         })}
       </div>
       {edited && (
@@ -656,7 +676,7 @@ function RemoveButton({onRemove, short, ...rest}) {
 
 // ── Levelling up ─────────────────────────────────────────────────────────────
 // What a level unlocks, in the game's words
-const unlockName = lv => [SLOT_LEVELS.includes(lv) && "sub skill", (lv === 30 || lv === 60) && "ingredient"].filter(Boolean).join(" + ");
+const unlockName = lv => [SLOT_LEVELS.includes(lv) && "Sub Skill", (lv === 30 || lv === 60) && "Ingredient"].filter(Boolean).join(" + ");
 const dayCount = d => d <= 0 ? "now" : d < 1 ? "less than a day" : d > 6.99 && d <= 7 ? "1 week" : Math.ceil(d) === 1 ? "1 day" : `${Math.ceil(d)} days`;
 
 // Candies, Dream Shards and Nap Island days to reach a level. Shown on a Pokémon's sheet.
@@ -670,6 +690,12 @@ function LevelUp({pokemon}) {
   const cost = F.levelUpCost(pokemon, goal, +left);
   const boostEvent = window.SleepEvents.runningOn(window.SleepEvents.gameDay()).find(e => e.candyBoost);
   const boosted = boostEvent && F.levelUpCost(pokemon, goal, +left, boostEvent.candyBoost);
+  // Power at that level, against now: why you'd level up at all
+  const gain = (() => {
+    if (!(goal > pokemon.level && goal <= F.TOP_LEVEL)) return null;
+    const before = powerOf(pokemon).total, after = F.production(pokemon, {level: goal})?.total;
+    return before > 0 && after ? {before, after} : null;
+  })();
   return (
     <div>
       <h3 className="bar">Level up</h3>
@@ -690,6 +716,7 @@ function LevelUp({pokemon}) {
       </div>
       {cost ? (
         <div style={{marginTop:12}}>
+          {gain && <div className="row"><span className="tag">Power</span><span><b style={{fontSize:18}}>{Math.round(gain.after).toLocaleString()}</b>{gain.after > gain.before && <span style={{color:"var(--accent-strong)",fontWeight:800}}> +{Math.max(1, Math.round((gain.after - gain.before) / gain.before * 100))}%</span>}</span></div>}
           <div className="row"><span className="tag">Candies</span><b style={{fontSize:18}}>{cost.candy.toLocaleString()}</b></div>
           <div className="row"><span className="tag">Dream Shards</span><span>{cost.shards.toLocaleString()}</span></div>
           {boosted && <div className="row"><span className="tag">Candy Boost</span><span>{boosted.candy.toLocaleString()} candies and {boosted.shards.toLocaleString()} Dream Shards during {boostEvent.name}</span></div>}
@@ -2149,27 +2176,24 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </React.Fragment>
       ) : (
         <React.Fragment>
-          <div className="home-grid" style={{marginBottom:14}}>
-            <button className="home-tile" onClick={onGoCompare}>
-              <span><Icon name="poke-compare" size={26}/></span>
-              <span><b>Compare</b><small>Who to raise</small></span>
-            </button>
-            <button className="home-tile" onClick={onGoSeeds}>
-              <span><Icon name="plant" size={26}/></span>
-              <span><b>Seeds & Mints</b><small>Who to use them on</small></span>
-            </button>
+          <div style={{display:"flex",gap:8,marginBottom:12}}>
+            <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoCompare}><Icon name="poke-compare" size={20}/> Compare</button>
+            <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoSeeds}><Icon name="plant" size={20}/> Seeds & Mints</button>
           </div>
           {unfilled.length > 0 && (
-            <section className="card" style={{marginBottom:14,padding:"12px 14px"}}>
-              <div style={{fontSize:15,fontWeight:800}}>{unfilled.length === 1 ? "1 Pokémon is missing ingredients" : `${unfilled.length} Pokémon are missing ingredients`}</div>
-              <p className="hint" style={{fontSize:14,margin:"2px 0 10px"}}>{onlyUnfilled ? "Open one and tap each ? to choose its ingredient." : "Their Lv. 30 or Lv. 60 ingredient shows a ?. Scan them again and they'll fill in by themselves, or choose them one by one."}</p>
-              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                <button className="btn quiet" style={{flex:"1 1 130px",padding:"8px 12px",minHeight:44,fontSize:14}} onClick={onGoAdd}>Scan again</button>
-                <button className="btn quiet" style={{flex:"1 1 130px",padding:"8px 12px",minHeight:44,fontSize:14}} onClick={()=>setFillIn(v => !v)}>{onlyUnfilled ? "Show everyone" : "Show them"}</button>
+            <section className="card" style={{marginBottom:12,padding:"8px 8px 8px 14px"}}>
+              <div style={{display:"flex",alignItems:"center",gap:10}}>
+                <span style={{flex:1,minWidth:0,fontSize:15,fontWeight:700}}>{unfilled.length === 1 ? "1 Pokémon is missing ingredients" : `${unfilled.length} Pokémon are missing ingredients`}</span>
+                <button className="chip" style={{flex:"0 0 auto"}} aria-pressed={onlyUnfilled} onClick={()=>setFillIn(v => !v)}>{onlyUnfilled ? "Show everyone" : "Show them"}</button>
               </div>
+              {onlyUnfilled && (
+                <p className="hint" style={{fontSize:14,margin:"6px 6px 4px 0"}}>
+                  Open one and tap each ? to choose its ingredient, or <button onClick={onGoAdd} style={{background:"none",border:"none",padding:0,color:"var(--accent-strong)",fontWeight:700,textDecoration:"underline",fontSize:14}}>scan them again</button> and they'll fill in by themselves.
+                </p>
+              )}
             </section>
           )}
-          <div style={{display:"flex",gap:8,marginBottom:10}}>
+          <div className="box-find">
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
               <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
               <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
@@ -4081,9 +4105,9 @@ function App() {
           </Notice>
         )}
         {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
-          <Notice tone="info" title="Keep a copy of your Box"
+          <Notice tone="info" compact title="Keep a copy of your Box"
             actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
-            Your {roster.length} Pokémon are saved only on this device. With a copy, you can always get them back.
+            Your {roster.length} Pokémon are only on this device.
           </Notice>
         )}
       </React.Fragment>
