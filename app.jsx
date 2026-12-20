@@ -1211,9 +1211,9 @@ function RecordingScan({roster, onApply}) {
   const chosen = rows.filter(r => r.x.on);
   const same = rows.filter(r => r.x.owned && !r.x.changes.length);
   const shown = rows.filter(r => !same.includes(r));
-  const FIELD = {rp: "RP", carryLimit: "carry limit", mainSkill: "main skill", mainSkillLevel: "skill level", minted: "mint used"};
+  const FIELD = {rp: "RP", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "mint used"};
   const ingredientsSeen = (c, x) => Object.entries(P.ingredientsOf(c.p, x.species, {}, GAME));
-  const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv.$1 subskill");
+  const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv. $1 Sub Skill");
 
   function apply() {
     const taken = new Set(), stamp = Date.now();
@@ -1430,11 +1430,12 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const missing = [];
   if (!form.species) missing.push("species");
   const maxLevel = window.SafeData.MAX_LEVEL;
+  const levelBad = !!form.level && !(level >= 1 && level <= maxLevel);
   if (!(level >= 1 && level <= maxLevel)) missing.push(form.level ? `a level from 1 to ${maxLevel}` : "level");
   if (!form.nature) missing.push("nature");
   const slotsCanBeEmpty = window.ScanParse.emptySlots({}, form.species);
-  if (!form.sub10 && !slotsCanBeEmpty) missing.push("Lv.10 subskill");
-  if (!form.sub25 && !slotsCanBeEmpty) missing.push("Lv.25 subskill");
+  if (!form.sub10 && !slotsCanBeEmpty) missing.push("Lv. 10 Sub Skill");
+  if (!form.sub25 && !slotsCanBeEmpty) missing.push("Lv. 25 Sub Skill");
   const valid = missing.length === 0;
 
   function handleSave() {
@@ -1483,27 +1484,29 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       </label>
     );
   };
-  const number = (key, label, example, extra) => (
+  const number = (key, label, example, extra, error) => (
     <label className="field">{label}
-      <input type="number" inputMode="numeric" min="0" value={form[key]} placeholder={example} onChange={e=>set(key, e.target.value)} {...extra}/>
+      <input type="number" inputMode="numeric" min="0" value={form[key]} placeholder={`e.g. ${example}`} onChange={e=>set(key, e.target.value)}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `${key}-error` : undefined} {...extra}/>
+      {error && <span id={`${key}-error`} className="field-error">{error}</span>}
     </label>
   );
-  const check = (key, label, icon) => (
-    <label style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",marginBottom:10,cursor:"pointer",fontSize:15,color:"var(--text-primary)",
-      background:"var(--surface)",border:`2px solid ${form[key]?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-control)"}}>
-      <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)} style={{width:20,height:20,margin:0,flexShrink:0}}/>
-      <Icon name={icon} size={17} style={{color:"var(--gold-line)"}}/> {label}
+  const check = (key, label, icon, note) => (
+    <label className="check">
+      <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)}/>
+      <Icon name={icon} size={17} style={{color:"var(--gold-line)"}}/>
+      <span>{label}{note && <span className="hint">{note}</span>}</span>
     </label>
   );
   const maxSkill = GAME?.mainSkills?.[form.mainSkill]?.maxLevel || 8;
 
   return (
-    <div className="narrow">
+    <div className={isEdit || tab === "manual" ? "narrow add-page" : "narrow"}>
       {toast && <Toast msg={toast}/>}
       <PageHead title={isEdit ? `Edit ${editTarget.name}` : "Add Pokémon"} onBack={isEdit ? onDoneEdit : undefined}/>
 
       {!isEdit && (
-        <div role="group" aria-label="How to add" style={{display:"flex",gap:8,marginBottom:16}}>
+        <div role="group" aria-label="How to add" className="add-tabs" style={{display:"flex",gap:8,marginBottom:16}}>
           {[["scan", "Scan my screen", "device-mobile"], ["manual", "Type it in", "pencil-simple"]].map(([id, label, icon]) => (
             <button key={id} className="chip" aria-pressed={tab===id} onClick={()=>setTab(id)}
               style={{flex:1,minHeight:48,padding:"8px 10px",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:7}}><Icon name={icon} size={17}/> {label}</button>
@@ -1518,12 +1521,14 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       {!isEdit && sessionCount > 0 && (
         <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--success-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--success)"}}>
           <span>{sessionCount} saved to your Box</span>
-          {lastSavedId && <button onClick={handleUndo} className="chip" style={{minHeight:36,padding:"4px 14px"}}>Undo the last one</button>}
+          {lastSavedId && <button onClick={handleUndo} className="chip" style={{padding:"4px 14px"}}>Undo the last one</button>}
         </div>
       )}
 
       <section className="card">
         {!isEdit && <p className="hint" style={{fontSize:14,marginBottom:12}}>Open the Pokémon in the game and copy what you see. It's in the same order.</p>}
+        <div className="add-cols">
+        <div>
         <SpeciesInput value={form.species}
           onSelect={s => {
             const sp = GAME?.species?.[s] || {};
@@ -1545,25 +1550,40 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
               carryLimit: sp.carryLimitBase ? String(sp.carryLimitBase) : prev.carryLimit}));
           }}/>
         <label className="field">Nickname (optional)
-          <input value={form.name} placeholder={form.species || "The name you gave it"} onChange={e=>set("name", e.target.value)}/>
+          <input value={form.name} placeholder="The name you gave it" onChange={e=>set("name", e.target.value)}/>
         </label>
         <div className="pair">
-          {number("level", "Level", "27", {min: 1, max: maxLevel})}
+          {number("level", "Level", "27", {min: 1, max: maxLevel}, levelBad && `Level goes from 1 to ${maxLevel}`)}
           {number("rp", "RP (optional)", "1427")}
         </div>
+        {speciesData && (
+          <div className="pair">
+            {[["ing30",30,"ingredient30"],["ing60",60,"ingredient60"]].map(([key, slotLevel, gameKey]) => (
+              <label key={key} className="field">Lv. {slotLevel} ingredient
+                <select value={form[key]} onChange={e=>set(key, e.target.value)} style={{fontSize:15}}>
+                  <option value="">I don't know</option>
+                  {[...new Set(speciesData[gameKey].filter(i => i.amount > 0).map(i=>i.ingredient))].map(n => <option key={n} value={n}>{n}</option>)}
+                  {form[key] && !speciesData[gameKey].some(i => i.amount > 0 && i.ingredient === form[key]) && <option value={form[key]}>{form[key]}</option>}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
 
         <h2 className="bar" style={{marginTop:8}}>Main Skill & Sub Skills</h2>
-        <label className="field">{form.mainSkill ? `${form.mainSkill} level` : "Main skill level"}
+        <label className="field">{form.mainSkill ? `${form.mainSkill} level` : "Main Skill level"}
           <select value={form.mainSkillLevel} onChange={e=>set("mainSkillLevel", e.target.value)}>
             {Array.from({length: Math.max(maxSkill, +form.mainSkillLevel || 1)}, (_, i) => <option key={i} value={i + 1}>Lv. {i + 1}</option>)}
           </select>
         </label>
-        <p className="hint" style={{marginBottom:10}}>{slotsCanBeEmpty ? "Sub skills: leave a slot on Choose if it's empty in the game." : "Sub skills: Lv. 10 and Lv. 25 are needed. The game shows the locked ones too."}</p>
+        <p className="hint" style={{marginBottom:10}}>{slotsCanBeEmpty ? "Sub Skills: leave a slot on Choose if it's empty in the game." : "Sub Skills: Lv. 10 and Lv. 25 are needed. The game shows the locked ones too."}</p>
         <div>
           {[["sub10",10],["sub25",25],["sub50",50],["sub70",70],["sub80",80]].map(([k, lv]) => subSelect(k, lv))}
         </div>
 
-        <h2 className="bar" style={{marginTop:8}}>Additional Stats</h2>
+        </div>
+        <div>
+        <h2 className="bar add-stats" style={{marginTop:8}}>Additional Stats</h2>
         <label className="field">Nature
           <select value={form.nature} onChange={e=>set("nature", e.target.value)}>
             <option value="">Choose</option>
@@ -1574,25 +1594,12 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
         <details open={isEdit || undefined} style={{borderTop:"1px solid var(--border)"}}>
           <summary>More details (optional)</summary>
           <p className="hint" style={{marginBottom:12}}>Frequency and Carry Limit start with the usual numbers for this Pokémon. Copy the real ones from the game for a more exact Power.</p>
-          {speciesData && (
-            <div className="pair">
-              {[["ing30",30,"ingredient30"],["ing60",60,"ingredient60"]].map(([key, slotLevel, gameKey]) => (
-                <label key={key} className="field">Lv. {slotLevel} ingredient
-                  <select value={form[key]} onChange={e=>set(key, e.target.value)} style={{fontSize:15}}>
-                    <option value="">I don't know</option>
-                    {[...new Set(speciesData[gameKey].filter(i => i.amount > 0).map(i=>i.ingredient))].map(n => <option key={n} value={n}>{n}</option>)}
-                    {form[key] && !speciesData[gameKey].some(i => i.amount > 0 && i.ingredient === form[key]) && <option value={form[key]}>{form[key]}</option>}
-                  </select>
-                </label>
-              ))}
-            </div>
-          )}
           <div className="pair">
             {number("freqMins", "Frequency: mins", "38")}
             {number("freqSecs", "Frequency: secs", "2", {max: 59})}
           </div>
           {number("carryLimit", "Carry Limit", "19")}
-          <label className="field">Main skill
+          <label className="field">Main Skill
             <select value={form.mainSkill} onChange={e=>set("mainSkill", e.target.value)}>
               <option value="">Choose</option>
               {GAME && Object.keys(GAME.mainSkills).sort().map(s => <option key={s} value={s}>{s}</option>)}
@@ -1600,12 +1607,14 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
             <span className="hint" style={{fontWeight:500}}>Filled in for you. Change it only if the game shows another one.</span>
           </label>
           {check("isShiny", "It's shiny", "sparkle")}
-          {check("minted", "I used a mint on it (its Nature has no effect)", "leaf")}
+          {check("minted", "I used a mint on it", "leaf", "Its Nature has no effect.")}
         </details>
 
         {!valid && <p role="status" style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",margin:"10px 0"}}>Still needed: {missing.join(", ")}</p>}
         <button className="btn wide" onClick={handleSave} disabled={!valid} style={{marginTop:6}}>{isEdit ? "Save changes" : "Save to my Box"}</button>
         {!isEdit && <button className="btn quiet wide" onClick={handleAddCompare} disabled={!valid} style={{marginTop:10}}>Compare it without saving</button>}
+        </div>
+        </div>
       </section>
       </React.Fragment>
       )}
