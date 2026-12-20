@@ -568,3 +568,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Show more says how many ("Show 14 more"). Game words (Main Skill, Sub Skill, also in the Mint reasons). Species and
   specialty no longer split: the % moves to its own line instead. Mint text no longer names a Neutralizing Mint.
   Two columns from 1100 px (`.seed-list`), the best one across both.
+- 2026-12-20 (v74): Compare design review (Luis, all 8). With no repeated species it lists your 8 strongest to pick from; the search stays
+  while picking and results wait for a second Pokémon ("Pick at least one more to compare."). Chosen ones, Add/Done
+  and Start over are 44 px `.chip`s with a round remove icon; level choice is `.chip` too. Start over moved next to the
+  chips and can be undone (toast). Short `.compare-table` above the cards, best per column in green, names jump to the
+  card. Ties within half a percent read "Tied for #1" / "Tied: either one is as good". "3 you have more than one of",
+  "Main Skill" capitalised (also the bar label on every card). Results max 1040 px on computers; start stays narrow.

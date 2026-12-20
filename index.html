@@ -166,6 +166,13 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .board-table thead th { border-top: none; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
 .board-table th:first-child { text-align: left; padding-left: 0; }
 .board-table td[data-top=true] { font-weight: 800; color: var(--accent-strong); }
+/* Compare: the chosen ones as chips, and a short table to read them side by side */
+.compare-picked { flex-wrap: wrap; }
+.compare-picked .chip { flex: 0 0 auto; }
+.compare-table th[scope=row] button { min-height: 44px; padding: 0; border: none; background: none; color: var(--accent-strong); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.compare-table th, .compare-table td { padding: 2px 4px; white-space: nowrap; }
+.compare-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.2; padding-bottom: 6px; }
+@media (max-width: 359px) { .compare-table { font-size: 13px; } .compare-table thead th { font-size: 12px; } .compare-table th, .compare-table td { padding-left: 2px; padding-right: 2px; } }
 .tag { display: inline-block; background: var(--tag); color: var(--on-tag); border-radius: 99px; font-size: 13px; font-weight: 800; padding: 3px 12px; text-align: center; }
 .row { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; margin-bottom: 14px; font-size: 16px; font-weight: 700; }
 .bubbles { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -316,6 +323,7 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content .narrow.nap-page { max-width: 1040px; }
   .nap-cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 28px; align-items: start; }
   .app-content .narrow.seeds-page { max-width: 1040px; }
+  .app-content .compare-page { max-width: 1040px; margin-left: auto; margin-right: auto; }
   .seed-list { grid-template-columns: 1fr 1fr; }
   .seed-list > li { display: flex; }
   .seed-list > li:first-child { grid-column: 1 / -1; }

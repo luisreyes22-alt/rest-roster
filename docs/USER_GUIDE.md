@@ -72,10 +72,13 @@ Removing, bringing in a copy and adding a scan show **Undo** for 8 seconds.
 ### Compare
 
 Open it from the Box or Home. Tap a species you own more than once to compare all its copies, or search
-for any Pokemon. The menu changes the order (copies, Power, A to Z, Pokedex number) or groups them.
+for any Pokemon. With no repeats, your 8 strongest are listed to pick from. The menu changes the order
+(copies, Power, A to Z, Pokedex number) or groups them. Pick at least two; your search stays while you pick.
 
 It ranks them by Power. Choose Now, or a level to see who is the better long-term investment, and whether
-a mint would change it. **See its skills and stats** opens the rest. **Start over** empties the list.
+a mint would change it. Two within half a percent are shown as tied. A short table lists Power, Berries,
+Ingredients and Main Skill side by side, best of each in green; tap a name to jump to its card.
+**See its skills and stats** opens the rest. **Start over** empties the list, with Undo for 8 seconds.
 
 ### Keeping your Box safe
 
@@ -219,6 +222,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Compare review)**: Compare shows your strongest when you have no repeats, keeps your search while you pick, adds a short table to read them side by side, says when two are tied, and **Start over** can be undone.
 - **2026-12-20 (Seeds review)**: Seeds & Mints says what to check in the game before using one, right under the choices, and **Show more** says how many.
 - **2026-12-20 (Nap Island review)**: Nap Island shows who to send first, asks about the ticket once, and **It's back** can be undone.
 - **2026-12-20 (Add review)**: Typing a Pokémon in asks for its Lv. 30 and Lv. 60 ingredients right after its level, says under the level when it's out of range, and uses two columns on a computer.
