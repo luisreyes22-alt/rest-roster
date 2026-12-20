@@ -186,6 +186,10 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
 
+**Remind me on Sunday** (under this week's numbers) sends a notification at 9 p.m. on Sunday, only if you haven't
+posted that week's number yet, saying who's ahead. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
+Home Screen first and open it from there; iPhones only allow notifications for apps on the Home Screen.
+
 ## Common workflows
 
 **Just caught a new Pokemon?** Go to Add, type its species, fill in level and
@@ -201,6 +205,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Sunday reminder)**: the Board can remind you on Sunday at 9 p.m. if you haven't posted your Drowsy Power.
 - **2026-12-20 (who's on Nap Island)**: Nap Island remembers who you sent and when to bring them back; Home reminds you.
 - **2026-12-20 (open numbers)**: On the Board everyone sees everyone's Drowsy Power during the week, not only on Monday.
 - **2026-12-20 (tidier Home)**: Shortcuts moved to the top of Home in one row; This week and To do this week take a third less room.

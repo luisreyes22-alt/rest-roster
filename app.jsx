@@ -3259,6 +3259,41 @@ function ShinyLogForm({board, onAdd}) {
 const powerText = n => Number(n).toLocaleString("en-US");
 const revealWords = date => `${date.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at noon`;
 
+// The Sunday reminder: a notification at 9 p.m. if you haven't posted that week's number
+const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+function BoardReminder({shared, notify}) {
+  const C = window.Cloud;
+  const [state, setState] = useState(null), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    C.reminderState(shared.user).then(s => { if (!gone) setState(s); }).catch(() => {});
+    C.refreshReminder(shared.user, shared.name).catch(e => console.warn("Reminder:", e));
+    return () => { gone = true; };
+  }, []);
+  if (!state || state === "no-key") return null;
+  async function turn(on) {
+    setBusy(true);
+    try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminder on: Sundays at 9 p.m., only if you haven't posted." : "Reminder off."); }
+    catch (e) { console.warn("Reminder:", e); const s = e.message === "blocked" ? "blocked" : e.message === "unsupported" ? "unsupported" : null;
+      if (s) setState(s); else notify("Couldn't turn it on. Try again with internet."); }
+    setBusy(false);
+  }
+  const why = state === "unsupported" ? (isIPhone ? "On iPhone, add DrowsyCraft to your Home Screen first (Share, then Add to Home Screen) and open it from there."
+      : "This browser can't show notifications.")
+    : state === "blocked" ? "Notifications are blocked for DrowsyCraft. Allow them in your phone or browser settings, then come back." : null;
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)"}}>
+      <Icon name={state === "on" ? "bell-ringing" : "bell"} size={20} style={{color:state === "on" ? "var(--accent-strong)" : "var(--text-muted)"}}/>
+      <span style={{flex:1,minWidth:0}}>
+        <span style={{display:"block",fontWeight:700}}>Remind me on Sunday</span>
+        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "At 9 p.m., only if I haven't posted my number."}</span>
+      </span>
+      {!why && <button className={state === "on" ? "btn quiet" : "btn"} style={{padding:"8px 14px",fontSize:14}} disabled={busy}
+        onClick={()=>turn(state !== "on")}>{state === "on" ? "Turn off" : "Turn on"}</button>}
+    </div>
+  );
+}
+
 function BoardWeek({shared, board, setBoard, notify}) {
   const S = window.Sync, C = window.Cloud;
   const [now, setNow] = useState(() => Date.now());
@@ -3342,6 +3377,7 @@ function BoardWeek({shared, board, setBoard, notify}) {
             );
           })}
         </ul>
+        <BoardReminder shared={shared} notify={notify}/>
       </section>
 
       <section className="card" style={{marginBottom:16}}>

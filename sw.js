@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v64";
+const CACHE_NAME = "sleep-optimizer-v65";
 
 const ASSETS = [
   "./",
@@ -76,4 +76,24 @@ self.addEventListener("fetch", (event) => {
       return cached || fetchPromise;
     })
   );
+});
+
+// Board reminders (scripts/board-reminder.cjs sends them through Firebase Cloud Messaging)
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = {}; }
+  const d = msg.data || msg.notification || {};
+  event.waitUntil(self.registration.showNotification(d.title || "DrowsyCraft", {
+    body: d.body || "Post your Drowsy Power on the Board.",
+    icon: "./icon-192.png", badge: "./favicon-32.png", tag: d.tag || "board-reminder",
+    data: { url: d.url || "./#board" },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "./#board", self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    return open ? open.navigate(url).then((c) => (c || open).focus()) : self.clients.openWindow(url);
+  }));
 });

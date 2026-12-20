@@ -173,6 +173,40 @@
   }
   const currentUser = () => (auth && auth.currentUser) || null;
 
+  // ── Board reminders ──
+  // The public half of the project's web push key (Firebase → Project settings → Cloud Messaging).
+  // Public by design, like CONFIG; the private half never leaves Firebase.
+  const VAPID_KEY = "BIxbgaEbejcjNykXipEpCR4x5WgI_6E646TcAW3YD7YpTW3mm4Bd0SF6NXrQuI7B1NSHh16M1-P7fpyr3-VUC5k";
+  const pushDoc = user => F.doc(db, "boards", "main", "push", user.uid);
+  // "on", "off", or why it can't: "no-key", "unsupported" (iPhone outside the Home Screen, old browsers), "blocked"
+  async function reminderState(user) {
+    if (!VAPID_KEY) return "no-key";
+    if (!("Notification" in root) || !("serviceWorker" in navigator) || !("PushManager" in root)) return "unsupported";
+    if (Notification.permission === "denied") return "blocked";
+    const d = await F.getDoc(pushDoc(user));
+    return d.exists() ? "on" : "off";
+  }
+  async function pushToken() {
+    const M = await import(SDK + "firebase-messaging.js");
+    if (!(await M.isSupported())) throw new Error("unsupported");
+    return M.getToken(M.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+  }
+  // Turning it on asks the phone for permission (must come from a tap)
+  async function setReminder(user, name, on) {
+    if (!on) return F.deleteDoc(pushDoc(user));
+    if ((await Notification.requestPermission()) !== "granted") throw new Error("blocked");
+    await F.setDoc(pushDoc(user), { name, token: await pushToken(), at: F.serverTimestamp() });
+  }
+  // Tokens can change; keep the saved one fresh while it's on
+  async function refreshReminder(user, name) {
+    if (!VAPID_KEY || Notification.permission !== "granted") return;
+    const d = await F.getDoc(pushDoc(user));
+    if (!d.exists()) return;
+    const token = await pushToken();
+    if (token !== d.data().token || name !== d.data().name) await F.setDoc(pushDoc(user), { name, token, at: F.serverTimestamp() });
+  }
+
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, postPower, setBoardWeek };
+    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, postPower, setBoardWeek,
+    reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);
