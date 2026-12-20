@@ -2126,13 +2126,13 @@ function weekTodo(roster, today = window.SleepEvents.gameDay()) {
   if (nap) {
     used.add(nap.pokemon.id);
     out.push({key: "nap", pokemon: nap.pokemon, view: VIEWS.NAP, title: `Send ${nap.pokemon.name} to Nap Island`,
-      text: `Comes back at Lv. ${nap.to} · ${pct(nap)}% more Power`});
+      text: `Back at Lv. ${nap.to} · +${pct(nap)}% Power`});
   }
   const candy = F.bestCandySteps(roster, used)[0];
   if (candy) {
     used.add(candy.pokemon.id);
     out.push({key: "candy", pokemon: candy.pokemon, open: true, title: `Give ${candy.pokemon.name} ${shortNumber(candy.candy)} candies`,
-      text: `Lv. ${candy.to} unlocks its ${unlockName(candy.to)} · ${pct({gain: candy.gain, before: powerOf(candy.pokemon).total || 1})}% more Power`});
+      text: `Lv. ${candy.to}: its ${unlockName(candy.to)} · +${pct({gain: candy.gain, before: powerOf(candy.pokemon).total || 1})}% Power`});
   }
   const [g] = window.SleepEvents.goodSleepDays(today, 1);
   if (daysUntil(g.start, today) <= 7) {
@@ -2141,13 +2141,13 @@ function weekTodo(roster, today = window.SleepEvents.gameDay()) {
     if (moon) {
       used.add(moon.pokemon.id);
       out.push({key: "moon", pokemon: moon.pokemon, view: VIEWS.EVENTS, title: `Bring ${moon.pokemon.name} on the full moon`,
-        text: `${dayLabel(g.start)} – ${dayLabel(g.end)}: reaches Lv. ${moon.to} with the extra EXP`});
+        text: `${dayLabel(g.start)} – ${dayLabel(g.end)} · reaches Lv. ${moon.to}`});
     }
   }
   const seed = Object.keys(SEED_ITEMS).map(item => ({item, r: F.rankItem(roster, item).find(r => !used.has(r.pokemon.id))}))
     .filter(s => s.r).sort((a, b) => b.r.gain / b.r.before - a.r.gain / a.r.before)[0];
   if (seed) out.push({key: "seed", pokemon: seed.r.pokemon, view: VIEWS.SEEDS, item: seed.item,
-    title: `Got a ${SEED_ITEMS[seed.item].label}? Use it on ${seed.r.pokemon.name}`, text: `${pct(seed.r)}% more Power`});
+    title: `Got a ${SEED_ITEMS[seed.item].label}? Use it on ${seed.r.pokemon.name}`, text: `+${pct(seed.r)}% Power`});
   return out;
 }
 
@@ -2157,17 +2157,17 @@ function WeekTodo({roster, onGo}) {
   if (!list.length) return null;
   return (
     <section className="card" style={{marginTop:14}}>
-      <h2 style={{fontSize:19,fontWeight:800,marginBottom:10}}>To do this week</h2>
-      <ul style={{listStyle:"none",display:"grid",gap:8}}>
+      <h2 style={{fontSize:19,fontWeight:800,marginBottom:8}}>To do this week</h2>
+      <ul style={{listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:6}}>
         {list.map(t => (
           <li key={t.key}>
             <button onClick={()=>{ if (t.item) seedsShown = {item: t.item, all: false}; t.open ? onGo(VIEWS.ROSTER, t.pokemon.id) : onGo(t.view); }}
-              style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"8px 10px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",
+              style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"5px 10px 5px 6px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",
                 background:"var(--surface)",color:"var(--text-primary)",textAlign:"left"}}>
-              <PokemonSprite species={t.pokemon.species} size={46} isShiny={t.pokemon.isShiny}/>
+              <PokemonSprite species={t.pokemon.species} size={38} isShiny={t.pokemon.isShiny}/>
               <span style={{flex:1,minWidth:0}}>
-                <span style={{display:"block",fontSize:15,fontWeight:800,overflowWrap:"anywhere"}}>{t.title}</span>
-                <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{t.text}</span>
+                <span style={{display:"block",fontSize:14,fontWeight:800,lineHeight:1.25,overflowWrap:"anywhere"}}>{t.title}</span>
+                <span style={{display:"block",fontSize:13,lineHeight:1.3,color:"var(--text-secondary)"}}>{t.text}</span>
               </span>
               <Icon name="caret-right" size={14}/>
             </button>
@@ -2183,10 +2183,10 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
-  const tile = (icon, title, text, view) => (
-    <button className="home-tile" onClick={()=>onGo(view)}>
-      <span><Icon name={icon} size={26}/></span>
-      <span><b>{title}</b><small>{text}</small></span>
+  // Add, Box, Dream Team and Pokédex are in the tab bar, so Home lists only the screens that aren't
+  const shortcut = (icon, title, view) => (
+    <button className="home-shortcut" onClick={()=>onGo(view)}>
+      <span><Icon name={icon} size={24}/></span>{title}
     </button>
   );
   const help = (
@@ -2230,33 +2230,39 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
 
   return (
     <div className="narrow">
-      <section className="card">
-        <h1 style={{fontSize:19,fontWeight:800}}>This week</h1>
-        {week.island && meal
-          ? <div style={{display:"flex",alignItems:"center",gap:12,margin:"2px 0 12px"}}>
-              <div style={{flex:1,minWidth:0}}>
-                <p>{week.island} · {meal}</p>
-                {campOn(week) && <p style={{marginTop:4,display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--accent-strong)"}}><Icon name="ticket" size={18}/> Good Camp Ticket until {campEnd(week)}</p>}
-              </div>
-              {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={72}/>}
-            </div>
-          : <p style={{margin:"2px 0 12px"}}>Tell us your island and what Snorlax wants to eat, and we'll find your best team.</p>}
-        <button className="btn wide" onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
+      <nav className="home-shortcuts" aria-label="More screens">
+        {shortcut("poke-compare", "Compare", VIEWS.COMPARE)}
+        {shortcut("plant", "Seeds", VIEWS.SEEDS)}
+        {shortcut("island", "Nap Island", VIEWS.NAP)}
+        {shortcut("moon-stars", "Events", VIEWS.EVENTS)}
+        {shortcut("poke-trophy", "Board", VIEWS.BOARD)}
+      </nav>
+
+      <section className="card" style={{marginTop:14}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <div style={{flex:1,minWidth:0}}>
+            <h1 style={{fontSize:19,fontWeight:800}}>This week</h1>
+            <p style={{fontSize:15,color:"var(--text-secondary)"}}>{week.island && meal ? `${week.island} · ${meal}` : "Tell us your island and what Snorlax wants to eat."}</p>
+            {campOn(week) && <p style={{marginTop:2,display:"flex",alignItems:"center",gap:6,fontSize:13,fontWeight:700,color:"var(--accent-strong)"}}><Icon name="ticket" size={16}/> Good Camp Ticket until {campEnd(week)}</p>}
+          </div>
+          {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={52}/>}
+        </div>
+        <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
         {eventNews().map(n => (
-          <button key={n.text} onClick={()=>onGo(VIEWS.EVENTS)} style={{width:"100%",display:"flex",alignItems:"center",gap:8,marginTop:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
-            border:"1px solid var(--border)",background:"var(--accent-soft)",color:"var(--text-primary)",fontSize:14,fontWeight:700,textAlign:"left"}}>
-            <Icon name={n.icon} size={18} style={{color:"var(--accent-strong)"}}/><span style={{flex:1}}>{n.text}</span><Icon name="caret-right" size={14}/>
+          <button key={n.text} onClick={()=>onGo(VIEWS.EVENTS)} style={{width:"100%",minHeight:44,display:"flex",alignItems:"center",gap:8,marginTop:8,padding:"6px 10px",borderRadius:"var(--radius-control)",
+            border:"1px solid var(--border)",background:"var(--accent-soft)",color:"var(--text-primary)",fontSize:13,fontWeight:700,textAlign:"left"}}>
+            <Icon name={n.icon} size={16} style={{color:"var(--accent-strong)"}}/><span style={{flex:1}}>{n.text}</span><Icon name="caret-right" size={14}/>
           </button>
         ))}
-        {GAME_LINK && <a className="btn quiet wide game-link" href={GAME_LINK.href} style={{marginTop:10}}><Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
       </section>
 
       <WeekTodo roster={roster} onGo={onGo}/>
 
       <section className="card" style={{marginTop:14}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:10}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:6}}>
           <h2 style={{fontSize:19,fontWeight:800}}>Your strongest</h2>
-          <span className="hint">{roster.length} in your Box</span>
+          <button onClick={()=>onGo(VIEWS.ROSTER)} style={{minHeight:44,border:"none",background:"none",color:"var(--accent-strong)",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
+            {roster.length} in your Box <Icon name="caret-right" size={14}/></button>
         </div>
         <div style={{display:"flex",justifyContent:"space-between",gap:6}}>
           {best.map(p => (
@@ -2266,18 +2272,7 @@ function HomeView({roster, onGo, onImport, onSignIn}) {
             </button>
           ))}
         </div>
-        <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>onGo(VIEWS.ROSTER)}>Open my Box</button>
       </section>
-
-      <div className="home-grid" style={{marginTop:14}}>
-        {tile("poke-add", "Add", "Scan or type in", VIEWS.ADD)}
-        {tile("poke-compare", "Compare", "Who to raise", VIEWS.COMPARE)}
-        {tile("plant", "Seeds & Mints", "Who to use them on", VIEWS.SEEDS)}
-        {tile("island", "Nap Island", "Who to send", VIEWS.NAP)}
-        {tile("moon-stars", "Events", "Full moon and news", VIEWS.EVENTS)}
-        {tile("poke-dex", "Pokédex", "What you're missing", VIEWS.POKEDEX)}
-        {tile("poke-trophy", "Board", "Results with friends", VIEWS.BOARD)}
-      </div>
       {help}
       {credits}
     </div>

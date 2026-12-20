@@ -507,3 +507,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   no winner in the chat). Seasons by year (`Sync.seasonOf`: the year a week ends in; old weeks carry `year`), so
   2027 starts from zero, with a Champions list per finished year. Not done: a Home reminder to post, and closing
   weeks nobody opened the Board for.
+- 2026-12-20 (v62): Home audit. It was ~1,700 px on a phone with the shortcuts 1.4 screens down; now ~1,130 px.
+  Shortcuts are one row of five at the top, only for screens not in the tab bar (Add and Pokedex tiles dropped,
+  "Open my Box" became the "in your Box" link, the big "Open Pokemon Sleep" button dropped since the header has it).
+  This week and To do rows are compacter, with shorter texts. The Box keeps its own .home-tile cards.

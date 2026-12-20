@@ -9,9 +9,10 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 ## Home
 
-What to do next. With an empty Box it walks you through the first steps; after that it shows this
-week's island, your strongest Pokemon and shortcuts, including the results **Board**. The phone's
-Back button goes back one screen. On a phone, **Open Pokemon Sleep** (and the controller button at the top)
+What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
+the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events** and the results
+**Board**), this week's island and Dream Team, what to do this week, and your strongest Pokemon (tap "in your Box"
+to open it). The phone's Back button goes back one screen. On a phone, the controller button at the top
 opens the game on Android, or its App Store page on iPhone, where there's no way to open it directly.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
 bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
@@ -196,6 +197,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (tidier Home)**: Shortcuts moved to the top of Home in one row; This week and To do this week take a third less room.
 - **2026-12-20 (shared Board)**: The Board is shared by the group: post your Drowsy Power, numbers show Monday at noon with the winner. Each year is a new season, with past champions kept.
 - **2026-12-14 (full moons in your calendar)**: Events can add the next year of Good Sleep Days to your calendar.
 - **2026-12-14 (to do this week)**: Home lists this week's best moves: Nap Island, candies, the full moon and seeds.
