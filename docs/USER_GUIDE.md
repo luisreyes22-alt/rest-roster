@@ -181,7 +181,11 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
   **Champions** lists the winner of each finished year.
-- **Add or fix a week by hand** is there for corrections; give it the season it belongs to.
+- **Log a week by hand** (folded under the standings) is there for corrections; give it the season it belongs to.
+  Removing a week in History takes two taps.
+- **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
+  sit in a second column beside the standings.
+- **Save a copy** and **Bring in a copy**, at the bottom of the Board, keep the whole Board (weeks and shinies) in a file.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
@@ -206,6 +210,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Board review)**: The Board shows standings first, says Drowsy Power everywhere, fits two columns on a computer, and puts Wins by island in one table.
 - **2026-12-20 (Home review)**: Home shows how the Board stands this week; quieter news rows; full names under Your strongest.
 - **2026-12-20 (more reminders)**: Board reminders also on Wednesday and Friday at 9 p.m., with who's ahead; none if you updated that day.
 - **2026-12-20 (Sunday reminder)**: the Board can remind you on Sunday at 9 p.m. if you haven't posted your Drowsy Power.
