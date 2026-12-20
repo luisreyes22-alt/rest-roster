@@ -498,3 +498,12 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-14 (v60): Good Sleep Days to the calendar. `SleepEvents.calendarFile` builds an .ics of the next 13 (all-day,
   6 p.m. reminder on the first night, UID per full moon so re-adding updates), downloaded from Events; plus a Google
   Calendar link for the next one. A subscribable feed would need the file hosted and refreshed; not worth it yet.
+- 2026-12-20 (v61): shared Board, replacing the group's WhatsApp tracker. Signed-in people share `boards/main` (the same
+  Board JSON, whole-text last-write-wins; merged with the device's Board the first time). Each week (`weeks/{monday}`)
+  has a shared island/dish, a public "posted" list and each person's Drowsy Power in `scores/{uid}`, which the rules
+  only let others read from the Monday after at noon (UTC-4, path-based so a client can't move it). The first client
+  that sees revealed numbers writes the week with its winner (`Sync.closeWeek`, idempotent, late numbers rewrite it).
+  Player name = `allowed/{email}.name`. Chat history up to Dec 13 is in the private board-history.json (Oct 12-18 has
+  no winner in the chat). Seasons by year (`Sync.seasonOf`: the year a week ends in; old weeks carry `year`), so
+  2027 starts from zero, with a Champions list per finished year. Not done: a Home reminder to post, and closing
+  weeks nobody opened the Board for.

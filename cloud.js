@@ -131,5 +131,48 @@
     db = null;
   }
 
-  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, listen, stop, signOut, deleteAccount };
+  // ── The shared Board (boards/main) ──
+  const boardDoc = () => F.doc(db, "boards", "main");
+  const boardWeek = week => F.doc(db, "boards", "main", "weeks", week);
+  // The name this person plays under, from their "allowed" document (null if it has none)
+  async function playerName(user) {
+    const d = await F.getDoc(F.doc(db, "allowed", (user.email || "").toLowerCase()));
+    return d.exists() && typeof d.data().name === "string" ? d.data().name.trim() || null : null;
+  }
+  async function readBoard() {
+    const d = await F.getDoc(boardDoc());
+    return d.exists() ? d.data().text : null;
+  }
+  function writeBoard(text, onError) {
+    F.setDoc(boardDoc(), { text, at: F.serverTimestamp() }).catch(onError);
+  }
+  // Each listener returns its own stop, so the Board can come and go
+  function listenBoard(onText, onError) {
+    return F.onSnapshot(boardDoc(), d => { if (d.exists() && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
+  }
+  // One week: its island and dish, who has posted, this person's own number, and (once the
+  // week is revealed) everyone's numbers
+  function listenBoardWeek(user, week, revealed, on, onError) {
+    const stops = [
+      F.onSnapshot(boardWeek(week), d => on.meta(d.exists() ? d.data() : {}), onError),
+      F.onSnapshot(F.collection(boardWeek(week), "posted"), s => on.posted(s.docs.map(d => ({ uid: d.id, name: d.data().name, at: d.data().at?.toMillis?.() || Date.now() }))), onError),
+      F.onSnapshot(F.doc(boardWeek(week), "scores", user.uid), d => on.mine(d.exists() ? d.data().power : null), onError),
+    ];
+    if (revealed) stops.push(F.onSnapshot(F.collection(boardWeek(week), "scores"),
+      s => on.scores(s.docs.map(d => ({ name: d.data().name, power: d.data().power }))), onError));
+    return () => stops.forEach(s => s());
+  }
+  function postPower(user, week, name, power, revealAt) {
+    const batch = F.writeBatch(db);
+    batch.set(F.doc(boardWeek(week), "scores", user.uid), { name, power, revealAt: F.Timestamp.fromDate(revealAt), at: F.serverTimestamp() });
+    batch.set(F.doc(boardWeek(week), "posted", user.uid), { name, at: F.serverTimestamp() });
+    return batch.commit();
+  }
+  function setBoardWeek(week, meta, onError) {
+    F.setDoc(boardWeek(week), meta, { merge: true }).catch(onError);
+  }
+  const currentUser = () => (auth && auth.currentUser) || null;
+
+  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, listen, stop, signOut, deleteAccount,
+    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, postPower, setBoardWeek };
 })(typeof self !== "undefined" ? self : globalThis);

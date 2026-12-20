@@ -163,6 +163,24 @@ In the Box (or Home). Choose what you have and see who gains the most Power from
 Only Pokémon that would be among the strongest quarter of their specialty appear (at least the top ten),
 so a rare item isn't spent on one you won't use. Tap one to open its page.
 
+## Board
+
+The weekly competition with your group: everyone goes to the same island, and whoever ends the week with the
+most Drowsy Power wins. Signed in with Google (see Sync between devices), the Board is shared by the whole group:
+
+- **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. You can
+  change it as often as you like until the Monday after at noon. Until then nobody sees anyone else's number,
+  only who has posted.
+- **Last week**: on Monday at noon everyone's numbers show, and the week goes into the Board with its winner.
+  A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
+- **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
+  **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
+  **Champions** lists the winner of each finished year.
+- **Add or fix a week by hand** is there for corrections; give it the season it belongs to.
+
+Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
+past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
+
 ## Common workflows
 
 **Just caught a new Pokemon?** Go to Add, type its species, fill in level and
@@ -178,6 +196,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (shared Board)**: The Board is shared by the group: post your Drowsy Power, numbers show Monday at noon with the winner. Each year is a new season, with past champions kept.
 - **2026-12-14 (full moons in your calendar)**: Events can add the next year of Good Sleep Days to your calendar.
 - **2026-12-14 (to do this week)**: Home lists this week's best moves: Nap Island, candies, the full moon and seeds.
 - **2026-12-14 (sync)**: Sign in with Google in Box → Options to keep the same Box on every device.

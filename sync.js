@@ -103,5 +103,60 @@
     return out;
   }
 
-  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, firstStep, reconcile, baseOf };
+  // ── The shared Board ──
+  // A Board week runs Monday to Monday. Everyone can post their Drowsy Power until the Monday after,
+  // at noon: by then the last night is in, and that's when every number shows. Dates are the
+  // device's own (the group plays in one time zone), as "YYYY-MM-DD" for the week's Monday.
+  const HOUR = 36e5, pad = n => String(n).padStart(2, "0");
+  const localDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dayOf = id => { const [y, m, d] = id.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (id, n) => { const d = dayOf(id); d.setDate(d.getDate() + n); return localDay(d); };
+  // The week people are posting for at this moment
+  function postingWeek(now = new Date()) {
+    const d = new Date(now.getTime() - 12 * HOUR);
+    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return localDay(d);
+  }
+  function revealAt(week) { const d = dayOf(addDays(week, 7)); d.setHours(12); return d; }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function weekLabel(week) {
+    const a = dayOf(week), b = dayOf(addDays(week, 6));
+    return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${a.getMonth() === b.getMonth() ? "" : MONTHS[b.getMonth()] + " "}${b.getDate()}`;
+  }
+  // Each year is a season. A week counts for the year it ends in, so the week of Dec 28 is the
+  // first of the new year. Weeks kept before DrowsyCraft carry their year; null if unknown.
+  function seasonOf(w) {
+    if (w.week) return dayOf(addDays(w.week, 6)).getFullYear();
+    return Number.isInteger(+w.year) && +w.year > 2000 ? +w.year : null;
+  }
+  const seasonNow = (now = new Date()) => dayOf(addDays(postingWeek(now), 6)).getFullYear();
+
+  // Everyone with the most Drowsy Power wins (a tie shares the week)
+  function winnersOf(scores) {
+    const top = Math.max(0, ...scores.map(s => s.power));
+    return top > 0 ? scores.filter(s => s.power === top).map(s => s.name) : [];
+  }
+  // The Board with a finished week written in (or rewritten when a late number came in).
+  // Returns the same Board when nothing changes, so it isn't saved again.
+  function closeWeek(board, week, meta, scores) {
+    const winners = winnersOf(scores);
+    if (!winners.length) return board;
+    const id = "week_" + week, old = board.weeks.find(w => w.id === id);
+    const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: meta.island || old?.island || "",
+      dishType: meta.dishType || old?.dishType || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
+    if (old && canon(old) === canon(entry)) return board;
+    const players = [...board.players, ...scores.map(s => s.name).filter(n => !board.players.includes(n))];
+    const weeks = old ? board.weeks.map(w => w === old ? entry : w) : [...board.weeks, entry];
+    return { ...board, players, weeks };
+  }
+  // The first time a device joins the shared Board: everything from both, the shared one winning
+  function mergeBoards(cloud, local) {
+    const union = (a, b) => [...a, ...b.filter(x => !a.some(y => y.id === x.id))];
+    return { ...local, ...cloud, players: [...new Set([...cloud.players, ...local.players])],
+      weeks: union(cloud.weeks, local.weeks), shinyLog: union(cloud.shinyLog || [], local.shinyLog || []),
+      shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) } };
+  }
+
+  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, firstStep, reconcile, baseOf,
+    postingWeek, revealAt, weekLabel, winnersOf, closeWeek, mergeBoards, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

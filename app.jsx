@@ -376,6 +376,60 @@ function useCloud(roster, setRoster, notify) {
   return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose};
 }
 
+// ── The shared Board ──
+// For people signed in to sync: the Board lives in the cloud (boards/main) for the whole group,
+// mirrored in the same place on the device as before. The first time a device joins, the Board it
+// had and the shared one are put together. Returns {user, name} once it's shared, or null.
+const BOARD_LINK_KEY = "pks_board_shared";
+function useSharedBoard(cloud, board, setBoard) {
+  const C = window.Cloud, S = window.Sync;
+  const live = ["synced", "saving", "offline"].includes(cloud.status);
+  const user = live && C ? C.currentUser() : null, uid = user ? user.uid : null;
+  const [shared, setShared] = useState(null);
+  const [tries, setTries] = useState(0);
+  const last = useRef(null), boardNow = useRef(board);
+  boardNow.current = board;
+  useEffect(() => {
+    if (!uid) { setShared(null); return; }
+    let stop = null, gone = false;
+    (async () => {
+      try {
+        const name = await C.playerName(user);
+        const text = await C.readBoard();
+        if (gone) return;
+        let next = boardNow.current;
+        const remote = text ? readBoard(text) : null;
+        if (store.get(BOARD_LINK_KEY) !== uid) next = remote ? S.mergeBoards(remote, next) : next;
+        else if (remote) next = remote;
+        if (name && !next.players.includes(name)) next = {...next, players: [...next.players, name]};
+        const out = JSON.stringify(next);
+        if (out !== text) C.writeBoard(out, e => console.warn("Board:", e));
+        store.set(BOARD_LINK_KEY, uid);
+        last.current = out;
+        setBoard(next);
+        stop = C.listenBoard(t => {
+          if (t === last.current) return;
+          const b = readBoard(t);
+          if (b) { last.current = JSON.stringify(b); setBoard(b); }
+        }, e => console.warn("Board:", e));
+        setShared({user, name});
+      } catch (e) {
+        console.warn("Board:", e);
+        if (!gone) setTimeout(() => setTries(n => n + 1), 30000); // likely no internet yet
+      }
+    })();
+    return () => { gone = true; if (stop) stop(); };
+  }, [uid, tries]);
+  useEffect(() => {
+    if (!shared) return;
+    const text = JSON.stringify(board);
+    if (text === last.current) return;
+    last.current = text;
+    C.writeBoard(text, e => console.warn("Board:", e));
+  }, [board, shared]);
+  return shared;
+}
+
 function downloadFile(name, text) {
   const url = URL.createObjectURL(new Blob([text], {type:"application/json"}));
   const a = document.createElement("a");
@@ -2910,7 +2964,7 @@ function DreamTeamView({roster, onGoAdd}) {
 // localStorage key + its own export/import JSON, same pattern as the roster - each
 // device keeps a copy, one person is the scribe (no backend, individual-use decision).
 const EMPTY_BOARD = { players: ["Omar", "Luis", "Jeriel"], weeks: [], shinyLog: [], shinyBaseCounts: {} };
-const EMPTY_WEEK_FORM = { dateLabel: "", island: "", winners: [], dishType: "", winnerRP: "", closenessMargin: "", note: "" };
+const EMPTY_WEEK_FORM = { dateLabel: "", year: "", island: "", winners: [], dishType: "", winnerRP: "", closenessMargin: "", note: "" };
 const EMPTY_SHINY_FORM = { player: "", species: "", date: "", note: "" };
 
 function weekPoints(week, player) {
@@ -2975,17 +3029,24 @@ function WeekEntryForm({board, onAdd}) {
   const valid = form.dateLabel.trim() && form.island && form.winners.length > 0;
   function handleAdd() {
     if (!valid) return;
-    onAdd({...form, id: makeId("week"), winnerRP: form.winnerRP ? parseInt(form.winnerRP) : undefined});
+    onAdd({...form, id: makeId("week"), year: parseInt(form.year) || window.Sync.seasonNow(), winnerRP: form.winnerRP ? parseInt(form.winnerRP) : undefined});
     setForm(EMPTY_WEEK_FORM);
   }
   return (
     <div style={{background:"var(--surface-alt)",border:"1px solid var(--border)",
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:20}}>
       <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Log this week's result</div>
-      <div className="field">
-        <label>Week / date range *</label>
-        <input value={form.dateLabel} placeholder="e.g. Jul 1 - Jul 7, 2026"
-          onChange={e=>set("dateLabel", e.target.value)}/>
+      <div style={{display:"flex",gap:10}}>
+        <div className="field" style={{flex:2}}>
+          <label>Week / date range *</label>
+          <input value={form.dateLabel} placeholder="e.g. Jul 1 - Jul 7"
+            onChange={e=>set("dateLabel", e.target.value)}/>
+        </div>
+        <div className="field" style={{flex:1}}>
+          <label>Season</label>
+          <input type="number" inputMode="numeric" value={form.year} placeholder={String(window.Sync.seasonNow())}
+            onChange={e=>set("year", e.target.value)}/>
+        </div>
       </div>
       <div className="field">
         <label>Island *</label>
@@ -3087,9 +3148,151 @@ function ShinyLogForm({board, onAdd}) {
   );
 }
 
-function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport}) {
+// ── This week on the shared Board ──
+// Everyone posts their Drowsy Power; nobody sees anyone else's until the Monday after at noon,
+// when the week is written into the Board with its winner.
+const powerText = n => Number(n).toLocaleString("en-US");
+const revealWords = date => `${date.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at noon`;
+
+function BoardWeek({shared, board, setBoard, notify}) {
+  const S = window.Sync, C = window.Cloud;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
+  const week = S.postingWeek(new Date(now)), prev = S.addDays(week, -7);
+  const [meta, setMeta] = useState({}), [posted, setPosted] = useState([]), [mine, setMine] = useState(null);
+  const [prevMeta, setPrevMeta] = useState({}), [prevScores, setPrevScores] = useState(null);
+  const [draft, setDraft] = useState("");
+  const warn = e => console.warn("Board:", e), skip = () => {};
+  useEffect(() => { setMeta({}); setPosted([]); setMine(null);
+    return C.listenBoardWeek(shared.user, week, false, {meta: setMeta, posted: setPosted, mine: setMine, scores: skip}, warn); }, [week]);
+  useEffect(() => { setPrevMeta({}); setPrevScores(null);
+    return C.listenBoardWeek(shared.user, prev, true, {meta: setPrevMeta, posted: skip, mine: skip, scores: setPrevScores}, warn); }, [prev]);
+  useEffect(() => { if (prevScores && prevScores.length) setBoard(b => S.closeWeek(b, prev, prevMeta, prevScores)); }, [prevScores, prevMeta]);
+
+  const reveal = S.revealAt(week), typed = parseInt(draft.replace(/\D/g, ""), 10) || 0;
+  function post() {
+    if (!typed) return;
+    C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again."); });
+    setDraft("");
+    notify("Saved. Everyone's numbers show " + revealWords(reveal) + ".");
+  }
+  const setWeekInfo = (k, v) => C.setBoardWeek(week, {[k]: v}, warn);
+  const postedBy = name => posted.find(p => p.name === name);
+  const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))];
+  const sorted = prevScores ? [...prevScores].sort((a, b) => b.power - a.power) : [];
+  const winners = S.winnersOf(sorted);
+  const when = at => new Date(at).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"});
+
+  return (
+    <React.Fragment>
+      <section className="card" style={{marginBottom:16}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+          <h2 style={{fontSize:19,fontWeight:800}}>This week</h2>
+          <span className="tag">{S.weekLabel(week)}</span>
+        </div>
+        <div style={{display:"flex",gap:10,marginTop:10}}>
+          <div className="field" style={{flex:1}}>
+            <label>Island</label>
+            <select value={meta.island || ""} onChange={e=>setWeekInfo("island", e.target.value)}>
+              <option value="">Choose</option>
+              {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
+            </select>
+          </div>
+          <div className="field" style={{flex:1}}>
+            <label>Dish</label>
+            <select value={meta.dishType || ""} onChange={e=>setWeekInfo("dishType", e.target.value)}>
+              <option value="">Choose</option>
+              {Object.keys(DISH_TYPE_TO_KEY).map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="field" style={{marginBottom:6}}>
+          <label htmlFor="my-power">Your Drowsy Power</label>
+          <div style={{display:"flex",gap:8}}>
+            <input id="my-power" inputMode="numeric" value={draft} placeholder={mine != null ? powerText(mine) : "e.g. 12,345,678"}
+              onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{ if (e.key === "Enter") post(); }} style={{flex:1,minWidth:0}}/>
+            <button className="btn" onClick={post} disabled={!typed} style={{padding:"10px 18px"}}>{mine != null ? "Update" : "Save"}</button>
+          </div>
+        </div>
+        <p className="hint" style={{fontSize:13}}>
+          {mine != null ? `Yours: ${powerText(mine)}. ` : ""}You can change it until {revealWords(reveal)}, when everyone's numbers show.
+        </p>
+        <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
+          {players.map(name => {
+            const p = postedBy(name);
+            return (
+              <li key={name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",background:"var(--surface-alt)"}}>
+                <Icon name={p ? "check-circle" : "clock"} size={18} style={{color:p ? "var(--success)" : "var(--text-muted)"}}/>
+                <span style={{flex:1,fontWeight:700}}>{name}</span>
+                <span style={{fontSize:13,color:"var(--text-secondary)"}}>{p ? `Posted ${when(p.at)}` : "Not yet"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="card" style={{marginBottom:16}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+          <h2 style={{fontSize:19,fontWeight:800}}>Last week</h2>
+          <span className="tag">{S.weekLabel(prev)}</span>
+        </div>
+        {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
+          : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
+          <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:10}}>
+            {sorted.map(s => {
+              const won = winners.includes(s.name);
+              return (
+                <li key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
+                  background:won ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:won ? 800 : 600}}>
+                  <Icon name={won ? "crown" : "moon"} size={18} style={{color:won ? "var(--gold-line)" : "var(--text-muted)"}}/>
+                  <span style={{flex:1}}>{s.name}{won && winners.length > 1 ? " (tie)" : ""}</span>
+                  <span>{powerText(s.power)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {prevMeta.island && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}{prevMeta.dishType ? " · " + prevMeta.dishType : ""}</p>}
+      </section>
+    </React.Fragment>
+  );
+}
+
+// How to play together, for people who haven't joined the shared Board
+function BoardJoin({cloud}) {
+  const C = window.Cloud;
+  const signedIn = ["synced", "saving", "offline", "starting"].includes(cloud.status);
+  return (
+    <section className="card" style={{marginBottom:16}}>
+      <h2 style={{fontSize:19,fontWeight:800}}>Play with your group</h2>
+      <p style={{margin:"4px 0 10px"}}>
+        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, and on Monday at noon DrowsyCraft shows everyone's numbers and the winner."}
+      </p>
+      {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
+    </section>
+  );
+}
+
+function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport, shared, cloud, setBoard, notify}) {
   const fileRef = useRef();
   const [tab, setTab] = useState("standings");
+  // Each year is a season that starts from zero; "all" is every week ever
+  const S = window.Sync, current = S.seasonNow();
+  const [season, setSeason] = useState(current);
+  const seasons = [...new Set([current, ...fullBoard.weeks.map(S.seasonOf).filter(Boolean)])].sort((a, b) => b - a);
+  const inSeason = y => ({...fullBoard, weeks: fullBoard.weeks.filter(w => S.seasonOf(w) === y)});
+  const board = season === "all" ? fullBoard : inSeason(season);
+  const champions = seasons.filter(y => y < current).map(y => {
+    const st = computeStandings(inSeason(y)), top = st[0] ? st[0].points : 0;
+    return {year: y, names: st.filter(s => top > 0 && s.points === top).map(s => s.player), points: top};
+  }).filter(c => c.names.length);
+  const seasonPicker = (
+    <div role="group" aria-label="Season" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+      {[...seasons, "all"].map(y => (
+        <button key={y} className="chip" aria-pressed={season === y} onClick={()=>setSeason(y)}>{y === "all" ? "All time" : y}</button>
+      ))}
+    </div>
+  );
   const standings = computeStandings(board);
   const dishCounts = computeDishCounts(board);
   const maxPoints = Math.max(1, ...standings.map(s=>s.points));
@@ -3103,7 +3306,7 @@ function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport
 
   return (
     <div>
-      <PageHead title="Board" onBack={onBack}>{board.weeks.length} {board.weeks.length === 1 ? "week" : "weeks"} of results</PageHead>
+      <PageHead title="Board" onBack={onBack}>{fullBoard.weeks.length} {fullBoard.weeks.length === 1 ? "week" : "weeks"} of results</PageHead>
       <div style={{display:"flex",justifyContent:"flex-end",marginBottom:16}}>
         <div style={{display:"flex",gap:8}}>
           <button onClick={onExport}
@@ -3143,11 +3346,21 @@ function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport
 
       {tab === "standings" && (
         <React.Fragment>
-          <WeekEntryForm board={board} onAdd={onAddWeek}/>
+          {shared && shared.name ? <BoardWeek shared={shared} board={board} setBoard={setBoard} notify={notify}/>
+            : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
+            : <BoardJoin cloud={cloud}/>}
+          {shared && shared.name ? (
+            <details style={{marginBottom:16}}>
+              <summary style={{cursor:"pointer",fontWeight:700,padding:"6px 0"}}>Add or fix a week by hand</summary>
+              <WeekEntryForm board={board} onAdd={onAddWeek}/>
+            </details>
+          ) : <WeekEntryForm board={board} onAdd={onAddWeek}/>}
 
+          {seasonPicker}
           <div style={{background:"var(--surface)",border:"1px solid var(--border)",
             borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
-            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Standings</div>
+            <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>
+              {season === "all" ? "All-time standings" : season === current ? `${season} season standings` : `${season} season, final`}</div>
             {standings.map((s,i) => (
               <div key={s.player} style={{marginBottom:10}}>
                 <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3}}>
@@ -3164,9 +3377,25 @@ function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport
               </div>
             ))}
             {standings.every(s=>s.points===0) && (
-              <div style={{fontSize:14,color:"var(--text-muted)"}}>No weeks logged yet — add one above</div>
+              <div style={{fontSize:14,color:"var(--text-muted)"}}>
+                {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</div>
             )}
           </div>
+
+          {champions.length > 0 && (
+            <div style={{background:"var(--surface)",border:"1px solid var(--border)",
+              borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
+              <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:10}}>Champions</div>
+              {champions.map(c => (
+                <div key={c.year} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:"1px solid var(--border)"}}>
+                  <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>
+                  <span style={{fontWeight:700,width:44}}>{c.year}</span>
+                  <span style={{flex:1}}>{c.names.join(" & ")}</span>
+                  <span style={{fontSize:13,color:"var(--text-secondary)"}}>{c.points} pts</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div style={{background:"var(--surface)",border:"1px solid var(--border)",
             borderRadius:"var(--radius-card)",padding:16,marginBottom:16}}>
@@ -3234,6 +3463,7 @@ function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport
 
       {tab === "history" && (
         <div>
+          {seasonPicker}
           {recentWeeks.length === 0 ? (
             <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:14}}>
               No weeks logged yet
@@ -3260,6 +3490,8 @@ function BoardView({onBack, board, onAddWeek, onRemoveWeek, onAddShiny, onExport
                 {w.winnerRP && <span>{w.winnerRP.toLocaleString()} RP</span>}
                 {w.closenessMargin && <span>{w.closenessMargin}</span>}
               </div>
+              {w.scores && <div style={{fontSize:13,color:"var(--text-secondary)",marginTop:4}}>
+                {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${powerText(v)}`).join(" · ")}</div>}
               {w.note && <div style={{fontSize:13,color:"var(--text-muted)",marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
             </div>
           ))}
@@ -3338,6 +3570,7 @@ function App() {
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
   const cloud = useCloud(roster, setRoster, m => showToast(m));
+  const shared = useSharedBoard(cloud, board, setBoard);
 
   // ── Moving around ──
   // Every step is in the browser's history, so the phone's Back button works. `sheet` is the
@@ -3816,7 +4049,8 @@ function App() {
         )}
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
-            onAddShiny={addShiny} onExport={exportBoard} onImport={importBoard}/>
+            onAddShiny={addShiny} onExport={exportBoard} onImport={importBoard}
+            shared={shared} cloud={cloud} setBoard={setBoard} notify={m => showToast(m)}/>
         )}
         </ErrorGuard>
         {(addOpened || view === VIEWS.ADD) && (
