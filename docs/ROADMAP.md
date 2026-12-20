@@ -527,3 +527,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-20 (v66): Board reminders also Wednesday and Friday at 9 p.m. (asked by Luis, to keep updating during the
   week). All three skip whoever updated that day (`posted.at`, local day) and say the standing ("You're ahead...",
   "X leads with N; you have M"). Cron `0 1 * * 4,6,1`.
+- 2026-12-20 (v67): Home design review (Luis). This week gets a Board line (`HomeBoard`: "you're ahead by 1.0M",
+  "you're 2nd, X behind Y", "Y leads... Post yours"), signed-in only. News and Board are quiet `.home-row` lines so the
+  Dream Team button is the one button. Your strongest shows full names on two lines; To do keeps each " · " part
+  whole. Not done: a clearer "open the game" header button, a wider Home on computers.
