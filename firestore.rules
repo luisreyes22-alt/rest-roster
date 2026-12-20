@@ -28,6 +28,12 @@ service cloud.firestore {
     match /boards/{board} {
       allow read, write: if allowedPerson();
 
+      // Where to send each person's Sunday reminder (their phone's push token): theirs alone.
+      // The reminder itself is sent by scripts/board-reminder.cjs with a service account.
+      match /push/{uid} {
+        allow read, write: if allowedPerson() && request.auth.uid == uid;
+      }
+
       // Each week's island and dish, and who has posted a number so far
       match /weeks/{week} {
         allow read, write: if allowedPerson();

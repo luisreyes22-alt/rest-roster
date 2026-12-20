@@ -1,0 +1,32 @@
+# The Board's Sunday reminder (scripts/board-reminder.cjs). Needs the FIREBASE_SERVICE_ACCOUNT secret.
+name: Board reminder
+on:
+  schedule:
+    - cron: "0 1 * * 1" # Sunday 9 p.m. in UTC-4 (GitHub may run it a few minutes late)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list who would get it"
+        type: boolean
+        default: true
+      test_to:
+        description: "Send one test notification to this name instead (their Board name)"
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  remind:
+    if: github.repository == 'luisreyes22-alt/rest-roster'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/board-reminder.cjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'yes' || '' }}
+          TEST_TO: ${{ github.event_name == 'workflow_dispatch' && inputs.test_to || '' }}
+          TZ: Etc/GMT+4

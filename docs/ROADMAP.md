@@ -518,3 +518,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   inside pks_week_v1, so it syncs with the Dream Team week for free. `Formulas.napStay` (tested) gives day of 7 and
   the ready day. The stay card shows progress and the expected level; "It's back" clears it and opens the page to
   update the level. To do this week shows the stay instead of a new suggestion; suggestions skip who is away.
+- 2026-12-20 (v65): Sunday reminder to post on the Board (asked by Luis). Push through Firebase Cloud Messaging:
+  "Remind me on Sunday" saves the phone's token in `boards/main/push/{uid}` (own doc only, rules); the public VAPID
+  key is in cloud.js. `.github/workflows/board-reminder.yml` runs Monday 01:00 UTC (Sunday 9 p.m. UTC-4) and
+  `scripts/board-reminder.cjs` (no packages: JWT from the FIREBASE_SERVICE_ACCOUNT secret, Firestore REST, FCM v1)
+  notifies whoever has it on and hasn't posted; dead tokens are deleted. sw.js shows the push and opens the Board.
+  Manual run: dry run by default, or `test_to` sends one test. GitHub may run the schedule some minutes late.
