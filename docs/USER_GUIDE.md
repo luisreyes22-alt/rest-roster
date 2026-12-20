@@ -31,13 +31,14 @@ Lv. 60 ones too, even while they're locked. While it reads you can use the rest 
 it takes you back. If you open another app, it continues when you come back. On a Windows computer it can also read your phone live through Phone Link, ingredients included.
 
 Typing one in follows the order of its page in the game: Pokemon (any part of the name works),
-nickname, level, RP, main skill level, sub skills and Nature. If the button is grayed out, the line
-above it says what's still needed.
+nickname, level, RP, its Lv. 30 and Lv. 60 ingredients, Main Skill level, Sub Skills and Nature. The gray
+"e.g." numbers are only examples. A level out of range is marked in red under the field. If the button is
+grayed out, the line above it says what's still needed. On a computer the form has two columns.
 
-- **Sub skills** are grouped Gold, Blue and White like the game's colors. Lv. 10 and Lv. 25 are needed.
-- **More details (optional)**: its Lv. 30 and Lv. 60 ingredients, Frequency, Carry Limit, main skill,
-  shiny and mint. Frequency and Carry Limit start with the usual numbers for that Pokemon; copying
-  the real ones makes Power more exact. Ingredients left as "I don't know" are safe.
+- **Sub Skills** are grouped Gold, Blue and White like the game's colors. Lv. 10 and Lv. 25 are needed.
+- Ingredients left as "I don't know" are safe; the Box will list them as missing.
+- **More details (optional)**: Frequency, Carry Limit, Main Skill, shiny and mint. Frequency and Carry
+  Limit start with the usual numbers for that Pokemon; copying the real ones makes Power more exact.
 - **Save to my Box** keeps it. **Compare it without saving** only adds it to Compare.
 - You can go to another screen and come back: what you typed is still there.
 
@@ -215,6 +216,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Add review)**: Typing a Pokémon in asks for its Lv. 30 and Lv. 60 ingredients right after its level, says under the level when it's out of range, and uses two columns on a computer.
 - **2026-12-20 (Box review)**: The Box shows your Pokémon sooner; a Pokémon's page names its ingredients and says how much Power the next level brings.
 - **2026-12-20 (Dream Team review)**: Each team member has Keep, Swap, Leave out and Details buttons with words; on a computer the team sits beside the dishes.
 - **2026-12-20 (Board review)**: The Board shows standings first, says Drowsy Power everywhere, fits two columns on a computer, and puts Wins by island in one table.

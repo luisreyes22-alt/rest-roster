@@ -551,3 +551,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   360 px search takes its own row (`.box-find`). `unlockName` says "Sub Skill" and "Ingredient" (game words).
   Level up shows Power at the chosen level and the % gain (`Formulas.production`). Ingredient bubbles have their
   name under them (`.bubble-item`, 64 px), everywhere they're used.
+- 2026-12-20 (v71): Add design review (Luis, all 8). Number examples read "e.g. 27" and the nickname no longer
+  shows the species, so an empty form doesn't look filled in. A level out of range gets `aria-invalid` and a
+  `.field-error` line under it. Lv. 30/60 ingredients moved out of More details to right after Level (game order),
+  so hand-added Pokemon stop arriving "missing ingredients". Game words ("Lv. 10 Sub Skill", "Main Skill"), also
+  in the scan's change list. Undo is 44 px; tab icons hide under 360 px (`.add-tabs`); shiny/mint use the new
+  `.check`. From 1100 px the form is two columns (`.add-page`, `.add-cols`): 1,447 px tall down to 1,078.

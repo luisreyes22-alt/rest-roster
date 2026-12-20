@@ -150,7 +150,15 @@ button:disabled { cursor: not-allowed; }
 .dt-page { max-width: 860px; margin: 0 auto; }
 .dt-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 @media (max-width: 419px) { .dt-tools .chip { padding: 6px 4px; } .dt-tools .chip > :first-child { display: none; } }
-@media (max-width: 359px) { .board-tabs .chip > :first-child { display: none; } }
+@media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
+/* Add: a wrong number says so under its field; a tick box the size of a button */
+input[aria-invalid="true"] { border-color: var(--danger); }
+.field-error { display: block; margin-top: 5px; font-size: 13px; color: var(--danger); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; margin-bottom: 10px; cursor: pointer; font-size: 15px; color: var(--text-primary);
+  background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-control); }
+.check:has(input:checked) { border-color: var(--accent); }
+.check > input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+.check .hint { display: block; font-weight: 500; }
 .board-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .board-table th, .board-table td { padding: 8px 6px; border-top: 1px solid var(--border); text-align: right; font-weight: 600; }
 .board-table thead th { border-top: none; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
@@ -298,6 +306,9 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 }
 
 @media (min-width: 1100px) {
+  .app-content .narrow.add-page { max-width: 1040px; }
+  .add-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
+  .add-cols .add-stats { margin-top: 0 !important; }
   .dt-page { max-width: 1200px; }
   .dt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
