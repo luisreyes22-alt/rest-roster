@@ -514,3 +514,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-20 (v63): Board numbers are no longer secret (the group asked): the rules let everyone allowed read
   `scores`, and This week lists everyone's Drowsy Power live, highest first, crown on who's ahead. The week still
   closes the Monday after at noon (`revealAt`) and is written with its winner as before.
+- 2026-12-20 (v64): Nap Island remembers who is there (Luis's idea): `week.nap` = [{id, since (game day), ticket}]
+  inside pks_week_v1, so it syncs with the Dream Team week for free. `Formulas.napStay` (tested) gives day of 7 and
+  the ready day. The stay card shows progress and the expected level; "It's back" clears it and opens the page to
+  update the level. To do this week shows the stay instead of a new suggestion; suggestions skip who is away.

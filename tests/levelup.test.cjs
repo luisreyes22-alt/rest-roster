@@ -74,3 +74,10 @@ test("candies this week: the next unlock that adds the most Power per candy", ()
   const first = steps[0].pokemon.id;
   assert.ok(!F.bestCandySteps(roster, new Set([first])).some(s => s.pokemon.id === first));
 });
+
+test("Nap Island stay: days so far and the day the full week is done", () => {
+  assert.deepStrictEqual(F.napStay("2026-12-19", "2026-12-20"), { days: 1, readyOn: "2026-12-26", ready: false });
+  assert.deepStrictEqual(F.napStay("2026-12-19", "2026-12-26"), { days: 7, readyOn: "2026-12-26", ready: true });
+  assert.deepStrictEqual(F.napStay("2026-12-01", "2026-12-20"), { days: 7, readyOn: "2026-12-08", ready: true });
+  assert.strictEqual(F.napStay("2026-12-21", "2026-12-20").days, 0);
+});

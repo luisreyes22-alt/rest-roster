@@ -1050,6 +1050,12 @@
     if (exp <= week) return 7;
     return exp / day;
   }
+  // A stay on Nap Island that started on game day `since` ("YYYY-MM-DD"): the days so far, the day it has
+  // the full week, and whether that day has come (back early, it only gets half)
+  function napStay(since, today) {
+    const day = 864e5, days = Math.max(0, Math.round((Date.parse(today) - Date.parse(since)) / day));
+    return { days: Math.min(days, 7), readyOn: new Date(Date.parse(since) + 7 * day).toISOString().slice(0, 10), ready: days >= 7 };
+  }
   // The level reached with this much EXP from where it is now
   function levelWithExp(p, exp) {
     let lv = Math.max(1, Math.round(p.level || 1));
@@ -1084,6 +1090,6 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, levelWithExp, nextUnlocks, bestCandySteps,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps,
   };
 });
