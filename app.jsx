@@ -903,22 +903,23 @@ function useNapStays() {
 function NapStayCard({stay, pokemon, today, onBack, onOpen}) {
   const F = window.Formulas, s = F.napStay(stay.since, today);
   const to = F.levelWithExp(pokemon, F.napExpPerDay(pokemon.nature, stay.ticket) * NAP_WEEK);
+  const second = [to > pokemon.level && `About Lv. ${to} when it's back`, stay.ticket && "with a ticket"].filter(Boolean).join(" · ");
   return (
-    <div style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderRadius:"var(--radius-control)",background:s.ready ? "var(--accent-soft)" : "var(--surface-alt)"}}>
-      <button onClick={()=>onOpen(pokemon.id)} aria-label={`Open ${pokemon.name}`} style={{border:"none",background:"none",padding:0}}>
-        <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
-      </button>
-      <span style={{flex:1,minWidth:0}}>
-        <span style={{display:"block",fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {pokemon.level}</span> {pokemon.name}</span>
-        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>
-          {s.ready ? "The full week is done: bring it back" : `Day ${s.days} of 7 · ready ${dayLabel(s.readyOn)}`}
-          {to > pokemon.level ? ` · comes back about Lv. ${to}` : ""}{stay.ticket ? " · with a ticket" : ""}
+    <div className="nap-stay" data-ready={s.ready || undefined}>
+      <div style={{display:"flex",alignItems:"center",gap:12}}>
+        <button onClick={()=>onOpen(pokemon.id)} aria-label={`Open ${pokemon.name}`} style={{border:"none",background:"none",padding:0}}>
+          <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
+        </button>
+        <span style={{flex:1,minWidth:0}}>
+          <span style={{display:"block",fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {pokemon.level}</span> {pokemon.name}</span>
+          <span style={{display:"block",fontSize:14,fontWeight:700}}>{s.ready ? "The full week is done: bring it back" : `Day ${s.days} of 7 · back ${dayLabel(s.readyOn)}`}</span>
+          {second && <span className="hint" style={{display:"block"}}>{second[0].toUpperCase() + second.slice(1)}</span>}
+          <span aria-hidden="true" style={{display:"block",height:6,borderRadius:3,background:"var(--surface)",marginTop:6}}>
+            <span style={{display:"block",height:"100%",width:`${s.days / 7 * 100}%`,borderRadius:3,background:"var(--accent)"}}/>
+          </span>
         </span>
-        <span aria-hidden="true" style={{display:"block",height:6,borderRadius:3,background:"var(--surface)",marginTop:6}}>
-          <span style={{display:"block",height:"100%",width:`${s.days / 7 * 100}%`,borderRadius:3,background:"var(--accent)"}}/>
-        </span>
-      </span>
-      <button className="btn quiet" style={{padding:"8px 14px",fontSize:14}} onClick={onBack}>It's back</button>
+      </div>
+      <button className={s.ready ? "btn wide" : "btn quiet wide"} style={{marginTop:10}} onClick={onBack}>It's back</button>
     </div>
   );
 }
@@ -932,19 +933,21 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   const away = new Set(here.map(x => x.pokemon.id));
   const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]).filter(r => !away.has(r.pokemon.id));
   const [picking, setPicking] = useState(false);
-  const [pick, setPick] = useState({id: "", since: today, ticket: false});
+  const [pick, setPick] = useState({id: "", since: today});
   const choices = React.useMemo(() => {
     const top = ranked.slice(0, 8).map(r => r.pokemon), topIds = new Set(top.map(p => p.id));
     return {top, rest: roster.filter(p => !topIds.has(p.id) && !away.has(p.id)).sort((a, b) => (a.name || "").localeCompare(b.name || ""))};
   }, [ranked, roster, stays]);
   function send() {
     if (!pick.id) return;
-    setStays([...stays.filter(s => s.id !== pick.id), {id: pick.id, since: pick.since > today ? today : pick.since, ticket: pick.ticket}]);
-    setPick({id: "", since: today, ticket: false}); setPicking(false);
+    setStays([...stays.filter(s => s.id !== pick.id), {id: pick.id, since: pick.since > today ? today : pick.since, ticket}]);
+    setPick({id: "", since: today}); setPicking(false);
   }
   function back(x) {
+    const before = stays;
     setStays(stays.filter(s => s !== x.stay));
-    notify(`${x.pokemon.name} is back. Update its level when you see it in the game.`);
+    // The page closes when the Pokémon opens, so undo saves the list itself
+    notify(`${x.pokemon.name} is back. Update its level.`, () => saveNapStays(before));
     onOpen(x.pokemon.id);
   }
   if (roster.length === 0) return (
@@ -957,17 +960,23 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
       </div>
     </div>
   );
-  const showPicker = picking || here.length === 0;
+  const ago = daysUntil(today, pick.since);
   return (
-    <div className="narrow">
+    <div className="narrow nap-page">
       <PageHead title="Nap Island" onBack={onBack}>Who is there, and who to send</PageHead>
 
+      <div className="chips" role="group" aria-label="Relaxing Nap Ticket">
+        <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>No ticket</button>
+        <button className="chip" aria-pressed={ticket} onClick={()=>setTicket(true)}>With a ticket</button>
+      </div>
+
+      <div className="nap-cols">
       <section className="card" style={{marginBottom:16}}>
-        <h2 style={{fontSize:19,fontWeight:800,marginBottom:8}}>On Nap Island now</h2>
+        <h2 className="card-title">On Nap Island now</h2>
         {here.length > 0 && <div style={{display:"grid",gap:8}}>
           {here.map(x => <NapStayCard key={x.pokemon.id} stay={x.stay} pokemon={x.pokemon} today={today} onBack={()=>back(x)} onOpen={onOpen}/>)}
         </div>}
-        {showPicker ? (
+        {picking ? (
           <div style={{marginTop:here.length ? 12 : 0}}>
             <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
               <div className="field" style={{flex:"2 1 180px",marginBottom:8}}>
@@ -984,33 +993,35 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
               </div>
               <div className="field" style={{flex:"1 1 120px",marginBottom:8}}>
                 <label htmlFor="nap-since">Sent on</label>
-                <input id="nap-since" type="date" value={pick.since} max={today} onChange={e=>setPick({...pick, since: e.target.value || today})}/>
+                <input id="nap-since" type="date" value={pick.since} max={today} aria-describedby="nap-since-text" onChange={e=>setPick({...pick, since: e.target.value || today})}/>
+                <span id="nap-since-text" className="hint" style={{display:"block",marginTop:5}}>{dayLabel(pick.since)} · {ago <= 0 ? "today" : ago === 1 ? "yesterday" : `${ago} days ago`}</span>
               </div>
             </div>
-            <div className="chips" role="group" aria-label="Did you use a Relaxing Nap Ticket?" style={{marginBottom:10}}>
-              <button className="chip" aria-pressed={!pick.ticket} onClick={()=>setPick({...pick, ticket: false})}>No ticket</button>
-              <button className="chip" aria-pressed={pick.ticket} onClick={()=>setPick({...pick, ticket: true})}>With a ticket</button>
-            </div>
+            <p className="hint" style={{marginBottom:10}}>{ticket ? "With a Relaxing Nap Ticket." : "No ticket."} Change it at the top.</p>
             <div style={{display:"flex",gap:8}}>
-              <button className="btn" style={{flex:1}} disabled={!pick.id} onClick={send}><Icon name="island" size={18}/> It's on Nap Island</button>
-              {here.length > 0 && <button className="btn quiet" onClick={()=>setPicking(false)}>Cancel</button>}
+              <button className="btn" style={{flex:1}} disabled={!pick.id} onClick={send}>Save</button>
+              <button className="btn quiet" onClick={()=>setPicking(false)}>Cancel</button>
             </div>
           </div>
-        ) : (
+        ) : here.length ? (
           <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setPicking(true)}>I sent someone else too</button>
+        ) : (
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
+            <span className="hint" style={{fontSize:15}}>Nobody yet.</span>
+            <button className="btn quiet" onClick={()=>setPicking(true)}><Icon name="island" size={18}/> I sent one</button>
+          </div>
         )}
       </section>
 
-      <h2 className="bar">Who to send</h2>
-      <div className="chips" role="group" aria-label="Relaxing Nap Ticket">
-        <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>Without a ticket</button>
-        <button className="chip" aria-pressed={ticket} onClick={()=>setTicket(true)}>With a Relaxing Nap Ticket</button>
+      <div>
+        <h2 className="bar">Who to send</h2>
+        <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
+          A week there {ticket ? "with a Relaxing Nap Ticket " : ""}gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP, whatever its level. Bring it back after 7 days: before that it gets half.
+        </p>
+        <ExpGainList ranked={ranked} label="Best for Nap Island" onOpen={onOpen}/>
+        {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
       </div>
-      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
-        A week there gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP (a little more with a Nature that raises EXP), whatever its level, so it helps most where few levels cost little. Bring it back after the full week: before that it gets half.
-      </p>
-      <ExpGainList ranked={ranked} label="Best for Nap Island" onOpen={onOpen}/>
-      {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
+      </div>
     </div>
   );
 }
@@ -4209,7 +4220,7 @@ function App() {
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
-        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={m => showToast(m)}/>}
+        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={showToast}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
