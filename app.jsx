@@ -1864,11 +1864,11 @@ const ROSTER_SORTS = {
 // ── Seeds and mints ──────────────────────────────────────────────────────────
 // Who gets the most from a seed or mint. The math is rankItem in formulas.js.
 const SEED_ITEMS = {
-  main: { label: "Main Skill Seed", does: "Raises the main skill one level. It can't go past its highest level.", none: "Nobody strong in your Box needs one: their main skills are as high as a seed should take them." },
-  sub: { label: "Sub Skill Seed", does: "Improves one sub skill that's already unlocked, like Helping Speed S to M. If it can improve several, the game picks one at random.", none: "Nobody strong in your Box has an unlocked sub skill that a seed can improve." },
-  mint: { label: "Mint", does: "A Neutralizing Mint removes everything the Nature does, good and bad, for good.", none: "Nobody strong in your Box is held back by their Nature." },
+  main: { label: "Main Skill Seed", does: "Raises the Main Skill one level. It can't go past its highest level.", check: "Main Skill level", none: "Nobody strong in your Box needs one: their Main Skills are as high as a seed should take them." },
+  sub: { label: "Sub Skill Seed", does: "Improves one Sub Skill that's already unlocked, like Helping Speed S to M. If it can improve several, the game picks one at random.", check: "Sub Skills", none: "Nobody strong in your Box has an unlocked Sub Skill that a seed can improve." },
+  mint: { label: "Mint", does: "Removes everything its Nature does, good and bad.", check: "Nature", none: "Nobody strong in your Box is held back by their Nature." },
 };
-const NATURE_WORDS = { "Speed of help": "helps at normal speed", "Ingredient finding": "finds ingredients normally", "Main skill chance": "uses its main skill normally", "Energy recovery": "recovers energy normally" };
+const NATURE_WORDS = { "Speed of help": "helps at normal speed", "Ingredient finding": "finds ingredients normally", "Main skill chance": "uses its Main Skill normally", "Energy recovery": "recovers energy normally" };
 
 function seedReasons(item, r) {
   const p = r.pokemon, plus = n => `${n < 0 ? "−" : "+"}${shortNumber(Math.abs(n))}`;
@@ -1883,7 +1883,7 @@ function seedReasons(item, r) {
     r.next && `Use it before Lv. ${r.next.slot}: from there it could go to ${r.next.name} instead.`,
   ].filter(Boolean);
   const n = GAME.natures[p.nature] || {};
-  return [`${p.nature} Nature: ${NATURE_WORDS[n.nerf] || "goes back to normal"}${NATURE_WORDS[n.buff] ? `, but loses its bonus to ${n.buff.toLowerCase()}` : ""}`];
+  return [`${p.nature} Nature: ${NATURE_WORDS[n.nerf] || "goes back to normal"}${NATURE_WORDS[n.buff] ? `, but loses its bonus to ${n.buff.toLowerCase().replace("main skill", "Main Skill")}` : ""}`];
 }
 
 let seedsShown = {item: "main", all: false}; // so Back from a Pokémon returns to the same list
@@ -1891,7 +1891,8 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
   const [{item, all}, setShown] = useState(seedsShown);
   const show = next => { seedsShown = next; setShown(next); };
   const ranked = React.useMemo(() => window.Formulas.rankItem(roster, item), [roster, item]);
-  const {label, does, none} = SEED_ITEMS[item];
+  const {label, does, check, none} = SEED_ITEMS[item];
+  const shown = ranked.slice(0, all ? 40 : 8), more = Math.min(ranked.length, 40) - shown.length;
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Seeds & Mints" onBack={onBack}/>
@@ -1903,15 +1904,17 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
     </div>
   );
   return (
-    <div className="narrow">
+    <div className="narrow seeds-page">
       <PageHead title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
-      <div className="chips" role="group" aria-label="What you have">
+      <div className="chips fit" role="group" aria-label="What you have">
         {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>show({item: k, all: false})}>{v.label}</button>)}
       </div>
-      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}</p>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}
+        <span style={{display:"block",marginTop:4,fontWeight:700,color:"var(--text-primary)"}}>Can't be undone: check its {check} in the game first.</span>
+      </p>
       {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>{none}</div>}
-      <ol aria-label={`Best for a ${label}`} style={{listStyle:"none",display:"grid",gap:10}}>
-        {ranked.slice(0, all ? 40 : 8).map((r, i) => (
+      <ol className="seed-list" aria-label={`Best for a ${label}`}>
+        {shown.map((r, i) => (
           <li key={r.pokemon.id}>
             <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
               <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
@@ -1921,9 +1924,9 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
                   <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
                   <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
                 </span>
-                <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
-                  <span style={{minWidth:0}}>{r.pokemon.name !== r.pokemon.species && `${r.pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[r.pokemon.specialty],fontWeight:700}}>{r.pokemon.specialty === "All" ? "All-rounder" : r.pokemon.specialty}</span></span>
-                  <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
+                <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
+                  <span style={{whiteSpace:"nowrap",minWidth:0,maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis"}}>{r.pokemon.name !== r.pokemon.species && `${r.pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[r.pokemon.specialty],fontWeight:700}}>{r.pokemon.specialty === "All" ? "All-rounder" : r.pokemon.specialty}</span></span>
+                  <span style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
                 </span>
                 {seedReasons(item, r).map((t, n) => <span key={t} style={{display:"block",fontSize:14,lineHeight:1.4,marginTop:n ? 1 : 5,color:n ? "var(--text-secondary)" : "var(--text-primary)"}}>{t}</span>)}
               </span>
@@ -1931,8 +1934,8 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
           </li>
         ))}
       </ol>
-      {!all && ranked.length > 8 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>show({item, all: true})}>Show more</button>}
-      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Only Pokémon among your strongest of their specialty are shown, at the level they have today. Seeds and mints can't be undone, so check the sub skills and Nature in the game first.</p>
+      {more > 0 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>show({item, all: true})}>Show {more} more</button>}
+      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Only Pokémon among your strongest of their specialty are shown, at the level they have today.</p>
     </div>
   );
 }

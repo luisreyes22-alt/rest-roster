@@ -166,15 +166,17 @@ page opens so you can update the level, and **Undo** puts them back for 8 second
 
 In the Box (or Home). Choose what you have and see who gains the most Power from it, at today's level:
 
-- **Main Skill Seed**: one more main skill level. Levels that evolving gives for free aren't counted, and
+- **Main Skill Seed**: one more Main Skill level. Levels that evolving gives for free aren't counted, and
   it warns you when a Skill Level Up about to unlock would waste the seed.
-- **Sub Skill Seed**: improves one unlocked sub skill (S to M, or Inventory Up M to L). With several to
+- **Sub Skill Seed**: improves one unlocked Sub Skill (S to M, or Inventory Up M to L). With several to
   choose from the game picks at random, so the number is the average. A Pokémon that already has the
   better version can't improve the smaller one.
 - **Mint**: removes the Nature. Only those who gain from it are shown.
 
+Under the choices, a line says what to check in the game first, since none of them can be undone.
 Only Pokémon that would be among the strongest quarter of their specialty appear (at least the top ten),
-so a rare item isn't spent on one you won't use. Tap one to open its page.
+so a rare item isn't spent on one you won't use. Eight show first; **Show N more** lists up to 40. Tap one to
+open its page. On a computer the list has two columns, with the best one across both.
 
 ## Board
 
@@ -217,6 +219,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Seeds review)**: Seeds & Mints says what to check in the game before using one, right under the choices, and **Show more** says how many.
 - **2026-12-20 (Nap Island review)**: Nap Island shows who to send first, asks about the ticket once, and **It's back** can be undone.
 - **2026-12-20 (Add review)**: Typing a Pokémon in asks for its Lv. 30 and Lv. 60 ingredients right after its level, says under the level when it's out of range, and uses two columns on a computer.
 - **2026-12-20 (Box review)**: The Box shows your Pokémon sooner; a Pokémon's page names its ingredients and says how much Power the next level brings.
