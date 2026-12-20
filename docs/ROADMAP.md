@@ -562,3 +562,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   ticket / With a ticket, fits 320 px) for both the list and the stay. The stay card puts It's back on its own row
   (`.nap-stay`), in two short lines; It's back can be undone (toast, 8 s). Shorter EXP note, `.card-title`, the date
   read back as "Sun, Dec 20 · 5 days ago", Save instead of a two-line button. Two columns from 1100 px (`.nap-cols`).
+- 2026-12-20 (v73): Seeds & Mints design review (Luis, all 7). "Can't be undone: check its Main Skill level / Sub
+  Skills / Nature in the game first" moved from the end of the list to right under what each item does. The three
+  choices fit at 320 and 360 px (`.chips.fit`: under 375 px, 6 px padding and 13 px text instead of scrolling).
+  Show more says how many ("Show 14 more"). Game words (Main Skill, Sub Skill, also in the Mint reasons). Species and
+  specialty no longer split: the % moves to its own line instead. Mint text no longer names a Neutralizing Mint.
+  Two columns from 1100 px (`.seed-list`), the best one across both.

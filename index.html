@@ -151,6 +151,8 @@ button:disabled { cursor: not-allowed; }
 .dt-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 @media (max-width: 419px) { .dt-tools .chip { padding: 6px 4px; } .dt-tools .chip > :first-child { display: none; } }
 @media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
+/* A chip row where every choice must show: smaller chips instead of scrolling */
+@media (max-width: 374px) { .chips.fit { gap: 6px; } .chips.fit .chip { padding: 6px; font-size: 13px; } }
 /* Add: a wrong number says so under its field; a tick box the size of a button */
 input[aria-invalid="true"] { border-color: var(--danger); }
 .field-error { display: block; margin-top: 5px; font-size: 13px; color: var(--danger); }
@@ -249,6 +251,7 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .home-row:first-child { border-top: none; }
 .seed { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .seed[data-best] { border: 2px solid var(--accent); background: var(--accent-soft); }
+.seed-list { list-style: none; display: grid; gap: 10px; }
 .camp { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); text-transform: none; }
 .camp[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
 .camp > i { color: var(--text-secondary); } .camp[aria-checked=true] > i { color: var(--accent-strong); }
@@ -312,6 +315,10 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content .narrow.add-page { max-width: 1040px; }
   .app-content .narrow.nap-page { max-width: 1040px; }
   .nap-cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 28px; align-items: start; }
+  .app-content .narrow.seeds-page { max-width: 1040px; }
+  .seed-list { grid-template-columns: 1fr 1fr; }
+  .seed-list > li { display: flex; }
+  .seed-list > li:first-child { grid-column: 1 / -1; }
   .add-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
   .add-cols .add-stats { margin-top: 0 !important; }
   .dt-page { max-width: 1200px; }
