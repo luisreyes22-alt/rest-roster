@@ -608,3 +608,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   with its email, "Try another account" and "Not now" instead of a 5-second toast. Home's button says "Sign in with
   Google" (then "Signing in…", disabled) with "Brings your Box from another device. For invited players." The Box's
   sync status has its own line; Notice takes an `icon` (cloud for sync); first upload or download also says "Synced".
+- 2026-12-20 (v81): Web review (Luis, all 9), to open the site to other players. Board hidden unless signed in or
+  weeks are logged, and player names left the code (`EMPTY_BOARD.players` is empty; `cleanBoard` accepts that, tested).
+  Menu and Home shortcuts are real links, each screen sets the tab title, and link previews have a description and
+  `og-image.jpg`. On a computer: sidebar "More" group (Compare, Seeds & Mints, Nap Island, Events, Board) that lights
+  up on its own; Box tools and filters sized to their text; Dream Team form max 680 px; Compare picker wide; Add puts
+  the PC scanner first and side by side with recordings. Skip link and menu before the content; the drawing dims on
+  card-heavy screens. Leftover: src/main.jsx (old Vite scaffold) still has the names.

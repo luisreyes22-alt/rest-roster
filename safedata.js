@@ -88,7 +88,7 @@ function cleanBoard(data, empty) {
   if (data.players != null && !Array.isArray(data.players)) return null;
   const plain = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v == null || typeof v !== "object"));
   const players = (data.players || empty.players).filter(isText);
-  if (!players.length) return null;
+  if (!players.length && (data.players || []).length) return null;
   const weeks = data.weeks.filter(isObject).map((w, i) => ({ ...plain(w), id: w.id != null && typeof w.id !== "object" ? w.id : `week_fixed_${i}`,
     winners: Array.isArray(w.winners) ? w.winners.filter(isText) : [],
     ...(isObject(w.scores) ? { scores: Object.fromEntries(Object.entries(w.scores).filter(([, v]) => isNumber(v)).map(([k, v]) => [k, +v])) } : {}) }));

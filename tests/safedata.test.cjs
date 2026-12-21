@@ -115,3 +115,9 @@ test("the restore point is renewed once a day", () => {
   assert.strictEqual(S.needsRestorePoint({ at: 5e9 - 1000 }, 5e9), false);
   assert.strictEqual(S.needsRestorePoint({ at: 5e9 - 25 * 36e5 }, 5e9), true);
 });
+
+test("a Board with no players yet is fine; one whose players are all broken isn't", () => {
+  const empty = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+  assert.deepStrictEqual(S.cleanBoard({ weeks: [] }, empty).players, []);
+  assert.strictEqual(S.cleanBoard({ weeks: [], players: [7] }, empty), null);
+});
