@@ -55,6 +55,12 @@
     return cloud.concat(local.filter(p => !inCloud.has(p.id)));
   }
 
+  // How many Pokémon each first-sign-in choice removes: from this device ("cloud") or from the account ("local")
+  function choiceLosses(cloud, local) {
+    const inCloud = new Set(cloud.map(p => p.id)), inLocal = new Set(local.map(p => p.id));
+    return { join: 0, cloud: local.filter(p => !inCloud.has(p.id)).length, local: cloud.filter(p => !inLocal.has(p.id)).length };
+  }
+
   // What the first sign-in on this device should do without asking
   function firstStep(cloudCount, localCount) {
     if (!localCount) return "download";
@@ -157,6 +163,6 @@
       shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) } };
   }
 
-  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, firstStep, reconcile, baseOf,
+  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, closeWeek, mergeBoards, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

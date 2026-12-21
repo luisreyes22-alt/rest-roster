@@ -113,3 +113,9 @@ test("Board seasons: a week counts for the year it ends in", () => {
   const board = { players: ["Ana"], weeks: [], shinyLog: [], shinyBaseCounts: {} };
   assert.strictEqual(S.closeWeek(board, "2026-12-28", {}, [{ name: "Ana", power: 5 }]).weeks[0].year, 2027);
 });
+
+test("each first-sign-in choice says how many Pokémon it removes", () => {
+  const cloud = [{ id: "a" }, { id: "b" }, { id: "c" }], local = [{ id: "a" }, { id: "d" }];
+  assert.deepStrictEqual(S.choiceLosses(cloud, local), { join: 0, cloud: 1, local: 2 });
+  assert.deepStrictEqual(S.choiceLosses([], local), { join: 0, cloud: 2, local: 0 });
+});
