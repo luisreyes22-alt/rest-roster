@@ -635,3 +635,4 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-21 (v86): The Board reminder is nightly (cron `0 1 * * *`, 9 p.m. UTC-4) instead of Wed/Fri/Sun. It says who is
   winning and your place (ties named; "you haven't posted yet" if you have no number), then asks whether you updated
   today (not asked if you did); Sunday's is the last call before 11:59 p.m. Everyone with it on gets it, updated or not.
+- 2026-12-21 (reminder test): The reminder's `test_to` sends that person tonight's real message right away, instead of a fixed test text.

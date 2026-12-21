@@ -1,7 +1,7 @@
 // The Board's reminders (every night at 9 p.m.): a push notification to everyone who
-// turned them on and hasn't updated their Drowsy Power that day. Runs in GitHub Actions (.github/workflows/board-reminder.yml) with the
+// turned them on, saying who's winning and their place. Runs in GitHub Actions (.github/workflows/board-reminder.yml) with the
 // FIREBASE_SERVICE_ACCOUNT secret; no packages needed. DRY_RUN=yes only lists who would get it;
-// TEST_TO=<name> sends one test notification to that person.
+// TEST_TO=<name> sends tonight's reminder to that person only, right away.
 "use strict";
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -61,10 +61,9 @@ async function main() {
     .map(d => ({ uid: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.timestampValue ? Date.parse(v.timestampValue) : null)])) }));
   const week = S.postingWeek(new Date());
   const [pushes, posted, scores] = await Promise.all([list("push"), list(`weeks/${week}/posted`), list(`weeks/${week}/scores`)]);
-  // TEST_TO=<name>: one test notification to that person only, posted or not
+  // TEST_TO=<name>: tonight's reminder, sent now to that person only
   const test = process.env.TEST_TO;
-  const out = test ? pushes.filter(p => p.token && p.name === test).map(p => ({ uid: p.uid, token: p.token, name: p.name,
-    title: "DrowsyCraft", body: "Test: your nightly reminder works." })) : reminders(pushes, posted, scores);
+  const out = reminders(test ? pushes.filter(p => p.name === test) : pushes, posted, scores);
   console.log(`Week ${week}: ${pushes.length} with the reminder on, ${posted.length} posted, ${out.length} to remind`);
   for (const m of out) {
     if (process.env.DRY_RUN) { console.log(`Would remind ${m.name}: ${m.body}`); continue; }
