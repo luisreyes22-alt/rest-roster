@@ -740,28 +740,34 @@ function expGains(roster, expOf) {
     return {pokemon: p, to, gain: after - before, before, unlock};
   }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain);
 }
+const gainPct = r => Math.max(1, Math.round(r.gain / r.before * 100));
+// "Best choice" only when the first one gains enough to matter
+const BEST_FROM = 3;
 function ExpGainList({ranked, count = 8, label, onOpen}) {
   return (
     <ol aria-label={label} style={{listStyle:"none",display:"grid",gap:10}}>
-      {ranked.slice(0, count).map((r, i) => (
+      {ranked.slice(0, count).map((r, i) => {
+        const best = i === 0 && gainPct(r) >= BEST_FROM;
+        return (
         <li key={r.pokemon.id}>
-          <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
-            <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+          <button className="seed" data-best={best || undefined} onClick={()=>onOpen(r.pokemon.id)}>
+            <PokemonSprite species={r.pokemon.species} size={best ? 68 : 52} isShiny={r.pokemon.isShiny}/>
             <span style={{flex:1,minWidth:0}}>
-              {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+              {best && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
               <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
                 <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
                 <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
               </span>
-              <span style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:13,color:"var(--text-secondary)"}}>
-                <span style={{minWidth:0}}>Reaches Lv. {r.to}</span>
-                <span style={{whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
+              <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
+                <span style={{whiteSpace:"nowrap"}}>Reaches Lv. {r.to}</span>
+                <span style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{gainPct(r)}% more Power</span>
               </span>
               {r.unlock && <span style={{display:"block",fontSize:14,marginTop:5}}>Unlocks its Lv. {r.unlock} {unlockName(r.unlock)}</span>}
             </span>
           </button>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }
@@ -792,7 +798,7 @@ function eventNews(today = window.SleepEvents.gameDay()) {
 // Sleep EXP for a helper on the team: about its sleep score each night (100 here), more or less with its Nature
 const SLEEP_EXP = 100;
 const sleepExpRate = nature => { const n = GAME.natures[nature] || {}; return n.buff === "EXP gains" ? 1.18 : n.nerf === "EXP gains" ? 0.82 : 1; };
-let eventsIncense = false;
+let eventsIncense = null; // null: not chosen yet, so the page picks
 
 // The next 13 Good Sleep Days (about a year) as a file the phone's calendar opens
 function addMoonsToCalendar() {
@@ -803,25 +809,53 @@ function addMoonsToCalendar() {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+function EventCard({e, today}) {
+  const last = new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10);
+  return (
+    <section className="card" style={{marginBottom:12}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+        <h3 style={{fontSize:17,fontWeight:800}}>{e.name}</h3>
+        <span className="tag">{whenLabel(e.start, last, today)}</span>
+      </div>
+      <p style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:600,color:"var(--text-secondary)",marginTop:2}}>
+        <Icon name="calendar-star" size={16}/> Event · {dayLabel(e.start)} – {dayLabel(last)}</p>
+      {e.bonus && <p style={{marginTop:8,fontWeight:700}}>{e.bonus.label}. Your Dream Team counts it that week.</p>}
+      <ul style={{margin:"8px 0 0 18px",display:"grid",gap:4}}>{e.notes.map(n => <li key={n}>{n}</li>)}</ul>
+      {e.link && <a className="btn quiet wide" href={e.link} target="_blank" rel="noopener" style={{marginTop:12,textDecoration:"none",fontSize:14}}>Read the official news</a>}
+    </section>
+  );
+}
+
 function EventsView({roster, onBack, onGo, onOpen}) {
   const E = window.SleepEvents, today = E.gameDay();
   const [gsd, after] = E.goodSleepDays(today, 2);
   const events = E.comingFrom(today);
-  const [incense, setIncenseState] = useState(eventsIncense);
-  const setIncense = v => { eventsIncense = v; setIncenseState(v); };
+  // By date: events on now or starting before the full moon come first
+  const early = events.filter(e => e.start <= gsd.start), later = events.filter(e => e.start > gsd.start);
+  const moonBonus = events.find(e => e.bonus && e.start <= gsd.moon && e.end > gsd.moon);
   const nightsExp = gsd.nights.reduce((a, n) => a + n.exp, 0);
-  const ranked = React.useMemo(() => expGains(roster, p => SLEEP_EXP * nightsExp * sleepExpRate(p.nature) * (incense ? 2 : 1)), [roster, incense, nightsExp]);
-  const ends = e => dayLabel(new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10));
+  const gains = withIncense => expGains(roster, p => SLEEP_EXP * nightsExp * sleepExpRate(p.nature) * (withIncense ? 2 : 1));
+  const plain = React.useMemo(() => gains(false), [roster, nightsExp]);
+  // Without incense it may be less than a level for most: then the page opens with incense
+  const weak = !plain.length || gainPct(plain[0]) < BEST_FROM;
+  const [chosen, setIncenseState] = useState(eventsIncense);
+  const incense = chosen === null ? weak : chosen;
+  const setIncense = v => { eventsIncense = v; setIncenseState(v); };
+  const withIncense = React.useMemo(() => gains(true), [roster, nightsExp]);
+  const ranked = incense ? withIncense : plain;
+  const exp = SLEEP_EXP * nightsExp;
   return (
     <div className="narrow">
       <PageHead title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
+
+      {early.map(e => <EventCard key={e.id} e={e} today={today}/>)}
 
       <section className="card">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 style={{fontSize:19,fontWeight:800}}>Good Sleep Day</h2>
           <span className="tag">{whenLabel(gsd.start, gsd.end, today)}</span>
         </div>
-        <p style={{margin:"2px 0 10px"}}>Full moon on {dayLabel(gsd.moon, true)}. Three nights with more Drowsy Power (Snorlax's strength times your sleep score) and EXP:</p>
+        <p style={{margin:"2px 0 10px"}}>Full moon {dayLabel(gsd.moon)}: three nights with more Power and EXP.</p>
         <div style={{display:"grid",gap:6}}>
           {gsd.nights.map(n => (
             <div key={n.date} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
@@ -832,47 +866,47 @@ function EventsView({roster, onBack, onGo, onOpen}) {
             </div>
           ))}
         </div>
-        <p className="hint" style={{fontSize:13,marginTop:8}}>The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
           <button className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14}} onClick={addMoonsToCalendar}>
             <Icon name="calendar-plus" size={18}/> Add a year to my calendar</button>
           <a className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}} href={E.googleCalendarLink(gsd)} target="_blank" rel="noopener">
             <Icon name="google-logo" size={18}/> This one in Google Calendar</a>
         </div>
-        <p className="hint" style={{fontSize:13,marginTop:6}}>Your calendar reminds you at 6 p.m. on the first night. Adding the year again updates it instead of doubling it.</p>
+        <details style={{marginTop:10}}>
+          <summary>How it works</summary>
+          <p className="hint" style={{fontSize:14,marginTop:6}}>Drowsy Power is Snorlax's strength times your sleep score. The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
+          <p className="hint" style={{fontSize:14,marginTop:6}}>Your calendar reminds you at 6 p.m. on the first night. Adding the year again updates it instead of doubling it.</p>
+        </details>
       </section>
 
       <h2 className="bar" style={{marginTop:20}}>Your team for the full moon</h2>
       <div className="card">
         <h3 style={{fontSize:16,fontWeight:800}}>For Drowsy Power: your Dream Team</h3>
         <p style={{margin:"4px 0 12px"}}>The bonus multiplies Snorlax's strength, so the team that makes it strongest is still the best. Everything it gathered and cooked by that night counts.</p>
+        {moonBonus && (
+          <p style={{display:"flex",gap:8,alignItems:"flex-start",margin:"0 0 12px",padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--accent-soft)",fontWeight:600}}>
+            <Icon name="calendar-star" size={18} style={{flexShrink:0,marginTop:2}}/>
+            <span>That week: {moonBonus.bonus.types ? `${moonBonus.bonus.types.join(" and ")}-type helpers get a bonus` : "there's a bonus"} ({moonBonus.name}). Your Dream Team already counts it.</span>
+          </p>
+        )}
         <button className="btn quiet wide" onClick={()=>onGo(VIEWS.TEAM)}>See my Dream Team</button>
       </div>
       <div className="card" style={{marginTop:12}}>
         <h3 style={{fontSize:16,fontWeight:800}}>For EXP: who to bring</h3>
-        <p style={{margin:"4px 0 10px"}}>Helpers on your team get {nightsExp}x the usual sleep EXP over the three nights: about {(SLEEP_EXP * nightsExp * (incense ? 2 : 1)).toLocaleString()} with a sleep score of 100{incense ? ", with Growth Incense every night" : ""}. These gain the most Power from it.</p>
-        <div className="chips" role="group" aria-label="Growth Incense">
-          <button className="chip" aria-pressed={!incense} onClick={()=>setIncense(false)}>Without incense</button>
-          <button className="chip" aria-pressed={incense} onClick={()=>setIncense(true)}>With Growth Incense</button>
+        <p style={{margin:"4px 0 10px"}}>Helpers on your team get {nightsExp}x the usual sleep EXP over the three nights: about {(exp * (incense ? 2 : 1)).toLocaleString()} with a sleep score of 100{incense ? ", with Growth Incense every night" : ""}.</p>
+        <div className="chips fit" role="group" aria-label="Growth Incense">
+          <button className="chip" aria-pressed={!incense} onClick={()=>setIncense(false)}>No incense</button>
+          <button className="chip" aria-pressed={incense} onClick={()=>setIncense(true)}>Growth Incense</button>
         </div>
-        {roster.length ? <ExpGainList ranked={ranked} count={5} label="Best for the full moon's EXP" onOpen={onOpen}/> : <p className="hint">Add your Pokémon to see who gains the most.</p>}
+        {!roster.length ? <p className="hint">Add your Pokémon to see who gains the most.</p>
+          : !incense && weak ? <p className="hint" style={{fontSize:14}}>About {exp.toLocaleString()} EXP is less than one level for most of them. Growth Incense doubles it.</p>
+          : <ExpGainList ranked={ranked} count={5} label="Best for the full moon's EXP" onOpen={onOpen}/>}
         <p className="hint" style={{fontSize:13,marginTop:8}}>Swapping them in costs strength on those nights. Bring them if leveling matters more to you this week.</p>
       </div>
 
-      <h2 className="bar" style={{marginTop:20}}>Events</h2>
+      {(later.length > 0 || events.length === 0) && <h2 className="bar" style={{marginTop:20}}>{events.length ? "Later events" : "Events"}</h2>}
       {events.length === 0 && <div className="card">No events announced yet.</div>}
-      {events.map(e => (
-        <section key={e.id} className="card" style={{marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
-            <h3 style={{fontSize:17,fontWeight:800}}>{e.name}</h3>
-            <span className="tag">{whenLabel(e.start, new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10), today)}</span>
-          </div>
-          <p className="hint">{dayLabel(e.start)} – {ends(e)}</p>
-          {e.bonus && <p style={{marginTop:8,fontWeight:700}}>{e.bonus.label}. Your Dream Team counts it that week.</p>}
-          <ul style={{margin:"8px 0 0 18px",display:"grid",gap:4}}>{e.notes.map(n => <li key={n}>{n}</li>)}</ul>
-          {e.link && <a href={e.link} target="_blank" rel="noopener" style={{display:"inline-block",marginTop:10,fontWeight:700,color:"var(--accent-strong)"}}>Official news</a>}
-        </section>
-      ))}
+      {later.map(e => <EventCard key={e.id} e={e} today={today}/>)}
       <p className="hint" style={{textAlign:"center",marginTop:12}}>
         For everything else, see the <a href="https://www.pokemonsleep.net/en/news/" target="_blank" rel="noopener" style={{color:"var(--accent-strong)",fontWeight:700}}>official Pokémon Sleep news</a>.
       </p>
