@@ -26,11 +26,10 @@ decisions change instead of letting it rot._
 
 ### Done 2026-12-14 (v58): User accounts — Firebase, only accounts in the `allowed` list (see decision log)
 Let people sign in and keep their roster in the cloud, so it's the same on phone and computer.
-- **Recommended, awaiting Luis's decision:** Firebase (Google sign-in + Firestore), still hosted on
-  GitHub Pages. Alternatives considered: Supabase (free plan pauses when idle, offline mode to build),
+- **Chosen:** Firebase (Google sign-in + Firestore), still hosted on GitHub Pages. Alternatives considered: Supabase (free plan pauses when idle, offline mode to build),
   each user's Google Drive (hard to share between players), own server (too much upkeep).
-- **Still to decide:** Firebase or not; only the three players or open to anyone (public needs a
-  privacy policy and abuse protection).
+- **Who:** only the group, through the `allowed` list. Opening it to anyone would need a privacy policy
+  and abuse protection.
 - **Design:** sign-in is optional and the app works as today without it. First sign-in uploads the
   local roster; if the account already has one, ask before merging or replacing. Security rules let
   each user reach only their own data, and they can delete their account.
@@ -591,3 +590,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Dream Team button: "Open Pokémon Sleep" on Android, "Pokémon Sleep in the App Store" on iPhone, nothing on computers.
   Header has two buttons, so the logo no longer touches them at 320 px. Home from 1100 px is `.home-page`: 1040 px,
   week and strongest left, to-do right, fits in one 800 px screen. Unused `.home-tile` CSS removed.
+- 2026-12-20 (v78): Box Options menu review (Luis, all 7). Grouped under small titles (`.menu-label`): Your Box, PC scanner,
+  Google sync. Signed out, "Sync with Google" is the first, highlighted row (`.menu-main`); signed in, "Synced as" shows
+  the account's email (`.menu-who`, wraps). "Delete the cloud copy" is red and asks inside the menu (`.menu-confirm`,
+  `.btn.danger`, Cancel focused) instead of the browser's dialog. Focus ring drawn inside the rows so it isn't cut off;
+  Options has `aria-haspopup`; the sound button says "Sounds on/off" in a toast.

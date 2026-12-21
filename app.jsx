@@ -369,7 +369,7 @@ function useCloud(roster, setRoster, notify) {
     notify("Sync is off. Your Box stays on this device.");
   }
   async function deleteAccount() {
-    if (!window.confirm("Delete your Box from the cloud and your sync account? The Box on this device stays.")) return;
+    // Asked first in the Box's Options menu
     const user = live.current?.user;
     live.current = null;
     try { await C.deleteAccount(user); store.remove(CLOUD_KEY); patch({status: "off", user: null}); notify("Cloud copy deleted. Your Box stays on this device."); }
@@ -2228,7 +2228,8 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
   const sorted = (onlyUnfilled ? unfilled : roster).filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind)).sort(sort.cmp);
   const showPower = /^(score|potential)$/.test(sortKey);
   const opened = openId && roster.find(p => p.id === openId);
-  const option = (icon, label, click) => <button key={label} onClick={()=>{ setMenu(false); click(); }}><Icon name={icon} size={19} style={{color:"var(--accent-strong)"}}/> {label}</button>;
+  const option = (icon, label, click, kind) => <button key={label} className={kind ? "menu-" + kind : undefined} onClick={()=>{ setMenu(false); click(); }}>
+    <Icon name={icon} size={19} style={{color:"var(--accent-strong)"}}/> {label}</button>;
   const importInput = <ImportInput inputRef={fileRef} onImport={onImport}/>;
 
   if (roster.length === 0) return (
@@ -2249,16 +2250,28 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
     <div>
       <PageHead title="Pokémon Box" right={(
         <div className="menu" ref={menuRef}>
-          <button className="btn quiet" aria-expanded={menu} onClick={()=>setMenu(m => !m)} style={{padding:"8px 16px",minHeight:44,fontSize:14}}><Icon name="list" size={18}/> Options</button>
-          {menu && (
+          <button className="btn quiet" aria-haspopup="true" aria-expanded={!!menu} onClick={()=>setMenu(m => !m)} style={{padding:"8px 16px",minHeight:44,fontSize:14}}><Icon name="list" size={18}/> Options</button>
+          {menu === "delete" ? (
+            <div className="menu-confirm" role="alertdialog" aria-label="Delete the cloud copy">
+              <p>Delete your Box from the cloud and your sync account?</p>
+              <p className="hint">The Box on this device stays. This can't be undone.</p>
+              <button className="btn danger wide" onClick={()=>{ setMenu(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
+              <button className="btn quiet wide" autoFocus onClick={()=>setMenu(true)}>Cancel</button>
+            </div>
+          ) : menu && (
             <div>
+              {cloud.ready && !cloud.user && option("cloud-arrow-up", "Sync with Google", cloud.signIn, "main")}
+              <p className="menu-label">Your Box</p>
               {option("download", "Save a copy", onExport)}
               {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
               {option(mode === "bulk" ? "squares-four" : "table", mode === "bulk" ? "Back to the Box" : "Edit many at once", ()=>setMode(m => m === "bulk" ? "cards" : "bulk"))}
+              {CAN_SCAN && <p className="menu-label">PC scanner</p>}
               {CAN_SCAN && option("device-mobile", scanning ? "Disconnect the scanner" : "Connect the PC scanner", onScan)}
-              {cloud.ready && !cloud.user && option("cloud-arrow-up", "Sync with Google", cloud.signIn)}
+              {cloud.user && <p className="menu-label">Google sync</p>}
+              {cloud.user?.email && <p className="menu-who" title={cloud.user.email}>Synced as {cloud.user.email}</p>}
               {cloud.user && option("cloud-slash", "Stop syncing", cloud.signOut)}
-              {cloud.user && option("trash", "Delete the cloud copy", cloud.deleteAccount)}
+              {cloud.user && <button className="menu-danger" onClick={()=>setMenu("delete")}>
+                <Icon name="trash" size={19} style={{color:"var(--danger)"}}/> Delete the cloud copy</button>}
             </div>
           )}
           {importInput}
@@ -4265,7 +4278,7 @@ function App() {
         </button>
         <div style={{display:"flex",alignItems:"center",gap:8}}>
           <button className="round-button" role="switch" aria-checked={soundOn} aria-label="Sounds" title={soundOn ? "Sounds on" : "Sounds off"}
-            onClick={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}>
+            onClick={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); showToast(soundOn ? "Sounds off" : "Sounds on"); }}>
             <Icon name={soundOn ? "speaker-high" : "speaker-slash"} size={17} style={{color:"var(--text-secondary)"}}/>
           </button>
           <button onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
