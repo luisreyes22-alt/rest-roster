@@ -595,3 +595,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   the account's email (`.menu-who`, wraps). "Delete the cloud copy" is red and asks inside the menu (`.menu-confirm`,
   `.btn.danger`, Cancel focused) instead of the browser's dialog. Focus ring drawn inside the rows so it isn't cut off;
   Options has `aria-haspopup`; the sound button says "Sounds on/off" in a toast.
+- 2026-12-20 (v79): Scanner review (Luis, all 6). Scans tell shinies by color (`shinylook.js`, tested): the small picture's
+  circle on the 1080-wide page (x 134, y 230, r 56) gives 12 hue steps of clearly colored pixels, compared (smoothed by
+  neighbours, cosine) with PokéAPI's HOME normal and shiny pictures of that species, fetched in the browser. Shiny when
+  0.15 closer to the shiny one; null when grey, offline or the shiny looks alike. On 152 real screenshots: 12 of 18
+  shinies found, none wrong. Phone scans average up to 6 readings (`colors`); the PC scanner page measures its frame and
+  serves shinylook.js; an owned one gets "Shiny: no → yes" (ticked, `isShiny` in the import). Scan cards use `.card`,
+  `.btn`, `.check` (`.scan-card`, `.scan-pics` with the app's picture beside the recording's); the scan bar has a check icon.

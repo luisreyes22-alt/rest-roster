@@ -39,6 +39,7 @@ dialog{border:1px solid var(--line);border-radius:22px;background:var(--bg);colo
 <dialog id="scans" aria-labelledby="scansT"><h2 id="scansT">Previous scans</h2><div id="scanList"></div><form method="dialog" style="text-align:right;margin-top:10px"><button>Cancel</button></form></dialog>
 <div id="closed" hidden><span class="big">Scanner closed</span><span class="muted">Your scans are saved. You can close this window.</span></div>
 <datalist id="species"></datalist>
+<script src="/shinylook.js"></script>
 <script>
 const $=id=>document.getElementById(id);let state,species={},sel={},saved={},shown="",done=false,fails=0,lastApp="";
 const el=(t,props={},...kids)=>{const e=Object.assign(document.createElement(t),props);e.append(...kids);return e};
@@ -51,20 +52,30 @@ const nice=s=>s.replace(/\b(rp|minted|carryLimit|mainSkillLevel|mainSkill|sub\d\
 // The ingredients the scan saw, when that species can have them
 const seen=(c,d)=>{for(const k of["ing30","ing60"])d[k]=species[d.species]?.[k].includes(c.p[k])?c.p[k]:""};
 const S=c=>{const d=sel[c.key]??={...c.suggest,...usable(c,saved[c.key])};d.as??=c.kind==="owned"?c.options[0].id:c.kind==="new"?"new":"";
- if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new")d.species=c.suggest?.species||(species[c.p.name]?c.p.name:"");if(d.as==="new"&&!c.suggest?.ing30&&!c.suggest?.ing60)seen(c,d)}return d};
+ if(!d.touched){d.on=!c.problems.length&&(c.kind==="owned"?c.options[0].changes.length>0:c.kind==="new"&&!!c.suggest?.species);if(d.as==="new")d.species=c.suggest?.species||(species[c.p.name]?c.p.name:"");if(d.as==="new"&&!c.suggest?.ing30&&!c.suggest?.ing60)seen(c,d)}
+ // Its colors tick Shiny until the user does (for one already in the Box: mark it shiny)
+ const opt=c.options.find(o=>o.id===d.as);d.looks=look(c,d.as==="new"?d.species:opt?.species)===true;if(!d.shinyTouched)d.isShiny=d.looks&&!opt?.shiny;
+ d.markShiny=!!opt&&!opt.shiny&&d.looks&&!!d.isShiny;if(!d.touched&&d.markShiny&&!c.problems.length)d.on=true;return d};
+// Whether a scan's small picture looks shiny (shinylook.js), asked once per frame and species
+const looks={};
+function look(c,sp){if(!sp||!c.frame||!window.ShinyLook||!species[sp]?.sprite)return null;const k=c.frame+"|"+sp;if(k in looks)return looks[k];looks[k]=null;
+ const i=new Image();i.onload=()=>ShinyLook.looksShiny(ShinyLook.seenIn(i),species[sp].sprite).then(v=>{looks[k]=v;if(v)render(true)});i.src="/frame/"+c.frame;return null}
 // Drop a remembered choice that no longer fits what the scan is now known to be.
 function usable(c,d){return d&&(d.as==="new"||c.options.some(o=>o.id===d.as))&&!(c.suggest?.species&&!d.species)?d:{}}
-function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length?"Changed":"No changes"}
+function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length||S(c).markShiny||S(c).looks&&!c.options[0].shiny?"Changed":"No changes"}
 function card(c){const d=S(c),edit=!state.running,b=el("div",{className:"body"}),redraw=()=>{d.touched=true;render(true)};
  const opt=c.options.find(o=>o.id===d.as);
  b.append(el("div",{},el("strong",{textContent:c.p.name}),` · Lv. ${c.p.level} · RP ${c.p.rp.toLocaleString()}`+(opt?` · ${opt.species}`:"")));
+ const shinyBox=label=>b.append(el("label",{style:"display:inline-flex;gap:6px;margin-top:8px;align-items:center"},el("input",{type:"checkbox",checked:!!d.isShiny,onchange:e=>{d.isShiny=e.target.checked;d.shinyTouched=d.touched=true;if(opt&&!opt.changes.length)d.on=d.isShiny;render(true)}}),label,d.looks?el("span",{className:"muted",textContent:"· looks shiny from its colors"}):""));
  if(c.problems.length)b.append(el("div",{className:"ch warn",textContent:"⚠ "+nice(c.problems.join("; "))}));
  if(opt)for(const h of opt.changes)b.append(h.field==="species"?el("div",{className:"ch"},h.evolved?"Evolved: ":"Species corrected: ",el("s",{textContent:h.from})," → ",el("b",{textContent:h.to})):el("div",{className:"ch"},nice(h.field)+": ",el("s",{textContent:h.from??(h.field==="minted"?"no":"(empty)")})," → ",el("b",{textContent:h.to===true?"yes":h.to})));
+ if(d.markShiny)b.append(el("div",{className:"ch"},"Shiny: ",el("s",{textContent:"no"})," → ",el("b",{textContent:"yes"})));
+ if(edit&&opt&&!opt.shiny&&d.looks)shinyBox("Mark it shiny");
  if(edit&&(c.kind!=="owned"||c.problems.length)){const s=el("select",{ariaLabel:"Who is this?",onchange:e=>{d.as=e.target.value;d.on=!!d.as;redraw()}});
   s.append(new Option("Who is this?",""));for(const o of c.options)s.append(new Option(`${o.name} (${o.species}, Lv. ${o.level})`,o.id));s.append(new Option("New Pokémon","new"));s.value=d.as;b.append(s)}
  if(d.as==="new"&&edit){b.append(el("input",{className:"name",value:d.name??c.p.name,ariaLabel:"Name",onchange:e=>{d.name=e.target.value;d.touched=true;keep()}}));const i=el("input",{placeholder:"Species",ariaLabel:"Species",value:d.species||"",onchange:e=>{d.species=e.target.value;seen(c,d);d.on=!!species[d.species];redraw()}});i.setAttribute("list","species");b.append(i);
   const sp=species[d.species];if(sp)for(const k of["ing30","ing60"]){const s=el("select",{ariaLabel:"Ingredient "+k.slice(3),onchange:e=>{d[k]=e.target.value;d.touched=true;keep()}});s.append(new Option(`Lv.${k.slice(3)} ingredient: unknown`,""));sp[k].forEach(n=>s.append(new Option(`Lv.${k.slice(3)}: ${n}`,n)));s.value=d[k]||"";b.append(s)}
-  const sh=el("input",{type:"checkbox",checked:!!d.isShiny,onchange:e=>{d.isShiny=e.target.checked;d.touched=true;keep()}});b.append(el("label",{style:"display:inline-flex;gap:6px;margin-top:8px"},sh,"Shiny"))}
+  shinyBox("Shiny")}
  const out=el("div",{className:"card"});if(edit)out.append(el("input",{type:"checkbox",checked:!!d.on,ariaLabel:"Include "+c.p.name,onchange:e=>{d.on=e.target.checked;redraw()}}));
  out.append(el("img",{src:"/frame/"+c.frame,alt:"Scan of "+c.p.name,loading:"lazy",onclick:e=>e.target.classList.toggle("zoom")}),b);
  if(edit)out.append(el("button",{className:"x",textContent:"✕",title:"Remove from this scan",ariaLabel:`Remove ${c.p.name} from this scan`,onclick:()=>post("/remove",{key:c.key}).then(()=>{delete sel[c.key];refresh()})}));

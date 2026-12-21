@@ -237,7 +237,7 @@ function view(c) {
   const picked = roster.find(o => o.id === c.suggest?.as);
   const m = picked ? { kind: "owned", owned: picked } : c.suggest?.as === "new" ? { kind: "new" } : P.matchRoster(c.p, roster);
   if (c.noEffect) c.p.noEffect = true;
-  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field))
+  const brief = p => ({ id: p.id, name: p.name, species: p.species, level: p.level, shiny: !!p.isShiny, changes: P.changes(patchFor(c, p), p).filter(h => !["specialty", "berry"].includes(h.field))
     .map(h => h.field === "species" ? { ...h, evolved: P.descendants(h.from, game).includes(h.to) } : h) });
   const miss = P.missing(c.p, m.owned?.species);
   const problems = [];
@@ -284,6 +284,8 @@ function buildImport(choices) {
       if (used.has(o.id)) throw new Error(`Two scans are assigned to ${o.name}`);
       used.add(o.id);
       const patch = patchFor(c, o), kin = game.species[patch.species || o.species];
+      // Ticked in the page when its colors looked shiny (shinylook.js)
+      if (ch.isShiny === true && !o.isShiny) patch.isShiny = true;
       out.push({ ...o, ...patch, specialty: kin.specialty, berry: kin.berry, _update: Object.keys(patch) });
       continue;
     }
@@ -336,9 +338,10 @@ function start() {
 function stop() { const c = child; child = null; status = "paused"; current = null; c?.kill(); }
 
 // ── Local page (this computer only) ─────────────────────────────────────────
+const spriteIds = JSON.parse(fs.readFileSync(path.join(ROOT, "species-sprite-ids.json"), "utf-8"));
 const speciesInfo = Object.fromEntries(Object.entries(game.species).map(([n, s]) => {
   const opts = k => [...new Set(s[k].filter(i => i.ingredient !== "Locked Ingredient").map(i => i.ingredient))];
-  return [n, { skill: s.mainSkill, ing30: opts("ingredient30"), ing60: opts("ingredient60") }];
+  return [n, { skill: s.mainSkill, ing30: opts("ingredient30"), ing60: opts("ingredient60"), sprite: spriteIds[n] }];
 }));
 const server = http.createServer((req, res) => {
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
@@ -348,6 +351,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET") {
     if (req.url === "/") return send(200, fs.readFileSync(path.join(__dirname, "page.html")), "text/html; charset=utf-8");
     if (req.url === "/icon.png") return send(200, fs.readFileSync(path.join(ROOT, "icon-192.png")), "image/png");
+    if (req.url === "/shinylook.js") return send(200, fs.readFileSync(path.join(ROOT, "shinylook.js")), "text/javascript; charset=utf-8");
     if (req.url === "/scans") return send(200, earlierScans());
     if (req.url === "/species") return send(200, speciesInfo);
     if (req.url === "/state") return send(200, { app: { connected: Date.now() - link.seen < 75000, waiting: !!link.delivery, result: link.result }, backup: backup.state && { state: backup.state, text: backup.text, at: backup.at }, session: SESSION, status, hint, current, running: !!child, roster: path.basename(rosterFile), rosterDate: fs.statSync(rosterFile).mtime, rosterCount: roster.length, cards: cards.map(view) });

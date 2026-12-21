@@ -205,6 +205,9 @@
     let c = found.find(x => P.sameScan(x.p, p));
     if (!c) found.push(c = { key: "s" + (found.length + 1), votes: {}, reads: 0, p, picture: thumbnail(src) });
     c.reads++;
+    // The small picture's colors, to tell a shiny (shinylook.js)
+    const seen = root.ShinyLook && root.ShinyLook.seenIn(src);
+    if (seen && (c.seen ||= []).length < 6) { c.seen.push(seen); c.colors = root.ShinyLook.average(c.seen); }
     if (p.noEffect) c.noEffect = true;
     for (const f of [...P.FIELDS, ...P.ING_FIELDS]) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
     const best = {};
@@ -224,7 +227,7 @@
   });
 
   // files: recordings and/or screenshots. onProgress({ part: 0..1, found: [names], phase }).
-  // Returns [{ key, p, picture, reads }]. Stops early, keeping what it has, if signal aborts.
+  // Returns [{ key, p, picture, reads, colors }]. Stops early, keeping what it has, if signal aborts.
   async function scanFiles(files, { game, onProgress = () => {}, signal = {} }) {
     onProgress({ phase: "loading", part: 0, found: [] });
     await loadReader();

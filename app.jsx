@@ -1183,10 +1183,10 @@ function ScanBar({onOpen}) {
   if (!s) return null;
   const percent = s.busy ? Math.round(s.part * 100) : 100;
   const text = s.failed ? "The scan couldn't start" : s.busy ? (s.phase === "loading" ? "Getting the scan ready…" : `Reading your recording… ${s.count} found`)
-    : s.done ? `✓ ${s.done} Pokémon found` : "No Pokémon found";
+    : s.done ? `${s.done} Pokémon found` : "No Pokémon found";
   return (
     <button className="scan-bar" onClick={onOpen} aria-label={`${text}${s.busy ? `, ${percent}%` : ""}. Open the scan`}>
-      <span className="scan-bar-text"><span>{text}</span><span>{s.busy ? `${percent}%` : s.done ? "Review" : "Open"}</span></span>
+      <span className="scan-bar-text"><span>{s.done > 0 && !s.busy && <Icon name="check" size={15} style={{verticalAlign:"-2px",marginRight:4}}/>}{text}</span><span>{s.busy ? `${percent}%` : s.done ? "Review" : "Open"}</span></span>
       {s.busy && <span className="scan-bar-track"><span style={{width: `${percent}%`}}/></span>}
     </button>
   );
@@ -1197,6 +1197,7 @@ function RecordingScan({roster, onApply}) {
   const [work, setWork] = useState(null);     // {part, found, phase} while reading
   const [result, setResult] = useState(null); // {found, problems, pages}
   const [picks, setPicks] = useState({});     // key -> {on, as, species, isShiny}
+  const [looks, setLooks] = useState({});     // "scan|key|species" -> whether its colors look shiny (true/false/null)
   const [error, setError] = useState("");
   const abort = useRef(null), input = useRef(null);
   useEffect(() => () => { abort.current?.abort(); scanNow.set(null); }, []);
@@ -1224,7 +1225,7 @@ function RecordingScan({roster, onApply}) {
     document.addEventListener("visibilitychange", stayOn);
     try {
       const r = await window.ScanReader.scanFiles(files, {game: GAME, signal: ctrl.signal, onProgress: setWork});
-      if (abort.current === ctrl) setResult(r);
+      if (abort.current === ctrl) setResult({...r, at: Date.now()});
     } catch (e) {
       console.error(e);
       setError("The reader couldn't start. The first time, it needs an internet connection.");
@@ -1242,22 +1243,44 @@ function RecordingScan({roster, onApply}) {
     return {...c, kind: m.kind, options, guesses: m.kind === "owned" ? [] : P.guessSpecies(c.p, GAME)};
   }), [result, roster]);
   const pickOf = c => {
-    const x = {as: c.kind === "owned" ? c.options[0].id : c.kind === "new" ? "new" : "", species: c.guesses.length === 1 ? c.guesses[0] : "", isShiny: false, ...picks[c.key]};
+    const x = {as: c.kind === "owned" ? c.options[0].id : c.kind === "new" ? "new" : "", species: c.guesses.length === 1 ? c.guesses[0] : "", ...picks[c.key]};
     const owned = roster.find(p => p.id === x.as);
     x.owned = owned;
+    // Its colors decide Shiny until the user ticks or unticks it
+    x.lookKey = `${result?.at}|${c.key}|${owned ? owned.species : x.species}`;
+    x.looks = looks[x.lookKey] === true;
+    x.isShiny = picks[c.key]?.isShiny ?? x.looks;
+    x.markShiny = !!owned && !owned.isShiny && x.looks && x.isShiny;
     x.missing = P.missing(c.p, x.species).filter(f => f !== "mainSkill");
     x.empty = P.emptySlots(c.p, x.species) ? P.FIELDS.filter(f => f.startsWith("sub") && !c.p[f]) : [];
-    x.changes = owned ? P.changes(P.ownedPatch(c.p, owned, GAME), owned).filter(h => !["specialty", "berry"].includes(h.field)) : [];
+    x.changes = owned ? P.changes(P.ownedPatch(c.p, owned, GAME), owned).filter(h => !["specialty", "berry"].includes(h.field))
+      .concat(x.markShiny ? [{field: "isShiny", from: "no", to: true}] : []) : [];
     x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !x.missing.length;
     x.on = x.ready && (picks[c.key]?.on ?? true);
     return x;
   };
   const set = (c, patch) => setPicks(s => ({...s, [c.key]: {...s[c.key], ...patch}}));
+  const shinyCheck = (c, x) => (
+    <label className="check">
+      <input type="checkbox" checked={x.owned ? x.markShiny : x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})}/>
+      <Icon name="sparkle" size={17} style={{color:"var(--gold-line)"}}/>
+      <span>{x.owned ? "Mark it shiny" : "It's shiny"}{x.looks && <span className="hint">Looks shiny from its colors</span>}</span>
+    </label>
+  );
   const rows = cards.map(c => ({c, x: pickOf(c)}));
   const chosen = rows.filter(r => r.x.on);
-  const same = rows.filter(r => r.x.owned && !r.x.changes.length);
+  // One that looks shiny stays in view even unticked, so it can be ticked again
+  const same = rows.filter(r => r.x.owned && !r.x.changes.length && !(r.x.looks && !r.x.owned.isShiny));
   const shown = rows.filter(r => !same.includes(r));
-  const FIELD = {rp: "RP", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "mint used"};
+  // Ask PokéAPI's pictures whether each one's colors look shiny (shinylook.js)
+  const lookFor = rows.filter(({c, x}) => c.colors && !(x.lookKey in looks) && SPRITE_IDS?.[x.owned ? x.owned.species : x.species]);
+  useEffect(() => {
+    let live = true;
+    for (const {c, x} of lookFor) window.ShinyLook?.looksShiny(c.colors, SPRITE_IDS[x.owned ? x.owned.species : x.species])
+      .then(v => { if (live) setLooks(s => x.lookKey in s ? s : {...s, [x.lookKey]: v}); });
+    return () => { live = false; };
+  }, [lookFor.map(r => r.x.lookKey).join()]);
+  const FIELD = {rp: "RP", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "mint used", isShiny: "Shiny"};
   const ingredientsSeen = (c, x) => Object.entries(P.ingredientsOf(c.p, x.species, {}, GAME));
   const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv. $1 Sub Skill");
 
@@ -1267,7 +1290,7 @@ function RecordingScan({roster, onApply}) {
       if (x.owned) {
         if (taken.has(x.owned.id)) return null;
         taken.add(x.owned.id);
-        const patch = P.ownedPatch(c.p, x.owned, GAME);
+        const patch = {...P.ownedPatch(c.p, x.owned, GAME), ...(x.markShiny && {isShiny: true})};
         return {...x.owned, ...patch, _update: Object.keys(patch)};
       }
       const sp = GAME.species[x.species];
@@ -1278,41 +1301,40 @@ function RecordingScan({roster, onApply}) {
     setResult(null); setPicks({});
   }
 
-  const big = {width:"100%",padding:13,border:"none",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--accent)",color:"var(--on-accent)",
-    display:"flex",alignItems:"center",justifyContent:"center",gap:8};
-  const quiet = {...big,background:"transparent",border:"1px solid var(--border)",color:"var(--text-secondary)",marginTop:8};
-  const box = {background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px",marginBottom:14};
 
   if (work) return (
-    <div style={box} role="status" aria-live="polite">
+    <div className="card scan-card" role="status" aria-live="polite">
       <div className="display" style={{fontSize:17,fontWeight:700}}>{work.phase === "loading" ? "Getting ready…" : `Reading… ${work.found.length} found`}</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"2px 0 10px"}}>{work.phase === "loading" ? "The first time, it downloads a few MB." : work.found.length ? work.found.slice(-3).join(", ") : "Looking for Pokémon"}</div>
       <div role="progressbar" aria-label="Reading" aria-valuenow={Math.round(work.part*100)} aria-valuemin={0} aria-valuemax={100} style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
         <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--accent)"}}/>
       </div>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>You can look at other screens meanwhile. If you open another app, it continues when you come back.</div>
-      {work.phase === "reading" && <button style={quiet} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
+      {work.phase === "reading" && <button className="btn quiet wide" style={{marginTop:8}} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
     </div>
   );
 
   if (result) return (
     <div>
-      <div style={box}>
+      <div className="card scan-card">
         <div className="display" style={{fontSize:17,fontWeight:700}}>{cards.length ? `${cards.length} Pokémon found` : "No Pokémon found"}</div>
         <div style={{fontSize:14,color:"var(--text-secondary)",lineHeight:1.5}}>
           {cards.length ? [chosen.length && `${chosen.length} to save`, same.length && `${same.length} already up to date`].filter(Boolean).join(" · ")
             : "Each one needs its Frequency, subskills and Nature on screen at the same time, with its small picture at the top."}
           {result.problems.length > 0 && <div style={{color:"var(--danger)"}}>Couldn't open: {result.problems.join(", ")}</div>}
         </div>
-        {!cards.length && <button style={{...big,marginTop:12}} onClick={()=>setResult(null)}>Try again</button>}
+        {!cards.length && <button className="btn wide" style={{marginTop:12}} onClick={()=>setResult(null)}>Try again</button>}
       </div>
       {shown.map(({c, x}) => (
-        <div key={c.key} style={{...box,padding:"14px 16px",border:`1px solid ${x.on?"var(--accent)":"var(--border)"}`}}>
+        <div key={c.key} className="card scan-card" style={x.on ? {borderColor:"var(--accent)"} : undefined}>
           <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
             <input type="checkbox" checked={x.on} disabled={!x.ready} aria-label={`Save ${c.p.name}`} onChange={e=>set(c, {on: e.target.checked})} style={{width:20,height:20,flexShrink:0,marginTop:2}}/>
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:15,fontWeight:700}}>{c.p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>Lv. {c.p.level} · RP {c.p.rp.toLocaleString()}</span></div>
-              <img src={c.picture} alt={`${c.p.name} in the recording`} style={{width:200,maxWidth:"100%",borderRadius:8,margin:"6px 0",display:"block"}}/>
+              <div className="scan-pics">
+                <img src={c.picture} alt={`${c.p.name} in the recording`}/>
+                {(x.owned || GAME.species[x.species]) && <PokemonSprite species={x.owned ? x.owned.species : x.species} size={56} isShiny={x.owned ? x.owned.isShiny || x.markShiny : x.isShiny}/>}
+              </div>
               {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field !== "species" ? nice(h.field) : P.descendants(h.from, GAME).includes(h.to) ? "Evolved" : "Species corrected"}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
               {x.as === "new" && x.species && !P.emptySlots(c.p, x.species) && (
                 <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:4}}>
@@ -1338,32 +1360,31 @@ function RecordingScan({roster, onApply}) {
                         {c.guesses.length > 0 && <optgroup label="Most likely">{c.guesses.map(n => <option key={n} value={n}>New {n}</option>)}</optgroup>}
                         <optgroup label="All species">{Object.keys(GAME.species).filter(n => !c.guesses.includes(n)).sort().map(n => <option key={n} value={n}>{n}</option>)}</optgroup>
                       </select>
-                      <label style={{display:"flex",alignItems:"center",gap:8,textTransform:"none",fontSize:14,letterSpacing:0,margin:0}}>
-                        <input type="checkbox" checked={x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})} style={{width:18,height:18}}/> Shiny
-                      </label>
+                      {shinyCheck(c, x)}
                     </React.Fragment>
                   )}
                 </div>
               )}
+              {x.owned && !x.owned.isShiny && x.looks && <div style={{marginTop:6}}>{shinyCheck(c, x)}</div>}
             </div>
           </div>
         </div>
       ))}
       {cards.length > 0 && (
-        <div>
-          {chosen.length > 0 && <button style={big} onClick={apply}>Save {chosen.length} to my Box</button>}
-          <button style={quiet} onClick={()=>setResult(null)}>{chosen.length ? "Discard" : "Done"}</button>
+        <div className="scan-card">
+          {chosen.length > 0 && <button className="btn wide" onClick={apply}>Save {chosen.length} to my Box</button>}
+          <button className="btn quiet wide" style={{marginTop:8}} onClick={()=>setResult(null)}>{chosen.length ? "Discard" : "Done"}</button>
         </div>
       )}
     </div>
   );
 
   return (
-    <div style={box}>
+    <div className="card scan-card">
       <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>From a screen recording</div>
       <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>{RECORD_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}</ol>
       <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
-      <button style={{...big,marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose recording or screenshots</button>
+      <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose recording or screenshots</button>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
       {error && <div role="alert" style={{fontSize:14,color:"var(--danger)",marginTop:8}}>{error}</div>}
     </div>
@@ -1383,15 +1404,13 @@ function ScanTab({panel, scanning, onConnect, roster, onApply}) {
       {panel}
       <RecordingScan roster={roster} onApply={onApply}/>
       {CAN_SCAN && (
-        <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-card)",padding:"18px 20px"}}>
+        <div className="card scan-card">
           <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Live, with Phone Link</div>
           <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
             {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
           </ol>
           {!scanning && (
-            <button onClick={onConnect}
-              style={{width:"100%",marginTop:12,padding:13,border:"1px solid var(--accent)",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
-                background:"var(--accent-soft)",color:"var(--accent-strong)",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+            <button className="btn quiet wide" style={{marginTop:12}} onClick={onConnect}>
               <Icon name="device-mobile" size={17}/> Connect scanner
             </button>
           )}

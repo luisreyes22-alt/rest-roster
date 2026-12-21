@@ -31,6 +31,9 @@ a screen recording (or screenshots) of their pages right on your phone: choose t
 what it found and save. Keep each Pokemon still for a second with its two ingredients in view: Scan reads the Lv. 30 and
 Lv. 60 ones too, even while they're locked. While it reads you can use the rest of DrowsyCraft: a bar at the top shows how far it is, and tapping
 it takes you back. If you open another app, it continues when you come back. On a Windows computer it can also read your phone live through Phone Link, ingredients included.
+The game writes nothing about shinies, so Scan compares the colors of each Pokemon's small picture with its normal and
+shiny pictures: when they clearly look shiny, **It's shiny** comes ticked (or, for one already in your Box, **Mark it shiny**).
+When it can't tell, as with grey Pokemon or shinies that barely change color, the tick is yours to set.
 
 Typing one in follows the order of its page in the game: Pokemon (any part of the name works),
 nickname, level, RP, its Lv. 30 and Lv. 60 ingredients, Main Skill level, Sub Skills and Nature. The gray
