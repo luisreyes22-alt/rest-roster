@@ -19,6 +19,8 @@ function powerOf(p, target = "now") {
   return cache.get(p);
 }
 const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events" };
+// What the browser tab says on each screen (Home keeps the full name)
+const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", pokedex:"Pokédex", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -164,6 +166,15 @@ function RadarBar({label, value, max, color}) {
 }
 
 // Title of a screen. onBack adds the way back, for screens that aren't in the menu.
+// A link to another screen: a plain click stays in the app; Ctrl, Shift or middle click opens it in a new tab
+function ScreenLink({to, onGo, children, ...rest}) {
+  return (
+    <a href={"#" + to} {...rest} onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); onGo(to); }}>
+      {children}
+    </a>
+  );
+}
+
 function PageHead({title, children, onBack, right}) {
   return (
     <div className="page-head">
@@ -1416,23 +1427,26 @@ const SCAN_STEPS = [
 ];
 
 function ScanTab({panel, scanning, onConnect, roster, onApply}) {
+  // On a computer the live scanner comes first; on a wide screen both ways sit side by side
   return (
     <div>
       {panel}
-      <RecordingScan roster={roster} onApply={onApply}/>
-      {CAN_SCAN && (
-        <div className="card scan-card">
-          <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Live, with Phone Link</div>
-          <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
-            {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
-          </ol>
-          {!scanning && (
-            <button className="btn quiet wide" style={{marginTop:12}} onClick={onConnect}>
-              <Icon name="device-mobile" size={17}/> Connect scanner
-            </button>
-          )}
-        </div>
-      )}
+      <div className={CAN_SCAN ? "scan-cols" : undefined}>
+        {CAN_SCAN && (
+          <div className="card scan-card">
+            <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Live, with Phone Link</div>
+            <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
+              {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
+            </ol>
+            {!scanning && (
+              <button className="btn quiet wide" style={{marginTop:12}} onClick={onConnect}>
+                <Icon name="device-mobile" size={17}/> Connect scanner
+              </button>
+            )}
+          </div>
+        )}
+        <div><RecordingScan roster={roster} onApply={onApply}/></div>
+      </div>
     </div>
   );
 }
@@ -1583,7 +1597,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const maxSkill = GAME?.mainSkills?.[form.mainSkill]?.maxLevel || 8;
 
   return (
-    <div className={isEdit || tab === "manual" ? "narrow add-page" : "narrow"}>
+    <div className={isEdit || tab === "manual" || CAN_SCAN ? "narrow add-page" : "narrow"}>
       {toast && <Toast msg={toast}/>}
       <PageHead title={isEdit ? `Edit ${editTarget.name}` : "Add Pokémon"} onBack={isEdit ? onDoneEdit : undefined}/>
 
@@ -1853,7 +1867,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
     roster.forEach(p => { counts[p.species] = (counts[p.species] || 0) + 1; });
     const repeats = Object.entries(counts).some(([sp, n]) => n > 1 && GAME.species[sp]);
     return (
-      <div className="narrow">
+      <div className="narrow compare-pick">
         <PageHead title="Compare" onBack={onBack}>{repeats ? "Tap a Pokémon you have more than one of, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
         {compared.length === 1 && (
           <React.Fragment>
@@ -2323,7 +2337,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </React.Fragment>
       ) : (
         <React.Fragment>
-          <div style={{display:"flex",gap:8,marginBottom:12}}>
+          <div className="box-tools" style={{display:"flex",gap:8,marginBottom:12}}>
             <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoCompare}><Icon name="poke-compare" size={20}/> Compare</button>
             <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoSeeds}><Icon name="plant" size={20}/> Seeds & Mints</button>
           </div>
@@ -2340,6 +2354,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
               )}
             </section>
           )}
+          <div className="box-bar">
           <div className="box-find">
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
               <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
@@ -2351,6 +2366,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           </div>
           <div className="chips" role="group" aria-label="Specialty">
             {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>setKind(k)}>{k || "All"}</button>)}
+          </div>
           </div>
           {sorted.length === 0 ? (
             <div className="card" style={{textAlign:"center"}}>
@@ -2485,16 +2501,16 @@ function HomeBoard({shared, onGo}) {
     : `Board: you're ${["", "2nd", "3rd"][at] || `${at + 1}th`}, ${millions(top.power - ranked[at].power)} behind ${top.name}`;
   return <HomeRow icon="poke-trophy" onClick={()=>onGo(VIEWS.BOARD)}>{text}</HomeRow>;
 }
-function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared}) {
+function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard}) {
   const fileRef = useRef();
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
   // Add, Box, Dream Team and Pokédex are in the tab bar, so Home lists only the screens that aren't
   const shortcut = (icon, title, view) => (
-    <button className="home-shortcut" onClick={()=>onGo(view)}>
+    <ScreenLink className="home-shortcut" to={view} onGo={onGo}>
       <span><Icon name={icon} size={24}/></span>{title}
-    </button>
+    </ScreenLink>
   );
   const help = (
     <details className="card home-help" style={{paddingTop:4,paddingBottom:4,marginTop:16}}>
@@ -2548,7 +2564,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared}) {
         {shortcut("plant", "Seeds", VIEWS.SEEDS)}
         {shortcut("island", "Nap Island", VIEWS.NAP)}
         {shortcut("moon-stars", "Events", VIEWS.EVENTS)}
-        {shortcut("poke-trophy", "Board", VIEWS.BOARD)}
+        {hasBoard && shortcut("poke-trophy", "Board", VIEWS.BOARD)}
       </nav>
 
       <section className="card home-week" style={{marginTop:14}}>
@@ -3123,7 +3139,7 @@ function DreamTeamView({roster, onGoAdd}) {
 
       <div className={showing ? "dt-cols" : undefined}>
       <div>
-      <section aria-label="This week" className="card" style={{marginBottom:16}}>
+      <section aria-label="This week" className={"card" + (editing || !ready ? " dt-editing" : "")} style={{marginBottom:16}}>
         {editing || !ready ? (
           <React.Fragment>
             <WeekForm week={week} onChange={change}/>
@@ -3286,7 +3302,8 @@ function DreamTeamView({roster, onGoAdd}) {
 // Replaces the manual log Omar/Luis/Jeriel have kept by hand since Aug 2024. Own
 // localStorage key + its own export/import JSON, same pattern as the roster - each
 // device keeps a copy, one person is the scribe (no backend, individual-use decision).
-const EMPTY_BOARD = { players: ["Omar", "Luis", "Jeriel"], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+// Players come from the shared Board when someone in the group signs in, never from this file
+const EMPTY_BOARD = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
 const EMPTY_WEEK_FORM = { dateLabel: "", year: "", island: "", winners: [], dishType: "", winnerRP: "", closenessMargin: "", note: "" };
 const EMPTY_SHINY_FORM = { player: "", species: "", date: "", note: "" };
 
@@ -4282,6 +4299,23 @@ function App() {
 
   const rosterIds = new Set(roster.map(p => p.id));
 
+  // The Board belongs to the group: shown once someone signs in or has weeks logged
+  const showBoard = !!(cloud.user || shared || board.weeks.length || board.shinyLog.length);
+  useEffect(() => {
+    if (view === VIEWS.BOARD && !showBoard) { window.history.replaceState({view: VIEWS.HOME}, "", "#home"); setView(VIEWS.HOME); }
+  }, [view, showBoard]);
+  useEffect(() => {
+    document.title = SCREEN_TITLES[view] ? `${SCREEN_TITLES[view]} · DrowsyCraft` : "DrowsyCraft · Pokémon Sleep companion";
+    document.body.dataset.view = view;
+  }, [view]);
+  // On a computer, the screens that aren't in the tab bar get their own group in the sidebar
+  const TOOLS = [
+    { id: VIEWS.COMPARE, label: "Compare",       icon: "poke-compare" },
+    { id: VIEWS.SEEDS,   label: "Seeds & Mints", icon: "plant" },
+    { id: VIEWS.NAP,     label: "Nap Island",    icon: "island" },
+    { id: VIEWS.EVENTS,  label: "Events",        icon: "moon-stars" },
+    ...(showBoard ? [{ id: VIEWS.BOARD, label: "Board", icon: "poke-trophy" }] : []),
+  ];
   const NAV = [
     { id: VIEWS.HOME,    label: "Home",       icon: "poke-home", also: [VIEWS.BOARD] },
     { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE, VIEWS.SEEDS] },
@@ -4289,7 +4323,6 @@ function App() {
     { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream" },
     { id: VIEWS.POKEDEX, label: "Pokédex",    icon: "poke-dex" },
   ];
-  const inMenu = n => view === n.id || !!n.also?.includes(view);
   if (gameError) return (
     <div style={{padding:40,textAlign:"center"}}>
       <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
@@ -4316,6 +4349,7 @@ function App() {
 
   return (
     <div style={{minHeight:"100vh"}}>
+      <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); document.getElementById("content")?.focus(); }}>Skip to content</a>
 
       {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
 
@@ -4342,7 +4376,25 @@ function App() {
       {(view !== VIEWS.ADD || editTarget || addTab !== "scan") && <ScanBar onOpen={() => { setAddTab("scan"); if (view !== VIEWS.ADD || editTarget) go(VIEWS.ADD); }}/>}
       </div>
 
-      <main className="app-content">
+      <nav className="app-nav" aria-label="Main menu">
+        {NAV.map(n => (
+          <ScreenLink key={n.id} to={n.id} onGo={go} data-active={view === n.id} data-also={!!n.also?.includes(view)} data-main={!!n.main} aria-current={view === n.id ? "page" : undefined}>
+            <span><Icon name={n.icon} size={n.main ? 30 : 24}/></span>
+            <span>{n.label}</span>
+          </ScreenLink>
+        ))}
+        <div className="nav-tools" role="group" aria-label="More screens">
+          <p aria-hidden="true">More</p>
+          {TOOLS.map(n => (
+            <ScreenLink key={n.id} to={n.id} onGo={go} data-active={view === n.id} aria-current={view === n.id ? "page" : undefined}>
+              <span><Icon name={n.icon} size={21}/></span>
+              <span>{n.label}</span>
+            </ScreenLink>
+          ))}
+        </div>
+      </nav>
+
+      <main className="app-content" id="content" tabIndex={-1}>
         {updateReady && (
           <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
             borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
@@ -4353,7 +4405,7 @@ function App() {
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
-        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared}/>}
+        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared} hasBoard={showBoard}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}
@@ -4394,15 +4446,6 @@ function App() {
           </div>
         )}
       </main>
-
-      <nav className="app-nav" aria-label="Main menu">
-        {NAV.map(n => (
-          <button key={n.id} data-active={inMenu(n)} data-main={!!n.main} aria-current={view === n.id ? "page" : undefined} onClick={()=>go(n.id)}>
-            <span><Icon name={n.icon} size={n.main ? 30 : 24}/></span>
-            <span>{n.label}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

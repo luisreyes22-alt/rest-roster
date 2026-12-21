@@ -45,7 +45,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `.mon-head` | Coral name card: RP, level, name |
 | `.tiles`, `.tile` | The Box grid |
 | `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its coral bottom bar |
-| `.home-shortcut`, `.steps` | Home shortcuts and first steps |
+| `.home-shortcut`, `.steps` | Home shortcuts (hidden on a computer, where the sidebar has them) and first steps |
+| `ScreenLink`, `.nav-tools`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the sidebar's "More" group; the keyboard skip link |
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
 | `.camp` | Good Camp Ticket switch |
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |

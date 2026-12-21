@@ -4,7 +4,16 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <meta name="theme-color" content="#FFFFFF" id="theme-color-meta"/>
-<title>DrowsyCraft</title>
+<title>DrowsyCraft · Pokémon Sleep companion</title>
+<meta name="description" content="A free, unofficial helper for Pokémon Sleep: keep your Box, see who to raise, and get the best Dream Team for this week's island."/>
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="DrowsyCraft · Pokémon Sleep companion"/>
+<meta property="og:description" content="Keep your Box, see who to raise, and get the best Dream Team for this week's island. Free and unofficial."/>
+<meta property="og:url" content="https://luisreyes22-alt.github.io/rest-roster/"/>
+<meta property="og:image" content="https://luisreyes22-alt.github.io/rest-roster/og-image.jpg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
 <link rel="manifest" href="./manifest.json"/>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png"/>
 <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png"/>
@@ -250,7 +259,7 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 359px) { .home-grid { grid-template-columns: 1fr; } }
-.home-shortcuts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.home-shortcuts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .home-shortcut { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-height: 44px; padding: 10px 2px 8px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; }
 .home-shortcut > span { width: 42px; height: 42px; border-radius: 50%; background: var(--bubble); --icon-bg: var(--bubble); color: var(--accent-strong); display: grid; place-items: center; }
 .home-row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 8px 4px; background: none; border: none; border-top: 1px solid var(--border); color: var(--text-primary); font-size: 14px; font-weight: 700; line-height: 1.3; text-align: left; }
@@ -298,11 +307,11 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 .app-content { max-width: 560px; margin: 0 auto; padding: 18px 16px calc(104px + env(safe-area-inset-bottom)); }
 .app-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-radius: 20px 20px 0 0;
   box-shadow: 0 -2px 0 var(--border); display: flex; z-index: 10; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
-.app-nav button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: none; background: none; color: var(--text-secondary); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.app-nav button > span:first-child { width: 46px; height: 34px; border-radius: 99px; display: grid; place-items: center; }
-.app-nav button[data-active="true"] { color: var(--accent-strong); font-weight: 800; }
-.app-nav button[data-active="true"] > span:first-child { background: var(--accent-soft); --icon-bg: var(--accent-soft); }
-.app-nav button[data-main="true"] > span:first-child { width: 58px; height: 58px; margin-top: -30px; border-radius: 50%; background: var(--accent); --icon-bg: var(--accent); color: var(--on-accent); border: 4px solid var(--surface); box-shadow: 0 -2px 0 var(--border); }
+.app-nav a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: none; background: none; color: var(--text-secondary); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.app-nav a > span:first-child { width: 46px; height: 34px; border-radius: 99px; display: grid; place-items: center; }
+.app-nav a[data-active="true"], .app-nav a[data-also="true"] { color: var(--accent-strong); font-weight: 800; }
+.app-nav a[data-active="true"] > span:first-child, .app-nav a[data-also="true"] > span:first-child { background: var(--accent-soft); --icon-bg: var(--accent-soft); }
+.app-nav a[data-main="true"] > span:first-child { width: 58px; height: 58px; margin-top: -30px; border-radius: 50%; background: var(--accent); --icon-bg: var(--accent); color: var(--on-accent); border: 4px solid var(--surface); box-shadow: 0 -2px 0 var(--border); }
 
 /* A scan in progress, on every screen but its own */
 .scan-bar { display: block; width: 100%; padding: 9px 16px 10px; border: none; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--accent-strong); font-size: 14px; font-weight: 700; text-align: left; min-height: 44px; }
@@ -320,8 +329,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .scan-bar { margin-left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); padding-left: 32px; padding-right: 32px; }
   .app-nav { top: 0; bottom: 0; right: auto; width: var(--sidebar-width); border-radius: 0; box-shadow: none;
     border-right: 1px solid var(--border); flex-direction: column; padding: 84px 10px 10px; gap: 4px; }
-  .app-nav button, .app-nav button[data-main="true"] { flex: none; flex-direction: row; gap: 10px; padding: 6px 10px; font-size: 15px; border-radius: 99px; }
-  .app-nav button[data-main="true"] > span:first-child { width: 46px; height: 46px; margin: 0; box-shadow: none; border: none; }
+  .app-nav a, .app-nav a[data-main="true"] { flex: none; flex-direction: row; gap: 10px; padding: 6px 10px; font-size: 15px; border-radius: 99px; }
+  .app-nav a[data-main="true"] > span:first-child { width: 46px; height: 46px; margin: 0; box-shadow: none; border: none; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
   .card-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
   .dex-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
@@ -355,6 +364,38 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 }
 @media (min-width: 1400px) {
   .app-content { padding-right: 48px; }
+}
+/* Skip link: shows only when reached with the keyboard */
+.skip-link { position: absolute; left: 12px; top: -64px; z-index: 50; padding: 10px 18px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-weight: 800; text-decoration: none; }
+.skip-link:focus { top: 10px; }
+main:focus { outline: none; }
+.app-nav a, a.home-shortcut { text-decoration: none; }
+.nav-tools { display: none; }
+@media (min-width: 900px) {
+  .app-nav { overflow-y: auto; }
+  .nav-tools { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .nav-tools > p { padding: 0 12px 4px; font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .app-nav .nav-tools a { padding: 3px 10px; font-size: 14px; }
+  .app-nav .nav-tools a > span:first-child { width: 38px; height: 32px; }
+  /* In the sidebar each screen lights up on its own, not its tab-bar parent */
+  .app-nav a[data-also="true"]:not([data-active="true"]) { color: var(--text-secondary); font-weight: 700; }
+  .app-nav a[data-also="true"]:not([data-active="true"]) > span:first-child { background: none; --icon-bg: var(--surface); }
+  .home-page > .home-shortcuts { display: none; }
+  .box-tools > .btn { flex: 0 0 auto !important; padding: 8px 18px !important; }
+  .box-bar { display: flex; align-items: flex-start; gap: 0 12px; flex-wrap: wrap; }
+  .box-bar .box-find { flex: 1 1 360px; max-width: 560px; }
+  .box-bar .chips { flex: 0 1 auto; margin: 0 0 10px; }
+  .box-bar .chip { flex: 0 0 auto; padding: 6px 18px; }
+  .dt-page .dt-editing { max-width: 680px; }
+  #dt-pot { max-width: 160px; }
+  /* The drawing steps back on screens full of cards */
+  body[data-view="roster"]::before, body[data-view="pokedex"]::before, body[data-view="board"]::before, body[data-view="compare"]::before, body[data-view="team"]::before { opacity: .09; }
+  [data-theme="dark"] body[data-view="roster"]::before, [data-theme="dark"] body[data-view="pokedex"]::before, [data-theme="dark"] body[data-view="board"]::before,
+  [data-theme="dark"] body[data-view="compare"]::before, [data-theme="dark"] body[data-view="team"]::before { opacity: .13; }
+}
+@media (min-width: 1100px) {
+  .app-content .narrow.compare-pick { max-width: 1040px; }
+  .scan-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
 }
 /* Cards and tiles let a little of the drawing through */
 .card, .home-shortcut { background: color-mix(in srgb, var(--surface) 84%, transparent); }
