@@ -615,3 +615,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   up on its own; Box tools and filters sized to their text; Dream Team form max 680 px; Compare picker wide; Add puts
   the PC scanner first and side by side with recordings. Skip link and menu before the content; the drawing dims on
   card-heavy screens. Leftover: src/main.jsx (old Vite scaffold) still has the names.
+- 2026-12-20 (v82): Privacy page (`privacy.html`, cached offline, follows the saved theme): what stays on the device,
+  what sync keeps in Firebase (email, name, uid, Box, week, Board name/power/results, push address), how to delete
+  each, third-party hosts, children, fan notice, changes. Contact is a GitHub issue, no personal email. Linked from
+  Home's credits, the Home sign-in hint, the Box Options menu foot and the desktop sidebar foot ("Unofficial fan app").
+  If sync or the data kept changes, update privacy.html and its date.

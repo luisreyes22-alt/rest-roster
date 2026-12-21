@@ -370,12 +370,17 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 .skip-link:focus { top: 10px; }
 main:focus { outline: none; }
 .app-nav a, a.home-shortcut { text-decoration: none; }
-.nav-tools { display: none; }
+.nav-tools, .nav-foot { display: none; }
+.home-credits a, .hint a { color: var(--accent-strong); font-weight: 700; }
+.menu-foot { margin-top: 4px; padding: 10px 14px 6px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); }
+.menu-foot a { color: var(--accent-strong); font-weight: 700; }
 @media (min-width: 900px) {
   .app-nav { overflow-y: auto; }
   .nav-tools { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
   .nav-tools > p { padding: 0 12px 4px; font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
   .app-nav .nav-tools a { padding: 3px 10px; font-size: 14px; }
+  .nav-foot { display: block; margin-top: auto; padding: 16px 12px 4px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+  .app-nav .nav-foot a { display: inline; padding: 0; font-size: 12px; color: var(--accent-strong); font-weight: 700; text-decoration: underline; }
   .app-nav .nav-tools a > span:first-child { width: 38px; height: 32px; }
   /* In the sidebar each screen lights up on its own, not its tab-bar parent */
   .app-nav a[data-also="true"]:not([data-active="true"]) { color: var(--text-secondary); font-weight: 700; }
