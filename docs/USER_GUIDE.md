@@ -215,9 +215,9 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
 
-**Remind me to update** (under this week's numbers) sends a notification on Wednesday, Friday and Sunday at 9 p.m.
-saying who's ahead and by how much, unless you already updated your number that day. Sunday's is the last call
-before the week closes. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
+**Remind me to update** (under this week's numbers) sends a notification every night at 9 p.m.
+saying who's winning and your place, and asks if you updated today (unless you did). Sunday's is the last call
+before the week closes at 11:59 p.m. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
 Home Screen first and open it from there; iPhones only allow notifications for apps on the Home Screen.
 
 ## Common workflows
@@ -235,6 +235,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-21 (nightly reminder)**: The Board reminder comes every night at 9 p.m. and says who's winning and your place.
 - **2026-12-21 (Board week, berries)**: The Board week now ends Sunday at 11:59 p.m., and the berries look like the ones in the game.
 - **2026-12-20 (Home fixes)**: On a phone, **Open Pokémon Sleep** is now a labelled button under your Dream Team instead of a controller icon at the top. On a computer, Home uses the width: the week and your strongest on the left, what to do on the right.
 - **2026-12-20 (Pokédex review)**: The Pokédex shows **All**, **I have** or **Missing** at the top, reads clearly for the ones you don't have yet, and shows variants (Alolan, Holiday) under the name.

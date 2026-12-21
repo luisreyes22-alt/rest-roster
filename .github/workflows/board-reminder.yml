@@ -2,8 +2,8 @@
 name: Board reminder
 on:
   schedule:
-    # Wednesday, Friday and Sunday at 9 p.m. in UTC-4 (GitHub may run it a few minutes late)
-    - cron: "0 1 * * 4,6,1"
+    # Every night at 9 p.m. in UTC-4 (GitHub may run it a few minutes late)
+    - cron: "0 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
