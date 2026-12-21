@@ -112,7 +112,14 @@ body { background: var(--bg); color: var(--text-primary); font: 500 15px/1.45 'M
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .17;
   background: url(./bg-day.jpg) center 35% / cover no-repeat; }
 [data-theme="dark"] body::before { background-image: url(./bg-night.jpg); opacity: .24; }
-@media (min-width: 900px) { body::before { background-size: auto 100%; background-position: right bottom; -webkit-mask-image: linear-gradient(to right, transparent 35%, #000 70%); mask-image: linear-gradient(to right, transparent 35%, #000 70%); } }
+/* On a computer the whole drawing sits on the right, and a blurred copy fills the rest of the screen so there's no edge */
+@media (min-width: 900px) {
+  body::before { background-size: auto 100%; background-position: right bottom;
+    -webkit-mask-image: linear-gradient(to right, transparent calc(100% - 57vh), #000 calc(100% - 30vh)); mask-image: linear-gradient(to right, transparent calc(100% - 57vh), #000 calc(100% - 30vh)); }
+  body::after { content: ""; position: fixed; inset: -60px; z-index: -2; pointer-events: none; opacity: .17;
+    background: url(./bg-day.jpg) center 40% / cover no-repeat; filter: blur(28px); }
+  [data-theme="dark"] body::after { background-image: url(./bg-night.jpg); opacity: .24; }
+}
 .round-button { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .display { letter-spacing: -0.01em; }
 button, input, select, textarea { font-family: inherit; }
@@ -395,6 +402,9 @@ main:focus { outline: none; }
   #dt-pot { max-width: 160px; }
   /* The drawing steps back on screens full of cards */
   body[data-view="roster"]::before, body[data-view="pokedex"]::before, body[data-view="board"]::before, body[data-view="compare"]::before, body[data-view="team"]::before { opacity: .09; }
+  body[data-view="roster"]::after, body[data-view="pokedex"]::after, body[data-view="board"]::after, body[data-view="compare"]::after, body[data-view="team"]::after { opacity: .09; }
+  [data-theme="dark"] body[data-view="roster"]::after, [data-theme="dark"] body[data-view="pokedex"]::after, [data-theme="dark"] body[data-view="board"]::after,
+  [data-theme="dark"] body[data-view="compare"]::after, [data-theme="dark"] body[data-view="team"]::after { opacity: .13; }
   [data-theme="dark"] body[data-view="roster"]::before, [data-theme="dark"] body[data-view="pokedex"]::before, [data-theme="dark"] body[data-view="board"]::before,
   [data-theme="dark"] body[data-view="compare"]::before, [data-theme="dark"] body[data-view="team"]::before { opacity: .13; }
 }

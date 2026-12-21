@@ -625,3 +625,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   `Sync.removePlayer` (name, wins, scores, shinies, base counts; a week you won goes to the next best; tested). The
   device's Board drops you too and forgets its link. firestore.rules gains `allow delete` on your own posted/scores
   docs: paste it in Firebase before this version is live, or deleting fails safely with "Couldn't delete it".
+- 2026-12-20 (v84): On a computer the background drawing fills the screen (Luis): the whole portrait drawing stays sharp
+  on the right, fading in from its own left edge, and a blurred copy (`body::after`, cover) fills the rest. Busy screens
+  dim both layers. Phones unchanged.
