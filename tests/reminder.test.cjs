@@ -24,5 +24,5 @@ test("midweek it asks for an update and says how it's going", () => {
 test("Sunday is the last call", () => {
   const [m] = reminders(pushes, [], [], sun);
   assert.strictEqual(m.title, "Post your Drowsy Power");
-  assert.strictEqual(m.body, "Nobody has posted yet. The week closes Monday at noon.");
+  assert.strictEqual(m.body, "Nobody has posted yet. The week closes tonight at 11:59 p.m.");
 });

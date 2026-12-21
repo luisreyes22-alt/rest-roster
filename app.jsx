@@ -2831,13 +2831,15 @@ function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, on
 const DISH_TYPE_TO_KEY = { "Curries & Stews": "curry", "Salads": "salad", "Desserts & Drinks": "dessert" };
 
 
-// PokeAPI item sprites use a plain lowercase "<name>-berry" slug for all 18 berries - no
-// name remapping needed (verified against gameData.json's berry list).
-// Our own drawings, like the ingredients (dishart.js)
+// Berries are PokeAPI's Dream World item art ("<name>-berry", all 18 checked), the closest to the game's.
+// If it can't load (offline before it was ever seen), our own drawing (dishart.js) stands in.
+const berryUrl = name => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/dream-world/${name.toLowerCase()}-berry.png`;
 function BerryIcon({name, size}) {
-  const s = size || 20;
+  const s = size || 20, [broken, setBroken] = useState(false);
   if (!name) return <Icon name="cherries" size={s} style={{color:"var(--text-muted)"}}/>;
-  return <Drawing svg={window.DishArt.berry(name)} size={s}/>;
+  if (broken) return <Drawing svg={window.DishArt.berry(name)} size={s}/>;
+  return <img src={berryUrl(name)} alt="" width={s} height={s} loading="lazy" decoding="async" onError={()=>setBroken(true)}
+    style={{width:s,height:s,objectFit:"contain",flexShrink:0,verticalAlign:"middle"}}/>;
 }
 
 // Sprite-based picker for Expert Mode's 3 favorite-berry fields - a native <select> can't
@@ -3464,10 +3466,10 @@ function ShinyLogForm({board, onAdd}) {
 }
 
 // ── This week on the shared Board ──
-// Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes the Monday
-// after at noon, when it's written into the Board with its winner.
+// Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes Sunday at
+// 11:59 p.m., when it's written into the Board with its winner.
 const powerText = n => Number(n).toLocaleString("en-US");
-const revealWords = date => `${date.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at noon`;
+const revealWords = date => `${new Date(date - 60000).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at 11:59 p.m.`;
 
 // The Board reminders: Wednesday, Friday and Sunday at 9 p.m., if you haven't updated your number that day
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -3625,7 +3627,7 @@ function BoardJoin({cloud}) {
     <section className="card" style={{marginBottom:16}}>
       <h2 className="card-title" style={{marginBottom:0}}>Play with your group</h2>
       <p style={{margin:"4px 0 10px"}}>
-        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and on Monday at noon DrowsyCraft writes down the winner."}
+        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and when the week ends on Sunday night DrowsyCraft writes down the winner."}
       </p>
       {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
     </section>

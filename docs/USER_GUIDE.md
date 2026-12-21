@@ -201,7 +201,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 
 - **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. Update it as
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
-- **Last week**: the week closes the Monday after at noon and goes into the Board with its winner.
+- **Last week**: the week closes Sunday at 11:59 p.m. and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
@@ -235,6 +235,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-21 (Board week, berries)**: The Board week now ends Sunday at 11:59 p.m., and the berries look like the ones in the game.
 - **2026-12-20 (Home fixes)**: On a phone, **Open Pokémon Sleep** is now a labelled button under your Dream Team instead of a controller icon at the top. On a computer, Home uses the width: the week and your strongest on the left, what to do on the right.
 - **2026-12-20 (Pokédex review)**: The Pokédex shows **All**, **I have** or **Missing** at the top, reads clearly for the ones you don't have yet, and shows variants (Alolan, Holiday) under the name.
 - **2026-12-20 (Events review)**: Events puts what comes first at the top, says when an event's bonus falls on the full moon week, and opens with Growth Incense when the EXP alone is less than a level.
