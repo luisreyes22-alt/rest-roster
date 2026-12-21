@@ -574,3 +574,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   chips and can be undone (toast). Short `.compare-table` above the cards, best per column in green, names jump to the
   card. Ties within half a percent read "Tied for #1" / "Tied: either one is as good". "3 you have more than one of",
   "Main Skill" capitalised (also the bar label on every card). Results max 1040 px on computers; start stays narrow.
+- 2026-12-20 (v75): Events design review (Luis, all 8). Events in date order around the Good Sleep Day (`EventCard`,
+  "Event · dates" line with an icon, "Read the official news" as a 44 px btn quiet). The Dream Team card says when an
+  event bonus falls on the full moon week. EXP list: "Best choice" only from 3% more Power (`BEST_FROM`, also Nap
+  Island); with less than that the page starts with Growth Incense and, without it, says it's under a level. Incense
+  chips "No incense" / "Growth Incense" in `.chips.fit`. Moon card text cut to one line, the rest in "How it works".
+  % more Power wraps to its own line on small phones, as in Seeds.

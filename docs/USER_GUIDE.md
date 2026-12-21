@@ -138,12 +138,16 @@ The pictures of dishes and ingredients are our own drawings, not the game's.
 On Home, **Events** shows the next **Good Sleep Day**: the three nights around the full moon, with their
 Drowsy Power and EXP bonuses (the full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday, x2 otherwise).
 DrowsyCraft works the dates out itself, so they never run out. For Drowsy Power the best team is still your Dream Team;
-for EXP, it lists who gains the most Power from those nights, with or without Growth Incense.
+for EXP, it lists who gains the most Power from those nights, with or without Growth Incense. When the EXP alone
+is less than a level for most of your Pokemon, it says so and starts with Growth Incense. **How it works** explains
+the bonuses and the calendar reminder.
 **Add a year to my calendar** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
 calendar adds them, with a reminder at 6 p.m. on each first night. Adding it again updates them instead of doubling
 them. **This one in Google Calendar** adds just the next one there.
 
-Below it are the game's events, typed in from the official news. When an event's bonus changes teams (like Ice-type
+The game's events, typed in from the official news, are in date order: one that is on now or starts before the
+full moon comes first, later ones at the bottom. If an event's bonus falls on the full moon week, the Dream Team card
+says so. When an event's bonus changes teams (like Ice-type
 helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, and says what it changes
 against a regular week. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
 Home shows a reminder a week before.
@@ -222,6 +226,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Events review)**: Events puts what comes first at the top, says when an event's bonus falls on the full moon week, and opens with Growth Incense when the EXP alone is less than a level.
 - **2026-12-20 (Compare review)**: Compare shows your strongest when you have no repeats, keeps your search while you pick, adds a short table to read them side by side, says when two are tied, and **Start over** can be undone.
 - **2026-12-20 (Seeds review)**: Seeds & Mints says what to check in the game before using one, right under the choices, and **Show more** says how many.
 - **2026-12-20 (Nap Island review)**: Nap Island shows who to send first, asks about the ticket once, and **It's back** can be undone.
