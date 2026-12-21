@@ -105,9 +105,11 @@ and the sync account; the Box on the device stays. On a new phone, the Home welc
 
 ## Pokedex
 
-Every species in the game, with the ones you don't have dimmed. Tap one you own to see all your
-copies. Group them by region, sleep type, type, specialty or number, and open **Filters** to narrow
-by those plus ingredient, main skill and evolution.
+Every species in the game. The ones you don't have yet have a pale picture and a dashed border;
+variants (Alolan, Holiday) show under the name. **All**, **I have** and **Missing** at the top choose
+which to show. Tap one you own to see all your copies, with **Compare these** when you have more than one.
+Group them by region, sleep type, type, specialty or number, and open **Filters** to narrow
+by those plus ingredient, Main Skill and evolution.
 
 **Shiny Dex** shows the same for your shiny Pokemon only.
 
@@ -226,6 +228,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Pokédex review)**: The Pokédex shows **All**, **I have** or **Missing** at the top, reads clearly for the ones you don't have yet, and shows variants (Alolan, Holiday) under the name.
 - **2026-12-20 (Events review)**: Events puts what comes first at the top, says when an event's bonus falls on the full moon week, and opens with Growth Incense when the EXP alone is less than a level.
 - **2026-12-20 (Compare review)**: Compare shows your strongest when you have no repeats, keeps your search while you pick, adds a short table to read them side by side, says when two are tied, and **Start over** can be undone.
 - **2026-12-20 (Seeds review)**: Seeds & Mints says what to check in the game before using one, right under the choices, and **Show more** says how many.

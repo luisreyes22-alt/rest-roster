@@ -580,3 +580,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   Island); with less than that the page starts with Growth Incense and, without it, says it's under a level. Incense
   chips "No incense" / "Growth Incense" in `.chips.fit`. Moon card text cut to one line, the rest in "How it works".
   % more Power wraps to its own line on small phones, as in Seeds.
+- 2026-12-20 (v76): Pokédex design review (Luis, all 8). Missing species keep full-contrast text: only the sprite is
+  pale, with a dashed border. Variant names split ("Vulpix" / "Alolan"). "All / I have / Missing" chips replace the
+  "Only the ones I have" checkbox (Missing is new). Opened species in `.dex-open` with "Compare these N" as a btn
+  quiet. "25 of 255 species found" + "N Pokémon in your Box"; one-line `.dex-switch` (icons hidden under 360 px).
+  "Main Skill" in the filter, "Nothing matches "x"." with a clear button, 44 px Clear filters. Empty Pokédex uses the
+  card pattern of Compare and Nap Island.

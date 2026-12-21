@@ -166,6 +166,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .board-table thead th { border-top: none; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
 .board-table th:first-child { text-align: left; padding-left: 0; }
 .board-table td[data-top=true] { font-weight: 800; color: var(--accent-strong); }
+/* Pokédex: the species opened under its row, and the two Dex switches on small phones */
+.dex-open { grid-column: 1 / -1; border: 1px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); padding: 12px; }
+@media (max-width: 359px) { .dex-switch > :first-child { display: none; } }
 /* Compare: the chosen ones as chips, and a short table to read them side by side */
 .compare-picked { flex-wrap: wrap; }
 .compare-picked .chip { flex: 0 0 auto; }
