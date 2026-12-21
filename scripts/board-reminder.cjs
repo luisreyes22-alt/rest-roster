@@ -1,4 +1,4 @@
-// The Board's reminders (Wednesday, Friday and Sunday at 9 p.m.): a push notification to everyone who
+// The Board's reminders (every night at 9 p.m.): a push notification to everyone who
 // turned them on and hasn't updated their Drowsy Power that day. Runs in GitHub Actions (.github/workflows/board-reminder.yml) with the
 // FIREBASE_SERVICE_ACCOUNT secret; no packages needed. DRY_RUN=yes only lists who would get it;
 // TEST_TO=<name> sends one test notification to that person.
@@ -11,23 +11,32 @@ process.env.TZ = process.env.TZ || "Etc/GMT+4"; // the group's time zone, as in 
 require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "sync.js"), "utf8"));
 const S = globalThis.Sync;
 
-// Who gets a reminder: reminder on, and no number updated today (local day of `now`). Says how it's going.
-// Wednesday and Friday nights ask for an update; Sunday night is the last call: the week closes at 11:59 p.m.
+// Who gets a reminder: everyone with it on, every night. It says who's winning and your place, and asks
+// whether you updated today unless you did (local day of `now`); Sunday night is the last call: the week closes at 11:59 p.m.
 const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 const num = n => n.toLocaleString("en-US");
+const ordinal = n => n + ([, "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
 function standing(name, scores) {
-  const [top, second] = [...scores].sort((a, b) => b.power - a.power), me = scores.find(s => s.name === name);
-  if (!top) return "Nobody has posted yet.";
-  if (top.name === name) return second ? `You're ahead with ${num(top.power)}. ${second.name} has ${num(second.power)}.` : `You're ahead with ${num(top.power)}.`;
-  return me ? `${top.name} leads with ${num(top.power)}; you have ${num(me.power)}.` : `${top.name} leads with ${num(top.power)}.`;
+  const sorted = [...scores].sort((a, b) => b.power - a.power), me = scores.find(s => s.name === name);
+  if (!sorted.length) return "Nobody has posted yet this week.";
+  if (!me) return `${sorted[0].name} is winning this week with ${num(sorted[0].power)}. You haven't posted yet.`;
+  const place = 1 + scores.filter(s => s.power > me.power).length;
+  const tied = scores.filter(s => s !== me && s.power === me.power).map(s => s.name);
+  if (place === 1) {
+    if (tied.length) return `You're tied for 1st with ${tied.join(" and ")}.`;
+    const next = sorted.find(s => s !== me);
+    return next ? `You're winning this week, ${num(me.power - next.power)} ahead of ${next.name}.` : "You're winning this week.";
+  }
+  const leaders = sorted.filter(s => s.power === sorted[0].power).map(s => s.name);
+  return `${leaders.join(" and ")} ${leaders.length > 1 ? "are" : "is"} winning this week; you're ${ordinal(place)}${tied.length ? " (tied)" : ""}.`;
 }
 function reminders(pushes, posted, scores, now = new Date()) {
   const today = dayOf(now), sunday = now.getDay() === 0;
   const fresh = new Set(posted.filter(p => p.at && dayOf(p.at) === today).map(p => p.name));
-  return pushes.filter(p => p.token && !fresh.has(p.name)).map(p => ({
+  return pushes.filter(p => p.token).map(p => ({
     uid: p.uid, token: p.token, name: p.name,
-    title: sunday ? "Post your Drowsy Power" : "How's the week going?",
-    body: standing(p.name, scores) + (sunday ? " The week closes tonight at 11:59 p.m." : " Update yours to see where you stand."),
+    title: sunday ? "Last call for this week" : "This week on the Board",
+    body: standing(p.name, scores) + (sunday ? " The week closes tonight at 11:59 p.m." : fresh.has(p.name) ? "" : " Did you update your Drowsy Power today?"),
   }));
 }
 
@@ -55,7 +64,7 @@ async function main() {
   // TEST_TO=<name>: one test notification to that person only, posted or not
   const test = process.env.TEST_TO;
   const out = test ? pushes.filter(p => p.token && p.name === test).map(p => ({ uid: p.uid, token: p.token, name: p.name,
-    title: "DrowsyCraft", body: "Test: your Sunday reminder works." })) : reminders(pushes, posted, scores);
+    title: "DrowsyCraft", body: "Test: your nightly reminder works." })) : reminders(pushes, posted, scores);
   console.log(`Week ${week}: ${pushes.length} with the reminder on, ${posted.length} posted, ${out.length} to remind`);
   for (const m of out) {
     if (process.env.DRY_RUN) { console.log(`Would remind ${m.name}: ${m.body}`); continue; }

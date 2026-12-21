@@ -632,3 +632,6 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   no longer shifts 12 hours and `revealAt` is the Monday after at 0:00; the Sunday reminder says it closes tonight. Berries
   are PokeAPI's Dream World item art again (`berryUrl`), much closer to the game than our drawings (Rawst, Figy, Persim,
   Chesto, Cheri, Mago, Wiki, Leppa had the wrong shapes); `DishArt.berry` stays as the fallback when it can't load.
+- 2026-12-21 (v86): The Board reminder is nightly (cron `0 1 * * *`, 9 p.m. UTC-4) instead of Wed/Fri/Sun. It says who is
+  winning and your place (ties named; "you haven't posted yet" if you have no number), then asks whether you updated
+  today (not asked if you did); Sunday's is the last call before 11:59 p.m. Everyone with it on gets it, updated or not.

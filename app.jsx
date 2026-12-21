@@ -3471,7 +3471,7 @@ function ShinyLogForm({board, onAdd}) {
 const powerText = n => Number(n).toLocaleString("en-US");
 const revealWords = date => `${new Date(date - 60000).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at 11:59 p.m.`;
 
-// The Board reminders: Wednesday, Friday and Sunday at 9 p.m., if you haven't updated your number that day
+// The Board reminders: every night at 9 p.m., who's winning and your place
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function BoardReminder({shared, notify}) {
   const C = window.Cloud;
@@ -3485,7 +3485,7 @@ function BoardReminder({shared, notify}) {
   if (!state || state === "no-key") return null;
   async function turn(on) {
     setBusy(true);
-    try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminders on: Wednesday, Friday and Sunday at 9 p.m." : "Reminders off."); }
+    try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminders on: every night at 9 p.m." : "Reminders off."); }
     catch (e) { console.warn("Reminder:", e); const s = e.message === "blocked" ? "blocked" : e.message === "unsupported" ? "unsupported" : null;
       if (s) setState(s); else notify("Couldn't turn it on. Try again with internet."); }
     setBusy(false);
@@ -3498,7 +3498,7 @@ function BoardReminder({shared, notify}) {
       <Icon name={state === "on" ? "bell-ringing" : "bell"} size={20} style={{color:state === "on" ? "var(--accent-strong)" : "var(--text-muted)"}}/>
       <span style={{flex:1,minWidth:0}}>
         <span style={{display:"block",fontWeight:700}}>Remind me to update</span>
-        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Wed, Fri and Sun at 9 p.m., unless I updated that day."}</span>
+        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Every night at 9 p.m.: who's winning and my place."}</span>
       </span>
       {!why && <button className={state === "on" ? "btn quiet" : "btn"} style={{padding:"8px 14px",fontSize:14}} disabled={busy}
         onClick={()=>turn(state !== "on")}>{state === "on" ? "Turn off" : "Turn on"}</button>}
