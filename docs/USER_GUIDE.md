@@ -106,7 +106,8 @@ and go up when you're back. The Box line says **Synced**, **Saving…** or **Off
 The first time on a device that already has Pokemon, when your account has some too, you choose: **Join them**
 (everyone; if the same Pokemon differs, the account's wins), the account's or this device's. Each button says how many
 Pokemon it removes, and **Undo** puts both back for a few seconds after. **Stop syncing** leaves the Box on the device. **Delete the cloud copy** removes it from the cloud
-and the sync account; the Box on the device stays. On a new phone, the Home welcome has **Sign in with Google**.
+and the sync account; the Box on the device stays. On a new phone, the Home welcome has **Sign in with Google**. What sync keeps, and how to delete it, is on the
+**Privacy** page (linked under Home and in Box → Options).
 An account that isn't invited yet gets a message saying so, with **Try another account**.
 
 ## Pokedex

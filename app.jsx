@@ -2322,6 +2322,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
               {cloud.user && option("cloud-slash", "Stop syncing", cloud.signOut)}
               {cloud.user && <button className="menu-danger" onClick={()=>setMenu("delete")}>
                 <Icon name="trash" size={19} style={{color:"var(--danger)"}}/> Delete the cloud copy</button>}
+              <p className="menu-foot"><a href="./privacy.html">Privacy</a> · Unofficial fan app</p>
             </div>
           )}
           {importInput}
@@ -2524,7 +2525,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
   );
   const credits = (
     <p className="hint home-credits" style={{textAlign:"center",margin:"22px 8px 0"}}>
-      DrowsyCraft is an unofficial fan app, not connected to The Pokémon Company, Nintendo or SELECT BUTTON. Game data from Neroli's Lab and nitoyon's pokesleep-tool; pictures from PokéAPI. Version {GAME.meta.version}
+      DrowsyCraft is an unofficial fan app, not connected to The Pokémon Company, Nintendo or SELECT BUTTON. Game data from Neroli's Lab and nitoyon's pokesleep-tool; pictures from PokéAPI. Version {GAME.meta.version} · <a href="./privacy.html">Privacy</a>
     </p>
   );
 
@@ -2547,7 +2548,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
           <React.Fragment>
             <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn} disabled={signingIn} aria-busy={signingIn}>
               <Icon name="cloud-arrow-down" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
-            <p className="hint" style={{textAlign:"center",marginTop:6}}>Brings your Box from another device. For invited players.</p>
+            <p className="hint" style={{textAlign:"center",marginTop:6}}>Brings your Box from another device. For invited players. <a href="./privacy.html">What sync keeps</a></p>
           </React.Fragment>
         )}
         <ImportInput inputRef={fileRef} onImport={onImport}/>
@@ -4392,6 +4393,7 @@ function App() {
             </ScreenLink>
           ))}
         </div>
+        <p className="nav-foot">Unofficial fan app<br/><a href="./privacy.html">Privacy</a></p>
       </nav>
 
       <main className="app-content" id="content" tabIndex={-1}>

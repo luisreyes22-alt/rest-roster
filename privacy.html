@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Privacy · DrowsyCraft</title>
+<meta name="description" content="What DrowsyCraft keeps, where, and how to delete it."/>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png"/>
+<script>
+  // Same day or night look as the app
+  try { const t = localStorage.getItem("pks_theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) {}
+</script>
+<style>
+:root { --bg: #F3F7F1; --surface: #FFFFFF; --border: #D5DED1; --text-primary: #424542; --text-secondary: #5A615A; --accent-strong: #0A7338; --accent-soft: #DDF7E4; }
+[data-theme="dark"] { --bg: #0D2149; --surface: #17346B; --border: #35599C; --text-primary: #F1F6FF; --text-secondary: #C4D6F5; --accent-strong: #74EDA3; --accent-soft: #1B4F63; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text-primary); font: 500 16px/1.6 'Nunito', -apple-system, 'Segoe UI', sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 18px 56px; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-strong); font-weight: 800; text-decoration: none; }
+.back img { border-radius: 50%; }
+h1 { font-size: 30px; line-height: 1.2; margin: 14px 0 4px; letter-spacing: -0.01em; }
+.updated { color: var(--text-secondary); font-size: 14px; }
+.short { background: var(--accent-soft); border-radius: 16px; padding: 14px 18px; margin: 20px 0 8px; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-top: 14px; }
+h2 { font-size: 19px; margin-bottom: 6px; }
+p + p, p + ul, ul + p { margin-top: 8px; }
+ul { padding-left: 22px; }
+li + li { margin-top: 4px; }
+a { color: var(--accent-strong); font-weight: 700; }
+a:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./index.html#home"><img src="./icon-header.png" alt="" width="28" height="28"/> Back to DrowsyCraft</a>
+  <h1>Privacy</h1>
+  <p class="updated">Last updated December 20, 2026</p>
+
+  <p class="short"><strong>In short:</strong> your Pokémon stay on your device. Nothing is sent anywhere unless you sign in with Google to sync, and syncing is only open to invited players. There are no ads, no tracking and no analytics.</p>
+
+  <section aria-labelledby="device">
+    <h2 id="device">What stays on your device</h2>
+    <p>Your Box, this week's island and dish, the Board you keep, and your settings (theme, sounds) are saved in your browser's storage on this device. They don't leave it unless you sync or save a copy yourself.</p>
+    <p>When you scan, your screen recording or screenshots are read on this device and are never uploaded. The PC scanner runs on your own computer and talks only to DrowsyCraft open on that same computer.</p>
+  </section>
+
+  <section aria-labelledby="sync">
+    <h2 id="sync">If you sign in with Google</h2>
+    <p>Syncing is optional and only works for invited players. When you sign in, DrowsyCraft uses Google's Firebase to keep:</p>
+    <ul>
+      <li>Your Google account's email, name and a user ID, so you can sign in.</li>
+      <li>A copy of your Box and this week's island and dish, so every device you use shows the same.</li>
+      <li>For the group's Board: your player name, the Drowsy Power you post each week, and the weeks' results, which everyone in the group sees.</li>
+      <li>If you turn on the Board reminders: an address Google gives your phone so the reminders can reach it.</li>
+    </ul>
+    <p>This is only used to run DrowsyCraft for you. It isn't sold, shared for advertising, or used for anything else.</p>
+  </section>
+
+  <section aria-labelledby="delete">
+    <h2 id="delete">Deleting your data</h2>
+    <ul>
+      <li><strong>Your cloud copy:</strong> in DrowsyCraft, go to <strong>Box → Options → Delete the cloud copy</strong>. It removes your Box, your week and your sign-in from the cloud. Your Box stays on the device.</li>
+      <li><strong>Board reminders:</strong> turn them off on the Board and the address is removed.</li>
+      <li><strong>On this device:</strong> clear this site's data in your browser settings, or remove the app from your home screen.</li>
+      <li>Results already on the group's Board stay there as part of the group's history. To have your name and results removed, or anything else deleted, <a href="https://github.com/luisreyes22-alt/rest-roster/issues/new">open a request</a>.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="others">
+    <h2 id="others">Other services the page loads from</h2>
+    <p>Like most websites, these services see your device's IP address when the page asks them for something:</p>
+    <ul>
+      <li>GitHub Pages hosts DrowsyCraft, and GitHub serves the Pokémon pictures (from PokéAPI).</li>
+      <li>Google Fonts serves the lettering, and Google's Firebase runs sign-in and sync.</li>
+      <li>unpkg and cdnjs serve the code libraries the app is built on.</li>
+    </ul>
+    <p>Links that leave DrowsyCraft, such as the App Store, Google Calendar or the official Pokémon Sleep news, follow those sites' own policies.</p>
+  </section>
+
+  <section aria-labelledby="kids">
+    <h2 id="kids">Children</h2>
+    <p>Anyone can use DrowsyCraft without an account. Syncing isn't meant for children under 13, and we don't knowingly keep their data. If you think we do, <a href="https://github.com/luisreyes22-alt/rest-roster/issues/new">tell us</a> and it will be deleted.</p>
+  </section>
+
+  <section aria-labelledby="fan">
+    <h2 id="fan">An unofficial fan app</h2>
+    <p>DrowsyCraft is made by a fan and is free. It isn't made, approved or supported by The Pokémon Company, Nintendo, Creatures Inc., GAME FREAK inc. or SELECT BUTTON. Pokémon, Pokémon Sleep and the Pokémon names and pictures belong to their owners.</p>
+    <p>Game data comes from Neroli's Lab and nitoyon's pokesleep-tool; pictures come from PokéAPI.</p>
+  </section>
+
+  <section aria-labelledby="changes">
+    <h2 id="changes">Changes and questions</h2>
+    <p>If this page changes, the date at the top changes with it. Questions are welcome: <a href="https://github.com/luisreyes22-alt/rest-roster/issues/new">open a request on GitHub</a>.</p>
+  </section>
+</main>
+</body>
+</html>
