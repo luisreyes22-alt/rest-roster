@@ -104,9 +104,10 @@ Only accounts added to the project can sync. Changes go both ways by themselves,
 and go up when you're back. The Box line says **Synced**, **Saving…** or **Offline**.
 
 The first time on a device that already has Pokemon, when your account has some too, you choose: **Join them**
-(everyone; if the same Pokemon differs, the account's wins), the account's or this device's. A copy of this device's
-Box is kept first. **Stop syncing** leaves the Box on the device. **Delete the cloud copy** removes it from the cloud
-and the sync account; the Box on the device stays. On a new phone, the Home welcome has **I sync with Google: sign in**.
+(everyone; if the same Pokemon differs, the account's wins), the account's or this device's. Each button says how many
+Pokemon it removes, and **Undo** puts both back for a few seconds after. **Stop syncing** leaves the Box on the device. **Delete the cloud copy** removes it from the cloud
+and the sync account; the Box on the device stays. On a new phone, the Home welcome has **Sign in with Google**.
+An account that isn't invited yet gets a message saying so, with **Try another account**.
 
 ## Pokedex
 

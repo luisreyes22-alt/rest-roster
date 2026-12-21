@@ -296,8 +296,8 @@ function useCloud(roster, setRoster, notify) {
     const allowed = await C.isAllowed(user);
     if (allowed === false || (allowed === null && saved?.uid !== user.uid)) {
       await C.signOut(); store.remove(CLOUD_KEY);
-      patch({status: "off", user: null});
-      notify(allowed === false ? "This Google account can't sync yet. Ask whoever set up DrowsyCraft to add it." : "Sync needs internet the first time");
+      patch({status: "off", user: null, refused: allowed === false ? (user.email || "This account") : null});
+      if (allowed !== false) notify("Sync needs internet the first time");
       return;
     }
     const remote = await C.readAll(user);
@@ -315,8 +315,10 @@ function useCloud(roster, setRoster, notify) {
     const local = rosterNow.current;
     const step = S.firstStep(remote.pokemon.length, local.length);
     const cloudList = remote.pokemon.map(p => { try { return JSON.parse(p.text); } catch { return null; } }).filter(Boolean);
-    if (step === "ask") { live.current = {user, cloudMap, cloudList}; return patch({status: "ask", user: {name: user.displayName, email: user.email}, ask: {cloud: cloudList.length, local: local.length}}); }
-    finish(user, cloudMap, step === "upload" ? local : cloudList);
+    if (step === "ask") { live.current = {user, cloudMap, cloudList}; return patch({status: "ask", user: {name: user.displayName, email: user.email}, ask: {cloud: cloudList.length, local: local.length, losses: S.choiceLosses(cloudList, local)}}); }
+    const list = step === "upload" ? local : cloudList;
+    finish(user, cloudMap, list);
+    notify(step === "upload" ? `Synced: your ${list.length} Pokémon are in your account too` : `Synced: ${list.length} Pokémon brought from your account`);
   }
   // Makes the account hold `list` and this device too, then keeps them together
   function finish(user, cloudMap, list) {
@@ -326,9 +328,23 @@ function useCloud(roster, setRoster, notify) {
     goLive(user, d.next);
   }
   function choose(choice) {
-    const {user, cloudMap, cloudList} = live.current;
-    store.set(BEFORE_SYNC_KEY, JSON.stringify({at: Date.now(), list: rosterNow.current}));
-    finish(user, cloudMap, S.mergeRosters(cloudList, rosterNow.current, choice));
+    const {user, cloudMap, cloudList} = live.current, before = rosterNow.current, ask = cloud.ask;
+    store.set(BEFORE_SYNC_KEY, JSON.stringify({at: Date.now(), list: before}));
+    const list = S.mergeRosters(cloudList, before, choice);
+    finish(user, cloudMap, list);
+    notify(`Synced: ${list.length} Pokémon here and in your account`, () => undoChoice(user, cloudList, before, ask));
+  }
+  // Puts both back as they were before choosing, and asks again
+  function undoChoice(user, cloudList, before, ask) {
+    const L = live.current;
+    if (!L?.last) return;
+    C.stop();
+    const d = S.diffRoster(L.last, cloudList);
+    C.write(user, d.set, d.remove, failed);
+    live.current = {user, cloudMap: d.next, cloudList};
+    store.remove(CLOUD_KEY);
+    setRoster(before);
+    patch({status: "ask", ask});
   }
 
   // Signed in on this device before: carry on without asking
@@ -355,7 +371,7 @@ function useCloud(roster, setRoster, notify) {
   }, [roster]);
 
   async function signIn() {
-    patch({status: "starting"});
+    patch({status: "starting", refused: null});
     try { await begin(await C.signIn()); }
     catch (e) {
       patch({status: "off"});
@@ -375,7 +391,8 @@ function useCloud(roster, setRoster, notify) {
     try { await C.deleteAccount(user); store.remove(CLOUD_KEY); patch({status: "off", user: null}); notify("Cloud copy deleted. Your Box stays on this device."); }
     catch (e) { failed(e); notify("Couldn't delete it. Try again with internet."); }
   }
-  return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose};
+  const dismissRefused = () => patch({refused: null});
+  return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose, dismissRefused};
 }
 
 // ── The shared Board ──
@@ -447,8 +464,8 @@ const NOTICE_TONES = {
   info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
 };
 // A message that stays until it's dealt with. actions: [label, onClick], the first is the main one.
-function Notice({tone, title, children, actions, compact}) {
-  const [bg, line, icon] = NOTICE_TONES[tone];
+function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
+  const [bg, line, toneIcon] = NOTICE_TONES[tone], icon = ownIcon || toneIcon;
   // Compact: a smaller box whose buttons sit under the words, for reminders that shouldn't cover a screen
   if (compact) return (
     <section role="status" style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"10px 14px",marginBottom:14,display:"flex",gap:10,alignItems:"flex-start"}}>
@@ -2295,8 +2312,8 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           )}
           {importInput}
         </div>
-      )}>{roster.length} Pokémon{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
-        <span style={{whiteSpace:"nowrap"}}> · <Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
+      )}><span style={{whiteSpace:"nowrap"}}>{roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
+        <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
           style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
@@ -2468,7 +2485,7 @@ function HomeBoard({shared, onGo}) {
     : `Board: you're ${["", "2nd", "3rd"][at] || `${at + 1}th`}, ${millions(top.power - ranked[at].power)} behind ${top.name}`;
   return <HomeRow icon="poke-trophy" onClick={()=>onGo(VIEWS.BOARD)}>{text}</HomeRow>;
 }
-function HomeView({roster, onGo, onImport, onSignIn, shared}) {
+function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared}) {
   const fileRef = useRef();
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
@@ -2510,7 +2527,13 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
         </ol>
         <button className="btn wide" onClick={()=>onGo(VIEWS.ADD)}>Add my first Pokémon</button>
         <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>fileRef.current?.click()}>I have a saved copy</button>
-        {onSignIn && <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn}><Icon name="cloud-arrow-down" size={18}/> I sync with Google: sign in</button>}
+        {onSignIn && (
+          <React.Fragment>
+            <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn} disabled={signingIn} aria-busy={signingIn}>
+              <Icon name="cloud-arrow-down" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
+            <p className="hint" style={{textAlign:"center",marginTop:6}}>Brings your Box from another device. For invited players.</p>
+          </React.Fragment>
+        )}
         <ImportInput inputRef={fileRef} onImport={onImport}/>
       </div>
       {help}
@@ -3873,7 +3896,7 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
-  const cloud = useCloud(roster, setRoster, m => showToast(m));
+  const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo));
   const shared = useSharedBoard(cloud, board, setBoard);
 
   // ── Moving around ──
@@ -4234,9 +4257,17 @@ function App() {
           </Notice>
         )}
         {cloud.ask && (
-          <Notice tone="info" title="Your account already has a Box"
-            actions={[["Join them", () => cloud.choose("join")], [`Use the account's (${cloud.ask.cloud})`, () => cloud.choose("cloud")], [`Use this device's (${cloud.ask.local})`, () => cloud.choose("local")]]}>
-            Your account has {cloud.ask.cloud} Pokémon and this device {cloud.ask.local}. Joining keeps everyone; if the same Pokémon differs, the account's wins. Whatever you choose, both will then match.
+          <Notice tone="info" icon="cloud" title="Your account already has a Box"
+            actions={[["Join them", () => cloud.choose("join")],
+              [`Use the account's ${cloud.ask.cloud}` + (cloud.ask.losses?.cloud ? ` · removes ${cloud.ask.losses.cloud} here` : ""), () => cloud.choose("cloud")],
+              [`Use this device's ${cloud.ask.local}` + (cloud.ask.losses?.local ? ` · removes ${cloud.ask.losses.local} from the account` : ""), () => cloud.choose("local")]]}>
+            Your account has {cloud.ask.cloud} Pokémon and this device {cloud.ask.local}. Joining keeps everyone; if the same Pokémon differs, the account's wins. Both will then match, and you can undo it for a few seconds.
+          </Notice>
+        )}
+        {cloud.refused && (
+          <Notice tone="warn" title="This account can't sync yet"
+            actions={[["Try another account", cloud.signIn], ["Not now", cloud.dismissRefused]]}>
+            {cloud.refused} isn't one of DrowsyCraft's invited players. Ask whoever invited you to add it, or sign in with another Google account.
           </Notice>
         )}
         {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
@@ -4322,7 +4353,7 @@ function App() {
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
-        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} shared={shared}/>}
+        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}

@@ -602,3 +602,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   shinies found, none wrong. Phone scans average up to 6 readings (`colors`); the PC scanner page measures its frame and
   serves shinylook.js; an owned one gets "Shiny: no → yes" (ticked, `isShiny` in the import). Scan cards use `.card`,
   `.btn`, `.check` (`.scan-card`, `.scan-pics` with the app's picture beside the recording's); the scan bar has a check icon.
+- 2026-12-20 (v80): Sign-in review (Luis, all 7). The first-sign-in choice says what each option removes
+  (`Sync.choiceLosses`, tested) and shows "Synced: N Pokémon here and in your account" with Undo, which puts both
+  sides back (device from its copy, account by diff) and asks again. An account not in `allowed` gets a warn Notice
+  with its email, "Try another account" and "Not now" instead of a 5-second toast. Home's button says "Sign in with
+  Google" (then "Signing in…", disabled) with "Brings your Box from another device. For invited players." The Box's
+  sync status has its own line; Notice takes an `icon` (cloud for sync); first upload or download also says "Synced".
