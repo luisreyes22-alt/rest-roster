@@ -12,7 +12,7 @@ require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "
 const S = globalThis.Sync;
 
 // Who gets a reminder: reminder on, and no number updated today (local day of `now`). Says how it's going.
-// Wednesday and Friday nights ask for an update; Sunday night is the last call before Monday noon.
+// Wednesday and Friday nights ask for an update; Sunday night is the last call: the week closes at 11:59 p.m.
 const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 const num = n => n.toLocaleString("en-US");
 function standing(name, scores) {
@@ -27,7 +27,7 @@ function reminders(pushes, posted, scores, now = new Date()) {
   return pushes.filter(p => p.token && !fresh.has(p.name)).map(p => ({
     uid: p.uid, token: p.token, name: p.name,
     title: sunday ? "Post your Drowsy Power" : "How's the week going?",
-    body: standing(p.name, scores) + (sunday ? " The week closes Monday at noon." : " Update yours to see where you stand."),
+    body: standing(p.name, scores) + (sunday ? " The week closes tonight at 11:59 p.m." : " Update yours to see where you stand."),
   }));
 }
 

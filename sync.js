@@ -110,8 +110,8 @@
   }
 
   // ── The shared Board ──
-  // A Board week runs Monday to Monday. Everyone can post their Drowsy Power until the Monday after,
-  // at noon: by then the last night is in, and that's when every number shows. Dates are the
+  // A Board week runs Monday to Sunday. Everyone can post their Drowsy Power until Sunday at 11:59 p.m.:
+  // at midnight the week is written with its winner and the next one starts. Dates are the
   // device's own (the group plays in one time zone), as "YYYY-MM-DD" for the week's Monday.
   const HOUR = 36e5, pad = n => String(n).padStart(2, "0");
   const localDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -119,11 +119,11 @@
   const addDays = (id, n) => { const d = dayOf(id); d.setDate(d.getDate() + n); return localDay(d); };
   // The week people are posting for at this moment
   function postingWeek(now = new Date()) {
-    const d = new Date(now.getTime() - 12 * HOUR);
+    const d = new Date(now.getTime());
     d.setDate(d.getDate() - (d.getDay() + 6) % 7);
     return localDay(d);
   }
-  function revealAt(week) { const d = dayOf(addDays(week, 7)); d.setHours(12); return d; }
+  function revealAt(week) { return dayOf(addDays(week, 7)); } // the Monday after, at 0:00
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function weekLabel(week) {
     const a = dayOf(week), b = dayOf(addDays(week, 6));

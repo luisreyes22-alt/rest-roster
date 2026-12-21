@@ -628,3 +628,7 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-20 (v84): On a computer the background drawing fills the screen (Luis): the whole portrait drawing stays sharp
   on the right, fading in from its own left edge, and a blurred copy (`body::after`, cover) fills the rest. Busy screens
   dim both layers. Phones unchanged.
+- 2026-12-21 (v85): The Board week ends Sunday at 11:59 p.m. (it used to stay open until Monday noon). `postingWeek`
+  no longer shifts 12 hours and `revealAt` is the Monday after at 0:00; the Sunday reminder says it closes tonight. Berries
+  are PokeAPI's Dream World item art again (`berryUrl`), much closer to the game than our drawings (Rawst, Figy, Persim,
+  Chesto, Cheri, Mago, Wiki, Leppa had the wrong shapes); `DishArt.berry` stays as the fallback when it can't load.
