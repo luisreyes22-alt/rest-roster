@@ -155,6 +155,20 @@
     const weeks = old ? board.weeks.map(w => w === old ? entry : w) : [...board.weeks, entry];
     return { ...board, players, weeks };
   }
+  // The Board without one player: their name, wins, numbers, shinies and counts are gone. A week they
+  // won with numbers for others goes to whoever had the most of the rest.
+  function removePlayer(board, name) {
+    const weeks = (board.weeks || []).map(w => {
+      const scores = w.scores ? Object.fromEntries(Object.entries(w.scores).filter(([n]) => n !== name)) : undefined;
+      const winners = (w.winners || []).filter(n => n !== name);
+      const rest = scores ? Object.entries(scores).map(([n, power]) => ({ name: n, power })) : [];
+      return { ...w, ...(scores ? { scores } : {}), winners: winners.length || !rest.length ? winners : winnersOf(rest) };
+    });
+    const { [name]: gone, ...shinyBaseCounts } = board.shinyBaseCounts || {};
+    return { ...board, players: (board.players || []).filter(n => n !== name), weeks,
+      shinyLog: (board.shinyLog || []).filter(s => s.player !== name), shinyBaseCounts };
+  }
+
   // The first time a device joins the shared Board: everything from both, the shared one winning
   function mergeBoards(cloud, local) {
     const union = (a, b) => [...a, ...b.filter(x => !a.some(y => y.id === x.id))];
@@ -164,5 +178,5 @@
   }
 
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, closeWeek, mergeBoards, addDays, seasonOf, seasonNow };
+    postingWeek, revealAt, weekLabel, winnersOf, closeWeek, mergeBoards, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

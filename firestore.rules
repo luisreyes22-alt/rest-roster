@@ -40,12 +40,15 @@ service cloud.firestore {
         match /posted/{uid} {
           allow read: if allowedPerson();
           allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName();
+          // Deleting the cloud copy takes your own entries off the Board
+          allow delete: if allowedPerson() && request.auth.uid == uid;
         }
         // Each person's Drowsy Power: everyone in the group sees them as they come in
         match /scores/{uid} {
           allow read: if allowedPerson();
           allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName()
             && request.resource.data.power is int && request.resource.data.power >= 0;
+          allow delete: if allowedPerson() && request.auth.uid == uid;
         }
       }
     }
