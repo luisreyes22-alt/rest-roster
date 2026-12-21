@@ -119,3 +119,19 @@ test("each first-sign-in choice says how many Pokémon it removes", () => {
   assert.deepStrictEqual(S.choiceLosses(cloud, local), { join: 0, cloud: 1, local: 2 });
   assert.deepStrictEqual(S.choiceLosses([], local), { join: 0, cloud: 2, local: 0 });
 });
+
+test("removing a player takes them off the Board everywhere, and their wins go to the next best", () => {
+  const board = { players: ["Ana", "Ben", "Cai"],
+    weeks: [{ id: "w1", winners: ["Ana"], scores: { Ana: 900, Ben: 700, Cai: 800 } },
+            { id: "w2", winners: ["Ana", "Ben"], scores: { Ana: 500, Ben: 500 } },
+            { id: "old", winners: ["Ana"] }],
+    shinyLog: [{ id: "s1", player: "Ana", species: "Eevee" }, { id: "s2", player: "Ben", species: "Pichu" }],
+    shinyBaseCounts: { Ana: 3, Ben: 1 } };
+  const out = S.removePlayer(board, "Ana");
+  assert.deepStrictEqual(out.players, ["Ben", "Cai"]);
+  assert.deepStrictEqual(out.weeks.map(w => w.winners), [["Cai"], ["Ben"], []]);
+  assert.deepStrictEqual(out.weeks[0].scores, { Ben: 700, Cai: 800 });
+  assert.deepStrictEqual(out.shinyLog.map(s => s.id), ["s2"]);
+  assert.deepStrictEqual(out.shinyBaseCounts, { Ben: 1 });
+  assert.ok(!JSON.stringify(out).includes("Ana"));
+});

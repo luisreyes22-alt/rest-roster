@@ -262,7 +262,7 @@ function useSaved(key, value, setValue, read) {
 // is in sync.js, the Firebase part in cloud.js. pks_cloud: {uid, base}, base being what both last
 // agreed on, so a device that was away knows which side changed what.
 const CLOUD_KEY = "pks_cloud", BEFORE_SYNC_KEY = "pks_roster_before_sync";
-function useCloud(roster, setRoster, notify) {
+function useCloud(roster, setRoster, notify, onForgotten) {
   const S = window.Sync, C = window.Cloud;
   const [cloud, setCloud] = useState(() => ({status: store.json(CLOUD_KEY)?.uid ? "starting" : "off", user: null, ask: null}));
   const live = useRef(null);          // {user, last: Map id -> text as the account has it}
@@ -399,7 +399,13 @@ function useCloud(roster, setRoster, notify) {
     // Asked first in the Box's Options menu
     const user = live.current?.user;
     live.current = null;
-    try { await C.deleteAccount(user); store.remove(CLOUD_KEY); patch({status: "off", user: null}); notify("Cloud copy deleted. Your Box stays on this device."); }
+    try {
+      const name = await C.deleteAccount(user);
+      store.remove(CLOUD_KEY); store.remove(BOARD_LINK_KEY);
+      if (name) onForgotten(name);
+      patch({status: "off", user: null});
+      notify(name ? "Cloud copy deleted, and you're off the Board. Your Box stays on this device." : "Cloud copy deleted. Your Box stays on this device.");
+    }
     catch (e) { failed(e); notify("Couldn't delete it. Try again with internet."); }
   }
   const dismissRefused = () => patch({refused: null});
@@ -2303,7 +2309,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           <button className="btn quiet" aria-haspopup="true" aria-expanded={!!menu} onClick={()=>setMenu(m => !m)} style={{padding:"8px 16px",minHeight:44,fontSize:14}}><Icon name="list" size={18}/> Options</button>
           {menu === "delete" ? (
             <div className="menu-confirm" role="alertdialog" aria-label="Delete the cloud copy">
-              <p>Delete your Box from the cloud and your sync account?</p>
+              <p>Delete your Box from the cloud, your sync account, and your name and results on the Board?</p>
               <p className="hint">The Box on this device stays. This can't be undone.</p>
               <button className="btn danger wide" onClick={()=>{ setMenu(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
               <button className="btn quiet wide" autoFocus onClick={()=>setMenu(true)}>Cancel</button>
@@ -3914,7 +3920,7 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
-  const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo));
+  const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
 
   // ── Moving around ──

@@ -620,3 +620,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   each, third-party hosts, children, fan notice, changes. Contact is a GitHub issue, no personal email. Linked from
   Home's credits, the Home sign-in hint, the Box Options menu foot and the desktop sidebar foot ("Unofficial fan app").
   If sync or the data kept changes, update privacy.html and its date.
+- 2026-12-20 (v83): Delete the cloud copy also takes you off the shared Board (Luis). cloud.js `forgetOnBoard` runs
+  first: deletes the push address, your posted/scores docs in every week, and rewrites boards/main without you via
+  `Sync.removePlayer` (name, wins, scores, shinies, base counts; a week you won goes to the next best; tested). The
+  device's Board drops you too and forgets its link. firestore.rules gains `allow delete` on your own posted/scores
+  docs: paste it in Firebase before this version is live, or deleting fails safely with "Couldn't delete it".

@@ -114,6 +114,7 @@
 
   async function deleteAccount(user) {
     stop();
+    const name = await forgetOnBoard(user);
     const snap = await F.getDocs(pokemonOf(user.uid));
     for (let i = 0; i < snap.docs.length; i += 400) {
       const batch = F.writeBatch(db);
@@ -129,6 +130,28 @@
     }
     try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* fine */ }
     db = null;
+    return name;
+  }
+  // Takes this person off the shared Board before their account goes: their reminder address, the
+  // numbers they posted each week, and their name and results in the Board itself. Returns the name.
+  async function forgetOnBoard(user) {
+    const name = await playerName(user);
+    await F.deleteDoc(pushDoc(user));
+    const weeks = await F.getDocs(F.collection(db, "boards", "main", "weeks"));
+    for (let i = 0; i < weeks.docs.length; i += 200) {
+      const batch = F.writeBatch(db);
+      weeks.docs.slice(i, i + 200).forEach(w => {
+        batch.delete(F.doc(w.ref, "posted", user.uid));
+        batch.delete(F.doc(w.ref, "scores", user.uid));
+      });
+      await batch.commit();
+    }
+    const text = name ? await readBoard() : null;
+    if (text) {
+      const next = JSON.stringify(root.Sync.removePlayer(JSON.parse(text), name));
+      if (next !== text) await F.setDoc(boardDoc(), { text: next, at: F.serverTimestamp() });
+    }
+    return name;
   }
 
   // ── The shared Board (boards/main) ──
