@@ -12,8 +12,10 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
 the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events** and the results
 **Board**), this week's island and Dream Team (signed in, with how the Board stands), what to do this week, and your strongest Pokemon (tap "in your Box"
-to open it). The phone's Back button goes back one screen. On a phone, the controller button at the top
-opens the game on Android, or its App Store page on iPhone, where there's no way to open it directly.
+to open it). On a computer the week and your strongest are on the left, what to do this week on the right.
+The phone's Back button goes back one screen. On a phone, **Open Pokémon Sleep** under the Dream Team button
+opens the game on Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the
+App Store**. Computers don't show it, since the game doesn't run there.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
 bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
 
@@ -228,6 +230,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-20 (Home fixes)**: On a phone, **Open Pokémon Sleep** is now a labelled button under your Dream Team instead of a controller icon at the top. On a computer, Home uses the width: the week and your strongest on the left, what to do on the right.
 - **2026-12-20 (Pokédex review)**: The Pokédex shows **All**, **I have** or **Missing** at the top, reads clearly for the ones you don't have yet, and shows variants (Alolan, Holiday) under the name.
 - **2026-12-20 (Events review)**: Events puts what comes first at the top, says when an event's bonus falls on the full moon week, and opens with Growth Incense when the EXP alone is less than a level.
 - **2026-12-20 (Compare review)**: Compare shows your strongest when you have no repeats, keeps your search while you pick, adds a short table to read them side by side, says when two are tied, and **Start over** can be undone.
