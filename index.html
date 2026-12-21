@@ -247,10 +247,6 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .page-head h1 { font-size: 24px; font-weight: 800; line-height: 1.2; }
 .page-head .back { min-height: 44px; border: none; background: var(--coral); color: var(--on-coral); font-size: 14px; font-weight: 800; padding-right: 14px; }
-.home-tile { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.home-tile > span:first-child { width: 46px; height: 46px; border-radius: 50%; background: var(--bubble); --icon-bg: var(--bubble); color: var(--accent-strong); display: grid; place-items: center; flex-shrink: 0; }
-.home-tile b { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; }
-.home-tile small { font-size: 13px; color: var(--text-secondary); line-height: 1.3; display: block; }
 .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 359px) { .home-grid { grid-template-columns: 1fr; } }
@@ -326,6 +322,15 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content .narrow.nap-page { max-width: 1040px; }
   .nap-cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 28px; align-items: start; }
   .app-content .narrow.seeds-page { max-width: 1040px; }
+  /* Home on a computer: shortcuts on top, the week and your strongest on the left, the to-do list on the right */
+  .app-content .narrow.home-page { max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-items: start;
+    grid-template-areas: "nav nav" "week todo" "best todo" "help help" "credits credits"; }
+  .home-page > .home-shortcuts { grid-area: nav; }
+  .home-page > .home-week { grid-area: week; }
+  .home-page > .home-todo { grid-area: todo; }
+  .home-page > .home-best { grid-area: best; }
+  .home-page > .home-help { grid-area: help; }
+  .home-page > .home-credits { grid-area: credits; }
   .app-content .compare-page { max-width: 1040px; margin-left: auto; margin-right: auto; }
   .seed-list { grid-template-columns: 1fr 1fr; }
   .seed-list > li { display: flex; }
@@ -340,7 +345,7 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content { padding-right: 48px; }
 }
 /* Cards and tiles let a little of the drawing through */
-.card, .home-tile, .home-shortcut { background: color-mix(in srgb, var(--surface) 84%, transparent); }
+.card, .home-shortcut { background: color-mix(in srgb, var(--surface) 84%, transparent); }
 </style>
 </head>
 <body>

@@ -99,6 +99,7 @@ const GAME_LINK = (() => {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return {href: "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=jp.pokemon.pokemonsleep;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Djp.pokemon.pokemonsleep;end", label: "Open Pokémon Sleep"};
   if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return {href: "https://apps.apple.com/app/id1579464667", label: "Pokémon Sleep in the App Store"};
+  // On a computer the game can't run, so Home shows no button for it
   return null;
 })();
 
@@ -2447,7 +2448,7 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
     </button>
   );
   const help = (
-    <details className="card" style={{paddingTop:4,paddingBottom:4,marginTop:16}}>
+    <details className="card home-help" style={{paddingTop:4,paddingBottom:4,marginTop:16}}>
       <summary>What do the numbers mean?</summary>
       <div style={{display:"grid",gap:10,paddingBottom:12}}>
         <p><b>RP</b> is the number you see in the game.</p>
@@ -2457,7 +2458,7 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
     </details>
   );
   const credits = (
-    <p className="hint" style={{textAlign:"center",margin:"22px 8px 0"}}>
+    <p className="hint home-credits" style={{textAlign:"center",margin:"22px 8px 0"}}>
       DrowsyCraft is an unofficial fan app, not connected to The Pokémon Company, Nintendo or SELECT BUTTON. Game data from Neroli's Lab and nitoyon's pokesleep-tool; pictures from PokéAPI. Version {GAME.meta.version}
     </p>
   );
@@ -2486,7 +2487,7 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
   );
 
   return (
-    <div className="narrow">
+    <div className="narrow home-page">
       <nav className="home-shortcuts" aria-label="More screens">
         {shortcut("poke-compare", "Compare", VIEWS.COMPARE)}
         {shortcut("plant", "Seeds", VIEWS.SEEDS)}
@@ -2495,7 +2496,7 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
         {shortcut("poke-trophy", "Board", VIEWS.BOARD)}
       </nav>
 
-      <section className="card" style={{marginTop:14}}>
+      <section className="card home-week" style={{marginTop:14}}>
         <div style={{display:"flex",alignItems:"center",gap:12}}>
           <div style={{flex:1,minWidth:0}}>
             <h1 style={{fontSize:19,fontWeight:800}}>This week</h1>
@@ -2505,15 +2506,17 @@ function HomeView({roster, onGo, onImport, onSignIn, shared}) {
           {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={52}/>}
         </div>
         <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.TEAM)}>{week.island && meal ? "See my Dream Team" : "Find my Dream Team"}</button>
+        {GAME_LINK && <a className="btn quiet wide" href={GAME_LINK.href} style={{marginTop:8,textDecoration:"none"}}>
+          <Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
         <div style={{marginTop:8}}>
           {shared && shared.name && <HomeBoard shared={shared} onGo={onGo}/>}
           {eventNews().map(n => <HomeRow key={n.text} icon={n.icon} onClick={()=>onGo(VIEWS.EVENTS)}>{n.text}</HomeRow>)}
         </div>
       </section>
 
-      <WeekTodo roster={roster} onGo={onGo}/>
+      <div className="home-todo"><WeekTodo roster={roster} onGo={onGo}/></div>
 
-      <section className="card" style={{marginTop:14}}>
+      <section className="card home-best" style={{marginTop:14}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:6}}>
           <h2 style={{fontSize:19,fontWeight:800}}>Your strongest</h2>
           <button onClick={()=>onGo(VIEWS.ROSTER)} style={{minHeight:44,border:"none",background:"none",color:"var(--accent-strong)",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
@@ -4261,9 +4264,6 @@ function App() {
           <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> DrowsyCraft
         </button>
         <div style={{display:"flex",alignItems:"center",gap:8}}>
-          {GAME_LINK && <a href={GAME_LINK.href} aria-label={GAME_LINK.label} title={GAME_LINK.label} className="round-button">
-            <Icon name="game-controller" size={18} style={{color:"var(--text-secondary)"}}/>
-          </a>}
           <button className="round-button" role="switch" aria-checked={soundOn} aria-label="Sounds" title={soundOn ? "Sounds on" : "Sounds off"}
             onClick={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}>
             <Icon name={soundOn ? "speaker-high" : "speaker-slash"} size={17} style={{color:"var(--text-secondary)"}}/>

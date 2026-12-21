@@ -586,3 +586,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   quiet. "25 of 255 species found" + "N Pokémon in your Box"; one-line `.dex-switch` (icons hidden under 360 px).
   "Main Skill" in the filter, "Nothing matches "x"." with a clear button, 44 px Clear filters. Empty Pokédex uses the
   card pattern of Compare and Nap Island.
+- 2026-12-20 (v77): Home leftovers from the v67 review. The game link left the header (an unlabelled controller
+  that only exists on phones, so it seemed to disappear on computers) and is now a labelled `.btn quiet` under the
+  Dream Team button: "Open Pokémon Sleep" on Android, "Pokémon Sleep in the App Store" on iPhone, nothing on computers.
+  Header has two buttons, so the logo no longer touches them at 320 px. Home from 1100 px is `.home-page`: 1040 px,
+  week and strongest left, to-do right, fits in one 800 px screen. Unused `.home-tile` CSS removed.
