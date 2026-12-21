@@ -61,6 +61,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |
 | `.check` | A tick box in a 48 px row, green border when ticked; a `.hint` inside explains it |
+| `.scan-card`, `.scan-pics` | A scan's cards; the recording's picture with the app's picture beside it |
 | `.menu` | A button's drop-down list: `.menu-label` group titles, `.menu-main` first highlighted row, `.menu-danger` red row, `.menu-confirm` asks before a removal |
 
 ## When you change something
