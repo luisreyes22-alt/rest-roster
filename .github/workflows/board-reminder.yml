@@ -11,7 +11,7 @@ on:
         type: boolean
         default: true
       test_to:
-        description: "Send one test notification to this name instead (their Board name)"
+        description: "Send tonight's reminder now to this name only (their Board name)"
         type: string
         default: ""
 permissions:
