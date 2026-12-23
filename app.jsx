@@ -3469,6 +3469,11 @@ function ShinyLogForm({board, onAdd}) {
 // Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes Sunday at
 // 11:59 p.m., when it's written into the Board with its winner.
 const powerText = n => Number(n).toLocaleString("en-US");
+// "120,000 behind Ana": the distance to the next player up, nothing for who's first
+function PowerGap({scores, name}) {
+  const gap = window.Sync.gapAbove(scores, name);
+  return gap && <span style={{display:"block",fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>{powerText(gap.by)} behind {gap.names.join(" and ")}</span>;
+}
 const revealWords = date => `${new Date(date - 60000).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at 11:59 p.m.`;
 
 // The Board reminders: every night at 9 p.m., who's winning and your place
@@ -3582,6 +3587,7 @@ function BoardWeek({shared, board, setBoard, notify}) {
                 <Icon name={ahead ? "crown" : p ? "check-circle" : "clock"} size={18} style={{color:ahead ? "var(--gold-line)" : p ? "var(--success)" : "var(--text-muted)"}}/>
                 <span style={{flex:1,minWidth:0}}>
                   <span style={{display:"block",fontWeight:700}}>{name}</span>
+                  <PowerGap scores={scores} name={name}/>
                   <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p ? `Updated ${when(p.at)}` : "Not posted yet"}</span>
                 </span>
                 <span style={{fontWeight:800}}>{power != null ? powerText(power) : "–"}</span>
@@ -3606,7 +3612,7 @@ function BoardWeek({shared, board, setBoard, notify}) {
                 <li key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
                   background:won ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:won ? 800 : 600}}>
                   <Icon name={won ? "crown" : "moon"} size={18} style={{color:won ? "var(--gold-line)" : "var(--text-muted)"}}/>
-                  <span style={{flex:1}}>{s.name}{won && winners.length > 1 ? " (tie)" : ""}</span>
+                  <span style={{flex:1,minWidth:0}}>{s.name}{won && winners.length > 1 ? " (tie)" : ""}<PowerGap scores={sorted} name={s.name}/></span>
                   <span>{powerText(s.power)}</span>
                 </li>
               );

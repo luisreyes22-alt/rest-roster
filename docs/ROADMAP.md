@@ -636,3 +636,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   winning and your place (ties named; "you haven't posted yet" if you have no number), then asks whether you updated
   today (not asked if you did); Sunday's is the last call before 11:59 p.m. Everyone with it on gets it, updated or not.
 - 2026-12-21 (reminder test): The reminder's `test_to` sends that person tonight's real message right away, instead of a fixed test text.
+- 2026-12-23 (v87): The Board shows the gap between players under each name ("1,198,918 behind Ana"), in This week and Last
+  week: the distance to the next number up (`Sync.gapAbove`, tested), so the leader has none and ties name everyone tied.

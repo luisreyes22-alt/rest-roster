@@ -235,6 +235,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-23 (gaps on the Board)**: This week and Last week show how far each player is behind the next one up.
 - **2026-12-21 (nightly reminder)**: The Board reminder comes every night at 9 p.m. and says who's winning and your place.
 - **2026-12-21 (Board week, berries)**: The Board week now ends Sunday at 11:59 p.m., and the berries look like the ones in the game.
 - **2026-12-20 (Home fixes)**: On a phone, **Open Pokémon Sleep** is now a labelled button under your Dream Team instead of a controller icon at the top. On a computer, Home uses the width: the week and your strongest on the left, what to do on the right.
