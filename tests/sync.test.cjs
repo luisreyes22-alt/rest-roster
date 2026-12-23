@@ -137,3 +137,11 @@ test("removing a player takes them off the Board everywhere, and their wins go t
   assert.deepStrictEqual(out.shinyBaseCounts, { Ben: 1 });
   assert.ok(!JSON.stringify(out).includes("Ana"));
 });
+
+test("the gap to the next player up", () => {
+  const scores = [{ name: "Ben", power: 700 }, { name: "Ana", power: 900 }, { name: "Cai", power: 200 }, { name: "Dee", power: 700 }];
+  assert.strictEqual(S.gapAbove(scores, "Ana"), null);
+  assert.deepStrictEqual({ ...S.gapAbove(scores, "Ben") }, { by: 200, names: ["Ana"] });
+  assert.deepStrictEqual({ ...S.gapAbove(scores, "Cai") }, { by: 500, names: ["Ben", "Dee"] });
+  assert.strictEqual(S.gapAbove(scores, "Eli"), null); // no number yet
+});

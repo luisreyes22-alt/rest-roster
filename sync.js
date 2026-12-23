@@ -142,6 +142,13 @@
     const top = Math.max(0, ...scores.map(s => s.power));
     return top > 0 ? scores.filter(s => s.power === top).map(s => s.name) : [];
   }
+  // How far someone is from the closest number above theirs: { by, names }, or null if nobody is ahead
+  function gapAbove(scores, name) {
+    const me = scores.find(s => s.name === name), above = me ? scores.filter(s => s.power > me.power) : [];
+    if (!above.length) return null;
+    const next = Math.min(...above.map(s => s.power));
+    return { by: next - me.power, names: above.filter(s => s.power === next).map(s => s.name) };
+  }
   // The Board with a finished week written in (or rewritten when a late number came in).
   // Returns the same Board when nothing changes, so it isn't saved again.
   function closeWeek(board, week, meta, scores) {
@@ -178,5 +185,5 @@
   }
 
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, closeWeek, mergeBoards, removePlayer, addDays, seasonOf, seasonNow };
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, closeWeek, mergeBoards, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);
