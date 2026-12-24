@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v96 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v97 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -679,3 +679,8 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   and when it comes back after an hour, so a new event reaches everyone without a new version. `readEvents` leaves out an event
   that can't be read, and doesn't count a bonus with anything this version doesn't know (its notes still show). Offline it
   uses the last file it got. A new kind of bonus still needs code in events.js and dreamteam.js.
+- 2026-12-24 (v97): The week's island and dish are chosen once (Luis). The group plays the same ones, so what the Board says goes
+  into each Dream Team, once per change (`Sync.fromBoard`, `fromBoard` in `pks_week_v1`): an island someone picks for
+  themselves stays until the Board changes, and Dream Team says what the Board has. Choosing them in Dream Team fills in the
+  Board only where it's empty, in a transaction (`Cloud.fillWeekInfo`), so trying another island never changes the group's.
+  Favorite berries, pot and Expert bonus are still each person's. On the first opening a week already filled in stays as it is.

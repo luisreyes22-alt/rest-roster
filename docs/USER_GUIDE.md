@@ -213,7 +213,7 @@ open its page. On a computer the list has two columns, with the best one across 
 The weekly competition with your group: everyone goes to the same island, and whoever ends the week with the
 most Drowsy Power wins. Signed in with Google (see Sync between devices), the Board is shared by the whole group:
 
-- **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. Update it as
+- **This week**: pick the island and dish (everyone sees the same, and your Dream Team takes them too), and post **Your Drowsy Power**. Update it as
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
@@ -252,6 +252,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (one island and dish)**: The Board's island and dish go into everyone's Dream Team by themselves. Choosing them in Dream Team fills in the Board if nobody has yet; if you pick another island just for you, it stays yours.
 - **2026-12-24 (events by themselves)**: New game events show up when you open the app with internet, without waiting for a new version.
 - **2026-12-24 (Board history)**: What you log on the Board without internet, or at the same time as someone else, no longer erases what they logged.
 - **2026-12-24 (Board pace)**: The Board and Home say how much you need to add a day to win the week, and the Board keeps each day's number.
