@@ -145,3 +145,10 @@ test("the gap to the next player up", () => {
   assert.deepStrictEqual({ ...S.gapAbove(scores, "Cai") }, { by: 500, names: ["Ben", "Dee"] });
   assert.strictEqual(S.gapAbove(scores, "Eli"), null); // no number yet
 });
+
+test("an account that goes from several Pokémon to none was deleted; one removed by hand wasn't", () => {
+  assert.strictEqual(S.accountEmptied(25, 0), true);
+  assert.strictEqual(S.accountEmptied(1, 0), false);
+  assert.strictEqual(S.accountEmptied(25, 1), false);
+  assert.strictEqual(S.accountEmptied(0, 0), false);
+});

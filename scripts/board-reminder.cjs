@@ -11,6 +11,18 @@ process.env.TZ = process.env.TZ || "Etc/GMT+4"; // the group's time zone, as in 
 require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "sync.js"), "utf8"));
 const S = globalThis.Sync;
 
+// GitHub starts scheduled runs hours late, so the workflow asks for several well before 9 p.m.: the first
+// one close enough waits for the hour and sends; the rest see it was sent. Never after midnight, when
+// the week may have closed. sentDay: the last day it went out. Returns { wait: ms } or { skip: why }.
+const HOUR = 36e5, SEND_AT = 21, LONGEST_WAIT = 5.5 * HOUR;
+const dayId = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function schedule(now, sentDay) {
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), SEND_AT);
+  if (sentDay === dayId(now)) return { skip: "already sent today" };
+  if (at - now > LONGEST_WAIT) return { skip: now.getHours() < 6 ? "too late for last night" : "too early, a later run will send it" };
+  return { wait: Math.max(0, at - now) };
+}
+
 // Who gets a reminder: everyone with it on, every night. It says who's winning and your place, and asks
 // whether you updated today unless you did (local day of `now`); Sunday night is the last call: the week closes at 11:59 p.m.
 const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -55,16 +67,33 @@ async function accessToken(sa) {
 async function main() {
   const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "null");
   if (!sa) throw new Error("FIREBASE_SERVICE_ACCOUNT is missing");
-  const project = sa.project_id, token = await accessToken(sa), auth = { Authorization: "Bearer " + token };
+  const project = sa.project_id;
+  let auth = { Authorization: "Bearer " + await accessToken(sa) };
   const docs = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/boards/main`;
   const list = async p => ((await (await fetch(`${docs}/${p}?pageSize=300`, { headers: auth })).json()).documents || [])
     .map(d => ({ uid: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.timestampValue ? Date.parse(v.timestampValue) : null)])) }));
-  const week = S.postingWeek(new Date());
+  // Only the scheduled runs wait and are counted; one started by hand sends right away
+  const sentDoc = `${docs}/jobs/reminder`, scheduled = !!process.env.SCHEDULED;
+  if (scheduled) {
+    const r = await fetch(sentDoc, { headers: auth });
+    if (!r.ok && r.status !== 404) throw new Error("last reminder " + r.status);
+    const plan = schedule(new Date(), r.ok ? (await r.json()).fields?.day?.stringValue : null);
+    if (plan.skip) return console.log("Not sending: " + plan.skip);
+    console.log(`Waiting ${Math.round(plan.wait / 60000)} min for 9 p.m.`);
+    await new Promise(ok => setTimeout(ok, plan.wait));
+    auth = { Authorization: "Bearer " + await accessToken(sa) }; // the first one lasts an hour
+  }
+  const today = new Date(), week = S.postingWeek(today);
   const [pushes, posted, scores] = await Promise.all([list("push"), list(`weeks/${week}/posted`), list(`weeks/${week}/scores`)]);
   // TEST_TO=<name>: tonight's reminder, sent now to that person only
   const test = process.env.TEST_TO;
   const out = reminders(test ? pushes.filter(p => p.name === test) : pushes, posted, scores);
   console.log(`Week ${week}: ${pushes.length} with the reminder on, ${posted.length} posted, ${out.length} to remind`);
+  // Noted before sending: better to miss a night than to send it twice
+  if (scheduled) {
+    const r = await fetch(sentDoc, { method: "PATCH", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { day: { stringValue: dayId(today) } } }) });
+    if (!r.ok) throw new Error("couldn't note it was sent: " + r.status);
+  }
   for (const m of out) {
     if (process.env.DRY_RUN) { console.log(`Would remind ${m.name}: ${m.body}`); continue; }
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
@@ -81,4 +110,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e.message || e); process.exit(1); });
-module.exports = { reminders };
+module.exports = { reminders, schedule };

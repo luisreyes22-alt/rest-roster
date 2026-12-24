@@ -102,6 +102,10 @@
     return { roster: applyRemote(local, changes), set, remove };
   }
 
+  // Going from several Pokémon to none at once means the cloud copy was deleted, not that someone
+  // removed them one by one: the Box on this device must stay. `before`, `after`: how many the account had and has.
+  const accountEmptied = (before, after) => before > 1 && after === 0;
+
   // The fingerprints to remember once the Box and the account agree
   function baseOf(roster) {
     const out = {};
@@ -184,6 +188,6 @@
       shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) } };
   }
 
-  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, baseOf,
+  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, closeWeek, mergeBoards, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

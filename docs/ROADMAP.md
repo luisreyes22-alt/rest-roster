@@ -638,3 +638,8 @@ bubblewrap build   # produces signed .aab/.apk + keystore
 - 2026-12-21 (reminder test): The reminder's `test_to` sends that person tonight's real message right away, instead of a fixed test text.
 - 2026-12-23 (v87): The Board shows the gap between players under each name ("1,198,918 behind Ana"), in This week and Last
   week: the distance to the next number up (`Sync.gapAbove`, tested), so the leader has none and ties name everyone tied.
+- 2026-12-23 (v88): Sync can't empty a Box (from a code review). Deleting the cloud copy checks the sign-in and the server
+  first, then marks `settings/week` with `deleted`, so other devices keep their Box and stop syncing; an account going from
+  several Pokémon to none counts the same (`accountEmptied`). `pks_cloud` only remembers what the server confirmed, an empty
+  answer from the cache is ignored, and a week that couldn't be read isn't overwritten. Reminder: GitHub ran the 9 p.m. cron
+  at about 3 a.m., so there are five earlier starts; one waits for 9 p.m. and notes the day in `boards/main/jobs/reminder`.

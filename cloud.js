@@ -62,33 +62,47 @@
     }
   }
 
+  // week: its text, null if the account has none, undefined if it couldn't be read.
+  // fromCache: no server answered, so an empty list doesn't mean the account is empty.
+  // deleted: another device started deleting the cloud copy.
   async function readAll(user) {
     const snap = await F.getDocs(pokemonOf(user.uid));
-    const week = await F.getDoc(weekOf(user.uid)).catch(() => null);
+    const week = await F.getDoc(weekOf(user.uid)).catch(() => undefined);
     return {
       pokemon: snap.docs.map(d => ({ id: d.data().id, text: d.data().text })).filter(p => p.id && p.text),
-      week: week && week.exists() ? week.data().text : null,
+      week: week && (week.exists() ? week.data().text ?? null : null),
+      fromCache: snap.metadata.fromCache,
+      deleted: !!(week && week.exists() && week.data().deleted),
     };
   }
 
-  // Not awaited: without internet, Firebase keeps them on the device and sends them later
-  function write(user, set, remove, onError) {
+  // Not awaited: without internet, Firebase keeps them on the device and sends them later.
+  // onSaved({set, remove}) comes once the account really has them.
+  function write(user, set, remove, onError, onSaved) {
     const ops = set.map(s => ["set", s]).concat(remove.map(id => ["delete", id]));
     for (let i = 0; i < ops.length; i += 400) {
       const batch = F.writeBatch(db);
-      for (const [kind, v] of ops.slice(i, i + 400)) {
+      const some = ops.slice(i, i + 400);
+      for (const [kind, v] of some) {
         if (kind === "set") batch.set(F.doc(pokemonOf(user.uid), key(v.id)), { id: v.id, text: v.text, at: F.serverTimestamp() });
         else batch.delete(F.doc(pokemonOf(user.uid), key(v)));
       }
-      batch.commit().catch(onError);
+      batch.commit().then(() => onSaved && onSaved({ set: some.filter(o => o[0] === "set").map(o => o[1]), remove: some.filter(o => o[0] === "delete").map(o => o[1]) }))
+        .catch(onError);
     }
   }
   function writeWeek(user, text, onError) {
     F.setDoc(weekOf(user.uid), { text, at: F.serverTimestamp() }).catch(onError);
   }
 
-  // onPokemon(changes, {offline, saving}) with changes from other devices; onWeek(text)
-  function listen(user, onPokemon, onWeek, onError) {
+  // An account whose deletion never finished is used again
+  function keepAccount(user, onError) {
+    F.setDoc(weekOf(user.uid), { deleted: F.deleteField() }, { merge: true }).catch(onError);
+  }
+
+  // onPokemon(changes, {offline, saving}) with changes from other devices; onWeek(text);
+  // onDeleted() when another device starts deleting the cloud copy
+  function listen(user, onPokemon, onWeek, onDeleted, onError) {
     stop();
     unsubs.push(F.onSnapshot(pokemonOf(user.uid), { includeMetadataChanges: true }, snap => {
       const changes = snap.docChanges()
@@ -98,7 +112,9 @@
       onPokemon(changes, { offline: snap.metadata.fromCache, saving: snap.metadata.hasPendingWrites });
     }, onError));
     unsubs.push(F.onSnapshot(weekOf(user.uid), d => {
-      if (d.exists() && !d.metadata.hasPendingWrites) onWeek(d.data().text);
+      if (!d.exists() || d.metadata.hasPendingWrites) return;
+      if (d.data().deleted) onDeleted();
+      else if (d.data().text) onWeek(d.data().text);
     }, onError));
   }
   function stop() { while (unsubs.length) unsubs.pop()(); }
@@ -112,8 +128,16 @@
     db = null;
   }
 
-  async function deleteAccount(user) {
+  // Everything that can say no comes first: Google asks to sign in again (it only lets a recent
+  // sign-in delete the account) and the server has to answer. onStart() marks the point of no return.
+  async function deleteAccount(user, onStart) {
+    const signedInAt = Date.parse((await user.getIdTokenResult()).authTime);
+    if (!(Date.now() - signedInAt < 3 * 60000)) await Au.reauthenticateWithPopup(user, new Au.GoogleAuthProvider());
+    await F.getDocFromServer(weekOf(user.uid));
+    onStart();
     stop();
+    // Tells the other devices this is a deletion, so they keep their Box
+    await F.setDoc(weekOf(user.uid), { deleted: true }, { merge: true });
     const name = await forgetOnBoard(user);
     const snap = await F.getDocs(pokemonOf(user.uid));
     for (let i = 0; i < snap.docs.length; i += 400) {
@@ -122,12 +146,7 @@
       await batch.commit();
     }
     await F.deleteDoc(weekOf(user.uid));
-    try { await Au.deleteUser(user); }
-    catch (e) {
-      if (e.code !== "auth/requires-recent-login") throw e;
-      await Au.reauthenticateWithPopup(user, new Au.GoogleAuthProvider());
-      await Au.deleteUser(user);
-    }
+    await Au.deleteUser(user);
     try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* fine */ }
     db = null;
     return name;
@@ -229,7 +248,7 @@
     if (token !== d.data().token || name !== d.data().name) await F.setDoc(pushDoc(user), { name, token, at: F.serverTimestamp() });
   }
 
-  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, listen, stop, signOut, deleteAccount,
+  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
     currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, postPower, setBoardWeek,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -2,8 +2,10 @@
 name: Board reminder
 on:
   schedule:
-    # Every night at 9 p.m. in UTC-4 (GitHub may run it a few minutes late)
-    - cron: "0 1 * * *"
+    # It goes out at 9 p.m. in UTC-4. GitHub has started these 5 to 6 hours late, so there are several
+    # from 1:17 p.m. on: the first close enough waits for the hour, the others see it was sent.
+    - cron: "17 17,19,21,23 * * *"
+    - cron: "37 0 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -16,10 +18,14 @@ on:
         default: ""
 permissions:
   contents: read
+# Scheduled runs one at a time; one started by hand doesn't wait behind them
+concurrency:
+  group: board-reminder-${{ github.event_name == 'schedule' && 'nightly' || github.run_id }}
 jobs:
   remind:
     if: github.repository == 'luisreyes22-alt/rest-roster'
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,4 +36,5 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'yes' || '' }}
           TEST_TO: ${{ github.event_name == 'workflow_dispatch' && inputs.test_to || '' }}
+          SCHEDULED: ${{ github.event_name == 'schedule' && 'yes' || '' }}
           TZ: Etc/GMT+4
