@@ -197,6 +197,28 @@
     const next = Math.min(...above.map(s => s.power));
     return { by: next - me.power, names: above.filter(s => s.power === next).map(s => s.name) };
   }
+  // ── Pace ──
+  // scores: [{name, power, at, days}]; days: {"YYYY-MM-DD": the last number of that day}. Drowsy Power starts
+  // from nothing on Monday, so a number divided by the days it took is what someone adds a day.
+  const weekDays = week => [0, 1, 2, 3, 4, 5, 6].map(n => addDays(week, n));
+  // Which day of the week someone's number is from, 1 to 7. Numbers from before v94 only have the time.
+  function dayNumber(score, week) {
+    const all = weekDays(week), known = all.filter(d => (score.days || {})[d] > 0);
+    const day = known.length ? known[known.length - 1] : groupDay(new Date(score.at || Date.now()));
+    return day < all[0] ? 1 : Math.min(7, all.filter(d => d <= day).length);
+  }
+  const paceOf = (score, week) => score.power / dayNumber(score, week);
+  // What someone needs to add a day, from their last number to Sunday, to end ahead of whoever would
+  // finish highest among the rest at their own pace. null without a number, a rival or days left.
+  function chase(scores, name, week) {
+    const real = scores.filter(s => s.power > 0), me = real.find(s => s.name === name), others = real.filter(s => s !== me);
+    if (!me || !others.length) return null;
+    const day = dayNumber(me, week), left = 7 - day;
+    if (!left) return null;
+    const end = s => s.power + paceOf(s, week) * (7 - dayNumber(s, week));
+    const rival = others.reduce((a, b) => end(b) > end(a) ? b : a);
+    return { rival: rival.name, need: Math.max(0, (end(rival) - me.power) / left), pace: paceOf(me, week), left, from: weekDays(week)[day - 1], ahead: me.power >= Math.max(...others.map(s => s.power)) };
+  }
   // The Board with a finished week written in (or rewritten when a late number came in).
   // Returns the same Board when nothing changes, so it isn't saved again; also when that week was
   // logged by hand (what the person wrote stays) or removed.
@@ -252,6 +274,6 @@
   }
 
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, boardIds, catchUp, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

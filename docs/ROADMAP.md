@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v93 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v94 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -665,3 +665,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Checked with Neroli's Lab's simulator (d3753f1) on a 500-Pokémon Box, 18 weeks (six islands, three dish types) at recipe
     Lv. 30, 45 and 60: a team's total is 1% off on average and 5% at most, and the first team gives a median 24% more
     strength than v92's first one (1% to 75%). Searching the whole Box from random teams never found a stronger one.
+- 2026-12-24 (v94): Board pace (Luis). `scores/{uid}` keeps `days`, the last number of each day (UTC-4), merged on each post;
+  firestore.rules already allow it. Pace is the number divided by its day of the week, since Drowsy Power starts from nothing
+  on Monday. `Sync.chase` gives what someone must add a day to end ahead of whoever would finish highest at their own pace.
+  A device still on v93 overwrites `days` when it posts; the pace then uses the post's time. History isn't changed.

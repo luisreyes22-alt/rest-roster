@@ -217,3 +217,22 @@ test("the number a removed player won with goes too, unless it's someone else's 
   assert.deepStrictEqual([a.winners, a.winnerRP, a.closenessMargin], [["Ben"], undefined, undefined]);
   assert.deepStrictEqual([b.winners, b.winnerRP], [["Ben"], 900]);
 });
+
+test("pace: what someone adds a day, and what they need to win", () => {
+  const week = "2026-12-21", days = (d, power) => ({ ["2026-12-" + d]: power });
+  const at = id => Date.parse(id + "T18:00:00Z");
+  const ben = { name: "Ben", power: 800, days: { ...days(22, 300), ...days(24, 800) } }, ana = { name: "Ana", power: 600, days: days(23, 600) };
+  assert.strictEqual(S.paceOf(ben, week), 200); // Thursday is the fourth day
+  assert.strictEqual(S.paceOf({ name: "Old", power: 900, at: at("2026-12-23") }, week), 300); // no days kept: from its time
+  assert.strictEqual(S.paceOf({ name: "Late", power: 700, at: at("2026-12-28") }, week), 100); // never past Sunday
+  // Ben ends at 1400. Ana, at 600 on Wednesday, has four days for the other 800
+  assert.deepStrictEqual({ ...S.chase([ben, ana], "Ana", week) }, { rival: "Ben", need: 200, pace: 200, left: 4, from: "2026-12-23", ahead: false });
+  assert.deepStrictEqual({ ...S.chase([ben, ana], "Ben", week) }, { rival: "Ana", need: 200, pace: 200, left: 3, from: "2026-12-24", ahead: true });
+  assert.strictEqual(S.chase([ben], "Ben", week), null); // nobody to chase
+  assert.strictEqual(S.chase([ben, ana], "Cai", week), null); // no number yet
+  assert.strictEqual(S.chase([ben, { ...ana, days: days(27, 600) }], "Ana", week), null); // Sunday: no days left
+});
+test("the numbers of each day don't change how a week is closed", () => {
+  const board = { players: ["Ana"], weeks: [], shinyLog: [] }, bare = [{ name: "Ana", power: 5 }];
+  assert.deepStrictEqual(S.closeWeek(board, "2026-12-14", {}, bare.map(s => ({ ...s, at: 1, days: { "2026-12-15": 5 } }))), S.closeWeek(board, "2026-12-14", {}, bare));
+});
