@@ -1081,6 +1081,62 @@
       .filter(Boolean).sort((a, b) => b.perCandy - a.perCandy);
   }
 
+  // ── What the Box covers (Missing) ───────────────────────────────────────────
+  // Per ingredient or berry: who brings the most today, measured against a really good one: the best
+  // species for it at Lv. 60, with a nature and sub skill that help. Everything comes from the Box as it is now.
+  const COVER_LEVEL = 60, WELL_COVERED = 0.5, WORTH_RAISING = 1.25;
+  // Legendaries only come at certain times, so nobody is told to go and find one
+  const LEGENDARY = new Set(["Raikou", "Entei", "Suicune", "Latias", "Latios", "Cresselia", "Darkrai", "Mew", "Mewtwo"]);
+  const evolvesTo = name => Object.keys(GAME.species).filter(n => GAME.species[n].evolvesFrom === name);
+  const lineAfter = name => evolvesTo(name).flatMap(n => [n, ...lineAfter(n)]);
+  const secsText = s => `${Math.floor(s / 60)} mins ${Math.round(s % 60)} secs`;
+
+  // The same Pokemon raised to a level, evolved if `into` says so. Its measured frequency keeps its
+  // nature and ribbons; only the level, the sub skills it unlocks and the species change.
+  function raisedTo(p, level, into = p.species) {
+    const from = p.level || 1, sp = GAME.species[into];
+    const speed = lv => Math.max(0.65, 1 - SLOT_LEVELS.filter(s => s <= lv)
+      .reduce((t, s) => t + ({ "Helping Speed M": 0.14, "Helping Speed S": 0.07 }[p.subskills?.[s]?.name] || 0), 0));
+    const pace = lv => (1 - 0.002 * (lv - 1)) * speed(lv);
+    const secs = freqToSecs(p.frequency) * pace(level) / pace(from) * sp.baseFrequency / GAME.species[p.species].baseFrequency;
+    return { ...p, level, species: into, berry: sp.berry, specialty: sp.specialty, frequency: secsText(secs) };
+  }
+
+  function coverage(roster, kind) {
+    const berries = kind === "berries";
+    const names = (berries ? GAME.berries : GAME.ingredients).map(x => x.name);
+    const ratesOf = p => berries ? { [p.berry]: berryRate(p) } : ingredientRatesByName(p);
+    const helps = berries ? "Berry Finding S" : "Ingredient Finder M";
+    const nature = berries ? undefined : Object.keys(GAME.natures).find(n => GAME.natures[n].buff === "Ingredient finding");
+    // What a really good one of each fully evolved species brings
+    const ideal = {};
+    for (const [species, sp] of Object.entries(GAME.species)) {
+      if (LEGENDARY.has(species) || /\((Holiday|Halloween|Captain)\)/.test(species) || evolvesTo(species).length) continue;
+      const good = { species, nature, subskills: { 10: { name: helps } }, berry: sp.berry, specialty: sp.specialty, level: COVER_LEVEL, frequency: secsText(sp.baseFrequency * (1 - 0.002 * (COVER_LEVEL - 1))) };
+      const can = slot => new Set(sp["ingredient" + slot].filter(o => o.amount > 0).map(o => o.ingredient));
+      const known = berries ? [sp.berry] : new Set([...can(0), ...can(30), ...can(60)]);
+      for (const name of known) {
+        const ingredients = Object.fromEntries([30, 60].filter(s => can(s).has(name)).map(s => [s, name]));
+        const rate = ratesOf({ ...good, ingredients })[name] || 0;
+        if (rate > 0) (ideal[name] = ideal[name] || []).push({ species, rate });
+      }
+    }
+    const mons = roster.filter(p => GAME.species[p.species] && freqToSecs(p.frequency) > 0).map(p => ({
+      pokemon: p, now: ratesOf(berries ? { ...p, berry: GAME.species[p.species].berry } : p),
+      later: (p.level || 1) >= COVER_LEVEL && !evolvesTo(p.species).length ? []
+        : [p.species, ...lineAfter(p.species)].filter(n => !evolvesTo(n).length)
+          .map(into => ({ into, rates: ratesOf(raisedTo(p, Math.max(p.level || 1, COVER_LEVEL), into)) })),
+    }));
+    return names.filter(n => ideal[n]).map(name => {
+      const look = ideal[name].sort((a, b) => b.rate - a.rate), top = look[0].rate;
+      const have = mons.filter(m => m.now[name] > 0).map(m => ({ pokemon: m.pokemon, rate: m.now[name], share: m.now[name] / top })).sort((a, b) => b.rate - a.rate);
+      const share = have[0]?.share || 0;
+      const raise = mons.flatMap(m => m.later.map(l => ({ pokemon: m.pokemon, into: l.into, rate: l.rates[name] || 0, share: (l.rates[name] || 0) / top })))
+        .filter(r => r.share >= Math.max(WELL_COVERED / 2, share * WORTH_RAISING)).sort((a, b) => b.rate - a.rate)[0] || null;
+      return { name, share, state: !have.length ? "missing" : share < WELL_COVERED ? "weak" : "good", have, raise, look: look.slice(0, 3).map(l => l.species) };
+    }).sort((a, b) => a.share - b.share);
+  }
+
   return {
     setGame, getGame,
     TIER_SCORES, SLOT_WEIGHTS, SLOT_LEVELS,
@@ -1091,5 +1147,6 @@
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
     TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps,
+    COVER_LEVEL, LEGENDARY, coverage,
   };
 });

@@ -4,8 +4,8 @@ _Last updated: 2026-12-23. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v89 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
-  scanning), Pokédex, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
+- **Live**: v90 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+  scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
 - **Just finished**: the sync, Board and reminder review (v88, v89). The new firestore.rules went live 2026-12-23, after
@@ -637,3 +637,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   numbers are accepted only for the open week plus a day. To publish by hand in the Firebase console.
 - 2026-12-23 (docs): Moving to Codex. AGENTS.md holds the agent instructions and CLAUDE.md points to it; the publishing,
   privacy and testing rules that lived outside the repo are now written there. The v89 firestore.rules are live.
+- 2026-12-24 (v90): Pokédex replaced by What you're missing (Luis chose it from three options). The Pokédex only read the
+  Box, so evolving or releasing someone made a species "missing" again, and pre-evolutions can't be assumed, since evolved
+  Pokémon can also be found asleep. `coverage` in formulas.js rates each ingredient and berry by the best one in the Box
+  against a really good one (Lv. 60, helpful nature, Ingredient Finder M or Berry Finding S): 50% is covered, and raising
+  someone is suggested only for 25% more. Legendaries (list shared with dreamteam.js) and event forms aren't suggested.
+  Shiny Dex became a Shiny filter in the Box. `#pokedex` links open the new screen.

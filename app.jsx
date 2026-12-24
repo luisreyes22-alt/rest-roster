@@ -18,9 +18,9 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", POKEDEX:"pokedex", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", MISSING:"missing", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events" };
 // What the browser tab says on each screen (Home keeps the full name)
-const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", pokedex:"Pokédex", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board" };
+const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", missing:"What you're missing", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -36,7 +36,11 @@ const REGIONS = [
   { name: "Paldea", min: 906, max: 99999 },
 ];
 function viewFromAddress() {
-  const v = window.location.hash.slice(1);
+  return knownView(window.location.hash.slice(1));
+}
+// Old links and history can name a screen that's gone: the Pokédex is now What you're missing
+function knownView(v) {
+  if (v === "pokedex") return VIEWS.MISSING;
   return Object.values(VIEWS).includes(v) ? v : VIEWS.HOME;
 }
 function regionFor(dexNo) {
@@ -87,8 +91,8 @@ const POKE_ICONS = {
   "poke-home": <g><path d="M10.700 2.200a2 2 0 0 1 2.600 0l9 7.700a1.500 1.500 0 0 1-1 2.600H20V20a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 20v-7.500H2.700a1.500 1.500 0 0 1-1-2.600z"/><circle cx="12" cy="13.600" r="5" fill="var(--icon-bg, var(--surface))"/><Ball x={12} y={13.600} r={4.200}/></g>,
   // A party list
   "poke-roster": <g><Ball x={5} y={4.6} r={3.6}/><Ball x={5} y={12} r={3.6}/><Ball x={5} y={19.4} r={3.6}/><rect x="11" y="3.1" width="12" height="3" rx="1.5"/><rect x="11" y="10.5" width="12" height="3" rx="1.5"/><rect x="11" y="17.9" width="12" height="3" rx="1.5"/></g>,
-  // The classic Pokédex
-  "poke-dex": <g><path fillRule="evenodd" d="M6 1h12a2.6 2.6 0 0 1 2.6 2.6v16.8A2.6 2.6 0 0 1 18 23H6a2.6 2.6 0 0 1-2.6-2.6V3.600A2.600 2.600 0 0 1 6 1zM8 2.800a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400zM6.600 10h10.800v6H6.600zM14.300 17.400v1.300H13v1.500h1.300v1.300h1.500v-1.300h1.300v-1.500h-1.300v-1.300z"/><circle cx="8" cy="5.500" r="1.500"/><rect x="7.900" y="11.300" width="8.200" height="3.400" rx=".6" opacity=".55"/><g fill="var(--icon-bg, var(--surface))"><circle cx="13" cy="4.300" r=".9"/><circle cx="15.600" cy="4.300" r=".9"/><circle cx="18.200" cy="4.300" r=".9"/><rect x="6.600" y="18.700" width="4" height="1.400" rx=".7"/></g></g>,
+  // A Poké Ball under a magnifying glass
+  "poke-search": <g><path fillRule="evenodd" d="M10 1a9 9 0 0 1 7.300 14.200l5 5a1.500 1.500 0 0 1-2.100 2.100l-5-5A9 9 0 1 1 10 1zm0 2.400a6.600 6.600 0 1 0 0 13.200 6.600 6.600 0 0 0 0-13.200z"/><Ball x={10} y={10} r={5}/></g>,
   // A Poké Ball asleep in the moon
   "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z" opacity=".55"/><Ball x={17} y={8} r={5.800}/></g>,
   // Trophy with a Poké Ball
@@ -731,31 +735,27 @@ function MonHead({pokemon, right, size, ...button}) {
 }
 
 // comparison: {power, mintTotal, max} from Compare, where the rank matters and the details are folded
-function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, collapsible, comparison}) {
+function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, comparison}) {
   const power = comparison ? comparison.power : powerOf(pokemon);
   const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
-  const [open, setOpen] = useState(!collapsible);
   return (
-    <div className={collapsible ? undefined : "card"} style={rank === 0 || tied ? {border:"3px solid var(--accent)"} : undefined}>
+    <div className="card" style={rank === 0 || tied ? {border:"3px solid var(--accent)"} : undefined}>
       {rank !== undefined && (
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
           <span className="tag" style={rank === 0 || tied ? undefined : {background:"var(--surface-alt)",color:"var(--text-primary)"}}>{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
         </div>
       )}
-      <MonHead pokemon={pokemon} {...(collapsible ? {onClick: () => setOpen(o => !o), "aria-expanded": open} : {})}
-        right={collapsible && <span style={{textAlign:"right",display:"flex",alignItems:"center",gap:8}}><span className="hint">Power<b style={{display:"block",fontSize:16,color:"var(--accent-strong)"}}>{Math.round(power.total).toLocaleString()}</b></span><Icon name={open?"caret-up":"caret-down"} size={16}/></span>}/>
-      {open && (
-        <div className={collapsible ? "card" : undefined} style={{marginTop:14}}>
-          <PokemonStats pokemon={pokemon} power={power} barMax={barMax} mintTotal={comparison?.mintTotal} folded={!!comparison} onUpdateIngredient={onUpdateIngredient}/>
-          {(onEdit || onRemoveFromRoster || (onAddToRoster && !inRoster)) && (
-            <div style={{display:"flex",gap:10,marginTop:20,flexWrap:"wrap"}}>
-              {onAddToRoster && !inRoster && <button className="btn" style={{flex:1}} onClick={()=>onAddToRoster(pokemon)}><Icon name="plus" size={16}/> Save to my Box</button>}
-              {onEdit && <button className="btn quiet" style={{flex:1}} onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>}
-              {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
-            </div>
-          )}
-        </div>
-      )}
+      <MonHead pokemon={pokemon}/>
+      <div style={{marginTop:14}}>
+        <PokemonStats pokemon={pokemon} power={power} barMax={barMax} mintTotal={comparison?.mintTotal} folded={!!comparison} onUpdateIngredient={onUpdateIngredient}/>
+        {(onEdit || onRemoveFromRoster || (onAddToRoster && !inRoster)) && (
+          <div style={{display:"flex",gap:10,marginTop:20,flexWrap:"wrap"}}>
+            {onAddToRoster && !inRoster && <button className="btn" style={{flex:1}} onClick={()=>onAddToRoster(pokemon)}><Icon name="plus" size={16}/> Save to my Box</button>}
+            {onEdit && <button className="btn quiet" style={{flex:1}} onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>}
+            {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -2317,7 +2317,7 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
 }
 
 // Remembered while the app is open, so coming back from an edit finds the Box as it was left
-const boxMemory = {search: "", sort: "score", kind: ""};
+const boxMemory = {search: "", sort: "score", kind: "", shiny: false};
 
 const SYNC_WORDS = {starting: "Connecting…", synced: "Synced", saving: "Saving…", offline: "Offline: syncs when you're back", error: "Sync paused: try again later", ask: "Choose a Box to keep"};
 function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onExport, onImport, onUpdateIngredient, onUpdateField, openId, onOpen, onClose}) {
@@ -2325,10 +2325,11 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
   const [search, setSearch] = useState(boxMemory.search);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
   const [kind, setKind] = useState(boxMemory.kind);
+  const [shiny, setShiny] = useState(boxMemory.shiny);
   const [fillIn, setFillIn] = useState(boxMemory.fillIn);
   const [menu, setMenu] = useState(false);
   const [mode, setMode] = useState("cards");
-  Object.assign(boxMemory, {search, sort: sortKey, kind, fillIn});
+  Object.assign(boxMemory, {search, sort: sortKey, kind, shiny, fillIn});
   useEffect(() => {
     if (!menu) return;
     const away = e => { if (e.type === "keydown" ? e.key === "Escape" : !menuRef.current?.contains(e.target)) setMenu(false); };
@@ -2339,7 +2340,9 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
   const q = plainText(search.trim()), sort = ROSTER_SORTS[sortKey];
   const unfilled = React.useMemo(() => roster.filter(missesIngredients), [roster]);
   const onlyUnfilled = fillIn && unfilled.length > 0;
-  const sorted = (onlyUnfilled ? unfilled : roster).filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind)).sort(sort.cmp);
+  const shinies = React.useMemo(() => roster.filter(p => p.isShiny), [roster]);
+  const onlyShiny = shiny && shinies.length > 0;
+  const sorted = (onlyUnfilled ? unfilled : roster).filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind) && (!onlyShiny || p.isShiny)).sort(sort.cmp);
   const showPower = /^(score|potential)$/.test(sortKey);
   const opened = openId && roster.find(p => p.id === openId);
   const option = (icon, label, click, kind) => <button key={label} className={kind ? "menu-" + kind : undefined} onClick={()=>{ setMenu(false); click(); }}>
@@ -2429,14 +2432,16 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
               {Object.entries(ROSTER_SORTS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </div>
-          <div className="chips" role="group" aria-label="Specialty">
+          <div className="chips" role="group" aria-label="Show">
             {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>setKind(k)}>{k || "All"}</button>)}
+            {shinies.length > 0 && <button className="chip" aria-pressed={onlyShiny} onClick={()=>setShiny(v => !v)}><Icon name="sparkle" size={15}/> Shiny</button>}
           </div>
           </div>
+          {onlyShiny && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{shinies.length} shiny Pokémon, {new Set(shinies.map(p => p.species)).size} species</p>}
           {sorted.length === 0 ? (
             <div className="card" style={{textAlign:"center"}}>
               <p style={{marginBottom:12}}>Nobody here matches.</p>
-              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); setFillIn(false); }}>Show everyone</button>
+              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); setShiny(false); setFillIn(false); }}>Show everyone</button>
             </div>
           ) : (
             <div className="tiles">
@@ -2571,7 +2576,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
-  // Add, Box, Dream Team and Pokédex are in the tab bar, so Home lists only the screens that aren't
+  // Add, Box, Dream Team and Missing are in the tab bar, so Home lists only the screens that aren't
   const shortcut = (icon, title, view) => (
     <ScreenLink className="home-shortcut" to={view} onGo={onGo}>
       <span><Icon name={icon} size={24}/></span>{title}
@@ -2673,18 +2678,16 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
   );
 }
 
-// ── Pokedex View ──────────────────────────────────────────────────────────────
+// ── What you're missing ───────────────────────────────────────────────────────
 const SLEEP_TYPES = ["Dozing", "Snoozing", "Slumbering"];
 const mainSkillGroup = s => (s || "").replace(/^.*\((.+)\)$/, "$1").replace(/ Range$/, "");
-// What the Pokédex can filter and group by. `of` gives the value(s) a species has.
+// What Compare can group species by. `of` gives the value(s) a species has.
 const DEX_FACETS = {
-  region:     { label: "Region",     any: "All regions",     of: s => [regionFor(s.pokedexNumber || 0)], order: REGIONS.map(r => r.name), group: true },
-  sleep:      { label: "Sleep type", any: "All sleep types", of: s => [s.sleepType || "Unknown"], order: SLEEP_TYPES, group: true },
-  type:       { label: "Type",       any: "All types",       of: s => [s.type], group: true },
-  specialty:  { label: "Specialty",  any: "All specialties", of: s => [s.specialty], order: ["Berries", "Ingredients", "Skills", "All"], group: true },
-  ingredient: { label: "Ingredient", any: "All ingredients", of: s => [...new Set([...s.ingredient0, ...s.ingredient30, ...s.ingredient60].filter(i => i.amount > 0).map(i => i.ingredient))] },
-  skill:      { label: "Main Skill", any: "All Main Skills", of: s => [mainSkillGroup(s.mainSkill)] },
-  stage:      { label: "Evolution",  any: "All stages",      of: s => [s.remainingEvolutions > 0 ? "Can still evolve" : "Fully evolved"] },
+  region:     { label: "Region",     of: s => [regionFor(s.pokedexNumber || 0)], order: REGIONS.map(r => r.name) },
+  sleep:      { label: "Sleep type", of: s => [s.sleepType || "Unknown"], order: SLEEP_TYPES },
+  type:       { label: "Type",       of: s => [s.type] },
+  specialty:  { label: "Specialty",  of: s => [s.specialty], order: ["Berries", "Ingredients", "Skills", "All"] },
+  skill:      { label: "Main Skill", of: s => [mainSkillGroup(s.mainSkill)] },
 };
 
 function dexValues(facet) {
@@ -2693,194 +2696,95 @@ function dexValues(facet) {
   return all.sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 }
 
-function PokedexView({roster, onRemove, onEdit, onGoAdd, onCompareFromRoster, onUpdateIngredient}) {
-  const [shiny, setShiny] = useState(false);
-  const [expanded, setExpanded] = useState(null);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({});
-  const [show, setShow] = useState("all"); // all, have, missing
-  const [groupBy, setGroupBy] = useState("region");
-  const [showFilters, setShowFilters] = useState(false);
+const COVER_GROUPS = [
+  { state: "missing", title: "Nobody brings it" },
+  { state: "weak",    title: "Could be better" },
+  { state: "good",    title: "You're covered" },
+];
+let missingShown = "ingredients"; // kept while going to a Pokémon and back
+const islandsOf = berry => Object.entries(GAME.islands).filter(([, i]) => !i.expert && i.berries.includes(berry)).map(([name]) => name);
 
+function CoverRow({row, berries, copies, onOpen}) {
+  const {name, state, have, raise, look} = row;
+  const share = Math.min(100, Math.round(row.share * 100)), island = berries && islandsOf(name)[0];
+  const evolves = raise && raise.into !== raise.pokemon.species;
+  const level = window.Formulas.COVER_LEVEL;
+  const advice = raise ? `Raise ${raise.pokemon.name}${raise.pokemon.level < level ? ` to Lv. ${level}` : ""}${evolves ? `${raise.pokemon.level < level ? " as" : " into"} ${raise.into}` : ""}`
+    : state !== "good" ? `Look for ${look[0]}` : `${have[0].pokemon.name} has it covered`;
+  return (
+    <li>
+      <details className="card cover">
+        <summary>
+          <span className="bubble" style={{width:48,height:48}}>{berries ? <BerryIcon name={name} size={32}/> : <IngredientIcon name={name} size={32}/>}</span>
+          <span style={{flex:1,minWidth:0}}>
+            <span style={{display:"block",fontSize:16,fontWeight:800,lineHeight:1.25}}>{name}{berries && " Berry"}</span>
+            <span style={{display:"block",fontSize:14,lineHeight:1.35,color:"var(--text-secondary)",overflowWrap:"anywhere"}}>{advice}</span>
+            <span className="cover-bar" role="img" aria-label={`${share}% of a really good one`}><span data-state={state} style={{width:`${share}%`}}/></span>
+          </span>
+          <Icon name="caret-down" size={14} style={{color:"var(--text-secondary)"}}/>
+        </summary>
+        <div className="cover-more">
+          {island && <p className="hint" style={{fontSize:14}}>A favorite on {island}</p>}
+          {have.length > 0 && <h3>Who brings the most today</h3>}
+          {have.slice(0, 3).map(h => (
+            <button key={h.pokemon.id} className="home-row" onClick={()=>onOpen(h.pokemon.id)}>
+              <PokemonSprite species={h.pokemon.species} size={36} isShiny={h.pokemon.isShiny}/>
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><span className="lv">Lv. {h.pokemon.level}</span> {h.pokemon.name}</span>
+              <span style={{color:"var(--text-secondary)"}}>{Math.round(h.share * 100)}%</span><Icon name="caret-right" size={14}/>
+            </button>
+          ))}
+          {raise && <h3>Worth raising</h3>}
+          {raise && (
+            <button className="home-row" onClick={()=>onOpen(raise.pokemon.id)}>
+              <PokemonSprite species={raise.pokemon.species} size={36} isShiny={raise.pokemon.isShiny}/>
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><span className="lv">Lv. {raise.pokemon.level}</span> {raise.pokemon.name}
+                {evolves && <span style={{display:"block",fontSize:13,fontWeight:500,color:"var(--text-secondary)"}}>Evolved into {raise.into}</span>}</span>
+              <span style={{color:"var(--accent-strong)"}}>{Math.round(raise.share * 100)}%</span><Icon name="caret-right" size={14}/>
+            </button>
+          )}
+          <h3>Best species for it</h3>
+          <ul className="cover-look">
+            {look.map(sp => (
+              <li key={sp}><PokemonSprite species={sp} size={44}/><span>{sp}</span>
+                <span className="hint">{copies[sp] ? `You have ${copies[sp]}` : "Not in your Box"}</span></li>
+            ))}
+          </ul>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function MissingView({roster, onGoAdd, onOpen}) {
+  const [kind, setKind] = useState(missingShown);
+  const choose = k => { missingShown = k; setKind(k); };
+  const rows = React.useMemo(() => window.Formulas.coverage(roster, kind), [roster, kind]);
+  const copies = React.useMemo(() => roster.reduce((m, p) => { m[p.species] = (m[p.species] || 0) + 1; return m; }, {}), [roster]);
   if (roster.length === 0) return (
     <div className="narrow">
-      <PageHead title="Pokédex"/>
+      <PageHead title="What you're missing"/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-dex" size={52} style={{color:"var(--accent-strong)"}}/>
-        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Your Pokédex is empty</div>
-        <p style={{marginBottom:20}}>Add the Pokémon you have in the game, and every species shows up here.</p>
+        <Icon name="poke-search" size={52} style={{color:"var(--accent-strong)"}}/>
+        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here which ingredients and berries you still need someone for.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
     </div>
   );
-
-  const collect = list => list.reduce((m, p) => { (m[p.species] = m[p.species] || []).push(p); return m; }, {});
-  const everyone = collect(roster), shinies = collect(roster.filter(p => p.isShiny));
-  const mine = shiny ? shinies : everyone;
-  // A species whose shiny isn't in the game only counts if they somehow have it
-  const inDex = (sp, isShiny) => !isShiny || !GAME.species[sp].shinyLocked || !!shinies[sp];
-  const dexOrder = Object.keys(GAME.species).sort((a, b) => (GAME.species[a].pokedexNumber || 9999) - (GAME.species[b].pokedexNumber || 9999));
-  const count = isShiny => {
-    const list = dexOrder.filter(sp => inDex(sp, isShiny));
-    return { have: list.filter(sp => (isShiny ? shinies : everyone)[sp]).length, total: list.length };
-  };
-  const progress = count(shiny);
-
-  const q = search.trim().toLowerCase();
-  const visible = dexOrder.filter(sp => inDex(sp, shiny) && (show === "all" || (show === "have") === !!mine[sp])
-    && (!q || sp.toLowerCase().includes(q) || String(GAME.species[sp].pokedexNumber) === q.replace(/^#?0*/, "") || (mine[sp] || []).some(p => p.name.toLowerCase().includes(q)))
-    && Object.entries(filters).every(([k, v]) => !v || DEX_FACETS[k].of(GAME.species[sp]).includes(v)));
-  const groups = groupBy === "none" ? [["", visible]]
-    : dexValues(DEX_FACETS[groupBy]).map(v => [v, visible.filter(sp => DEX_FACETS[groupBy].of(GAME.species[sp]).includes(v))]).filter(g => g[1].length);
-  const active = Object.values(filters).filter(Boolean).length;
-  const filtering = active > 0 || show !== "all" || !!q;
-  const clear = () => { setFilters({}); setShow("all"); setSearch(""); };
-  const select = {padding:"9px 10px",fontSize:14,minWidth:0,width:"100%"};
-  const found = visible.filter(sp => mine[sp]).length;
-
   return (
-    <div>
-      <PageHead title="Pokédex"/>
-      <div role="group" aria-label="Which Pokédex" style={{display:"flex",gap:8,marginBottom:16}}>
-        {[[false, "Pokédex", "poke-dex"], [true, "Shiny Dex", "sparkle"]].map(([v, label, icon]) => {
-          const on = shiny === v, n = count(v), color = v ? "var(--tier-s)" : "var(--accent-strong)";
-          return (
-            <button key={label} className="dex-switch" aria-pressed={on} onClick={()=>{ setShiny(v); setExpanded(null); }}
-              style={{flex:1,minWidth:0,padding:"11px 6px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,whiteSpace:"nowrap",
-                display:"flex",alignItems:"center",justifyContent:"center",gap:6,
-                "--icon-bg":on?"var(--accent-soft)":"var(--surface)",border:`1px solid ${on?(v?"var(--tier-s)":"var(--accent)"):"var(--border)"}`,
-                background:on?(v?"var(--tier-s-bg)":"var(--accent-soft)"):"var(--surface)",color:on?color:"var(--text-secondary)"}}>
-              <Icon name={icon} size={18}/> {label} <span style={{fontWeight:600,fontSize:13}}>{n.have}/{n.total}</span>
-            </button>
-          );
-        })}
+    <div className="narrow seeds-page">
+      <PageHead title="What you're missing">Who to raise or look for next</PageHead>
+      <div className="chips fit" role="group" aria-label="Show">
+        {[["ingredients", "Ingredients"], ["berries", "Berries"]].map(([k, label]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>choose(k)}>{label}</button>)}
       </div>
-
-      <div style={{marginBottom:14}}>
-        <div className="display" style={{fontSize:18,fontWeight:700,marginBottom:6}}>{progress.have} of {progress.total} {shiny ? "shiny species" : "species"} found</div>
-        <div role="progressbar" aria-label={shiny ? "Shiny Dex progress" : "Pokédex progress"} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.have}
-          style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
-          <div style={{width:`${progress.have / progress.total * 100}%`,height:"100%",background:shiny?"var(--tier-s)":"var(--accent)"}}/>
-        </div>
-        <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:6}}>{Object.values(mine).flat().length} {shiny ? "shiny Pokémon" : "Pokémon"} in your Box</div>
-      </div>
-
-      <div style={{display:"flex",gap:8,marginBottom:8,flexWrap:"wrap"}}>
-        <div style={{flex:"1 1 200px",position:"relative"}}>
-          <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:11,top:13,color:"var(--text-muted)"}}/>
-          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name or number" aria-label="Search the Pokédex" style={{paddingLeft:32}}/>
-        </div>
-        <select aria-label="Group by" value={groupBy} onChange={e=>setGroupBy(e.target.value)} style={{...select,flex:"1 1 140px",width:"auto"}}>
-          {Object.entries(DEX_FACETS).filter(([, f]) => f.group).map(([k, f]) => <option key={k} value={k}>By {f.label.toLowerCase()}</option>)}
-          <option value="none">By number</option>
-        </select>
-        <button aria-expanded={showFilters} onClick={()=>setShowFilters(s => !s)}
-          style={{padding:"9px 14px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:6,
-            border:`1px solid ${active?"var(--accent)":"var(--border)"}`,background:active?"var(--accent-soft)":"var(--surface)",
-            color:active?"var(--accent-strong)":"var(--text-primary)"}}>
-          <Icon name="funnel" size={15}/> Filters{active > 0 && ` (${active})`}
-        </button>
-      </div>
-      <div className="chips fit" role="group" aria-label="Show" style={{marginBottom:8,maxWidth:420}}>
-        {[["all", "All"], ["have", "I have"], ["missing", "Missing"]].map(([k, label]) => (
-          <button key={k} className="chip" aria-pressed={show === k} onClick={()=>{ setShow(k); setExpanded(null); }}>{label}</button>
-        ))}
-      </div>
-
-      {showFilters && (
-        <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",padding:12,marginBottom:8}}>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(140px, 1fr))",gap:8}}>
-            {Object.entries(DEX_FACETS).map(([k, f]) => (
-              <select key={k} aria-label={f.label} value={filters[k] || ""} onChange={e=>{ setFilters(x => ({...x, [k]: e.target.value})); setExpanded(null); }}
-                style={{...select,borderColor:filters[k]?"var(--accent)":undefined}}>
-                <option value="">{f.any}</option>
-                {dexValues(f).map(v => <option key={v} value={v}>{k === "specialty" && v === "All" ? "All-rounder" : v}</option>)}
-              </select>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {filtering && (
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,fontSize:14,color:"var(--text-secondary)",marginBottom:6}}>
-          <span role="status">{visible.length} species, you have {found}</span>
-          <button onClick={clear} style={{minHeight:44,background:"transparent",border:"none",color:"var(--accent-strong)",fontSize:14,fontWeight:700,padding:"6px 4px"}}>Clear filters</button>
-        </div>
-      )}
-      <div style={{height:8}}/>
-
-      {visible.length === 0 ? (
-        <div style={{textAlign:"center",padding:"30px 20px",color:"var(--text-secondary)",fontSize:14}}>
-          <p style={{marginBottom:12}}>{q ? `Nothing matches "${search.trim()}".` : "No species match these filters."}</p>
-          <button className="btn quiet" onClick={clear}>{q ? "Clear the search" : "Clear filters"}</button>
-        </div>
-      ) : groups.map(([group, list]) => (
-        <div key={group} style={{marginBottom:20}}>
-          {group && (
-            <h2 style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:7,margin:"0 0 10px"}}>
-              {groupBy === "type" && <BerryIcon name={GAME.species[list[0]].berry} size={20}/>}
-              {groupBy === "specialty" && group === "All" ? "All-rounder" : group}
-              <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{list.filter(sp => mine[sp]).length} of {list.length}</span>
-            </h2>
-          )}
-          <div className="dex-grid">
-            {list.map(sp => {
-              const owned = mine[sp];
-              const isOpen = !!owned && expanded === sp;
-              const dexNo = GAME.species[sp].pokedexNumber;
-              // "Vulpix (Alolan Form)": the name, then the variant on its own line
-              const [, base, variant] = sp.match(/^(.*?)(?: \((.*?)(?: Form| Variety)?\))?$/);
-              return (
-                <React.Fragment key={sp}>
-                  <button disabled={!owned} aria-expanded={owned ? isOpen : undefined} onClick={()=>setExpanded(isOpen ? null : sp)}
-                    aria-label={`${sp}, ${owned ? `you have ${owned.length}${shiny ? " shiny" : ""}` : "not yet"}`}
-                    style={{background:isOpen?"var(--accent-soft)":"var(--surface)",font:"inherit",
-                      border:`1px ${owned?"solid":"dashed"} ${isOpen?"var(--accent)":"var(--border)"}`,minWidth:0,width:"100%",
-                      borderRadius:"var(--radius-control)",padding:"12px 6px 10px",
-                      cursor:owned?"pointer":"default",
-                      display:"flex",flexDirection:"column",alignItems:"center",gap:6,position:"relative"}}>
-                    {owned && owned.length > 1 && (
-                      <div style={{position:"absolute",top:-7,right:-4,background:shiny?"var(--tier-s)":"var(--accent)",
-                        color:shiny?"var(--bg)":"var(--on-accent)",fontSize:13,fontWeight:700,
-                        padding:"2px 7px",borderRadius:20}}>x{owned.length}</div>
-                    )}
-                    <div style={{filter:owned?"none":shiny?"brightness(0.35) grayscale(1)":"grayscale(1)",opacity:owned?1:0.45}}>
-                      <PokemonSprite key={String(shiny)} species={sp} size={44} isShiny={!!owned && owned.some(p=>p.isShiny)}/>
-                    </div>
-                    <div style={{textAlign:"center",minWidth:0,width:"100%"}}>
-                      <div style={{fontSize:13,fontWeight:owned?700:600,color:owned?"var(--text-primary)":"var(--text-secondary)",
-                        overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{base}</div>
-                      {variant && <div style={{fontSize:13,color:"var(--text-secondary)",lineHeight:1.2,overflowWrap:"anywhere"}}>{variant}</div>}
-                      <div style={{fontSize:13,color:"var(--text-secondary)"}}>#{String(dexNo).padStart(3,"0")}</div>
-                    </div>
-                  </button>
-                  {isOpen && (
-                    <div className="dex-open">
-                      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px 12px",flexWrap:"wrap",marginBottom:10}}>
-                        <div>
-                          <h3 style={{fontSize:16,fontWeight:800}}>Your {shiny ? "shiny " : ""}{sp} ({owned.length})</h3>
-                          <div style={{fontSize:14,color:"var(--text-secondary)"}}>{[GAME.species[sp].type, GAME.species[sp].sleepType].filter(Boolean).join(" · ")}</div>
-                        </div>
-                        {owned.length >= 2 && onCompareFromRoster && (
-                          <button className="btn quiet" onClick={()=>onCompareFromRoster(owned)} style={{fontSize:14,padding:"10px 14px"}}>
-                            <Icon name="poke-compare" size={16}/> Compare these {owned.length}
-                          </button>
-                        )}
-                      </div>
-                      <div className="card-grid">
-                        {[...owned].sort((a,b) => powerOf(b).total - powerOf(a).total).map(p => (
-                          <PokemonCard key={p.id} pokemon={p} onRemoveFromRoster={onRemove} onEdit={onEdit}
-                            onUpdateIngredient={onUpdateIngredient} collapsible/>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </div>
+      {COVER_GROUPS.map(g => ({...g, list: rows.filter(r => r.state === g.state)})).filter(g => g.list.length).map(g => (
+        <section key={g.state}>
+          <h2 className="bar">{g.title} ({g.list.length})</h2>
+          <ul className="cover-list">
+            {g.list.map(r => <CoverRow key={kind + r.name} row={r} berries={kind === "berries"} copies={copies} onOpen={onOpen}/>)}
+          </ul>
+        </section>
       ))}
+      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>The bar compares your best one today with a really good one: the best species for it at Lv. {window.Formulas.COVER_LEVEL}, with a Nature and Sub Skill that help.</p>
     </div>
   );
 }
@@ -4010,7 +3914,7 @@ function App() {
     window.history.scrollRestoration = "manual";
     window.history.replaceState({view, deep: 0}, "", "#" + view);
     const onPop = e => {
-      const to = e.state?.view || viewFromAddress();
+      const to = e.state?.view ? knownView(e.state.view) : viewFromAddress();
       setView(to); setSheet(e.state?.sheet || null);
       if (to !== VIEWS.ADD || !e.state?.edit) setEditTarget(null);
       setTimeout(() => window.scrollTo(0, scrolls.current[to] || 0), 0);
@@ -4215,11 +4119,6 @@ function App() {
     setCompared(prev => [...prev, pokemon]);
   }
 
-  function compareFromRoster(pokemonList) {
-    setCompared(pokemonList);
-    go(VIEWS.COMPARE);
-  }
-
   function startEdit(pokemon) {
     scrolls.current[view] = window.scrollY;
     window.history.pushState({view: VIEWS.ADD, edit: true, deep: (window.history.state?.deep || 0) + 1}, "", "#" + VIEWS.ADD);
@@ -4410,7 +4309,7 @@ function App() {
     { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE, VIEWS.SEEDS] },
     { id: VIEWS.ADD,     label: "Add",        icon: "poke-add", main: true },
     { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream" },
-    { id: VIEWS.POKEDEX, label: "Pokédex",    icon: "poke-dex" },
+    { id: VIEWS.MISSING, label: "Missing",    icon: "poke-search" },
   ];
   if (gameError) return (
     <div style={{padding:40,textAlign:"center"}}>
@@ -4513,11 +4412,7 @@ function App() {
             onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
-        {view === VIEWS.POKEDEX && (
-          <PokedexView roster={roster} onRemove={removeWithUndo} onEdit={startEdit}
-            onGoAdd={()=>go(VIEWS.ADD)} onCompareFromRoster={compareFromRoster}
-            onUpdateIngredient={updateIngredient}/>
-        )}
+        {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
           <DreamTeamView roster={roster} onGoAdd={()=>go(VIEWS.ADD)}/>
         )}

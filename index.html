@@ -168,6 +168,8 @@ button:disabled { cursor: not-allowed; }
 @media (max-width: 419px) { .dt-tools .chip { padding: 6px 4px; } .dt-tools .chip > :first-child { display: none; } }
 @media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
 /* A chip row where every choice must show: smaller chips instead of scrolling */
+/* The Box's five filters stay in one row on a phone */
+@media (max-width: 419px) { .box-bar .chips { gap: 5px; } .box-bar .chip { padding: 6px 8px; font-size: 13px; } .box-bar .chip > i { display: none; } }
 @media (max-width: 374px) { .chips.fit { gap: 6px; } .chips.fit .chip { padding: 6px; font-size: 13px; } }
 /* Add: a wrong number says so under its field; a tick box the size of a button */
 input[aria-invalid="true"] { border-color: var(--danger); }
@@ -182,9 +184,21 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .board-table thead th { border-top: none; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
 .board-table th:first-child { text-align: left; padding-left: 0; }
 .board-table td[data-top=true] { font-weight: 800; color: var(--accent-strong); }
-/* Pokédex: the species opened under its row, and the two Dex switches on small phones */
-.dex-open { grid-column: 1 / -1; border: 1px solid var(--accent); border-radius: var(--radius-control); background: var(--surface); padding: 12px; }
-@media (max-width: 359px) { .dex-switch > :first-child { display: none; } }
+/* What you're missing: one row per ingredient or berry, opened in place */
+.cover-list { list-style: none; display: grid; gap: 10px; align-items: start; }
+.cover-list > li { min-width: 0; }
+.cover { padding: 0; }
+.cover > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.cover > summary::-webkit-details-marker { display: none; }
+.cover[open] > summary > i { transform: rotate(180deg); }
+.cover-bar { display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: var(--surface-alt); overflow: hidden; }
+.cover-bar > span { display: block; height: 100%; border-radius: 8px; background: var(--accent); }
+.cover-bar > [data-state=weak] { background: var(--gold-line); }
+.cover-more { padding: 0 14px 14px; }
+.cover-more h3 { font-size: 14px; font-weight: 800; margin: 12px 0 4px; }
+.cover-look { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.cover-look > li { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.cover-look .hint { font-weight: 500; }
 /* Compare: the chosen ones as chips, and a short table to read them side by side */
 .compare-picked { flex-wrap: wrap; }
 .compare-picked .chip { flex: 0 0 auto; }
@@ -361,6 +375,7 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .home-page > .home-credits { grid-area: credits; }
   .app-content .compare-page { max-width: 1040px; margin-left: auto; margin-right: auto; }
   .seed-list { grid-template-columns: 1fr 1fr; }
+  .cover-list { grid-template-columns: 1fr 1fr; }
   .seed-list > li { display: flex; }
   .seed-list > li:first-child { grid-column: 1 / -1; }
   .add-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
@@ -401,11 +416,11 @@ main:focus { outline: none; }
   .dt-page .dt-editing { max-width: 680px; }
   #dt-pot { max-width: 160px; }
   /* The drawing steps back on screens full of cards */
-  body[data-view="roster"]::before, body[data-view="pokedex"]::before, body[data-view="board"]::before, body[data-view="compare"]::before, body[data-view="team"]::before { opacity: .09; }
-  body[data-view="roster"]::after, body[data-view="pokedex"]::after, body[data-view="board"]::after, body[data-view="compare"]::after, body[data-view="team"]::after { opacity: .09; }
-  [data-theme="dark"] body[data-view="roster"]::after, [data-theme="dark"] body[data-view="pokedex"]::after, [data-theme="dark"] body[data-view="board"]::after,
+  body[data-view="roster"]::before, body[data-view="missing"]::before, body[data-view="board"]::before, body[data-view="compare"]::before, body[data-view="team"]::before { opacity: .09; }
+  body[data-view="roster"]::after, body[data-view="missing"]::after, body[data-view="board"]::after, body[data-view="compare"]::after, body[data-view="team"]::after { opacity: .09; }
+  [data-theme="dark"] body[data-view="roster"]::after, [data-theme="dark"] body[data-view="missing"]::after, [data-theme="dark"] body[data-view="board"]::after,
   [data-theme="dark"] body[data-view="compare"]::after, [data-theme="dark"] body[data-view="team"]::after { opacity: .13; }
-  [data-theme="dark"] body[data-view="roster"]::before, [data-theme="dark"] body[data-view="pokedex"]::before, [data-theme="dark"] body[data-view="board"]::before,
+  [data-theme="dark"] body[data-view="roster"]::before, [data-theme="dark"] body[data-view="missing"]::before, [data-theme="dark"] body[data-view="board"]::before,
   [data-theme="dark"] body[data-view="compare"]::before, [data-theme="dark"] body[data-view="team"]::before { opacity: .13; }
 }
 @media (min-width: 1100px) {

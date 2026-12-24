@@ -50,7 +50,7 @@ grayed out, the line above it says what's still needed. On a computer the form h
 ## Box
 
 Your Pokemon, like the game's Pokemon Box. Search by name, sort (Power now, Power at Lv. 60, RP, name,
-Pokedex number, level) or show one specialty.
+Pokedex number, level), show one specialty, or tap **Shiny** to see only your shinies and how many species they are.
 
 If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a line says how many. **Show them** lists only those;
 then **scan them again** fills them in from a new recording once you approve it, and also corrects a species that
@@ -110,15 +110,17 @@ and the sync account; the Box on the device stays. On a new phone, the Home welc
 **Privacy** page (linked under Home and in Box → Options).
 An account that isn't invited yet gets a message saying so, with **Try another account**.
 
-## Pokedex
+## What you're missing
 
-Every species in the game. The ones you don't have yet have a pale picture and a dashed border;
-variants (Alolan, Holiday) show under the name. **All**, **I have** and **Missing** at the top choose
-which to show. Tap one you own to see all your copies, with **Compare these** when you have more than one.
-Group them by region, sleep type, type, specialty or number, and open **Filters** to narrow
-by those plus ingredient, Main Skill and evolution.
+The **Missing** tab: for each ingredient and berry, how good your best Pokemon for it is today. It reads your
+Box as it is now, so there is nothing to keep up to date.
 
-**Shiny Dex** shows the same for your shiny Pokemon only.
+- **Nobody brings it**, **Could be better** and **You're covered** are the three groups, weakest first.
+- The line under each name says what to do: who to raise from your Box, or which species to look for.
+- The bar compares your best one with a really good one: the best species for it at Lv. 60, with a Nature
+  and Sub Skill that help. Over 50% counts as covered.
+- Tap a row to see who brings the most today, who is worth raising, and the three best species for it.
+  Legendaries and event Pokemon aren't suggested, because you can't look for them at any time.
 
 ## Dream Team
 
@@ -235,6 +237,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (What you're missing)**: The Pokédex is now **Missing**: which ingredients and berries your Box covers, and who to raise or look for. Your shinies are a filter in the Box.
 - **2026-12-23 (Board fixes)**: What you log while signed out reaches the shared Board, removed weeks stay removed, a week logged by hand isn't counted twice, and weeks nobody opened are recorded. Reminders work on each device you turn them on, and stop there when you stop syncing.
 - **2026-12-23 (safer sync)**: Deleting the cloud copy no longer empties the Box on your other devices, and changes made offline aren't lost. The nightly reminder is set to arrive at 9 p.m., not in the early morning.
 - **2026-12-23 (gaps on the Board)**: This week and Last week show how far each player is behind the next one up.

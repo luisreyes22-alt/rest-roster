@@ -21,7 +21,7 @@
   const MUST = 1e7; // outweighs everything else until the dish can be made daily
   // A legendary whose berry isn't a favorite must beat the alternative by more than this.
   const LEGENDARY_MARGIN = 0.15;
-  const LEGENDARY = new Set(["Raikou", "Entei", "Suicune", "Latias", "Latios", "Cresselia", "Darkrai", "Mew", "Mewtwo"]);
+  const LEGENDARY = F.LEGENDARY;
   const NOT_COUNTED = new Set(["Metronome", "Skill Copy", "Mimic (Skill Copy)", "Transform (Skill Copy)", "Versatile"]);
 
   // Energy 80+ helps more than twice as fast as the frequency the game shows.
