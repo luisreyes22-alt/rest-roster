@@ -210,7 +210,7 @@
       F.onSnapshot(F.doc(boardWeek(week), "scores", user.uid), d => on.mine(d.exists() ? d.data().power : null), onError),
     ];
     if (revealed) stops.push(F.onSnapshot(F.collection(boardWeek(week), "scores"), { includeMetadataChanges: true },
-      s => on.scores(s.docs.map(d => ({ name: d.data().name, power: d.data().power })), !s.metadata.fromCache && !s.metadata.hasPendingWrites), onError));
+      s => on.scores(s.docs.map(d => ({ name: d.data().name, power: d.data().power, at: d.data().at?.toMillis?.() || Date.now(), days: d.data().days || {} })), !s.metadata.fromCache && !s.metadata.hasPendingWrites), onError));
     return () => stops.forEach(s => s());
   }
   // Finished weeks as the server has them: [{week, meta, scores}]
@@ -220,9 +220,10 @@
       return { week, meta: meta.exists() ? meta.data() : {}, scores: scores.docs.map(d => ({ name: d.data().name, power: d.data().power })) };
     }));
   }
+  // Each day keeps its last number, for the pace; merging leaves the other days as they were
   function postPower(user, week, name, power, revealAt) {
-    const batch = F.writeBatch(db);
-    batch.set(F.doc(boardWeek(week), "scores", user.uid), { name, power, revealAt: F.Timestamp.fromDate(revealAt), at: F.serverTimestamp() });
+    const batch = F.writeBatch(db), day = window.Sync.groupDay(new Date());
+    batch.set(F.doc(boardWeek(week), "scores", user.uid), { name, power, revealAt: F.Timestamp.fromDate(revealAt), at: F.serverTimestamp(), days: { [day]: power } }, { merge: true });
     batch.set(F.doc(boardWeek(week), "posted", user.uid), { name, at: F.serverTimestamp() });
     batch.set(boardWeek(week), {}, { merge: true }); // so the week is listed even if nobody chose its island
     return batch.commit();

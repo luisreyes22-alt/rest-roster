@@ -2557,7 +2557,7 @@ function HomeBoard({shared, onGo}) {
   useEffect(() => window.Cloud.listenBoardWeek(shared.user, week, true, {meta: () => {}, posted: () => {}, mine: () => {}, scores: setScores},
     e => console.warn("Board:", e)), [week]);
   const ranked = [...(scores || [])].sort((a, b) => b.power - a.power), at = ranked.findIndex(s => s.name === shared.name), top = ranked[0];
-  const ahead = n => n.toLocaleString("en-US");
+  const ahead = n => n.toLocaleString("en-US"), pace = scores && chaseText(scores, shared.name);
   const text = !scores ? "Seeing how this week is going…"
     : !top ? "Nobody has posted yet. Be the first"
     : at < 0 ? `${top.name} leads. You haven't posted yet`
@@ -2567,6 +2567,7 @@ function HomeBoard({shared, onGo}) {
     <section className="card home-board" style={{marginTop:14}}>
       <h1 style={{fontSize:19,fontWeight:800,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week's Board</h1>
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
+      {pace && <p style={{fontSize:14,marginTop:4}}>{pace}</p>}
       {ranked.length > 0 && (
         <ol className="home-ranks">
           {ranked.map((s, i) => (
@@ -3577,6 +3578,37 @@ function PowerGap({scores, name}) {
   const gap = window.Sync.gapAbove(scores, name);
   return gap && <span style={{display:"block",fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>{powerText(gap.by)} behind {gap.names.join(" and ")}</span>;
 }
+const roughly = n => powerText(Number(n.toPrecision(3)));
+const dayName = id => new Date(id + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"});
+// What this person needs a day to win the week, if everyone keeps their pace
+function chaseText(scores, name) {
+  const S = window.Sync, now = new Date(), c = S.chase(scores, name, S.postingWeek(now));
+  if (!c) return null;
+  const since = c.from < S.groupDay(now) ? ` Counted from your last update, on ${dayName(c.from)}.` : "";
+  const text = c.ahead
+    ? c.need > 0 ? `To stay ahead of ${c.rival}, add about ${roughly(c.need)} a day until Sunday. You're adding ${roughly(c.pace)}.` : "At this pace, nobody catches you."
+    : c.need <= c.pace ? `At your pace, about ${roughly(c.pace)} a day, you'd pass ${c.rival} by Sunday.`
+    : `To pass ${c.rival}, add about ${roughly(c.need)} a day until Sunday. You're adding ${roughly(c.pace)}.`;
+  return text + since;
+}
+// Everyone's number at the end of each day, once there are two days to compare
+function DayByDay({scores, week}) {
+  const S = window.Sync, players = scores.filter(s => s.power > 0).sort((a, b) => b.power - a.power);
+  const days = S.weekDays(week).filter(d => players.some(s => (s.days || {})[d] > 0));
+  if (days.length < 2) return null;
+  const short = n => n > 0 ? n.toLocaleString("en-US", {notation: "compact", maximumSignificantDigits: 3}) : "–";
+  return (
+    <details style={{marginTop:12}}>
+      <summary style={{fontWeight:700,padding:"11px 0",cursor:"pointer",color:"var(--accent-strong)"}}>Day by day</summary>
+      <div style={{overflowX:"auto"}}>
+        <table className="board-table">
+          <thead><tr><th scope="col">Day</th>{players.map(s => <th key={s.name} scope="col">{s.name}</th>)}</tr></thead>
+          <tbody>{days.map(d => <tr key={d}><th scope="row">{dayName(d).slice(0, 3)}</th>{players.map(s => <td key={s.name}>{short((s.days || {})[d])}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
 // The last minute to post, on this device's clock: 11:59 p.m. on Sunday where the group plays
 const revealWords = date => { const d = new Date(date - 60000);
   return `${d.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}).replace(/\s?AM/, " a.m.").replace(/\s?PM/, " p.m.")}`; };
@@ -3651,7 +3683,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
   const setWeekInfo = (k, v) => C.setBoardWeek(week, {[k]: v}, warn);
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
-  const leaders = S.winnersOf(scores);
+  const leaders = S.winnersOf(scores), pace = chaseText(scores, shared.name);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -3693,6 +3725,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
         <p className="hint" style={{fontSize:13}}>
           Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
         </p>
+        {pace && <p style={{marginTop:10,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15,fontWeight:700}}>{pace}</p>}
         <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
           {players.map(name => {
             const p = postedBy(name), power = powerOfPlayer(name), ahead = leaders.includes(name);
@@ -3704,12 +3737,14 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
                   <span style={{display:"block",fontWeight:700}}>{name}</span>
                   <PowerGap scores={scores} name={name}/>
                   <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p ? `Updated ${when(p.at)}` : "Not posted yet"}</span>
+                  {power > 0 && <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>About {roughly(S.paceOf(scores.find(x => x.name === name), week))} a day</span>}
                 </span>
                 <span style={{fontWeight:800}}>{power != null ? powerText(power) : "–"}</span>
               </li>
             );
           })}
         </ul>
+        <DayByDay scores={scores} week={week}/>
         <BoardReminder shared={shared} notify={notify}/>
       </section>
 

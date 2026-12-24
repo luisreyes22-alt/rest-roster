@@ -215,6 +215,9 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 
 - **This week**: pick the island and dish (everyone sees the same), and post **Your Drowsy Power**. Update it as
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
+- **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
+  It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
+  pace. Sunday's double pot or a Good Sleep Day can change it. **Day by day** shows everyone's last number of each day.
 - **Last week**: the week closes Sunday at 11:59 p.m. and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
@@ -249,6 +252,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (Board pace)**: The Board and Home say how much you need to add a day to win the week, and the Board keeps each day's number.
 - **2026-12-24 (strongest team)**: Dream Team starts with the team that gives Snorlax the most strength a day, counting your recipes' levels, and shows what it cooks. **Biggest dish** is still there as the other choice.
 - **2026-12-24 (teams for events)**: Dream Team shows several teams per dish, with the event's own one, and counts every main skill much closer to the game. Home puts the Board first.
 - **2026-12-24 (new species)**: Snom, Frosmoth and the holiday Riolu are in the app, so you can add or scan them.
