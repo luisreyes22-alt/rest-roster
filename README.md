@@ -14,9 +14,9 @@ A Progressive Web App (PWA) companion for sleep-tracking games — manage your h
 
 ## Tech Stack
 
-- React 18 (via CDN, no build step)
+- React 18 (via CDN); `app.jsx` is built to `app.js` with esbuild
 - Vanilla service worker (cache-first strategy)
-- localStorage persistence
+- localStorage persistence, with optional Google sync (Firebase) for invited players
 - Embedded JSON game database
 - Hosted on GitHub Pages
 
@@ -29,7 +29,10 @@ A Progressive Web App (PWA) companion for sleep-tracking games — manage your h
 ## Project Structure
 
 ```
-index.html      → Full app (React, single file)
+index.html      → Page shell
+app.jsx         → The app; app.js is built from it (npm run build:app)
+sync.js, cloud.js → Google sync and the shared Board
+AGENTS.md       → How to work on this repo
 gameData.json   → Embedded game database (species, subskills, natures, islands)
 sw.js           → Service worker (offline caching)
 manifest.json   → PWA manifest
@@ -37,12 +40,16 @@ icon-192.png    → App icon (small)
 icon-512.png    → App icon (large)
 ```
 
-## Roadmap
+## Development
 
-- [ ] Recipe database + pot capacity in Team Builder
-- [ ] IndexedDB migration for larger rosters
-- [ ] Playwright E2E test suite
-- [ ] Weekly competition tracker (head-to-head mode)
+```
+npm install
+npm run build:app
+npm test
+npx -y serve -l 5173 .
+```
+
+What's next and why: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Disclaimer
 
