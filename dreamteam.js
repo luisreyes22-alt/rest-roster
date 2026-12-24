@@ -17,17 +17,157 @@
   // Good Camp Ticket: the pot (Sunday's double and pot skills included), helping speed and Carry
   // Limit. The game shows frequencies and Carry Limits without it, so it's added here.
   const CAMP = { pot: 1.5, speed: 1.2, carry: 1.2 };
-  const potRoom = week => Math.round(week.pot * (week.sunday ? 2 : 1) * (week.camp ? CAMP.pot : 1));
+  const potRoom = week => Math.round(week.pot * (week.sunday ? 2 : 1) * (week.event && week.event.pot || 1) * (week.camp ? CAMP.pot : 1));
+  const TYPICAL_PACE = 0.5; // between rested and a bit tired
   const MUST = 1e7; // outweighs everything else until the dish can be made daily
   // A legendary whose berry isn't a favorite must beat the alternative by more than this.
   const LEGENDARY_MARGIN = 0.15;
   const LEGENDARY = F.LEGENDARY;
-  const NOT_COUNTED = new Set(["Metronome", "Skill Copy", "Mimic (Skill Copy)", "Transform (Skill Copy)", "Versatile"]);
+  const NOT_COUNTED = new Set(["Versatile"]); // candies
 
   // Energy 80+ helps more than twice as fast as the frequency the game shows.
   const paceAt = e => e >= 80 ? 0.45 : e >= 60 ? 0.52 : e >= 40 ? 0.58 : e >= 1 ? 0.66 : 1;
 
+  // ── Main skills ────────────────────────────────────────────────────────────
+  // What one activation does, as plain numbers: berries (its own, and each teammate's), strength,
+  // energy, helps, ingredients, pot room, Extra Tasty... Amounts by level are in gameData.json; the
+  // rest (what teammates get, chances, conditions) is here. All of it is from Neroli's Lab.
+  const MATE_BERRIES = [1, 2, 2, 3, 4, 5]; // Berry Burst and Disguise
+  // By how many different species of its type are on the team (1 to 5), then by level: [own, teammates']
+  const DRACO = [[[12, 21, 29, 38, 43, 48], [1, 1, 1, 1, 2, 3]], [[14, 24, 29, 39, 44, 50], [1, 1, 2, 2, 3, 4]], [[18, 29, 35, 42, 48, 55], [1, 1, 2, 3, 4, 4]],
+    [[18, 30, 37, 45, 49, 55], [2, 2, 3, 4, 5, 5]], [[20, 33, 41, 49, 53, 58], [2, 2, 3, 4, 5, 5]]];
+  const DRACO_LATIAS = [2, 4, 6, 8, 9, 10];
+  const LUNAR = [[[5, 9, 13, 17, 21, 25], [1, 1, 1, 1, 1, 1]], [[7, 12, 17, 19, 24, 29], [1, 1, 1, 2, 2, 2]], [[9, 15, 18, 25, 27, 30], [1, 1, 2, 2, 3, 4]],
+    [[12, 16, 20, 28, 28, 31], [1, 2, 3, 3, 5, 6]], [[14, 19, 24, 29, 30, 32], [2, 3, 4, 5, 7, 9]]];
+  const MOONLIGHT_MATE = [6.3, 7.7, 10.1, 13, 17.2, 22.8]; // half the time
+  const PLUS_PAIRED = { "Moomoo Milk": [6, 7, 9, 10, 12, 13, 14] }; // Toxtricity's; Plusle's are in gameData.json
+  const DISGUISE = { chance: 0.185, times: 3 }; // once a day
+  const ZONE_MOST = 24; // Psystrike's Mago bonus, in %, builds up over the week
+  // Skills with their own list of ingredients; a plain Ingredient Draw uses the species' own
+  const DRAWS = {
+    "Hyper Cutter (Ingredient Draw S)": { of: ["Soft Potato", "Pure Oil", "Snoozy Tomato", "Greengrass Corn"], rate: 1.164 }, // 16.4% bring double
+    "Super Luck (Ingredient Draw S)": { of: ["Tasty Mushroom", "Bean Sausage", "Greengrass Soybeans", "Rousing Coffee"], rate: 0.852 }, // the rest is Dream Shards
+  };
+  const COPIES = new Set(["Skill Copy", "Mimic (Skill Copy)", "Transform (Skill Copy)"]);
+  const PLUS_MINUS = /^(Plus|Minus) \(/;
+  // Metronome picks any of these, all equally likely
+  const NOT_IN_METRONOME = new Set(["Metronome", ...COPIES, "Disguise (Berry Burst)", "Psystrike (Berry Zone)", "Bad Dreams (Charge Strength M)", "Skillful Help S"]);
+  const METRONOME_DRAW = "Hawlucha"; // whose list its Ingredient Draw S uses
+  // These change with who else is on the team
+  const NEEDS_TEAM = name => /^(Draco Meteor|Lunar Blessing|Heal Pulse|Plus|Minus) \(|^Helper Boost$|^Metronome$/.test(name) || COPIES.has(name);
+  const FX = ["strength", "berries", "mateBerries", "once", "zone", "energyAll", "energySelf", "energyOne", "helpsOne", "helpsAll", "skillHelps", "pot", "tasty", "drain"];
+
+  // side: what the team adds: {kin: species of its type, latias, latios, pair: another Plus or Minus}
+  function effect(ctx, name, wanted, species, side) {
+    const { game } = ctx, skill = game.mainSkills[name], fx = { ings: null };
+    for (const k of FX) fx[k] = 0;
+    if (!skill) return fx;
+    const l = Math.max(1, Math.min(wanted, skill.maxLevel)) - 1, kin = Math.min(5, Math.max(1, side.kin || 1)) - 1;
+    const at = key => (skill.activations[key] ? skill.activations[key].valuesByLevel[l] || 0 : 0);
+    const mean = skill.activations.mean;
+    const add = (list, amount) => { fx.ings = fx.ings || new Float64Array(ctx.ingNames.length); for (const x of list) fx.ings[x] += amount / list.length; };
+    const all = ctx.ingNames.map((_, x) => x), index = list => list.map(n => ctx.ingIndex[n]);
+    if (name === "Metronome") {
+      const names = Object.keys(game.mainSkills).filter(n => !NOT_IN_METRONOME.has(n));
+      for (const n of names) {
+        const one = effect(ctx, n, wanted, n === "Ingredient Draw S" ? METRONOME_DRAW : species, side);
+        for (const k of FX) fx[k] += one[k] / names.length;
+        if (one.ings) { fx.ings = fx.ings || new Float64Array(ctx.ingNames.length); one.ings.forEach((v, x) => { fx.ings[x] += v / names.length; }); }
+      }
+      return fx;
+    }
+    fx.strength = at("strength") || (mean && mean.unit === "strength" ? at("mean") : 0);
+    if (name === "Berry Burst" || name === "Disguise (Berry Burst)") { fx.berries = at("berries"); fx.mateBerries = MATE_BERRIES[l]; fx.once = name === "Berry Burst" ? 0 : 1; }
+    else if (/^Draco/.test(name)) { fx.berries = DRACO[kin][0][l] + (side.latias ? DRACO_LATIAS[l] : 0); fx.mateBerries = DRACO[kin][1][l]; }
+    else if (/^Lunar/.test(name)) { fx.energyAll = at("energy"); fx.berries = LUNAR[kin][0][l]; fx.mateBerries = LUNAR[kin][1][l]; }
+    else if (/Energy For Everyone S/.test(name)) fx.energyAll = at("energy");
+    else if (/Charge Energy S/.test(name)) { fx.energySelf = at("energy"); if (/^Moonlight/.test(name)) fx.energyOne = MOONLIGHT_MATE[l] / 2; }
+    else if (/^Heal Pulse/.test(name)) { fx.energyOne = 2 * at("energy"); fx.helpsOne = 2 * (at("soloHelps") + (side.latios ? at("pairedHelps") : 0)); } // two of them
+    else if (/Energizing Cheer S/.test(name)) { fx.energyOne = at("energy"); fx.skillHelps = at("skillHelps"); }
+    else if (name === "Extra Helpful S" || name === "Skillful Help S") fx.helpsOne = at("helps");
+    else if (name === F.HELPER_BOOST_SKILL_NAME) fx.helpsAll = F.HELPER_BOOST_TABLE[Math.min(6, l + 1)][kin];
+    else if (/Ingredient Draw S/.test(name)) {
+      const draw = DRAWS[name] || { of: game.species[species].ingredient60.filter(i => i.amount > 0).map(i => i.ingredient), rate: 1 };
+      if (draw.of.length) add(index(draw.of), at("ingredients") * draw.rate);
+    } else if (/Ingredient Magnet S|Cooking Assist S/.test(name)) {
+      add(all, at("ingredients") || at("solo"));
+      if (side.pair && /^Plus/.test(name)) { const own = game.species[species].ingredient0[0].ingredient; add(index([own]), (PLUS_PAIRED[own] || skill.activations.paired.valuesByLevel)[l]); }
+    } else if (/Cooking Power-Up S|Cooking Advance S/.test(name)) { fx.pot = at("potSize") || at("solo"); if (side.pair && /^Minus/.test(name)) fx.energyOne = at("paired"); }
+    fx.tasty = at("critChance") || at("tastyChance");
+    fx.zone = at("berryZone");
+    if (/^Bad Dreams/.test(name)) fx.drain = 12;
+    return fx;
+  }
+
+  const ALONE = {};
+  // A member's skill inside a team. Only the skills that depend on it are worked out again.
+  function skillIn(m, team, ctx) {
+    if (!m.needsTeam) return m.fx;
+    const kin = new Set(); let latias = 0, latios = 0, pair = 0;
+    for (const o of team) {
+      if (o.type === m.type) kin.add(o.species);
+      if (o === m) continue;
+      if (o.species === "Latias") latias = 1; else if (o.species === "Latios") latios = 1;
+      if (o.plusMinus) pair = 1;
+    }
+    const side = { kin: kin.size, latias, latios, pair }, code = kin.size * 8 + latias * 4 + latios * 2 + pair;
+    const of = (name, species) => {
+      let known = m.skills.get(species);
+      if (!known) m.skills.set(species, known = []);
+      return known[code] || (known[code] = effect(ctx, name, m.skillLevel, species, side));
+    };
+    if (!COPIES.has(m.p.mainSkill)) return of(m.p.mainSkill, m.species);
+    // Copies the main skill of one teammate, any of them; another copier's turns into Charge Strength S
+    const others = team.filter(o => o !== m), list = others.length ? others.map(o => COPIES.has(o.p.mainSkill) ? of("Charge Strength S", "") : of(o.p.mainSkill, o.species)) : [of("Charge Strength S", "")];
+    const fx = { ings: null };
+    for (const k of FX) { fx[k] = 0; for (const o of list) fx[k] += o[k] / list.length; }
+    for (const o of list) if (o.ings) { fx.ings = fx.ings || new Float64Array(ctx.ingNames.length); for (let x = 0; x < fx.ings.length; x++) fx.ings[x] += o.ings[x] / list.length; }
+    return fx;
+  }
+
+  // ── Extra Tasty ────────────────────────────────────────────────────────────
+  // Each activation raises the chance until an Extra Tasty dish comes out, up to 70% more. This follows
+  // that chance meal by meal through a week, and says how much an average dish is multiplied by.
+  const TASTY = { chance: 0.1, times: 2, sundayChance: 0.3, sundayTimes: 3, most: 70 };
+  const tastyKnown = new Map();
+  function tastyFactor(perMeal, points, sunday) { // perMeal: activations between meals; points: what each adds
+    perMeal = Math.round(perMeal * 20) / 20; points = Math.round(points);
+    if (!perMeal || !points) return sunday ? 1 + TASTY.sundayChance * (TASTY.sundayTimes - 1) : 1 + TASTY.chance * (TASTY.times - 1);
+    const key = `${perMeal}|${points}`;
+    if (!tastyKnown.has(key)) {
+      const arrive = []; // how likely 0, 1, 2... activations are
+      for (let k = 0, p = Math.exp(-perMeal); k < 12; k++) { arrive.push(p); p *= perMeal / (k + 1); }
+      let now = new Float64Array(TASTY.most + 1); now[0] = 1;
+      const meal = base => {
+        const next = new Float64Array(TASTY.most + 1); let hit = 0;
+        for (let b = 0; b <= TASTY.most; b++) if (now[b] > 1e-12) arrive.forEach((p, k) => {
+          const to = Math.min(TASTY.most, b + k * points), chance = Math.min(1, base + to / 100), w = now[b] * p;
+          hit += w * chance; next[to] += w * (1 - chance);
+        });
+        next[0] += hit; now = next;
+        return hit;
+      };
+      let week = 0;
+      for (let i = 0; i < 18; i++) week += meal(TASTY.chance) / 18; // Monday to Saturday
+      let sun = 0;
+      for (let i = 0; i < MEALS; i++) sun += meal(TASTY.sundayChance) / MEALS;
+      tastyKnown.set(key, [1 + week * (TASTY.times - 1), 1 + sun * (TASTY.sundayTimes - 1)]);
+    }
+    return tastyKnown.get(key)[sunday ? 1 : 0];
+  }
+  // How often `n` or more activations come between two meals
+  function atLeast(n, perMeal) { let p = Math.exp(-perMeal), less = 0; for (let k = 0; k < n; k++) { less += p; p *= perMeal / (k + 1); } return 1 - less; }
+
   // ── One Pokemon, prepared once per search ──────────────────────────────────
+  // An event's rules that fit this species (events.js). Of two that give the same thing, the larger counts.
+  function eventFor(event, sp, species) {
+    const mine = ((event && event.rules) || []).filter(r => (!r.types || r.types.includes(sp.type)) && (!r.species || r.species.includes(species)) && (!r.specialties || r.specialties.includes(sp.specialty)));
+    if (!mine.length) return null;
+    const most = (key, none) => Math.max(none, ...mine.map(r => r[key] || none));
+    return { ingredients: most("ingredients", 0), skill: most("skill", 1), skillLevels: most("skillLevels", 0), berry: most("berry", 1), carry: most("carry", 0),
+      picked: mine.some(r => r.types || r.species || r.specialties) }; // for some helpers only, so it can change who goes
+  }
+
   function prepare(p, ctx) {
     const { game, week } = ctx;
     const sp = game.species[p.species];
@@ -42,9 +182,8 @@
 
     // Expert Mode's weekly bonus, for Pokemon with a favorite berry
     const bonus = rules && favorite ? week.bonus : null;
-    // An event's bonus (events.js), for the types it names or for everyone
-    const ev = week.event && (!week.event.types || week.event.types.includes(sp.type)) ? week.event : null;
-    const extraIngs = (bonus !== "ingredient" ? 0 : sp.specialty === "Ingredients" || sp.specialty === "All" ? 1.5 : 1) + (ev && ev.ingredients || 0);
+    const ev = eventFor(week.event, sp, p.species);
+    const extraIngs = (bonus !== "ingredient" ? 0 : sp.specialty === "Ingredients" || sp.specialty === "All" ? 1.5 : 1) + (ev ? ev.ingredients : 0);
     const mods = F.natureMods(p.nature, p.minted);
     const nature = (!p.minted && game.natures[p.nature]) || {};
     const has = n => F.hasUnlockedSubskill(p, n);
@@ -59,108 +198,134 @@
     }
 
     const skill = game.mainSkills[p.mainSkill];
-    const bonusLevel = (week.expert && rank === 0 ? 1 : 0) + (ev && ev.skillLevels || 0);
+    const bonusLevel = (week.expert && rank === 0 ? 1 : 0) + (ev ? ev.skillLevels : 0);
     const level = Math.max(1, Math.min((p.mainSkillLevel || 1) + bonusLevel, skill ? skill.maxLevel : 1));
-    const at = (key, l = level) => (skill && skill.activations[key] ? skill.activations[key].valuesByLevel[l - 1] || 0 : 0);
-    const name = p.mainSkill || "";
-    const fx = { strength: at("strength") || at("mean") * (skill && skill.activations.mean && skill.activations.mean.unit === "strength" ? 1 : 0),
-      berries: 0, pairedBerries: 0, energyAll: 0, energySelf: 0, energyOne: 0, helpsOne: 0, helperBoost: 0, random: 0, own: 0, pot: 0, tasty: 0, drain: 0 };
-    if (/Berry Burst/.test(name)) { fx.berries = at("berries") || at("solo"); fx.pairedBerries = at("paired"); }
-    if (/Energy For Everyone S/.test(name)) { fx.energyAll = at("energy"); fx.berries = at("selfBerries"); }
-    else if (/Charge Energy S/.test(name)) fx.energySelf = at("energy");
-    else if (/Energizing Cheer S/.test(name)) { fx.energyOne = at("energy"); fx.helpsOne = at("soloHelps"); }
-    if (name === "Extra Helpful S" || name === "Skillful Help S") fx.helpsOne = at("helps");
-    if (name === F.HELPER_BOOST_SKILL_NAME) fx.helperBoost = level;
-    if (/Ingredient Draw S/.test(name)) fx.own = at("ingredients");
-    else if (/Ingredient Magnet S|Cooking Assist S/.test(name)) fx.random = at("ingredients") || at("solo");
-    if (/Cooking Power-Up S|Cooking Advance S/.test(name)) fx.pot = at("potSize") || at("solo");
-    fx.tasty = at("critChance") || at("tastyChance");
-    if (/^Bad Dreams/.test(name)) fx.drain = 12;
+    const needsTeam = NEEDS_TEAM(p.mainSkill || "");
+    const skilled = sp.specialty === "Skills" || sp.specialty === "All";
+    let skillChance = (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1) * (ev ? ev.skill : 1);
+    // It always activates after this many helps without doing it, so it does a little more often
+    const sure = skilled ? Math.floor(144000 / sp.baseFrequency) : 78;
+    if (skillChance > 0 && skillChance < 1) skillChance /= 1 - (1 - skillChance) ** (sure + 1);
 
-    const pool = [...new Set([...sp.ingredient0, ...sp.ingredient30, ...sp.ingredient60].filter(i => i.amount > 0).map(i => i.ingredient))];
     const drops = F.berriesPerDrop({ ...p, specialty: sp.specialty });
-    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (bonus === "berry" ? 2.4 : favorite ? 2 : 1) * (ev && ev.berry || 1) : 0;
+    const eachBerry = berryInfo ? F.berryValueAtLevel(berryInfo.value, p.level) * (bonus === "berry" ? 2.4 : favorite ? 2 : 1) * (ev ? ev.berry : 1) : 0;
     return {
-      id: p.id, p, species: p.species, type: sp.type, boosted: !!ev, legendary: LEGENDARY.has(p.species), favorite, perHour, ingChance, ings, fx, eachBerry,
+      id: p.id, p, species: p.species, type: sp.type, berry: sp.berry, boosted: !!ev && ev.picked, legendary: LEGENDARY.has(p.species), favorite, perHour, ingChance, ings, eachBerry, drops, finds: ctx.ingNames.map((_, x) => x).filter(x => ings[x] > 0),
+      needsTeam, plusMinus: PLUS_MINUS.test(p.mainSkill || ""), fx: needsTeam ? null : effect(ctx, p.mainSkill, level, p.species, ALONE),
       berryPerHelp: (1 - ingChance) * drops * eachBerry,
       itemsPerHelp: ingChance * ings.reduce((a, b) => a + b, 0) + (1 - ingChance) * drops,
-      skillChance: (sp.skillPercent || 0) / 100 * trigger * mods.skill * (bonus === "skill" ? 1.25 : 1) * (ev && ev.skill || 1),
-      storedSkills: sp.specialty === "Skills" || sp.specialty === "All" ? 2 : 1, // ready after a night
-      carry: Math.ceil(((p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0)) * (week.camp ? CAMP.carry : 1)),
+      skillChance,
+      storedSkills: skilled ? 2 : 1, // ready after a night
+      carry: Math.ceil(((p.carryLimit || sp.carryLimitBase || 10) + (rules && rank === 0 ? rules.mainCarry : 0) + (ev ? ev.carry : 0)) * (week.camp ? CAMP.carry : 1)),
       helpingBonus: has("Helping Bonus"), erb: has("Energy Recovery Bonus"),
+      // The game's frequency has its own Helping Speed in it but nobody's Helping Bonus; together they stop at 35%
+      ownSpeed: 1 - (has("Helping Speed M") ? 0.14 : 0) - (has("Helping Speed S") ? 0.07 : 0),
       sleep: nature.buff === "Energy recovery" ? 1.2 : nature.nerf === "Energy recovery" ? 0.88 : 1,
-      pool: pool.map(n => ctx.ingIndex[n]), skillLevel: level,
+      skillLevel: level, skills: new Map(), // what its skill does in each kind of team (skillIn)
     };
+  }
+
+  // Energy a dish gives back: 1 from 81 up, and one more for every 10 below, up to 9
+  const mealEnergy = e => e >= 81 ? 1 : Math.min(9, 9 - Math.floor((e - 1) / 10));
+  // Ready after a night: it can keep one or two activations, so not all of them count
+  const stored = (mean, most) => most === 1 ? 1 - Math.exp(-mean) : 2 - Math.exp(-mean) * (2 + mean);
+
+  // A day's helps for someone who helps once an hour at 0 energy: [awake, asleep]. gain: energy from
+  // skills over the day. Remembered, since thousands of teams come down to the same few hundred days.
+  const daysKnown = new Map();
+  function helpHours(gain, erb, m, perMeal) {
+    const steps = AWAKE_HOURS * 2, tenth = Math.max(-3000, Math.min(6000, Math.round(gain * 4)));
+    const key = ((((tenth + 3000) * 6 + erb) * 3 + (m.sleep > 1 ? 2 : m.sleep < 1 ? 1 : 0)) * 2 + (m.erb ? 1 : 0)) * 32 + perMeal;
+    let hours = daysKnown.get(key);
+    if (hours) return hours;
+    const most = m.erb ? 105 : 100, slept = 100 * m.sleep * (1 + 0.14 * erb), perStep = tenth / 4 / steps;
+    let left = 0, awake = 0, asleep = 0;
+    for (let round = 0; round < 3; round++) { // the next day starts with what this one left
+      let energy = Math.max(left, Math.min(most, left + slept));
+      awake = 0; asleep = 0;
+      for (let step = 0; step < 48; step++) {
+        const helps = 0.5 / paceAt(energy);
+        if (step < steps) { awake += helps; energy += perStep; if (step === 11 || step === 23 || step === 30) energy += mealEnergy(energy) + perMeal; } else asleep += helps;
+        energy = Math.max(0, Math.min(150, energy) - 3); // -6 an hour
+      }
+      left = energy;
+    }
+    daysKnown.set(key, hours = [awake, asleep]);
+    return hours;
   }
 
   // ── A team's day ───────────────────────────────────────────────────────────
   function evaluate(team, ctx, detail) {
-    const n = team.length;
-    const speed = 1 / (1 - 0.05 * team.filter(m => m.helpingBonus).length);
+    const n = team.length, { week } = ctx;
+    const helping = team.filter(m => m.helpingBonus).length;
     const erb = team.filter(m => m.erb).length;
-    const paired = team.some(m => m.species === "Latias") && team.some(m => m.species === "Latios");
+    const fxs = team.map(m => skillIn(m, team, ctx));
+    const pace = team.map(m => m.perHour * m.ownSpeed / Math.max(0.65, m.ownSpeed - 0.05 * helping));
 
     // Energy skills, first from a typical day's activations
     let toAll = 0, toOne = 0;
-    const typical = team.map(m => m.perHour * speed * AWAKE_HOURS / 0.52 * m.skillChance);
-    team.forEach((m, i) => { toAll += typical[i] * m.fx.energyAll; toOne += typical[i] * m.fx.energyOne / TEAM_SIZE; });
+    const typical = team.map((m, i) => pace[i] * AWAKE_HOURS / TYPICAL_PACE * m.skillChance + Math.min(0.8 * m.storedSkills, 8 * pace[i] * m.skillChance));
+    team.forEach((m, i) => { toAll += typical[i] * fxs[i].energyAll; toOne += typical[i] * fxs[i].energyOne / n; });
 
     const day = new Array(n), night = new Array(n);
     for (let i = 0; i < n; i++) {
       const m = team[i];
-      let gain = toAll + toOne + typical[i] * m.fx.energySelf;
-      for (let j = 0; j < n; j++) if (j !== i && team[j].fx.drain && m.type !== "Dark") gain -= typical[j] * team[j].fx.drain;
-      let energy = Math.min(erb ? 105 : 100, 100 * m.sleep * (1 + 0.14 * erb)), awake = 0, asleep = 0;
-      for (let t = 0; t < 24; t += 0.5) {
-        const helps = m.perHour * speed * 0.5 / paceAt(energy);
-        if (t < AWAKE_HOURS) { awake += helps; energy += gain / (AWAKE_HOURS * 2); } else asleep += helps;
-        energy = Math.max(0, Math.min(150, energy - 3)); // -6 an hour
-      }
-      day[i] = awake; night[i] = asleep;
+      let gain = (toAll + toOne + typical[i] * fxs[i].energySelf) * m.sleep;
+      for (let j = 0; j < n; j++) if (j !== i && fxs[j].drain && m.type !== "Dark") gain -= typical[j] * fxs[j].drain;
+      const h = helpHours(gain, erb, m, week.event && week.event.mealEnergy || 0);
+      day[i] = pace[i] * h[0]; night[i] = pace[i] * h[1];
     }
 
-    const procs = team.map((m, i) => day[i] * m.skillChance + Math.min(night[i] * m.skillChance, m.storedSkills));
+    // Once full, a helper asleep brings only berries, and its skill can't activate
+    const roomy = team.map((m, i) => Math.min(night[i], m.carry / m.itemsPerHelp));
+    const procs = team.map((m, i) => day[i] * m.skillChance + stored(roomy[i] * m.skillChance, m.storedSkills));
+    // Nuzzle: a teammate may activate its skill too
+    fxs.forEach((fx, i) => { if (fx.skillHelps) { const k = procs[i]; team.forEach((m, j) => { procs[j] += k / n * (1 - (1 - m.skillChance) ** fx.skillHelps); }); } });
     const extra = new Array(n).fill(0);
-    let pot = 0, tasty = 0, skills = 0, berries = 0;
-    const supply = new Float64Array(ctx.ingNames.length), parts = detail ? [] : null;
+    let pot = 0, potProcs = 0, tasty = 0, tastyProcs = 0, skills = 0, berries = 0, zone = 0;
+    const supply = detail ? new Float64Array(ctx.ingNames.length) : ctx.supply.fill(0), parts = detail ? [] : null; // a new list for each of thousands of teams is slow
     for (let i = 0; i < n; i++) {
-      const { fx } = team[i], k = procs[i];
-      if (fx.helpsOne) for (let j = 0; j < n; j++) extra[j] += k * fx.helpsOne / TEAM_SIZE;
-      if (fx.helperBoost) {
-        const mates = new Set(team.filter(m => m.type === team[i].type).map(m => m.species)).size;
-        const table = F.HELPER_BOOST_TABLE[Math.min(6, fx.helperBoost)];
-        for (let j = 0; j < n; j++) extra[j] += k * table[Math.min(5, Math.max(1, mates)) - 1];
-      }
-      pot += k * fx.pot * (ctx.week.camp ? CAMP.pot : 1); tasty += k * fx.tasty;
+      const fx = fxs[i], k = procs[i];
+      const helps = k * (fx.helpsAll + fx.helpsOne / n);
+      if (helps) for (let j = 0; j < n; j++) extra[j] += helps;
+      if (fx.pot) { pot += k * fx.pot * (week.camp ? CAMP.pot : 1); potProcs += k; }
+      if (fx.tasty) { tasty += k * fx.tasty; tastyProcs += k; }
+      zone += k * fx.zone;
     }
+    // Psystrike's bonus grows all week: its average, or what there is by Sunday
+    const mago = zone ? 1 + Math.min(ZONE_MOST, zone * (week.sunday ? 6.5 : 3)) / 100 : 1;
+    const worthOf = m => m.eachBerry * (m.berry === "Mago" ? mago : 1);
+    const allBerries = team.reduce((t, m) => t + worthOf(m), 0);
     for (let i = 0; i < n; i++) {
-      const m = team[i], { fx } = m, k = procs[i];
-      const ownBerries = (day[i] + night[i] + extra[i]) * m.berryPerHelp;
-      const burst = k * (paired && fx.pairedBerries ? fx.pairedBerries : fx.berries) * m.eachBerry;
+      const m = team[i], fx = fxs[i], k = procs[i], each = worthOf(m);
+      const helps = day[i] + roomy[i] + extra[i];
+      const ownBerries = (helps * (1 - m.ingChance) + night[i] - roomy[i]) * m.drops * each;
+      let burst = fx.berries || fx.mateBerries ? k * (fx.berries * each + fx.mateBerries * (allBerries - each)) : 0;
+      if (fx.once && k) burst *= 1 + (DISGUISE.times - 1) * (1 - (1 - DISGUISE.chance) ** k) / k * fx.once;
       const str = k * fx.strength;
-      // Overnight, finds beyond the carry limit turn into berries only
-      const kept = Math.min(1, m.carry / Math.max(1e-9, night[i] * m.itemsPerHelp));
-      const ingHelps = (day[i] + night[i] * kept + extra[i]) * m.ingChance;
       const made = detail ? new Float64Array(supply.length) : supply;
-      for (let x = 0; x < supply.length; x++) if (m.ings[x]) made[x] += ingHelps * m.ings[x];
-      if (fx.random) for (let x = 0; x < supply.length; x++) made[x] += k * fx.random / supply.length;
-      if (fx.own) for (const x of m.pool) made[x] += k * fx.own / m.pool.length;
+      const ingHelps = helps * m.ingChance;
+      for (const x of m.finds) made[x] += ingHelps * m.ings[x];
+      if (fx.ings) for (let x = 0; x < supply.length; x++) made[x] += k * fx.ings[x];
       if (detail) for (let x = 0; x < supply.length; x++) supply[x] += made[x];
       berries += ownBerries + burst; skills += str;
-      if (detail) parts.push({ berries: ownBerries + burst, skill: str, made, procs: k });
+      if (detail) parts.push({ berries: ownBerries + burst, skill: str, made, procs: k, fx });
     }
     // How often the dish can be made from what they find. Sunday's pot is double, and a week's
     // finds can be saved for it.
-    const dish = ctx.dish, room = potRoom(ctx.week);
+    const dish = ctx.dish, room = potRoom(week);
     let times = 0, covered = 0;
-    if (dish) for (const [x, need] of dish.needs) covered += Math.min(1, supply[x] * (ctx.week.sunday ? 7 / MEALS : 1) / need) / dish.needs.length;
-    if (dish && dish.size <= room + pot / MEALS + 1e-9) {
-      times = MEALS;
-      for (const [x, need] of dish.needs) times = Math.min(times, supply[x] * (ctx.week.sunday ? 7 : 1) / need);
+    if (dish) for (const [x, need] of dish.needs) covered += Math.min(1, supply[x] * (week.sunday ? 7 / MEALS : 1) / need) / dish.needs.length;
+    if (dish) {
+      // Pot skills last until the next meal, so a dish that doesn't fit waits for enough of them
+      times = dish.size <= room ? MEALS : pot ? MEALS * atLeast(Math.ceil((dish.size - room) / (pot / potProcs)), potProcs / MEALS) : 0;
+      for (const [x, need] of dish.needs) times = Math.min(times, supply[x] * (week.sunday ? 7 : 1) / need);
     }
-    const worth = berries + skills + (dish ? times * dish.value * DISH_FIRST * (1 + tasty / 100 / MEALS) : 0);
-    const score = worth + MUST * (Math.min(1, times / (ctx.week.sunday ? MEALS : 1)) + covered / 5);
-    return { score, worth, times, berries, skills, pot: pot / MEALS, parts, supply };
+    const tastier = tastyFactor(tastyProcs / MEALS, tastyProcs ? tasty / tastyProcs : 0, week.sunday);
+    const cooked = dish ? times * dish.value * (week.event && week.event.dish || 1) * tastier : 0;
+    const worth = berries + skills + cooked * DISH_FIRST;
+    const score = worth + MUST * (Math.min(1, times / (week.sunday ? MEALS : 1)) + covered / 5);
+    return { score, worth, times, berries, skills, tastier, pot: pot / MEALS, parts, supply: detail && supply };
   }
 
   // ── Search ─────────────────────────────────────────────────────────────────
@@ -176,7 +341,7 @@
     const ingIndex = Object.fromEntries(ingNames.map((n, i) => [n, i]));
     const open = island.expert || island.weeklyBerries;
     return {
-      game, week: { ...week, expert: island.expert ? island.expertRules : null }, ingNames, ingIndex, ingValues: game.ingredients.map(i => i.value), dish: null,
+      game, week: { ...week, expert: island.expert ? island.expertRules : null }, ingNames, ingIndex, supply: new Float64Array(ingNames.length), dish: null,
       favorites: open ? (week.berries || []).filter(Boolean) : island.berries,
       recipes: game.recipes.filter(r => r.type === week.meal && r.ingredients.length)
         .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value, needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))
@@ -184,13 +349,22 @@
     };
   }
 
-  function plan(game, roster, week) {
-    F.setGame(game);
+  // What the search starts from: everyone prepared for this week, and what each does alone
+  function lineUp(game, roster, week) {
     const base = makeContext(game, week);
     const all = roster.filter(p => !(week.excluded || []).includes(p.id)).map(p => prepare(p, base)).filter(Boolean);
-    const solo = new Map(all.map(m => [m, evaluate([m], base, true)]));
+    return { base, all, solo: new Map(all.map(m => [m, evaluate([m], base, true)])) };
+  }
+
+  const WANTED = 1e6; // each helper with the event's bonus, for the event's team: worth up to 10% of making the dish daily
+  const MUCH_WORSE = 0.25; // another option this much weaker isn't worth showing
+  const EVENT_TEAM = 2; // how many helpers with the event's bonus its own team tries to have
+  // onBest gets the best team for each dish as soon as they're known; the other teams take longer
+  function plan(game, roster, week, onBest) {
+    F.setGame(game);
+    const { base, all, solo } = lineUp(game, roster, week);
     const room = potRoom(week);
-    const extraRoom = Math.max(0, ...all.map(m => solo.get(m).pot));
+    const extraRoom = Math.max(0, ...all.map(m => solo.get(m).parts[0].fx.pot)) * 2 * (week.camp ? CAMP.pot : 1);
     const reliable = o => o.times >= 0.95 && o.dish.size <= room;
 
     const options = [];
@@ -208,35 +382,81 @@
     let chosen = [...options.filter(reliable).slice(0, 3), ...options.filter(o => !reliable(o)).slice(0, 1)];
     if (!chosen.some(reliable)) chosen = options.slice(0, 4);
     if (!chosen.length && all.length) chosen = [{ dish: null, ...bestFor(base, all, [], solo) }];
-    // week.kept = {dish name: ids they chose for it}. Applied last, so it changes that dish's
-    // team but never which dishes are offered or who cooks the others.
-    chosen = chosen.map(o => {
-      const locked = ((week.kept || {})[o.dish ? o.dish.name : ""] || []).map(id => all.find(m => m.id === id)).filter(Boolean).slice(0, TEAM_SIZE);
-      return locked.length ? { dish: o.dish, ...bestFor({ ...base, dish: o.dish }, all.filter(m => !locked.includes(m)), locked, solo) } : o;
-    });
-    return { options: chosen.map(o => describe({ ...base, dish: o.dish }, o, room)) };
+
+    if (onBest) onBest({ options: chosen.map(o => {
+      const d = { ...describe({ ...base, dish: o.dish }, o, room), kinds: ["best"], versusBest: 0 };
+      return { ...d, teams: [d] };
+    }) });
+
+    // The same week without the event, to compare with it
+    const usual = week.event ? lineUp(game, roster, { ...week, event: null }) : null;
+    const byId = new Map(all.map(m => [m.id, m]));
+    return { options: chosen.map(o => {
+      const ctx = { ...base, dish: o.dish }, teams = [];
+      const add = (kind, found) => {
+        const same = teams.find(t => t.found.team.length === found.team.length && t.found.team.every(m => found.team.includes(m)));
+        if (same) same.kinds.push(kind); else teams.push({ kinds: [kind], found });
+      };
+      const others = [];
+      if (all.length > TEAM_SIZE) {
+        const again = (allowed, want) => bestFor(ctx, all, [], solo, { quick: true, allowed, want });
+        if (all.some(m => m.boosted) && !all.every(m => m.boosted)) { const t = again(null, EVENT_TEAM); if (t.team.some(m => m.boosted)) others.push(["event", t]); }
+        if (usual) {
+          const t = bestFor({ ...usual.base, dish: o.dish }, usual.all, [], usual.solo);
+          others.push(["usual", { ...t, team: t.team.map(m => byId.get(m.id)), locked: [], bench: o.bench, passed: null }]);
+        }
+      }
+      // Any of them may turn out better than the best one found so far
+      const score = t => evaluate(t.team, ctx).score;
+      const best = others.reduce((a, [, t]) => score(t) > score(a) + 0.5 && !(t.team.some(m => m.legendary && !m.favorite)) ? { ...t, passed: a.passed } : a, o);
+      // Someone else for the two who add the most: a different team, not the same one with a swap
+      if (all.length > TEAM_SIZE + 2) {
+        const without = m => evaluate(best.team.filter(x => x !== m), ctx).score;
+        const key = new Set([...best.team].sort((a, b) => without(a) - without(b)).slice(0, 2));
+        const t = bestFor(ctx, all, [], solo, { quick: true, allowed: m => !key.has(m) });
+        if (t.team.length === TEAM_SIZE) others.push(["other", t]);
+      }
+      // week.kept = {dish name: ids they chose for it}. It adds their own team to that dish, and never
+      // changes which dishes are offered or who cooks the others.
+      const locked = ((week.kept || {})[o.dish ? o.dish.name : ""] || []).map(id => byId.get(id)).filter(Boolean).slice(0, TEAM_SIZE);
+      if (locked.length) teams.push({ kinds: ["yours"], found: bestFor(ctx, all.filter(m => !locked.includes(m)), locked, solo) });
+      // Kept apart from "yours" even with the same members, so there is always a way back
+      const yours = teams.splice(0);
+      add("best", best);
+      for (const [kind, t] of others) add(kind, t);
+      const top = evaluate(best.team, ctx);
+      const list = [...yours, ...teams].map(({ kinds, found }) => {
+        const d = describe(ctx, { dish: o.dish, ...found }, room);
+        return { ...d, kinds, versusBest: top.worth ? evaluate(found.team, ctx).worth / top.worth - 1 : 0 };
+      }).filter(t => t.kinds[0] !== "other" || (t.versusBest > -MUCH_WORSE && t.times >= top.times * 0.5));
+      return { ...list[0], teams: list };
+    }) };
   }
 
-  function bestFor(ctx, free, locked, solo) {
-    const { week, dish } = ctx;
-    const made = (m, x) => solo.get(m).parts[0].made[x];
+  // quick: a lighter search, for the other teams. allowed: who may be on it. want: how many helpers with
+  // the event's bonus it should have, as long as the dish can still be made.
+  function bestFor(ctx, everyone, locked, solo, { quick = false, allowed: mayGo = null, want = 0 } = {}) {
+    const { week, dish } = ctx, free = mayGo ? everyone.filter(mayGo) : everyone;
+    const made = (m, x) => solo.get(m).parts[0].made[x], fxOf = m => solo.get(m).parts[0].fx;
     const top = (n, by) => [...free].sort((a, b) => by(b) - by(a)).slice(0, n);
     const needs = dish ? dish.needs : [];
     const bench = [...new Set([
       ...top(26, m => solo.get(m).berries + solo.get(m).skills),
       ...needs.flatMap(([x]) => top(9, m => made(m, x))),
       ...top(16, m => needs.reduce((t, [x, need]) => t + Math.min(1, made(m, x) / need), 0)),
-      ...top(7, m => solo.get(m).parts[0].procs * (m.fx.energyAll * 5 + m.fx.energyOne)),
-      ...top(5, m => solo.get(m).parts[0].procs * (m.fx.helperBoost * 5 + m.fx.helpsOne)),
+      ...top(7, m => solo.get(m).parts[0].procs * (fxOf(m).energyAll * 5 + fxOf(m).energyOne)),
+      ...top(5, m => solo.get(m).parts[0].procs * (fxOf(m).helpsAll * 5 + fxOf(m).helpsOne)),
       ...top(5, m => solo.get(m).pot),
-      ...top(3, m => solo.get(m).parts[0].procs * m.fx.tasty),
+      ...top(5, m => solo.get(m).parts[0].procs * fxOf(m).tasty),
+      ...top(2, m => COPIES.has(m.p.mainSkill) ? solo.get(m).parts[0].procs : 0),
+      ...(want ? [...top(12, m => m.boosted ? solo.get(m).worth + 1 : 0), ...top(8, m => m.boosted ? needs.reduce((t, [x, need]) => t + Math.min(1, made(m, x) / need), 0) + 1e-6 : 0)].filter(m => m.boosted) : []),
       ...top(3, m => m.helpingBonus ? m.perHour : 0),
       ...top(6, m => m.legendary && m.favorite ? solo.get(m).worth + 1 : 0),
     ])];
 
     function search(fixed, allowed) {
       const pool = bench.filter(m => !fixed.includes(m) && allowed(m));
-      const score = team => legal(team, week) ? evaluate(team, ctx).score : -1;
+      const score = team => legal(team, week) ? evaluate(team, ctx).score + (want ? Math.min(want, team.filter(m => m.boosted).length) * WANTED : 0) : -1;
       const fill = team => {
         team = [...team];
         while (team.length < TEAM_SIZE) {
@@ -273,7 +493,7 @@
       if (opener && fixed.length < TEAM_SIZE) starts.push([...fixed, opener, ...cooks.filter(m => m !== opener && !fixed.includes(m))].slice(0, TEAM_SIZE));
       let best = starts.map(t => climb(fill(t))).reduce((a, b) => b.score > a.score ? b : a);
       // Some better teams need two changes at once, so retry with each pair removed
-      const from = best.team;
+      const from = quick ? [] : best.team;
       for (let i = fixed.length; i < from.length; i++) for (let j = i + 1; j < from.length; j++) {
         const t = climb(fill(from.filter((_, k) => k !== i && k !== j)));
         if (t.score > best.score) best = t;
@@ -312,10 +532,10 @@
       dish: dish && dish.name, size: dish && dish.size, value: dish && dish.value, times, berries: full.berries, skills: full.skills,
       needsPotSkill: !!dish && dish.size > room,
       needs: dish ? dish.needs.map(([x, need]) => ({ name: ctx.ingNames[x], need, found: full.supply[x] * span })) : [],
-      tired: team.length > 0 && !team.some(m => m.fx.energyAll || m.fx.energyOne),
+      tired: team.length > 0 && !full.parts.some(p => p.fx.energyAll || p.fx.energyOne),
       passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
       members: team.map((m, i) => ({
-        id: m.id, locked: locked.includes(m), favorite: m.favorite, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx), counted: !NOT_COUNTED.has(m.p.mainSkill),
+        id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx), counted: !NOT_COUNTED.has(m.p.mainSkill),
         swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team, ctx.week))
           .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
           .map(o => ({ id: o.id, times: o.r.times - full.times, strength: o.r.berries + o.r.skills - full.berries - full.skills })),
@@ -323,22 +543,24 @@
     };
   }
 
+  const NOT_ONE_THING = /^Metronome$|Skill Copy/; // their activations do different things
   // What each member brings, most useful first, in plain words
   function reasons(m, part, ctx) {
-    const out = [], { fx } = m, k = part.procs, whole = n => Math.round(n).toLocaleString("en-US");
+    const out = [], { fx, procs: k } = part, whole = n => Math.round(n).toLocaleString("en-US");
     const often = k >= 1.5 ? `about ${Math.round(k)} times a day` : k >= 0.75 ? "about once a day" : "less than once a day";
     if (ctx.dish) {
       const finds = ctx.dish.needs.map(([x, need]) => [part.made[x], ctx.ingNames[x], part.made[x] / need]).filter(f => f[0] >= 1).sort((a, b) => b[2] - a[2]).slice(0, 2);
       if (finds.length && finds[0][2] >= 0.15) out.push(`Finds ${finds.map(f => `${whole(f[0])} ${f[1]}`).join(" and ")} a day`);
     }
-    if (fx.energyAll || fx.energyOne) out.push(`Restores the team's energy ${often}`);
+    if (NOT_ONE_THING.test(m.p.mainSkill)) out.push(`${m.p.mainSkill.replace(/ \(.*/, "")} ${often}: counted as an average of what it can do`);
+    else if (fx.energyAll || fx.energyOne) out.push(`Restores the team's energy ${often}`);
     else if (fx.pot) out.push(`Makes room in the pot ${often}`);
-    else if (fx.tasty) out.push(`Raises the Extra Tasty chance ${often}`);
-    else if (fx.helperBoost || fx.helpsOne) out.push(`Extra helps ${often}`);
+    else if (fx.tasty) out.push(`Extra Tasty chance +${Math.round(fx.tasty)}%, ${often}`);
+    else if (fx.helpsAll || fx.helpsOne) out.push(`Extra helps ${often}`);
     if (part.skill > 0) out.push(`${m.p.mainSkill}: ${whole(part.skill)} strength a day`);
     out.push(`${whole(part.berries)} strength a day from ${m.favorite ? "favorite " : ""}berries`);
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, DISH_FIRST };
+  root.DreamTeam = { potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST };
 })(typeof self !== "undefined" ? self : globalThis);

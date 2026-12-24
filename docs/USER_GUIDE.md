@@ -11,7 +11,7 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
 the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events** and the results
-**Board**), this week's island and Dream Team (signed in, with how the Board stands), what to do this week, and your strongest Pokemon (tap "in your Box"
+**Board**), how this week's **Board** stands (if you play in it), this week's island with the last Dream Team you looked at, what to do this week, and your strongest Pokemon (tap "in your Box"
 to open it). On a computer the week and your strongest are on the left, what to do this week on the right.
 The phone's Back button goes back one screen. On a phone, **Open Pokémon Sleep** under the Dream Team button
 opens the game on Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the
@@ -124,16 +124,19 @@ Box as it is now, so there is nothing to keep up to date.
 
 ## Dream Team
 
-The biggest dishes you can cook this week, and the best team for each. Set the island (and its
+The biggest dishes you can cook this week, with several teams for each. Set the island (and its
 favorite berries, on Greengrass), what Snorlax wants to eat and your pot size; they're remembered.
 Choose Monday to Saturday or Sunday, when the pot is double.
 
-Each dish shows how often that team can make it and which ingredient runs out first. A team is
+Each dish lists its teams as five faces in a row, with how often each can make it and how it compares with the best:
+**Best team**; in an event, the event's own team (purple, with two or more Pokémon that get its bonus) and the best one
+**Without the event**; and **Another option**. A team that would repeat another isn't listed twice. A small purple
+badge marks who gets the event's bonus. Tap a team to see its members and which ingredient runs out first. A team is
 picked to cook the dish daily first; then for favorite berries, skills and energy. A legendary
 whose berry isn't a favorite only gets in if the alternative is much worse.
 
 Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
-change the dish you're looking at; **Back to the best team** undoes them there. Swapping keeps the other
+change the dish you're looking at, as **Your team**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
 four so they don't move. Leaving someone out counts for every dish; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
@@ -159,8 +162,8 @@ them. **This one in Google Calendar** adds just the next one there.
 The game's events, typed in from the official news, are in date order: one that is on now or starts before the
 full moon comes first, later ones at the bottom. If an event's bonus falls on the full moon week, the Dream Team card
 says so. When an event's bonus changes teams (like Ice-type
-helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, and says what it changes
-against a regular week. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
+helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, only on the islands
+where it applies, and shows teams with and without it. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
 Home shows a reminder a week before.
 
 ## Levelling up and Nap Island
@@ -237,6 +240,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (teams for events)**: Dream Team shows several teams per dish, with the event's own one, and counts every main skill much closer to the game. Home puts the Board first.
 - **2026-12-24 (new species)**: Snom, Frosmoth and the holiday Riolu are in the app, so you can add or scan them.
 - **2026-12-24 (What you're missing)**: The Pokédex is now **Missing**: which ingredients and berries your Box covers, and who to raise or look for. Your shinies are a filter in the Box.
 - **2026-12-23 (Board fixes)**: What you log while signed out reaches the shared Board, removed weeks stay removed, a week logged by hand isn't counted twice, and weeks nobody opened are recorded. Reminders work on each device you turn them on, and stop there when you stop syncing.

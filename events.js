@@ -6,7 +6,14 @@
 // the one before, the full moon and the one after.
 //
 // Other events are typed in by hand from the official news. Only what changes a team goes in
-// `bonus`; the rest is in `notes`.
+// `bonus`; the rest is in `notes`. Every event has its own rules, so a bonus is data, not code:
+//   islands    where it counts; leave it out for every island (Expert Mode is its own island)
+//   favorite   a berry that is one of Snorlax's favorites during the event
+//   rules      [{ types, species, specialties (who; leave out for everyone),
+//                 ingredients: +1, skill: x1.25, skillLevels: +3, berry: x1.5, carry: +8 }]
+//   pot: x2, dish: x1.25 (strength of dishes), mealEnergy: +5
+// An event whose bonus changes from week to week goes in as one entry per week. The words people
+// read (bonusText) and what Dream Team does (dreamteam.js) both come from this.
 (function (root) {
   "use strict";
   const DAY = 864e5, JST = 9 * 36e5, rad = Math.PI / 180;
@@ -48,8 +55,8 @@
     {
       id: "holiday-2026", name: "Holiday 2026", start: "2026-12-21", end: "2026-12-28", // game days; ends at 4 a.m.
       link: "https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/",
-      bonus: { types: ["Ice"], label: "Ice-type helpers: one more ingredient each time, 25% more skills and their skill 3 levels higher",
-        ingredients: 1, skill: 1.25, skillLevels: 3 },
+      bonus: { islands: ["Greengrass Isle", "Greengrass Isle (Expert Mode)"], favorite: "Rawst",
+        rules: [{ types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 }] },
       candyBoost: { exp: 2, shards: 5, perDay: 500 },
       notes: [
         "Dream Shards from research x2, x3 on Dec 25 and Dec 27. Shards from skills x2.",
@@ -58,10 +65,60 @@
         "Dream Gifts on Dec 24 and 25. 1,225 Sleep Points from Dec 25 to Jan 12.",
       ],
     },
+    {
+      id: "new-year-2027-1", name: "New Year 2027, week 1", start: "2026-12-28", end: "2027-01-04",
+      link: "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
+      bonus: { rules: [{ skill: 1.25, skillLevels: 1 }] },
+      notes: [
+        "Candies from the first sleep research of the day x1.5.",
+        "Jan 1: Drowsy Power x3 and sleep EXP x2. Jan 2 and 3: both x1.5.",
+      ],
+    },
+    {
+      id: "new-year-2027-2", name: "New Year 2027, week 2", start: "2027-01-04", end: "2027-01-11",
+      link: "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
+      bonus: { dish: 1.25 },
+      notes: ["Dream Shards from sleep research x1.5.", "The Candy Cram-o-matic is open."],
+    },
   ];
   // Events running on a game day, or still to come from it
   const runningOn = (day, list = EVENTS) => list.filter(e => e.start <= day && day < e.end);
   const comingFrom = (day, list = EVENTS) => list.filter(e => day < e.end).sort((a, b) => a.start.localeCompare(b.start));
+  // ── What an event does to a team ──
+  const counts = (e, island) => !!e.bonus && (!e.bonus.islands || !island || e.bonus.islands.includes(island));
+  // The events with a bonus in this game week (Monday to Monday), whatever the island
+  function weekEvents(day, list = EVENTS) {
+    const d = Date.parse(day), monday = d - ((new Date(d).getUTCDay() + 6) % 7) * DAY;
+    return list.filter(e => e.bonus && e.start < iso(monday + 7 * DAY) && e.end > iso(monday) && e.end > day);
+  }
+  // One bonus out of several events: of two that give the same thing the game uses the larger,
+  // which dreamteam.js does for the rules of each helper
+  function joinBonus(events) {
+    if (!events.length) return null;
+    const most = (key, none) => Math.max(none, ...events.map(e => e.bonus[key] || none));
+    return { rules: events.flatMap(e => e.bonus.rules || []), pot: most("pot", 1), dish: most("dish", 1), mealEnergy: most("mealEnergy", 0) };
+  }
+  const listed = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+  function who(r) {
+    if (r.species) return listed(r.species);
+    if (r.types) return `${listed(r.types)}-type helpers`;
+    return r.specialties ? `${listed(r.specialties)} helpers` : "All helpers";
+  }
+  // "Ice-type helpers: +1 ingredient each time, main skill x1.25 as often and 3 levels higher"
+  function bonusText(bonus) {
+    const lines = (bonus.rules || []).map(r => {
+      const levels = r.skillLevels && `${r.skillLevels} level${r.skillLevels > 1 ? "s" : ""} higher`;
+      const what = [r.ingredients && `+${r.ingredients} ingredient${r.ingredients > 1 ? "s" : ""} each time`,
+        r.skill ? `main skill x${r.skill} as often${levels ? ` and ${levels}` : ""}` : levels && `main skill ${levels}`,
+        r.berry && `berries x${r.berry}`, r.carry && `Carry Limit +${r.carry}`].filter(Boolean);
+      return `${who(r)}: ${what.join(", ")}`;
+    });
+    if (bonus.pot) lines.push(`Pot x${bonus.pot}`);
+    if (bonus.dish) lines.push(`Dishes x${bonus.dish} strength`);
+    if (bonus.mealEnergy) lines.push(`Dishes give ${bonus.mealEnergy} more energy`);
+    return lines.join(". ");
+  }
+
   // Today as the game counts it: a day starts at 4 a.m. here
   const gameDay = (now = Date.now()) => { const d = new Date(now - 4 * 36e5); return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 
@@ -101,5 +158,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);
