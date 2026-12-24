@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "3.6.0",
-    "updated": "2026-12-08",
+    "updated": "2026-12-24",
     "source": "Neroli's Lab (github.com/nerolis-lab/nerolis-lab, Apache 2.0)",
     "subskillLevels": [
       10,
@@ -11499,6 +11499,141 @@
         }
       ],
       "sleepType": "Snoozing",
+      "manual": true
+    },
+    "Snom": {
+      "specialty": "Skills",
+      "berry": "Rawst",
+      "mainSkill": "Energy For Everyone S",
+      "type": "Ice",
+      "pokedexNumber": 872,
+      "baseFrequency": 5800,
+      "ingredientPercent": 15.4,
+      "skillPercent": 4.6,
+      "carryLimitBase": 8,
+      "evolvesFrom": null,
+      "remainingEvolutions": 1,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Rousing Coffee"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Snackable Nuts"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Honey"
+        }
+      ],
+      "sleepType": "Dozing",
+      "manual": true
+    },
+    "Frosmoth": {
+      "specialty": "Skills",
+      "berry": "Rawst",
+      "mainSkill": "Energy For Everyone S",
+      "type": "Ice",
+      "pokedexNumber": 873,
+      "baseFrequency": 3100,
+      "ingredientPercent": 17.6,
+      "skillPercent": 5.1,
+      "carryLimitBase": 16,
+      "evolvesFrom": "Snom",
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Rousing Coffee"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Snackable Nuts"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Rousing Coffee"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 5,
+          "ingredient": "Honey"
+        }
+      ],
+      "sleepType": "Dozing",
+      "manual": true
+    },
+    "Riolu (Holiday)": {
+      "specialty": "Skills",
+      "berry": "Cheri",
+      "mainSkill": "Skillful Help S",
+      "type": "Fighting",
+      "pokedexNumber": 447,
+      "baseFrequency": 2900,
+      "ingredientPercent": 25.8,
+      "skillPercent": 4.5,
+      "carryLimitBase": 18,
+      "evolvesFrom": null,
+      "remainingEvolutions": 0,
+      "ingredient0": [
+        {
+          "amount": 1,
+          "ingredient": "Snackable Nuts"
+        }
+      ],
+      "ingredient30": [
+        {
+          "amount": 2,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 2,
+          "ingredient": "Soft Potato"
+        }
+      ],
+      "ingredient60": [
+        {
+          "amount": 4,
+          "ingredient": "Snackable Nuts"
+        },
+        {
+          "amount": 3,
+          "ingredient": "Soft Potato"
+        },
+        {
+          "amount": 4,
+          "ingredient": "Fancy Egg"
+        }
+      ],
+      "sleepType": "Slumbering",
       "manual": true
     }
   },

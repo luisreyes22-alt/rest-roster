@@ -4,7 +4,7 @@ _Last updated: 2026-12-23. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v90 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v91 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -448,8 +448,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   numbers per ingredient, no game pictures). An unclear one stays empty instead of guessed. New ingredients in the game
   need a new entry there. Ingredients a species can't have mean it was saved wrong, so a new scan offers the right one.
   capture.ps1 measures the same grid for the PC scanner and scanreader.js names it (`nameOf`). Import entries with `_ownedOnly` never add Pokemon.
-- Next species in the game: Snom and Frosmoth, plus a holiday Riolu, on 2026-12-21 (Holiday 2026 event). Add them once
-  their numbers are known; until then a scan of one can't tell its species.
 - 2026-12-13: A recording scan's progress shows on every screen (`scanNow`, `ScanBar`), kept outside App's state so the
   Box isn't drawn again several times a second. It lives in the page: closing DrowsyCraft still loses it, so the browser asks first.
 - 2026-12-14: New batch of features planned in 4 releases (v52-v55): open the game + backgrounds + berry drawings;
@@ -643,3 +641,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   against a really good one (Lv. 60, helpful nature, Ingredient Finder M or Berry Finding S): 50% is covered, and raising
   someone is suggested only for 25% more. Legendaries (list shared with dreamteam.js) and event forms aren't suggested.
   Shiny Dex became a Shiny filter in the Box. `#pokedex` links open the new screen.
+- 2026-12-24 (v91): Added Snom, Frosmoth and the holiday Riolu by hand (`manual: true`; Neroli's Lab doesn't have them yet).
+  Numbers from nitoyon/pokesleep-tool, equal to RaenonX's as copied by jpurplefox/sleepmon; game8.jp shows the same for Frosmoth.
+  Serebii lists Soothing Cacao as Snom's first ingredient; the others all say Rousing Coffee, so that's what we use.

@@ -161,6 +161,22 @@ test("Hisuian Growlithe isn't taken for the regular one, and evolves into its ow
   assert.deepEqual(P.evolvedInto(at("Arcanine (Hisuian Form)", 2548), { id: "x", name: "Growlithe", species: "Growlithe (Hisuian Form)" }, game), ["Arcanine (Hisuian Form)"]);
 });
 
+test("Snom, Frosmoth and the holiday Riolu are told apart in a scan", () => {
+  const F = require("../formulas.cjs");
+  const sub = { sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S", sub70: "Ingredient Finder S", sub80: "Sleep EXP Bonus" };
+  const at = (species, secs) => {
+    const s = game.species[species];
+    const p = { species, specialty: "Skills", mainSkill: s.mainSkill, mainSkillLevel: 2, level: 11, nature: "Hardy", frequency: `${Math.floor(secs / 60)} mins ${secs % 60} secs`, subskills: { 10: { name: sub.sub10 } }, ingredients: {} };
+    F.setGame(game);
+    return { name: species.split(" ")[0], level: 11, rp: Math.floor(F.production(p, { fullRP: true }).total), frequency: p.frequency, carryLimit: s.carryLimitBase, mainSkill: p.mainSkill, mainSkillLevel: 2, nature: "Hardy", ...sub };
+  };
+  // Lv. 11: base frequency x 0.98
+  assert.deepEqual(P.guessSpecies(at("Snom", 5684), game), ["Snom"]);
+  assert.deepEqual(P.guessSpecies(at("Frosmoth", 3038), game), ["Frosmoth"]);
+  assert.deepEqual(P.guessSpecies(at("Riolu (Holiday)", 2842), game), ["Riolu (Holiday)"]);
+  assert.deepEqual(P.evolvedInto(at("Frosmoth", 3038), { id: "x", name: "Snom", species: "Snom" }, game), ["Frosmoth"]);
+});
+
 test("the ingredients seen in a scan are saved, and only those the species can have", () => {
   const pikachu = game.species.Pikachu, can = s => pikachu["ingredient" + s].find(o => o.amount > 0).ingredient;
   const never = game.ingredients.find(i => !pikachu.ingredient30.some(o => o.ingredient === i.name)).name;

@@ -237,6 +237,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (new species)**: Snom, Frosmoth and the holiday Riolu are in the app, so you can add or scan them.
 - **2026-12-24 (What you're missing)**: The Pokédex is now **Missing**: which ingredients and berries your Box covers, and who to raise or look for. Your shinies are a filter in the Box.
 - **2026-12-23 (Board fixes)**: What you log while signed out reaches the shared Board, removed weeks stay removed, a week logged by hand isn't counted twice, and weeks nobody opened are recorded. Reminders work on each device you turn them on, and stop there when you stop syncing.
 - **2026-12-23 (safer sync)**: Deleting the cloud copy no longer empties the Box on your other devices, and changes made offline aren't lost. The nightly reminder is set to arrive at 9 p.m., not in the early morning.
