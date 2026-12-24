@@ -5,8 +5,10 @@
 // internet and never run out. The game dates them in Japan time. A Good Sleep Day is 3 nights:
 // the one before, the full moon and the one after.
 //
-// Other events are typed in by hand from the official news. Only what changes a team goes in
-// `bonus`; the rest is in `notes`. Every event has its own rules, so a bonus is data, not code:
+// Other events are in events.json, typed in by hand from the official news. The app reads that file
+// again each time it opens, so a new event needs no new version. Days are game days (4 a.m. to 4 a.m.)
+// and `end` is the day it ends at 4 a.m. Only what changes a team goes in `bonus`; the rest is in
+// `notes`, and `candyBoost` is what candies give. A bonus is data, not code:
 //   islands    where it counts; leave it out for every island (Expert Mode is its own island)
 //   favorite   a berry that is one of Snorlax's favorites during the event
 //   rules      [{ types, species, specialties (who; leave out for everyone),
@@ -51,36 +53,41 @@
     return out;
   }
 
-  const EVENTS = [
-    {
-      id: "holiday-2026", name: "Holiday 2026", start: "2026-12-21", end: "2026-12-28", // game days; ends at 4 a.m.
-      link: "https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/",
-      bonus: { islands: ["Greengrass Isle", "Greengrass Isle (Expert Mode)"], favorite: "Rawst",
-        rules: [{ types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 }] },
-      candyBoost: { exp: 2, shards: 5, perDay: 500 },
-      notes: [
-        "Dream Shards from research x2, x3 on Dec 25 and Dec 27. Shards from skills x2.",
-        "Snom and Frosmoth appear from Dec 21, 3 p.m. Riolu in a red hat, and holiday Pikachu, Eevee and Spheal, appear more.",
-        "Candy Boost: candies give double EXP for 5 times the Dream Shards, up to 500 a day.",
-        "Dream Gifts on Dec 24 and 25. 1,225 Sleep Points from Dec 25 to Jan 12.",
-      ],
-    },
-    {
-      id: "new-year-2027-1", name: "New Year 2027, week 1", start: "2026-12-28", end: "2027-01-04",
-      link: "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
-      bonus: { rules: [{ skill: 1.25, skillLevels: 1 }] },
-      notes: [
-        "Candies from the first sleep research of the day x1.5.",
-        "Jan 1: Drowsy Power x3 and sleep EXP x2. Jan 2 and 3: both x1.5.",
-      ],
-    },
-    {
-      id: "new-year-2027-2", name: "New Year 2027, week 2", start: "2027-01-04", end: "2027-01-11",
-      link: "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
-      bonus: { dish: 1.25 },
-      notes: ["Dream Shards from sleep research x1.5.", "The Candy Cram-o-matic is open."],
-    },
-  ];
+  const EVENTS = []; // what events.json says, once the app has read it (setEvents)
+  // Someone types events.json, so each event is checked before it's used: one that can't be read is left
+  // out, and a bonus this version doesn't understand in full isn't counted (its notes still show).
+  const isDay = d => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && iso(Date.parse(d)) === d;
+  const isText = t => typeof t === "string" && !!t.trim(), texts = a => Array.isArray(a) && a.length > 0 && a.every(isText);
+  const isObject = o => !!o && typeof o === "object" && !Array.isArray(o);
+  const from = (min, max, whole) => n => typeof n === "number" && n >= min && n <= max && (!whole || Number.isInteger(n));
+  const fits = (o, checks) => isObject(o) && Object.keys(o).length > 0 && Object.entries(o).every(([k, v]) => Object.keys(checks).includes(k) && checks[k](v));
+  const GIVES = { ingredients: from(1, 10, true), skill: from(1, 5), skillLevels: from(1, 10, true), berry: from(1, 5), carry: from(1, 50, true) };
+  const RULE = { types: texts, species: texts, specialties: texts, ...GIVES };
+  const BONUS = { islands: texts, favorite: isText, pot: from(1, 5), dish: from(1, 5), mealEnergy: from(1, 50, true),
+    rules: a => Array.isArray(a) && a.length > 0 && a.every(r => fits(r, RULE) && Object.keys(GIVES).some(k => k in r)) };
+  const CANDY = { exp: from(1, 10), shards: from(1, 20), perDay: from(1, 5000, true) };
+  function readEvents(data) {
+    if (!isObject(data) || !Array.isArray(data.events)) return null;
+    const seen = new Set();
+    return data.events.filter(e => {
+      const good = isObject(e) && isText(e.id) && !seen.has(e.id) && isText(e.name) && isDay(e.start) && isDay(e.end) && e.start < e.end;
+      if (good) seen.add(e.id);
+      return good;
+    }).map(e => ({
+      id: e.id, name: e.name, start: e.start, end: e.end,
+      ...(typeof e.link === "string" && e.link.startsWith("https://www.pokemonsleep.net/") ? { link: e.link } : {}),
+      ...(fits(e.bonus, BONUS) ? { bonus: e.bonus } : {}),
+      ...(fits(e.candyBoost, CANDY) && Object.keys(CANDY).every(k => k in e.candyBoost) ? { candyBoost: e.candyBoost } : {}),
+      notes: Array.isArray(e.notes) ? e.notes.filter(isText) : [],
+    }));
+  }
+  // Takes in what events.json says. Returns whether anything changed; a file that can't be read changes nothing.
+  function setEvents(data) {
+    const list = readEvents(data);
+    if (!list || !list.length && data.events.length || JSON.stringify(list) === JSON.stringify(EVENTS)) return false;
+    EVENTS.splice(0, EVENTS.length, ...list);
+    return true;
+  }
   // Events running on a game day, or still to come from it
   const runningOn = (day, list = EVENTS) => list.filter(e => e.start <= day && day < e.end);
   const comingFrom = (day, list = EVENTS) => list.filter(e => day < e.end).sort((a, b) => a.start.localeCompare(b.start));
@@ -158,5 +165,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

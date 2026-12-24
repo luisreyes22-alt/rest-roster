@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v95";
+const CACHE_NAME = "sleep-optimizer-v96";
 
 const ASSETS = [
   "./",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./dreamteam-worker.js",
   "./dishart.js",
   "./events.js",
+  "./events.json",
   "./sounds.js",
   "./sync.js",
   "./cloud.js",
@@ -63,6 +64,17 @@ self.addEventListener("fetch", (event) => {
   // The cloud Box (Firebase sign-in and data) must always be live, never kept here
   const host = new URL(event.request.url).hostname;
   if (host !== "fonts.googleapis.com" && /(^|\.)(googleapis\.com|firebaseapp\.com|google\.com)$/.test(host)) return;
+  // Asked for as it is now (events.json): from the site, keeping it for when there's no internet
+  if (event.request.cache === "no-store") {
+    event.respondWith(fetch(event.request).then((response) => {
+      if (response.status === 200) {
+        const clone = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)));
+      }
+      return response;
+    }));
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const ours = new URL(event.request.url).origin === self.location.origin;

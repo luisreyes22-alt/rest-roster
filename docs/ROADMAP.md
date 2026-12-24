@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v95 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v96 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -675,3 +675,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   what the server has then. `pks_board_base` is the last Board both agreed on (it replaces `pks_board_known`, still read
   once). Offline changes wait in the app, not in Firestore's queue. If two people change the same week, the first to arrive
   stays. A device still on v94 can overwrite until it updates.
+- 2026-12-24 (v96): Events in a data file (Luis). The list moved from events.js to `events.json`, which the app reads when it opens
+  and when it comes back after an hour, so a new event reaches everyone without a new version. `readEvents` leaves out an event
+  that can't be read, and doesn't count a bonus with anything this version doesn't know (its notes still show). Offline it
+  uses the last file it got. A new kind of bonus still needs code in events.js and dreamteam.js.
