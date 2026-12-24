@@ -229,3 +229,58 @@ test("their own team comes first and the best one stays, to go back to", () => {
   assert.ok(o.teams[0].kinds[0] === "yours" && o.teams[0].members.some(m => m.id === keep[0] && m.locked));
   assert.deepStrictEqual(o.teams[1].members.map(m => m.id), free.members.map(m => m.id));
 });
+
+const STRONG = { ...WEEK, goal: "strength" };
+test("for strength, no team is stronger than the first, and the biggest dish's says what it gives up", () => {
+  const [o] = plan(game, everyone, STRONG).options;
+  assert.ok(o.kinds.includes("best") && o.versusBest === 0 && o.members.length === 5);
+  for (const t of o.teams) assert.ok(t.versusBest <= 1e-9, t.kinds.join());
+  const dishes = plan(game, everyone, WEEK).options, row = o.teams.find(t => t.kinds.includes("dish")), ids = t => t.members.map(m => m.id).sort();
+  assert.equal(row.biggest, dishes[0].dish);
+  assert.deepStrictEqual(ids(row), ids(dishes[0])); // the same team "Biggest dish" gives it
+  for (const d of dishes) for (const t of d.teams) assert.ok(day(t.members.map(m => everyone.find(p => p.id === m.id)), STRONG).total <= o.total + 1);
+});
+
+test("nobody in the Box makes the strongest team stronger, even when the pot needs a skill", () => {
+  const { LEGENDARY } = globalThis.Formulas, legal = team => team.filter(p => LEGENDARY.has(p.species)).length < 2;
+  const box = [...everyone, mon("pot", "Flareon", { mainSkillLevel: 6, frequency: "20 mins 0 secs" })];
+  for (const pot of [21, 60]) {
+    const week = { ...STRONG, pot }, [o] = plan(game, box, week).options, team = o.members.map(m => box.find(p => p.id === m.id));
+    for (const i of team.keys()) for (const p of box) {
+      const other = team.map((q, j) => j === i ? p : q);
+      if (!team.includes(p) && legal(other)) assert.ok(day(other, week).total <= o.total + 1, `pot ${pot}: ${p.name} for ${team[i].name}`);
+    }
+  }
+});
+
+test("a day's menu never takes more meals or ingredients than there are", () => {
+  for (const sunday of [false, true]) {
+    const [o] = plan(game, everyone, { ...STRONG, sunday }).options;
+    const r = day(o.members.map(m => everyone.find(p => p.id === m.id)), { ...STRONG, sunday });
+    assert.ok(r.menu.length > 0 && r.menu.length <= 5);
+    assert.ok(r.menu.reduce((t, d) => t + d.times, 0) <= 3 + 1e-9);
+    if (sunday) assert.ok(r.menu.every(d => Number.isInteger(d.times)), "whole meals on Sunday");
+    r.supply.forEach((found, x) => {
+      const needs = r.menu.map(d => (d.dish.needs.find(n => n[0] === x) || [0, 0])[1]), used = r.menu.reduce((t, d, i) => t + d.times * needs[i], 0);
+      assert.ok(used <= found * (sunday ? 7 : 1) + 0.05 * Math.max(0, ...needs) + 1e-6); // almost enough counts as enough
+    });
+  }
+});
+
+test("recipe levels: a dish's own, then the usual one, up to the game's most", () => {
+  const { RECIPE_LEVELS, USUAL_LEVEL, levelOf } = globalThis.DreamTeam;
+  assert.equal(RECIPE_LEVELS.length, 70);
+  for (const r of game.recipes) assert.ok(Math.abs(r.value * RECIPE_LEVELS[69] / r.valueMax - 1) < 0.001, r.name);
+  assert.equal(levelOf({}, "A"), USUAL_LEVEL);
+  assert.equal(levelOf({ recipeLevel: 45, recipeLevels: { A: 12 } }, "A"), 12);
+  assert.equal(levelOf({ recipeLevel: 99 }, "B"), 70);
+  const total = recipeLevel => plan(game, everyone, { ...STRONG, recipeLevel }).options[0].total;
+  assert.ok(total(60) > total(10));
+});
+
+test("for strength, their own team is kept under no dish", () => {
+  const free = plan(game, everyone, STRONG).options[0], one = everyone.find(p => !free.members.some(m => m.id === p.id)).id;
+  const [o] = plan(game, everyone, { ...STRONG, kept: { "": [one] } }).options;
+  assert.ok(o.kinds[0] === "yours" && o.members.some(m => m.id === one && m.locked));
+  assert.ok(o.teams.some(t => t.kinds.includes("best")));
+});

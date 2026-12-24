@@ -1,6 +1,7 @@
-// Dream Team: for the week's island and dish type, finds the biggest dishes the roster can cook
-// and the best five Pokemon for each, counting pot size, the day, favorite berries, main skills
-// and energy.
+// Dream Team: for the week's island and dish type, finds the five Pokemon that give Snorlax the most
+// strength a day (week.goal "strength": what the Board is won with), or the biggest dishes the roster
+// can cook and the best five for each. It counts pot size, the day, favorite berries, main skills,
+// recipe levels and energy.
 //
 // Plain script (needs Formulas first), run inside dreamteam-worker.js so a 500-Pokemon
 // search never freezes the page. Rules come from Neroli's Lab; whatever it doesn't publish
@@ -18,6 +19,13 @@
   // Limit. The game shows frequencies and Carry Limits without it, so it's added here.
   const CAMP = { pot: 1.5, speed: 1.2, carry: 1.2 };
   const potRoom = week => Math.round(week.pot * (week.sunday ? 2 : 1) * (week.event && week.event.pot || 1) * (week.camp ? CAMP.pot : 1));
+  // How much stronger a dish is at each recipe level, from 1 (Neroli's Lab, recipe-utils.ts)
+  const RECIPE_LEVELS = [1, 1.02, 1.04, 1.06, 1.08, 1.09, 1.11, 1.13, 1.16, 1.18, 1.19, 1.21, 1.23, 1.24, 1.26, 1.28, 1.3, 1.31, 1.33, 1.35, 1.37, 1.4, 1.42, 1.45,
+    1.47, 1.5, 1.52, 1.55, 1.58, 1.61, 1.64, 1.67, 1.7, 1.74, 1.77, 1.81, 1.84, 1.88, 1.92, 1.96, 2, 2.04, 2.08, 2.13, 2.17, 2.22, 2.27, 2.32, 2.37, 2.42, 2.48,
+    2.53, 2.59, 2.65, 2.71, 2.77, 2.83, 2.9, 2.97, 3.03, 3.09, 3.15, 3.21, 3.27, 3.34, 3.39, 3.43, 3.48, 3.52, 3.58];
+  const USUAL_LEVEL = 30; // for recipes whose level they haven't said
+  const MENU = 5, RARELY = 1 / 7; // recipes a team cooks in its week at most, each at least once
+  const levelOf = (week, name) => Math.max(1, Math.min(RECIPE_LEVELS.length, Math.round((week.recipeLevels || {})[name] || week.recipeLevel || USUAL_LEVEL)));
   const TYPICAL_PACE = 0.5; // between rested and a bit tired
   const MUST = 1e7; // outweighs everything else until the dish can be made daily
   // A legendary whose berry isn't a favorite must beat the alternative by more than this.
@@ -322,10 +330,45 @@
       for (const [x, need] of dish.needs) times = Math.min(times, supply[x] * (week.sunday ? 7 : 1) / need);
     }
     const tastier = tastyFactor(tastyProcs / MEALS, tastyProcs ? tasty / tastyProcs : 0, week.sunday);
-    const cooked = dish ? times * dish.value * (week.event && week.event.dish || 1) * tastier : 0;
-    const worth = berries + skills + cooked * DISH_FIRST;
-    const score = worth + MUST * (Math.min(1, times / (week.sunday ? MEALS : 1)) + covered / 5);
-    return { score, worth, times, berries, skills, tastier, pot: pot / MEALS, parts, supply: detail && supply };
+    const eventDish = week.event && week.event.dish || 1, forStrength = week.goal === "strength";
+    // The day's meals: the chosen dish or the one that adds the most, then others with what's left
+    let menu = null, total = 0;
+    if (forStrength || detail) {
+      const left = ctx.left, days = week.sunday ? 7 : 1;
+      for (let x = 0; x < left.length; x++) left[x] = supply[x] * days;
+      let meals = MEALS, strong = 0;
+      menu = detail ? [] : null;
+      let bigMeals = 0; // cooked in a pot made bigger by a skill
+      // Over the week it can be a dish now and then; Sunday is three meals, so whole ones
+      const canCook = d => {
+        let t = d.size <= room ? meals : pot ? Math.min(meals, MEALS * atLeast(Math.ceil((d.size - room) / (pot / potProcs)), potProcs / MEALS) - bigMeals) : 0;
+        for (const [x, need] of d.needs) t = Math.min(t, left[x] / need);
+        return week.sunday ? Math.floor(t + 0.05) : t;
+      };
+      const cook = (d, t) => {
+        for (const [x, need] of d.needs) left[x] -= t * need;
+        meals -= t; strong += t * d.strong;
+        if (d.size > room) bigMeals += t;
+        if (menu) menu.push({ dish: d, times: t });
+      };
+      const first = dish ? canCook(dish) : 0;
+      if (first > 0) cook(dish, first);
+      for (let n = dish ? 1 : 0; n < MENU && meals > RARELY; n++) {
+        let pick = null, often = 0, high = 0;
+        for (const d of ctx.byStrength) {
+          if (meals * d.strong <= high) break; // weaker ones can't add more
+          const t = canCook(d);
+          if (t >= RARELY && t * d.strong > high) { pick = d; often = t; high = t * d.strong; }
+        }
+        if (!pick) break;
+        cook(pick, often);
+      }
+      total = berries + skills + strong * eventDish * tastier;
+    }
+    const cooked = dish ? times * dish.value * eventDish * tastier : 0;
+    const worth = forStrength ? total : berries + skills + cooked * DISH_FIRST;
+    const score = forStrength ? total : worth + MUST * (Math.min(1, times / (week.sunday ? MEALS : 1)) + covered / 5);
+    return { score, worth, times, berries, skills, tastier, pot: pot / MEALS, parts, supply: detail && supply, total, menu };
   }
 
   // ── Search ─────────────────────────────────────────────────────────────────
@@ -340,12 +383,13 @@
     const ingNames = game.ingredients.map(i => i.name);
     const ingIndex = Object.fromEntries(ingNames.map((n, i) => [n, i]));
     const open = island.expert || island.weeklyBerries;
+    const recipes = game.recipes.filter(r => r.type === week.meal && r.ingredients.length)
+      .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value, strong: r.value * RECIPE_LEVELS[levelOf(week, r.name) - 1], needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))
+      .sort((a, b) => b.value - a.value);
     return {
       game, week: { ...week, expert: island.expert ? island.expertRules : null }, ingNames, ingIndex, supply: new Float64Array(ingNames.length), dish: null,
       favorites: open ? (week.berries || []).filter(Boolean) : island.berries,
-      recipes: game.recipes.filter(r => r.type === week.meal && r.ingredients.length)
-        .map(r => ({ name: r.name, size: r.nrOfIngredients, value: r.value, needs: r.ingredients.map(i => [ingIndex[i.ingredient], i.amount]) }))
-        .sort((a, b) => b.value - a.value),
+      recipes, byStrength: [...recipes].sort((a, b) => b.strong - a.strong), left: new Float64Array(ingNames.length),
     };
   }
 
@@ -356,12 +400,33 @@
     return { base, all, solo: new Map(all.map(m => [m, evaluate([m], base, true)])) };
   }
 
+  // The same week without the event, to compare with it
+  const withoutEvent = (game, roster, week) => week.event ? lineUp(game, roster, { ...week, event: null }) : null;
+
+  // The event's own team and the best one without the event. Either may turn out better than the best one found so far.
+  function eventTeams(ctx, all, solo, usual, found) {
+    const others = [], byId = new Map(all.map(m => [m.id, m]));
+    if (all.length > TEAM_SIZE) {
+      if (all.some(m => m.boosted) && !all.every(m => m.boosted)) {
+        const t = bestFor(ctx, all, [], solo, { quick: true, want: EVENT_TEAM });
+        if (t.team.some(m => m.boosted)) others.push(["event", t]);
+      }
+      if (usual) {
+        const t = bestFor({ ...usual.base, dish: ctx.dish }, usual.all, [], usual.solo);
+        others.push(["usual", { ...t, team: t.team.map(m => byId.get(m.id)), locked: [], bench: found.bench, passed: null }]);
+      }
+    }
+    const score = t => evaluate(t.team, ctx).score, fine = t => ctx.week.goal === "strength" || !t.team.some(m => m.legendary && !m.favorite);
+    return { others, best: others.reduce((a, [, t]) => score(t) > score(a) + 0.5 && fine(t) ? { ...t, passed: a.passed } : a, found) };
+  }
+
   const WANTED = 1e6; // each helper with the event's bonus, for the event's team: worth up to 10% of making the dish daily
   const MUCH_WORSE = 0.25; // another option this much weaker isn't worth showing
   const EVENT_TEAM = 2; // how many helpers with the event's bonus its own team tries to have
   // onBest gets the best team for each dish as soon as they're known; the other teams take longer
   function plan(game, roster, week, onBest) {
     F.setGame(game);
+    if (week.goal === "strength") return strongest(game, roster, week, onBest);
     const { base, all, solo } = lineUp(game, roster, week);
     const room = potRoom(week);
     const extraRoom = Math.max(0, ...all.map(m => solo.get(m).parts[0].fx.pot)) * 2 * (week.camp ? CAMP.pot : 1);
@@ -388,8 +453,7 @@
       return { ...d, teams: [d] };
     }) });
 
-    // The same week without the event, to compare with it
-    const usual = week.event ? lineUp(game, roster, { ...week, event: null }) : null;
+    const usual = withoutEvent(game, roster, week);
     const byId = new Map(all.map(m => [m.id, m]));
     return { options: chosen.map(o => {
       const ctx = { ...base, dish: o.dish }, teams = [];
@@ -397,18 +461,7 @@
         const same = teams.find(t => t.found.team.length === found.team.length && t.found.team.every(m => found.team.includes(m)));
         if (same) same.kinds.push(kind); else teams.push({ kinds: [kind], found });
       };
-      const others = [];
-      if (all.length > TEAM_SIZE) {
-        const again = (allowed, want) => bestFor(ctx, all, [], solo, { quick: true, allowed, want });
-        if (all.some(m => m.boosted) && !all.every(m => m.boosted)) { const t = again(null, EVENT_TEAM); if (t.team.some(m => m.boosted)) others.push(["event", t]); }
-        if (usual) {
-          const t = bestFor({ ...usual.base, dish: o.dish }, usual.all, [], usual.solo);
-          others.push(["usual", { ...t, team: t.team.map(m => byId.get(m.id)), locked: [], bench: o.bench, passed: null }]);
-        }
-      }
-      // Any of them may turn out better than the best one found so far
-      const score = t => evaluate(t.team, ctx).score;
-      const best = others.reduce((a, [, t]) => score(t) > score(a) + 0.5 && !(t.team.some(m => m.legendary && !m.favorite)) ? { ...t, passed: a.passed } : a, o);
+      const { others, best } = eventTeams(ctx, all, solo, usual, o);
       // Someone else for the two who add the most: a different team, not the same one with a swap
       if (all.length > TEAM_SIZE + 2) {
         const without = m => evaluate(best.team.filter(x => x !== m), ctx).score;
@@ -424,13 +477,65 @@
       const yours = teams.splice(0);
       add("best", best);
       for (const [kind, t] of others) add(kind, t);
-      const top = evaluate(best.team, ctx);
+      const top = evaluate(best.team, ctx, true);
       const list = [...yours, ...teams].map(({ kinds, found }) => {
         const d = describe(ctx, { dish: o.dish, ...found }, room);
-        return { ...d, kinds, versusBest: top.worth ? evaluate(found.team, ctx).worth / top.worth - 1 : 0 };
-      }).filter(t => t.kinds[0] !== "other" || (t.versusBest > -MUCH_WORSE && t.times >= top.times * 0.5));
+        const worse = top.worth ? evaluate(found.team, ctx).worth / top.worth - 1 : 0;
+        return { ...d, kinds, worse, versusBest: top.total ? d.total / top.total - 1 : 0 };
+      }).filter(t => t.kinds[0] !== "other" || (t.worse > -MUCH_WORSE && t.times >= top.times * 0.5));
       return { ...list[0], teams: list };
     }) };
+  }
+
+  // The five that give the most strength a day, whatever they cook, and other teams to compare with.
+  // One option without a dish of its own, in the same shape as plan's.
+  function strongest(game, roster, week, onBest) {
+    const { base, all, solo } = lineUp(game, roster, week);
+    if (!all.length) return { options: [] };
+    const room = potRoom(week), byId = new Map(all.map(m => [m.id, m]));
+    const total = team => evaluate(team, base).total;
+    const found = bestFor(base, all, [], solo);
+    if (onBest) { const d = { ...describe(base, { dish: null, ...found }, room), kinds: ["best"], versusBest: 0 }; onBest({ options: [{ ...d, teams: [d] }] }); }
+    let { others, best } = eventTeams(base, all, solo, withoutEvent(game, roster, week), found);
+    if (all.length > TEAM_SIZE) {
+      // The team for the biggest dish they can count on, the same one plan gives it, to see what it gives up
+      const dishWeek = { ...week, goal: "dish" }, big = lineUp(game, roster, dishWeek), usual = withoutEvent(game, roster, dishWeek);
+      let tried = 0;
+      for (const dish of big.base.recipes) {
+        if (dish.size > room || tried++ >= 24) continue;
+        const ctx = { ...big.base, dish };
+        if (bestFor(ctx, big.all, [], big.solo, { quick: true }).times < 0.6) continue;
+        const t = bestFor(ctx, big.all, [], big.solo);
+        if (t.times < 0.95) continue;
+        const { team } = eventTeams(ctx, big.all, big.solo, usual, t).best;
+        others.push(["dish", { ...found, team: team.map(m => byId.get(m.id)), biggest: dish.name }]);
+        break;
+      }
+      best = others.reduce((a, [, t]) => total(t.team) > total(a.team) + 0.5 ? t : a, best);
+      if (all.length > TEAM_SIZE + 2) {
+        const without = m => total(best.team.filter(x => x !== m));
+        const key = new Set([...best.team].sort((a, b) => without(a) - without(b)).slice(0, 2));
+        const t = bestFor(base, all, [], solo, { quick: true, allowed: m => !key.has(m) });
+        if (t.team.length === TEAM_SIZE) others.push(["other", t]);
+      }
+    }
+    const teams = [], top = total(best.team);
+    const add = (kind, found) => {
+      const same = teams.find(t => t.found.team.length === found.team.length && t.found.team.every(m => found.team.includes(m)));
+      if (same) { same.kinds.push(kind); if (found.biggest) same.biggest = found.biggest; } else teams.push({ kinds: [kind], found, biggest: found.biggest });
+    };
+    add("best", best);
+    for (const [kind, t] of others) add(kind, t);
+    const locked = ((week.kept || {})[""] || []).map(id => byId.get(id)).filter(Boolean).slice(0, TEAM_SIZE);
+    if (locked.length) teams.unshift({ kinds: ["yours"], found: bestFor(base, all.filter(m => !locked.includes(m)), locked, solo) });
+    const list = teams.map(({ kinds, found, biggest }) => {
+      // The biggest dish's team cooks that one first, whatever else would add more
+      const dish = kinds[0] === "dish" ? base.recipes.find(d => d.name === biggest) : null;
+      const d = { ...describe({ ...base, dish }, { dish, ...found }, room), dish: null, needs: [], needsPotSkill: false };
+      return { ...d, kinds, biggest: d.menu.some(m => m.name === biggest) ? biggest : undefined, versusBest: top ? d.total / top - 1 : 0 };
+    })
+      .filter(t => t.kinds[0] !== "other" || t.versusBest > -MUCH_WORSE);
+    return { options: [{ ...list[0], teams: list }] };
   }
 
   // quick: a lighter search, for the other teams. allowed: who may be on it. want: how many helpers with
@@ -440,9 +545,15 @@
     const made = (m, x) => solo.get(m).parts[0].made[x], fxOf = m => solo.get(m).parts[0].fx;
     const top = (n, by) => [...free].sort((a, b) => by(b) - by(a)).slice(0, n);
     const needs = dish ? dish.needs : [];
+    const forStrength = week.goal === "strength";
+    // Without a dish to aim at: whoever could cook the strongest ones, in their pot or in one a skill makes bigger
+    const room = potRoom(week), bigger = room + 2 * (week.camp ? CAMP.pot : 1) * (forStrength ? Math.max(0, ...free.map(m => fxOf(m).pot)) : 0);
+    const aims = forStrength ? [...ctx.byStrength.filter(d => d.size <= room).slice(0, quick ? 8 : 14), ...ctx.byStrength.filter(d => d.size > room && d.size <= bigger).slice(0, quick ? 4 : 10)] : [];
+    const wanted = [...new Set(aims.flatMap(d => d.needs.map(([x]) => x)))];
     const bench = [...new Set([
       ...top(26, m => solo.get(m).berries + solo.get(m).skills),
       ...needs.flatMap(([x]) => top(9, m => made(m, x))),
+      ...wanted.flatMap(x => top(quick ? 3 : 5, m => made(m, x))),
       ...top(16, m => needs.reduce((t, [x, need]) => t + Math.min(1, made(m, x) / need), 0)),
       ...top(7, m => solo.get(m).parts[0].procs * (fxOf(m).energyAll * 5 + fxOf(m).energyOne)),
       ...top(5, m => solo.get(m).parts[0].procs * (fxOf(m).helpsAll * 5 + fxOf(m).helpsOne)),
@@ -467,13 +578,13 @@
         }
         return team;
       };
-      const climb = team => {
+      const climb = (team, from = pool) => {
         let now = score(team);
         for (let better = true; better;) {
           better = false;
           for (let i = fixed.length; i < team.length; i++) {
             let pick = null, high = now + 0.5;
-            for (const m of pool) { if (team.includes(m)) continue; const t = [...team]; t[i] = m; const v = score(t); if (v > high) { high = v; pick = m; } }
+            for (const m of from) { if (team.includes(m)) continue; const t = [...team]; t[i] = m; const v = score(t); if (v > high) { high = v; pick = m; } }
             if (pick) { team[i] = pick; now = high; better = true; }
           }
         }
@@ -482,15 +593,23 @@
       const fillWithout = (team, out) => { const i = pool.indexOf(out); pool.splice(i, 1); const t = fill(team); pool.splice(i, 0, out); return climb(t); };
       // Start from the best cooks for this dish as well as from scratch: a dish counts for
       // nothing until every ingredient has someone, which one-at-a-time picking can't see.
-      const cooks = [...fixed];
-      for (const [x] of [...needs].sort((a, b) => b[1] - a[1])) {
-        if (cooks.length >= TEAM_SIZE) break;
-        const m = [...pool].sort((a, b) => made(b, x) - made(a, x)).find(m => !cooks.includes(m) && legal([...cooks, m], week));
-        if (m) cooks.push(m);
+      const cooksFor = needs => {
+        const cooks = [...fixed];
+        for (const [x] of [...needs].sort((a, b) => b[1] - a[1])) {
+          if (cooks.length >= TEAM_SIZE) break;
+          const m = [...pool].sort((a, b) => made(b, x) - made(a, x)).find(m => !cooks.includes(m) && legal([...cooks, m], week));
+          if (m) cooks.push(m);
+        }
+        return cooks;
+      };
+      // A dish that doesn't fit also needs whoever makes the pot bigger
+      const opener = fixed.length < TEAM_SIZE && [...pool].sort((a, b) => solo.get(b).pot - solo.get(a).pot)[0];
+      const starts = [fixed];
+      for (const d of forStrength ? aims : [dish || { size: 0, needs }]) {
+        const cooks = cooksFor(d.needs), tooBig = d.size > room && opener;
+        if (!forStrength || !tooBig) starts.push(cooks);
+        if (tooBig) starts.push([...fixed, opener, ...cooks.filter(m => m !== opener && !fixed.includes(m))].slice(0, TEAM_SIZE));
       }
-      const starts = [fixed, cooks];
-      const opener = dish && dish.size > potRoom(week) && [...pool].sort((a, b) => solo.get(b).pot - solo.get(a).pot)[0];
-      if (opener && fixed.length < TEAM_SIZE) starts.push([...fixed, opener, ...cooks.filter(m => m !== opener && !fixed.includes(m))].slice(0, TEAM_SIZE));
       let best = starts.map(t => climb(fill(t))).reduce((a, b) => b.score > a.score ? b : a);
       // Some better teams need two changes at once, so retry with each pair removed
       const from = quick ? [] : best.team;
@@ -503,13 +622,14 @@
           if (m.score > best.score) best = m;
         }
       }
-      return best;
+      // Nobody left off the bench would make it stronger either
+      return forStrength && !quick ? climb([...best.team], free.filter(m => !fixed.includes(m) && allowed(m))) : best;
     }
 
     const any = search(locked, () => true);
     let best = any, passed = null;
     const outsider = any.team.find(m => m.legendary && !m.favorite && !locked.includes(m));
-    if (outsider) {
+    if (outsider && !forStrength) { // for strength, the strongest is the strongest
       // Prefer a legendary with a favorite berry; failing that, none
       const choices = locked.length < TEAM_SIZE
         ? bench.filter(m => m.legendary && m.favorite && !locked.includes(m) && legal([...locked, m], week)).sort((a, b) => solo.get(b).worth - solo.get(a).worth).slice(0, 4)
@@ -528,28 +648,34 @@
   function describe(ctx, { dish, team, locked, bench, times, passed }, room) {
     const full = evaluate(team, ctx, true);
     const span = ctx.week.sunday ? 7 : 1;
+    const forStrength = ctx.week.goal === "strength";
+    const menu = full.menu.map(({ dish: d, times: t }) => ({ name: d.name, times: t, size: d.size, level: levelOf(ctx.week, d.name), needsPotSkill: d.size > room }));
+    // Where an ingredient counts: the dish's recipe, or everything they cook in a day
+    const used = dish ? dish.needs : [];
+    if (!dish) for (const { dish: d, times: t } of full.menu) for (const [x, need] of d.needs) { const u = used.find(u => u[0] === x); if (u) u[1] += need * t / span; else used.push([x, need * t / span]); }
     return {
+      total: full.total, menu,
       dish: dish && dish.name, size: dish && dish.size, value: dish && dish.value, times, berries: full.berries, skills: full.skills,
       needsPotSkill: !!dish && dish.size > room,
       needs: dish ? dish.needs.map(([x, need]) => ({ name: ctx.ingNames[x], need, found: full.supply[x] * span })) : [],
       tired: team.length > 0 && !full.parts.some(p => p.fx.energyAll || p.fx.energyOne),
       passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
       members: team.map((m, i) => ({
-        id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx), counted: !NOT_COUNTED.has(m.p.mainSkill),
+        id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx, used), counted: !NOT_COUNTED.has(m.p.mainSkill),
         swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team, ctx.week))
           .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
-          .map(o => ({ id: o.id, times: o.r.times - full.times, strength: o.r.berries + o.r.skills - full.berries - full.skills })),
+          .map(o => ({ id: o.id, times: o.r.times - full.times, strength: forStrength ? o.r.total - full.total : o.r.berries + o.r.skills - full.berries - full.skills })),
       })),
     };
   }
 
   const NOT_ONE_THING = /^Metronome$|Skill Copy/; // their activations do different things
   // What each member brings, most useful first, in plain words
-  function reasons(m, part, ctx) {
+  function reasons(m, part, ctx, used) {
     const out = [], { fx, procs: k } = part, whole = n => Math.round(n).toLocaleString("en-US");
     const often = k >= 1.5 ? `about ${Math.round(k)} times a day` : k >= 0.75 ? "about once a day" : "less than once a day";
-    if (ctx.dish) {
-      const finds = ctx.dish.needs.map(([x, need]) => [part.made[x], ctx.ingNames[x], part.made[x] / need]).filter(f => f[0] >= 1).sort((a, b) => b[2] - a[2]).slice(0, 2);
+    if (used.length) {
+      const finds = used.map(([x, need]) => [part.made[x], ctx.ingNames[x], part.made[x] / need]).filter(f => f[0] >= (ctx.dish ? 1 : 3)).sort((a, b) => b[2] - a[2]).slice(0, 2);
       if (finds.length && finds[0][2] >= 0.15) out.push(`Finds ${finds.map(f => `${whole(f[0])} ${f[1]}`).join(" and ")} a day`);
     }
     if (NOT_ONE_THING.test(m.p.mainSkill)) out.push(`${m.p.mainSkill.replace(/ \(.*/, "")} ${often}: counted as an average of what it can do`);
@@ -562,5 +688,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST };
 })(typeof self !== "undefined" ? self : globalThis);

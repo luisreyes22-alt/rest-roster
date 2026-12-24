@@ -124,20 +124,29 @@ Box as it is now, so there is nothing to keep up to date.
 
 ## Dream Team
 
-The biggest dishes you can cook this week, with several teams for each. Set the island (and its
-favorite berries, on Greengrass), what Snorlax wants to eat and your pot size; they're remembered.
-Choose Monday to Saturday or Sunday, when the pot is double.
+The five Pokémon that give Snorlax the most strength this week, which is what your Drowsy Power on the Board grows from.
+Set the island (and its favorite berries, on Greengrass), what Snorlax wants to eat, your pot size and your recipes' usual
+level; they're remembered. Choose Monday to Saturday or Sunday, when the pot is double.
 
-Each dish lists its teams as five faces in a row, with how often each can make it and how it compares with the best:
-**Best team**; in an event, the event's own team (purple, with two or more Pokémon that get its bonus) and the best one
-**Without the event**; and **Another option**. A team that would repeat another isn't listed twice. A small purple
-badge marks who gets the event's bonus. Tap a team to see its members and which ingredient runs out first. A team is
-picked to cook the dish daily first; then for favorite berries, skills and energy. A legendary
-whose berry isn't a favorite only gets in if the alternative is much worse.
+**Strongest team** adds up a day's berries, skills and dishes. Each team is five faces in a row with its strength and how it
+compares with the strongest: in an event, the event's own team (purple, with two or more Pokémon that get its bonus) and the
+best one **Without the event**; **Biggest dish**, the team for the biggest dish you can cook every day; and **Another
+option**. A team that would repeat another isn't listed twice. A small purple badge marks who gets the event's bonus. Tap a
+team to see its members and **What it cooks**: how often it can make each dish. Save ingredients for the first ones, since
+they add the most.
+
+**Recipe levels** count a lot: a Lv. 60 recipe is worth three times a Lv. 1 one. Set your usual level in **Change week**, and
+a dish's own next to it in What it cooks. Until you set one, recipes count as Lv. 30.
+
+**Biggest dish** lists the biggest dishes you can cook instead, with several teams for each, how often each can make it and
+which ingredient runs out first. Those teams are picked to cook the dish daily first; then for favorite berries, skills and
+energy. There, a legendary whose berry isn't a favorite only gets in if the alternative is much worse.
+
+The strength shown doesn't count your area bonus, which is the same for every team, nor ingredients already in your bag.
 
 Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
-change the dish you're looking at, as **Your team**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
-four so they don't move. Leaving someone out counts for every dish; tap their name under **Left out** to bring them back.
+change what you're looking at (the strongest team or one dish), as **Your team**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
+four so they don't move. Leaving someone out counts for every team; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
@@ -240,6 +249,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (strongest team)**: Dream Team starts with the team that gives Snorlax the most strength a day, counting your recipes' levels, and shows what it cooks. **Biggest dish** is still there as the other choice.
 - **2026-12-24 (teams for events)**: Dream Team shows several teams per dish, with the event's own one, and counts every main skill much closer to the game. Home puts the Board first.
 - **2026-12-24 (new species)**: Snom, Frosmoth and the holiday Riolu are in the app, so you can add or scan them.
 - **2026-12-24 (What you're missing)**: The Pokédex is now **Missing**: which ingredients and berries your Box covers, and who to raise or look for. Your shinies are a filter in the Box.
