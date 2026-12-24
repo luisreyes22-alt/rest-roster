@@ -235,6 +235,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-23 (Board fixes)**: What you log while signed out reaches the shared Board, removed weeks stay removed, a week logged by hand isn't counted twice, and weeks nobody opened are recorded. Reminders work on each device you turn them on, and stop there when you stop syncing.
 - **2026-12-23 (safer sync)**: Deleting the cloud copy no longer empties the Box on your other devices, and changes made offline aren't lost. The nightly reminder is set to arrive at 9 p.m., not in the early morning.
 - **2026-12-23 (gaps on the Board)**: This week and Last week show how far each player is behind the next one up.
 - **2026-12-21 (nightly reminder)**: The Board reminder comes every night at 9 p.m. and says who's winning and your place.

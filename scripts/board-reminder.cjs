@@ -46,11 +46,15 @@ function reminders(pushes, posted, scores, now = new Date()) {
   const today = dayOf(now), sunday = now.getDay() === 0;
   const fresh = new Set(posted.filter(p => p.at && dayOf(p.at) === today).map(p => p.name));
   return pushes.filter(p => p.token).map(p => ({
-    uid: p.uid, token: p.token, name: p.name,
+    uid: p.uid, token: p.token, name: p.name, ...(p.old ? { old: true } : {}),
     title: sunday ? "Last call for this week" : "This week on the Board",
     body: standing(p.name, scores) + (sunday ? " The week closes tonight at 11:59 p.m." : fresh.has(p.name) ? "" : " Did you update your Drowsy Power today?"),
   }));
 }
+
+// One entry per device with the reminder on. `old`: the single token kept before v89.
+const perDevice = pushes => pushes.flatMap(({ token, tokens, ...p }) => [...new Set(tokens || [])].map(t => ({ ...p, token: t }))
+  .concat(token && !(tokens || []).includes(token) ? [{ ...p, token, old: true }] : []));
 
 async function accessToken(sa) {
   const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -70,8 +74,12 @@ async function main() {
   const project = sa.project_id;
   let auth = { Authorization: "Bearer " + await accessToken(sa) };
   const docs = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/boards/main`;
-  const list = async p => ((await (await fetch(`${docs}/${p}?pageSize=300`, { headers: auth })).json()).documents || [])
-    .map(d => ({ uid: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.timestampValue ? Date.parse(v.timestampValue) : null)])) }));
+  const value = v => v.stringValue ?? (v.integerValue != null ? +v.integerValue : v.timestampValue ? Date.parse(v.timestampValue) : v.arrayValue ? (v.arrayValue.values || []).map(value) : null);
+  const list = async p => {
+    const r = await fetch(`${docs}/${p}?pageSize=300`, { headers: auth });
+    if (!r.ok) throw new Error(`${p}: ${r.status}`); // better no message than a wrong one
+    return ((await r.json()).documents || []).map(d => ({ uid: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, value(v)])) }));
+  };
   // Only the scheduled runs wait and are counted; one started by hand sends right away
   const sentDoc = `${docs}/jobs/reminder`, scheduled = !!process.env.SCHEDULED;
   if (scheduled) {
@@ -87,7 +95,7 @@ async function main() {
   const [pushes, posted, scores] = await Promise.all([list("push"), list(`weeks/${week}/posted`), list(`weeks/${week}/scores`)]);
   // TEST_TO=<name>: tonight's reminder, sent now to that person only
   const test = process.env.TEST_TO;
-  const out = reminders(test ? pushes.filter(p => p.name === test) : pushes, posted, scores);
+  const out = reminders(perDevice(test ? pushes.filter(p => p.name === test) : pushes), posted, scores);
   console.log(`Week ${week}: ${pushes.length} with the reminder on, ${posted.length} posted, ${out.length} to remind`);
   // Noted before sending: better to miss a night than to send it twice
   if (scheduled) {
@@ -105,9 +113,14 @@ async function main() {
     const text = await r.text();
     console.log(`Couldn't remind ${m.name}: ${r.status} ${text.slice(0, 200)}`);
     // The phone no longer takes them (app removed, permission taken back): forget that token
-    if (r.status === 404 || /UNREGISTERED/.test(text)) await fetch(`${docs}/push/${m.uid}`, { method: "DELETE", headers: auth });
+    if (r.status === 404 || /UNREGISTERED/.test(text)) {
+      const write = m.old ? { update: { name: `${docs.split("/v1/")[1]}/push/${m.uid}`, fields: {} }, updateMask: { fieldPaths: ["token"] }, currentDocument: { exists: true } }
+        : { transform: { document: `${docs.split("/v1/")[1]}/push/${m.uid}`, fieldTransforms: [{ fieldPath: "tokens", removeAllFromArray: { values: [{ stringValue: m.token }] } }] }, currentDocument: { exists: true } };
+      const gone = await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ writes: [write] }) });
+      if (!gone.ok) console.log(`Couldn't forget it: ${gone.status}`);
+    }
   }
 }
 
 if (require.main === module) main().catch(e => { console.error(e.message || e); process.exit(1); });
-module.exports = { reminders, schedule };
+module.exports = { reminders, schedule, perDevice };

@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v88";
+const CACHE_NAME = "sleep-optimizer-v89";
 
 const ASSETS = [
   "./",
@@ -87,7 +87,7 @@ self.addEventListener("push", (event) => {
   const d = msg.data || msg.notification || {};
   event.waitUntil(self.registration.showNotification(d.title || "DrowsyCraft", {
     body: d.body || "Post your Drowsy Power on the Board.",
-    icon: "./icon-192.png", badge: "./favicon-32.png", tag: d.tag || "board-reminder",
+    icon: "./icon-192.png", badge: "./favicon-32.png", tag: d.tag || "board-reminder", renotify: true, // the new one replaces the last, with its own sound
     data: { url: d.url || "./#board" },
   }));
 });
