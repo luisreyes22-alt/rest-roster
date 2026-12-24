@@ -53,12 +53,13 @@
     return (await Au.signInWithPopup(auth, provider)).user;
   }
 
-  // true, false, or null when there's no internet to ask
+  // true, false, or null when there's no answer to trust: no internet, or Firebase failing for a while
   async function isAllowed(user) {
     try {
-      return (await F.getDoc(F.doc(db, "allowed", (user.email || "").toLowerCase()))).exists();
+      const d = await F.getDoc(F.doc(db, "allowed", (user.email || "").toLowerCase()));
+      return d.exists() || (d.metadata.fromCache ? null : false);
     } catch (e) {
-      return e && e.code === "unavailable" ? null : false;
+      return e && e.code === "permission-denied" ? false : null;
     }
   }
 
@@ -123,6 +124,7 @@
   async function signOut() {
     stop();
     if (!auth) return;
+    if (auth.currentUser) await forgetReminder(auth.currentUser);
     await Au.signOut(auth);
     try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* another tab still has it */ }
     db = null;
@@ -154,20 +156,25 @@
   // Takes this person off the shared Board before their account goes: their reminder address, the
   // numbers they posted each week, and their name and results in the Board itself. Returns the name.
   async function forgetOnBoard(user) {
-    const name = await playerName(user);
+    const name = await playerName(user), S = root.Sync;
     await F.deleteDoc(pushDoc(user));
-    const weeks = await F.getDocs(F.collection(db, "boards", "main", "weeks"));
-    for (let i = 0; i < weeks.docs.length; i += 200) {
+    keepToken(null);
+    if (!name) return null; // without a name they were never on the Board, and can't read it
+    // Weeks nobody chose an island for weren't listed before v89, so the last ones go in by date too
+    const weeks = new Set((await F.getDocs(F.collection(db, "boards", "main", "weeks"))).docs.map(d => d.id));
+    for (let i = 0; i < 26; i++) weeks.add(S.addDays(S.postingWeek(), -7 * i));
+    const ids = [...weeks];
+    for (let i = 0; i < ids.length; i += 200) {
       const batch = F.writeBatch(db);
-      weeks.docs.slice(i, i + 200).forEach(w => {
-        batch.delete(F.doc(w.ref, "posted", user.uid));
-        batch.delete(F.doc(w.ref, "scores", user.uid));
+      ids.slice(i, i + 200).forEach(w => {
+        batch.delete(F.doc(boardWeek(w), "posted", user.uid));
+        batch.delete(F.doc(boardWeek(w), "scores", user.uid));
       });
       await batch.commit();
     }
-    const text = name ? await readBoard() : null;
+    const text = await readBoard();
     if (text) {
-      const next = JSON.stringify(root.Sync.removePlayer(JSON.parse(text), name));
+      const next = JSON.stringify(S.removePlayer(JSON.parse(text), name));
       if (next !== text) await F.setDoc(boardDoc(), { text: next, at: F.serverTimestamp() });
     }
     return name;
@@ -185,29 +192,39 @@
     const d = await F.getDoc(boardDoc());
     return d.exists() ? d.data().text : null;
   }
-  function writeBoard(text, onError) {
-    F.setDoc(boardDoc(), { text, at: F.serverTimestamp() }).catch(onError);
+  // onSaved() comes once the shared Board really has it
+  function writeBoard(text, onError, onSaved) {
+    F.setDoc(boardDoc(), { text, at: F.serverTimestamp() }).then(onSaved).catch(onError);
   }
   // Each listener returns its own stop, so the Board can come and go
   function listenBoard(onText, onError) {
     return F.onSnapshot(boardDoc(), d => { if (d.exists() && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
   }
   // One week: its island and dish, who has posted, this person's own number, and (when asked)
-  // everyone's numbers
+  // everyone's numbers: on.scores(list, sure), sure being that they came from the server just now and not
+  // from what this device remembers
   function listenBoardWeek(user, week, revealed, on, onError) {
     const stops = [
       F.onSnapshot(boardWeek(week), d => on.meta(d.exists() ? d.data() : {}), onError),
       F.onSnapshot(F.collection(boardWeek(week), "posted"), s => on.posted(s.docs.map(d => ({ uid: d.id, name: d.data().name, at: d.data().at?.toMillis?.() || Date.now() }))), onError),
       F.onSnapshot(F.doc(boardWeek(week), "scores", user.uid), d => on.mine(d.exists() ? d.data().power : null), onError),
     ];
-    if (revealed) stops.push(F.onSnapshot(F.collection(boardWeek(week), "scores"),
-      s => on.scores(s.docs.map(d => ({ name: d.data().name, power: d.data().power }))), onError));
+    if (revealed) stops.push(F.onSnapshot(F.collection(boardWeek(week), "scores"), { includeMetadataChanges: true },
+      s => on.scores(s.docs.map(d => ({ name: d.data().name, power: d.data().power })), !s.metadata.fromCache && !s.metadata.hasPendingWrites), onError));
     return () => stops.forEach(s => s());
+  }
+  // Finished weeks as the server has them: [{week, meta, scores}]
+  function readPastWeeks(weeks) {
+    return Promise.all(weeks.map(async week => {
+      const [meta, scores] = await Promise.all([F.getDocFromServer(boardWeek(week)), F.getDocsFromServer(F.collection(boardWeek(week), "scores"))]);
+      return { week, meta: meta.exists() ? meta.data() : {}, scores: scores.docs.map(d => ({ name: d.data().name, power: d.data().power })) };
+    }));
   }
   function postPower(user, week, name, power, revealAt) {
     const batch = F.writeBatch(db);
     batch.set(F.doc(boardWeek(week), "scores", user.uid), { name, power, revealAt: F.Timestamp.fromDate(revealAt), at: F.serverTimestamp() });
     batch.set(F.doc(boardWeek(week), "posted", user.uid), { name, at: F.serverTimestamp() });
+    batch.set(boardWeek(week), {}, { merge: true }); // so the week is listed even if nobody chose its island
     return batch.commit();
   }
   function setBoardWeek(week, meta, onError) {
@@ -220,35 +237,64 @@
   // Public by design, like CONFIG; the private half never leaves Firebase.
   const VAPID_KEY = "BIxbgaEbejcjNykXipEpCR4x5WgI_6E646TcAW3YD7YpTW3mm4Bd0SF6NXrQuI7B1NSHh16M1-P7fpyr3-VUC5k";
   const pushDoc = user => F.doc(db, "boards", "main", "push", user.uid);
-  // "on", "off", or why it can't: "no-key", "unsupported" (iPhone outside the Home Screen, old browsers), "blocked"
+  // push/{uid} = {name, tokens: one per device with the reminder on}. Before v89 it was a single `token`,
+  // which stays until the device it belongs to opens the Board. This device's own is kept here too.
+  const TOKEN_KEY = "pks_push_token";
+  const keptToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } };
+  const keepToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { /* blocked */ } };
+  const granted = () => "Notification" in root && Notification.permission === "granted";
+  const tokensOf = d => d.exists() ? [...new Set([...(d.data().tokens || []), d.data().token].filter(Boolean))] : [];
+  // Saves the list with `without` taken out and `add` put in; nothing is kept once no device is left
+  async function saveTokens(user, d, name, without, add) {
+    const data = d.exists() ? d.data() : {}, old = data.token && data.token !== without && data.token !== add ? data.token : null;
+    const tokens = [...new Set([...(data.tokens || []).filter(t => t !== without), add].filter(Boolean))];
+    if (!tokens.length && !old) return F.deleteDoc(pushDoc(user));
+    await F.setDoc(pushDoc(user), { name: name || data.name || "", tokens, ...(old ? { token: old } : {}), at: F.serverTimestamp() });
+  }
+  // "on" or "off" on this device, or why it can't: "no-key", "unsupported" (iPhone outside the Home Screen, old browsers), "blocked"
   async function reminderState(user) {
     if (!VAPID_KEY) return "no-key";
     if (!("Notification" in root) || !("serviceWorker" in navigator) || !("PushManager" in root)) return "unsupported";
     if (Notification.permission === "denied") return "blocked";
-    const d = await F.getDoc(pushDoc(user));
-    return d.exists() ? "on" : "off";
+    const tokens = tokensOf(await F.getDoc(pushDoc(user)));
+    if (!tokens.length || !granted()) return "off";
+    return tokens.includes(keptToken() || await pushToken()) ? "on" : "off";
   }
   async function pushToken() {
     const M = await import(SDK + "firebase-messaging.js");
     if (!(await M.isSupported())) throw new Error("unsupported");
     return M.getToken(M.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
   }
-  // Turning it on asks the phone for permission (must come from a tap)
+  // Turning it on asks the phone for permission (must come from a tap). Only for this device.
   async function setReminder(user, name, on) {
-    if (!on) return F.deleteDoc(pushDoc(user));
-    if ((await Notification.requestPermission()) !== "granted") throw new Error("blocked");
-    await F.setDoc(pushDoc(user), { name, token: await pushToken(), at: F.serverTimestamp() });
+    if (on && (await Notification.requestPermission()) !== "granted") throw new Error("blocked");
+    const token = on ? await pushToken() : keptToken() || (granted() ? await pushToken() : null);
+    await saveTokens(user, await F.getDoc(pushDoc(user)), name, token, on ? token : null);
+    keepToken(on ? token : null);
   }
-  // Tokens can change; keep the saved one fresh while it's on
+  // Tokens can change; keep this device's fresh while it's on here
   async function refreshReminder(user, name) {
-    if (!VAPID_KEY || Notification.permission !== "granted") return;
-    const d = await F.getDoc(pushDoc(user));
-    if (!d.exists()) return;
+    if (!VAPID_KEY || !granted()) return;
+    const d = await F.getDoc(pushDoc(user)), tokens = tokensOf(d), before = keptToken();
+    if (!tokens.length) return;
     const token = await pushToken();
-    if (token !== d.data().token || name !== d.data().name) await F.setDoc(pushDoc(user), { name, token, at: F.serverTimestamp() });
+    if (!tokens.includes(before) && !tokens.includes(token)) return; // it's on somewhere else, not here
+    if (before && before !== token || !(d.data().tokens || []).includes(token) || name !== d.data().name) await saveTokens(user, d, name, before || token, token);
+    keepToken(token);
+  }
+  // Signing out: this device stops getting them. It waits a few seconds for the server at most; without
+  // internet the browser drops its address anyway, and the reminder forgets an address that fails.
+  async function forgetReminder(user) {
+    if (!granted()) return keepToken(null);
+    const late = new Promise(ok => setTimeout(ok, 4000));
+    const off = async () => { if (tokensOf(await F.getDoc(pushDoc(user))).length) await setReminder(user, null, false); };
+    const drop = async () => { const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription(); if (s) await s.unsubscribe(); };
+    await Promise.race([off().catch(() => {}), late]);
+    await Promise.race([drop().catch(() => {}), late]);
+    keepToken(null);
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, postPower, setBoardWeek,
+    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, setBoardWeek,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

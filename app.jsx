@@ -426,8 +426,9 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   }
   async function signOut() {
     live.current = null; store.remove(CLOUD_KEY);
+    patch({status: "starting", user: null, ask: null}); // it may wait a moment to turn off the reminders here
     await C.signOut().catch(() => {});
-    patch({status: "off", user: null, ask: null});
+    patch({status: "off"});
     notify("Sync is off. Your Box stays on this device.");
   }
   async function deleteAccount() {
@@ -438,7 +439,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     try {
       // From the first thing deleted, this device forgets it was synced: whatever happens next, the Box stays
       const name = await C.deleteAccount(user, () => { started = true; live.current = null; store.remove(CLOUD_KEY); });
-      store.remove(BOARD_LINK_KEY);
+      store.remove(BOARD_LINK_KEY); store.remove(BOARD_KNOWN_KEY);
       if (name) onForgotten(name);
       patch({status: "off", user: null});
       notify(name ? "Cloud copy deleted, and you're off the Board. Your Box stays on this device." : "Cloud copy deleted. Your Box stays on this device.");
@@ -457,8 +458,11 @@ function useCloud(roster, setRoster, notify, onForgotten) {
 // ── The shared Board ──
 // For people signed in to sync: the Board lives in the cloud (boards/main) for the whole group,
 // mirrored in the same place on the device as before. The first time a device joins, the Board it
-// had and the shared one are put together. Returns {user, name} once it's shared, or null.
-const BOARD_LINK_KEY = "pks_board_shared";
+// had and the shared one are put together; coming back later, only what was added here meanwhile
+// (pks_board_known: what both had when they last agreed). Returns null until it's connected, then
+// {user, name, broken}: without a name they aren't on the Board, and broken is a shared Board that
+// can't be read, which is never written over.
+const BOARD_LINK_KEY = "pks_board_shared", BOARD_KNOWN_KEY = "pks_board_known";
 function useSharedBoard(cloud, board, setBoard) {
   const C = window.Cloud, S = window.Sync;
   const live = ["synced", "saving", "offline"].includes(cloud.status);
@@ -467,43 +471,55 @@ function useSharedBoard(cloud, board, setBoard) {
   const [tries, setTries] = useState(0);
   const last = useRef(null), boardNow = useRef(board);
   boardNow.current = board;
+  const warn = e => console.warn("Board:", e);
+  const agreed = b => store.set(BOARD_KNOWN_KEY, JSON.stringify(S.boardIds(b)));
+  const save = (text, b) => C.writeBoard(text, warn, () => { if (last.current === text) agreed(b); });
   useEffect(() => {
     if (!uid) { setShared(null); return; }
-    let stop = null, gone = false;
+    let stop = null, gone = false, broken = false, timer;
+    const again = () => { if (!gone) setTries(n => n + 1); };
     (async () => {
       try {
         const name = await C.playerName(user);
+        if (gone) return;
+        if (!name) return setShared({user, name: null});
         const text = await C.readBoard();
         if (gone) return;
-        let next = boardNow.current;
         const remote = text ? readBoard(text) : null;
-        if (store.get(BOARD_LINK_KEY) !== uid) next = remote ? S.mergeBoards(remote, next) : next;
-        else if (remote) next = remote;
-        if (name && !next.players.includes(name)) next = {...next, players: [...next.players, name]};
-        const out = JSON.stringify(next);
-        if (out !== text) C.writeBoard(out, e => console.warn("Board:", e));
-        store.set(BOARD_LINK_KEY, uid);
-        last.current = out;
-        setBoard(next);
+        broken = !!text && !remote;
+        if (!broken) {
+          const known = store.json(BOARD_KNOWN_KEY), mine = boardNow.current;
+          let next = !remote ? mine : known || store.get(BOARD_LINK_KEY) === uid ? S.catchUp(remote, mine, known || []) : S.mergeBoards(remote, mine);
+          if (!next.players.includes(name)) next = {...next, players: [...next.players, name]};
+          const out = JSON.stringify(next);
+          last.current = out;
+          if (out !== text) save(out, next); else agreed(next);
+          store.set(BOARD_LINK_KEY, uid);
+          setBoard(next);
+        }
         stop = C.listenBoard(t => {
-          if (t === last.current) return;
           const b = readBoard(t);
-          if (b) { last.current = JSON.stringify(b); setBoard(b); }
-        }, e => console.warn("Board:", e));
-        setShared({user, name});
+          if (!b) { broken = true; return setShared({user, name, broken}); }
+          if (broken) return again(); // it can be read again: connect from the start
+          if (t === last.current) return;
+          last.current = JSON.stringify(b);
+          agreed(b);
+          setBoard(b);
+        }, warn);
+        setShared({user, name, broken});
       } catch (e) {
-        console.warn("Board:", e);
-        if (!gone) setTimeout(() => setTries(n => n + 1), 30000); // likely no internet yet
+        warn(e);
+        timer = setTimeout(again, 30000); // likely no internet yet
       }
     })();
-    return () => { gone = true; if (stop) stop(); };
+    return () => { gone = true; clearTimeout(timer); if (stop) stop(); };
   }, [uid, tries]);
   useEffect(() => {
-    if (!shared) return;
+    if (!shared || !shared.name || shared.broken) return;
     const text = JSON.stringify(board);
     if (text === last.current) return;
     last.current = text;
-    C.writeBoard(text, e => console.warn("Board:", e));
+    save(text, board);
   }, [board, shared]);
   return shared;
 }
@@ -3412,8 +3428,8 @@ function WeekEntryForm({board, onAdd}) {
   const valid = form.dateLabel.trim() && form.island && form.winners.length > 0;
   function handleAdd() {
     if (!valid) return;
-    onAdd({...form, id: makeId("week"), year: parseInt(form.year) || window.Sync.seasonNow(), winnerRP: form.winnerRP ? parseInt(form.winnerRP) : undefined});
-    setForm(EMPTY_WEEK_FORM);
+    if (onAdd({...form, id: makeId("week"), year: parseInt(form.year) || window.Sync.seasonFor(form.dateLabel), winnerRP: form.winnerRP ? parseInt(form.winnerRP) : undefined}))
+      setForm(EMPTY_WEEK_FORM);
   }
   return (
     <div style={{paddingTop:8}}>
@@ -3516,7 +3532,9 @@ function PowerGap({scores, name}) {
   const gap = window.Sync.gapAbove(scores, name);
   return gap && <span style={{display:"block",fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>{powerText(gap.by)} behind {gap.names.join(" and ")}</span>;
 }
-const revealWords = date => `${new Date(date - 60000).toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at 11:59 p.m.`;
+// The last minute to post, on this device's clock: 11:59 p.m. on Sunday where the group plays
+const revealWords = date => { const d = new Date(date - 60000);
+  return `${d.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}).replace(/\s?AM/, " a.m.").replace(/\s?PM/, " p.m.")}`; };
 
 // The Board reminders: every night at 9 p.m., who's winning and your place
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -3553,20 +3571,30 @@ function BoardReminder({shared, notify}) {
   );
 }
 
-function BoardWeek({shared, board, setBoard, notify}) {
+function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
   const S = window.Sync, C = window.Cloud;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
   const week = S.postingWeek(new Date(now)), prev = S.addDays(week, -7);
   const [meta, setMeta] = useState({}), [posted, setPosted] = useState([]), [mine, setMine] = useState(null), [scores, setScores] = useState([]);
-  const [prevMeta, setPrevMeta] = useState({}), [prevScores, setPrevScores] = useState(null);
+  const [prevMeta, setPrevMeta] = useState({}), [prevScores, setPrevScores] = useState(null), [prevSure, setPrevSure] = useState(false);
   const [draft, setDraft] = useState("");
   const warn = e => console.warn("Board:", e), skip = () => {};
   useEffect(() => { setMeta({}); setPosted([]); setMine(null); setScores([]);
     return C.listenBoardWeek(shared.user, week, true, {meta: setMeta, posted: setPosted, mine: setMine, scores: setScores}, warn); }, [week]);
-  useEffect(() => { setPrevMeta({}); setPrevScores(null);
-    return C.listenBoardWeek(shared.user, prev, true, {meta: setPrevMeta, posted: skip, mine: skip, scores: setPrevScores}, warn); }, [prev]);
-  useEffect(() => { if (prevScores && prevScores.length) setBoard(b => S.closeWeek(b, prev, prevMeta, prevScores)); }, [prevScores, prevMeta]);
+  useEffect(() => { setPrevMeta({}); setPrevScores(null); setPrevSure(false);
+    return C.listenBoardWeek(shared.user, prev, true, {meta: setPrevMeta, posted: skip, mine: skip, scores: (list, sure) => { setPrevScores(list); setPrevSure(sure); }}, warn); }, [prev]);
+  // Only with the server's numbers: the ones this device remembers may be from the middle of that week
+  useEffect(() => { if (prevSure && prevScores && prevScores.length) setBoard(b => S.closeWeek(b, prev, prevMeta, prevScores)); }, [prevScores, prevMeta, prevSure]);
+  // Earlier weeks that ended without anyone opening the Board afterwards, up to two months back
+  useEffect(() => {
+    const missing = [2, 3, 4, 5, 6, 7, 8].map(n => S.addDays(week, -7 * n)).filter(w => !S.hasWeek(fullBoard, w));
+    let gone = false;
+    if (missing.length) C.readPastWeeks(missing).then(found => {
+      if (!gone) setBoard(b => found.reduce((now, w) => S.hasWeek(now, w.week) ? now : S.closeWeek(now, w.week, w.meta, w.scores), b));
+    }).catch(warn);
+    return () => { gone = true; };
+  }, [week]);
 
   const reveal = S.revealAt(week), typed = parseInt(draft.replace(/\D/g, ""), 10) || 0;
   function post() {
@@ -3740,7 +3768,8 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
       {tab === "standings" && (
         <div className="board-cols">
           <div>
-            {shared && shared.name ? <BoardWeek shared={shared} board={board} setBoard={setBoard} notify={notify}/>
+            {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
+              : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify}/>
               : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
               : <BoardJoin cloud={cloud}/>}
 
@@ -4262,15 +4291,18 @@ function App() {
   }
 
   function addWeek(week) {
-    setBoard(prev => ({...prev, weeks: [...prev.weeks, week]}));
+    const S = window.Sync, monday = S.mondayOfWeek(week);
+    if (monday && board.weeks.some(w => S.mondayOfWeek(w) === monday)) { showToast("That week is already in History"); return false; }
+    setBoard(prev => ({...prev, weeks: S.insertWeek(prev.weeks, week)}));
     showToast("✓ Week logged");
+    return true;
   }
 
   function removeWeek(id) {
-    const at = board.weeks.findIndex(w => w.id === id), gone = board.weeks[at];
-    if (!gone) return;
-    setBoard(prev => ({...prev, weeks: prev.weeks.filter(w => w.id !== id)}));
-    showToast("Week removed", () => setBoard(prev => ({...prev, weeks: putBack(prev.weeks, gone, at)})));
+    const S = window.Sync, before = board;
+    if (!before.weeks.some(w => w.id === id)) return;
+    setBoard(prev => S.removeWeek(prev, id));
+    showToast("Week removed", () => setBoard(prev => S.restoreWeek(prev, before, id)));
   }
 
   function addShiny(entry) {

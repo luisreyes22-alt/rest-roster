@@ -115,31 +115,75 @@
 
   // ── The shared Board ──
   // A Board week runs Monday to Sunday. Everyone can post their Drowsy Power until Sunday at 11:59 p.m.:
-  // at midnight the week is written with its winner and the next one starts. Dates are the
-  // device's own (the group plays in one time zone), as "YYYY-MM-DD" for the week's Monday.
-  const HOUR = 36e5, pad = n => String(n).padStart(2, "0");
-  const localDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const dayOf = id => { const [y, m, d] = id.split("-").map(Number); return new Date(y, m - 1, d); };
-  const addDays = (id, n) => { const d = dayOf(id); d.setDate(d.getDate() + n); return localDay(d); };
+  // at midnight the week is written with its winner and the next one starts. That's the group's midnight
+  // (UTC-4), wherever each device is; the reminder and firestore.rules use the same. Weeks are named by
+  // their Monday, "YYYY-MM-DD", and dates here are kept in UTC so the device's clock can't move them.
+  const GROUP_OFFSET = 4 * 36e5, pad = n => String(n).padStart(2, "0");
+  const dayId = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  const dayOf = id => { const [y, m, d] = id.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const addDays = (id, n) => { const d = dayOf(id); d.setUTCDate(d.getUTCDate() + n); return dayId(d); };
+  const mondayOf = id => addDays(id, -((dayOf(id).getUTCDay() + 6) % 7));
+  const groupDay = now => dayId(new Date(now.getTime() - GROUP_OFFSET));
   // The week people are posting for at this moment
-  function postingWeek(now = new Date()) {
-    const d = new Date(now.getTime());
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
-    return localDay(d);
-  }
-  function revealAt(week) { return dayOf(addDays(week, 7)); } // the Monday after, at 0:00
+  function postingWeek(now = new Date()) { return mondayOf(groupDay(now)); }
+  function revealAt(week) { return new Date(+dayOf(addDays(week, 7)) + GROUP_OFFSET); } // the Monday after, at 0:00
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function weekLabel(week) {
     const a = dayOf(week), b = dayOf(addDays(week, 6));
-    return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${a.getMonth() === b.getMonth() ? "" : MONTHS[b.getMonth()] + " "}${b.getDate()}`;
+    return `${MONTHS[a.getUTCMonth()]} ${a.getUTCDate()} – ${a.getUTCMonth() === b.getUTCMonth() ? "" : MONTHS[b.getUTCMonth()] + " "}${b.getUTCDate()}`;
   }
   // Each year is a season. A week counts for the year it ends in, so the week of Dec 28 is the
   // first of the new year. Weeks kept before DrowsyCraft carry their year; null if unknown.
   function seasonOf(w) {
-    if (w.week) return dayOf(addDays(w.week, 6)).getFullYear();
+    if (w.week) return dayOf(addDays(w.week, 6)).getUTCFullYear();
     return Number.isInteger(+w.year) && +w.year > 2000 ? +w.year : null;
   }
-  const seasonNow = (now = new Date()) => dayOf(addDays(postingWeek(now), 6)).getFullYear();
+  const seasonNow = (now = new Date()) => dayOf(addDays(postingWeek(now), 6)).getUTCFullYear();
+
+  // Weeks logged by hand only have what was typed, like "Jul 1 - Jul 7" or "Dic 29 - Ene 05". Their Monday,
+  // or null if it can't be told. The middle of the week decides, so being a day off doesn't matter.
+  const MONTH_OF = { jan: 0, ene: 0, feb: 1, mar: 2, apr: 3, abr: 3, may: 4, jun: 5, jul: 6, aug: 7, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dec: 11, dic: 11 };
+  function typedMonday(label, year) {
+    const m = /([a-z]{3})[a-z]*\.?\s*(\d{1,2})(?!\d)(?:[^a-z\d]+(?:to\s+|al?\s+)?(?:([a-z]{3})[a-z]*\.?\s*)?(\d{1,2})(?!\d))?/i.exec(label || "");
+    const from = m && MONTH_OF[m[1].toLowerCase()], to = m && m[3] ? MONTH_OF[m[3].toLowerCase()] : from;
+    if (from === undefined || from === null || to === undefined || !year) return null;
+    const crosses = to < from || (from === 11 && +m[2] > 28 && !m[3]); // it ends in the year it counts for
+    return mondayOf(addDays(dayId(new Date(Date.UTC(crosses ? year - 1 : year, from, +m[2]))), 3));
+  }
+  const mondayOfWeek = w => w.week || typedMonday(w.dateLabel, seasonOf(w));
+  // The season of a week being logged by hand, when no year was typed: the last one it could be
+  function seasonFor(label, now = new Date()) {
+    const year = seasonNow(now), monday = typedMonday(label, year);
+    return monday && monday > postingWeek(now) ? year - 1 : year;
+  }
+  // Puts a week where it goes by date, oldest first: streaks and History count on that order.
+  // One without a date goes by its season, and what can't be told stays where it was.
+  function insertWeek(weeks, week) {
+    const monday = mondayOfWeek(week), season = seasonOf(week);
+    const at = weeks.findIndex(w => {
+      const other = mondayOfWeek(w);
+      return monday && other ? other > monday : season && seasonOf(w) ? seasonOf(w) > season : false;
+    });
+    return at < 0 ? [...weeks, week] : [...weeks.slice(0, at), week, ...weeks.slice(at)];
+  }
+  // Whether the Board already has that Monday's week, logged by hand or not, or someone removed it
+  const hasWeek = (board, monday) => board.weeks.some(w => mondayOfWeek(w) === monday) || (board.removed || []).includes("week_" + monday);
+  // Taking a week out is remembered (`removed`), so neither its scores nor another device bring it back
+  function removeWeek(board, id) {
+    const gone = board.weeks.find(w => w.id === id);
+    if (!gone) return board;
+    const weeks = board.weeks.filter(w => w !== gone), monday = mondayOfWeek(gone);
+    const marks = [id, ...(monday && !weeks.some(w => mondayOfWeek(w) === monday) ? ["week_" + monday] : [])];
+    return { ...board, weeks, removed: [...new Set([...(board.removed || []), ...marks])] };
+  }
+  // ...and undoing it forgets that. `before`: the Board as it was
+  function restoreWeek(board, before, id) {
+    const gone = before.weeks.find(w => w.id === id);
+    if (!gone || board.weeks.some(w => w.id === id)) return board;
+    const marks = [id, "week_" + mondayOfWeek(gone)].filter(m => !(before.removed || []).includes(m));
+    const { removed, ...rest } = board, left = (removed || []).filter(m => !marks.includes(m));
+    return { ...rest, ...(left.length ? { removed: left } : {}), weeks: insertWeek(board.weeks, gone) };
+  }
 
   // Everyone with the most Drowsy Power wins (a tie shares the week)
   function winnersOf(scores) {
@@ -154,26 +198,30 @@
     return { by: next - me.power, names: above.filter(s => s.power === next).map(s => s.name) };
   }
   // The Board with a finished week written in (or rewritten when a late number came in).
-  // Returns the same Board when nothing changes, so it isn't saved again.
+  // Returns the same Board when nothing changes, so it isn't saved again; also when that week was
+  // logged by hand (what the person wrote stays) or removed.
   function closeWeek(board, week, meta, scores) {
     const winners = winnersOf(scores);
     if (!winners.length) return board;
     const id = "week_" + week, old = board.weeks.find(w => w.id === id);
+    if (!old && hasWeek(board, week)) return board;
     const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: meta.island || old?.island || "",
       dishType: meta.dishType || old?.dishType || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
     if (old && canon(old) === canon(entry)) return board;
     const players = [...board.players, ...scores.map(s => s.name).filter(n => !board.players.includes(n))];
-    const weeks = old ? board.weeks.map(w => w === old ? entry : w) : [...board.weeks, entry];
+    const weeks = old ? board.weeks.map(w => w === old ? entry : w) : insertWeek(board.weeks, entry);
     return { ...board, players, weeks };
   }
   // The Board without one player: their name, wins, numbers, shinies and counts are gone. A week they
-  // won with numbers for others goes to whoever had the most of the rest.
+  // won with numbers for others goes to whoever had the most of the rest; the number they won with goes too.
   function removePlayer(board, name) {
     const weeks = (board.weeks || []).map(w => {
       const scores = w.scores ? Object.fromEntries(Object.entries(w.scores).filter(([n]) => n !== name)) : undefined;
       const winners = (w.winners || []).filter(n => n !== name);
       const rest = scores ? Object.entries(scores).map(([n, power]) => ({ name: n, power })) : [];
-      return { ...w, ...(scores ? { scores } : {}), winners: winners.length || !rest.length ? winners : winnersOf(rest) };
+      const { winnerRP, closenessMargin, ...others } = w;
+      const kept = (w.winners || []).includes(name) && !winners.length ? others : w; // in a tie it's also the others' number
+      return { ...kept, ...(scores ? { scores } : {}), winners: winners.length || !rest.length ? winners : winnersOf(rest) };
     });
     const { [name]: gone, ...shinyBaseCounts } = board.shinyBaseCounts || {};
     return { ...board, players: (board.players || []).filter(n => n !== name), weeks,
@@ -182,12 +230,28 @@
 
   // The first time a device joins the shared Board: everything from both, the shared one winning
   function mergeBoards(cloud, local) {
-    const union = (a, b) => [...a, ...b.filter(x => !a.some(y => y.id === x.id))];
-    return { ...local, ...cloud, players: [...new Set([...cloud.players, ...local.players])],
-      weeks: union(cloud.weeks, local.weeks), shinyLog: union(cloud.shinyLog || [], local.shinyLog || []),
-      shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) } };
+    const removed = [...new Set([...(cloud.removed || []), ...(local.removed || [])])];
+    const base = cloud.weeks.filter(w => !removed.includes(w.id)), board = { weeks: base, removed };
+    const news = local.weeks.filter(w => { const monday = mondayOfWeek(w);
+      return !base.some(x => x.id === w.id) && !removed.includes(w.id) && !(monday && hasWeek(board, monday)); });
+    const shinies = cloud.shinyLog || [];
+    const { removed: marks, ...rest } = { ...cloud, ...local, ...cloud };
+    return { ...rest, players: [...new Set([...cloud.players, ...local.players])],
+      weeks: news.reduce(insertWeek, base), shinyLog: [...shinies, ...(local.shinyLog || []).filter(s => !shinies.some(x => x.id === s.id))],
+      shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) }, ...(removed.length ? { removed } : {}) };
+  }
+  // What a Board holds, to tell later what was added on this device while it wasn't connected
+  const boardIds = b => [...b.weeks.map(w => w.id), ...(b.shinyLog || []).map(s => s.id), ...(b.removed || []).map(r => "removed:" + r)];
+  // Coming back to the shared Board: it wins, plus what this device added or removed since. `known`: boardIds
+  // when both last agreed, so something others took out in the meantime isn't brought back.
+  function catchUp(cloud, local, known) {
+    const seen = new Set(known), weeks = local.weeks.filter(w => !seen.has(w.id)), shinyLog = (local.shinyLog || []).filter(s => !seen.has(s.id));
+    const names = new Set([...weeks.flatMap(w => w.winners || []), ...shinyLog.map(s => s.player)]);
+    return mergeBoards(cloud, { players: local.players.filter(p => names.has(p)), weeks, shinyLog,
+      removed: (local.removed || []).filter(r => !seen.has("removed:" + r)) });
   }
 
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, closeWeek, mergeBoards, removePlayer, addDays, seasonOf, seasonNow };
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    mergeBoards, boardIds, catchUp, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

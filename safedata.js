@@ -95,7 +95,8 @@ function cleanBoard(data, empty) {
   const shinyLog = (Array.isArray(data.shinyLog) ? data.shinyLog : []).filter(s => isObject(s) && isText(s.species))
     .map((s, i) => ({ ...plain(s), id: s.id != null && typeof s.id !== "object" ? s.id : `shiny_fixed_${i}` }));
   const shinyBaseCounts = Object.fromEntries(Object.entries(isObject(data.shinyBaseCounts) ? data.shinyBaseCounts : {}).filter(([, v]) => isNumber(v)).map(([k, v]) => [k, +v]));
-  return { ...empty, players, weeks, shinyLog, shinyBaseCounts };
+  const removed = (Array.isArray(data.removed) ? data.removed : []).filter(isText); // weeks taken out (sync.js)
+  return { ...empty, players, weeks, shinyLog, shinyBaseCounts, ...(removed.length ? { removed } : {}) };
 }
 
 // Remind people to keep a copy outside this device: the first time once there's something to lose,

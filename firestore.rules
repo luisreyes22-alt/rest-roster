@@ -21,14 +21,33 @@ service cloud.firestore {
 
     // The name a person plays under on the Board: the "name" field of their "allowed" document
     function myName() {
-      return get(/databases/$(database)/documents/allowed/$(request.auth.token.email.lower())).data.name;
+      return get(/databases/$(database)/documents/allowed/$(request.auth.token.email.lower())).data.name.trim();
+    }
+    // Being allowed is enough to sync a Box; the Board is only for those who also have a name
+    function onBoard() {
+      return allowedPerson() && myName() != '';
+    }
+    function part(week, i) {
+      return int(week.split('-')[i].replace('^0', ''));
+    }
+    function monday(week) {
+      return timestamp.date(part(week, 0), part(week, 1), part(week, 2));
+    }
+    // Numbers are for the week being played, Monday to Sunday in the group's time (UTC-4). The extra day
+    // is for one posted without internet that arrives late.
+    function weekOpen(week) {
+      return week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.time >= monday(week) + duration.value(4, 'h')
+        && request.time < monday(week) + duration.value(8 * 24 + 4, 'h');
     }
 
-    // The shared Board: everyone allowed reads and keeps it
+    // The shared Board: everyone on it reads and keeps it (it's one text, so its history rests on trust
+    // between them); nobody can delete it
     match /boards/{board} {
-      allow read, write: if allowedPerson();
+      allow read: if onBoard();
+      allow create, update: if onBoard() && request.resource.data.text is string && request.resource.data.text.size() > 0;
 
-      // Where to send each person's nightly reminder (their phone's push token): theirs alone.
+      // Where to send each person's nightly reminder (their devices' push tokens): theirs alone.
       // The reminder itself is sent by scripts/board-reminder.cjs with a service account.
       match /push/{uid} {
         allow read, write: if allowedPerson() && request.auth.uid == uid;
@@ -36,17 +55,17 @@ service cloud.firestore {
 
       // Each week's island and dish, and who has posted a number so far
       match /weeks/{week} {
-        allow read, write: if allowedPerson();
+        allow read, create, update: if onBoard();
         match /posted/{uid} {
-          allow read: if allowedPerson();
-          allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName();
+          allow read: if onBoard();
+          allow create, update: if onBoard() && request.auth.uid == uid && request.resource.data.name == myName() && weekOpen(week);
           // Deleting the cloud copy takes your own entries off the Board
           allow delete: if allowedPerson() && request.auth.uid == uid;
         }
         // Each person's Drowsy Power: everyone in the group sees them as they come in
         match /scores/{uid} {
-          allow read: if allowedPerson();
-          allow write: if allowedPerson() && request.auth.uid == uid && request.resource.data.name == myName()
+          allow read: if onBoard();
+          allow create, update: if onBoard() && request.auth.uid == uid && request.resource.data.name == myName() && weekOpen(week)
             && request.resource.data.power is int && request.resource.data.power >= 0;
           allow delete: if allowedPerson() && request.auth.uid == uid;
         }

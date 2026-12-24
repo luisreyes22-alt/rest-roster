@@ -70,8 +70,8 @@ test("edited in both places: the account's wins; removed elsewhere stays removed
 });
 
 test("Board weeks: Monday to Sunday 11:59 p.m.", () => {
-  const at = (d, h) => new Date(2026, 11, d, h);              // December 2026, the device's own clock
-  const late = new Date(2026, 11, 27, 23, 59, 59);
+  const at = (d, h) => new Date(Date.UTC(2026, 11, d, h + 4)); // December 2026 in the group's time (UTC-4)
+  const late = new Date(Date.UTC(2026, 11, 28, 3, 59, 59));
   assert.strictEqual(S.postingWeek(at(21, 0)), "2026-12-21");  // Monday at midnight: the new week
   assert.strictEqual(S.postingWeek(at(21, 9)), "2026-12-21");  // Monday morning
   assert.strictEqual(S.postingWeek(at(20, 23)), "2026-12-14"); // the Sunday before: still last week
@@ -110,8 +110,8 @@ test("Board seasons: a week counts for the year it ends in", () => {
   assert.strictEqual(S.seasonOf({ week: "2026-12-28" }), 2027);   // Dec 28 – Jan 3
   assert.strictEqual(S.seasonOf({ dateLabel: "Dic 29 - Ene 05", year: 2025 }), 2025);
   assert.strictEqual(S.seasonOf({ dateLabel: "Jun 01-07" }), null);
-  assert.strictEqual(S.seasonNow(new Date(2026, 11, 27, 23, 59)), 2026); // Sunday night: last week of 2026
-  assert.strictEqual(S.seasonNow(new Date(2026, 11, 28, 0)), 2027);
+  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 3, 59))), 2026); // Sunday night: last week of 2026
+  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 4))), 2027);
   const board = { players: ["Ana"], weeks: [], shinyLog: [], shinyBaseCounts: {} };
   assert.strictEqual(S.closeWeek(board, "2026-12-28", {}, [{ name: "Ana", power: 5 }]).weeks[0].year, 2027);
 });
@@ -151,4 +151,69 @@ test("an account that goes from several Pokémon to none was deleted; one remove
   assert.strictEqual(S.accountEmptied(1, 0), false);
   assert.strictEqual(S.accountEmptied(25, 1), false);
   assert.strictEqual(S.accountEmptied(0, 0), false);
+});
+
+const boardWith = (weeks, more) => ({ players: ["Ana", "Ben"], weeks, shinyLog: [], shinyBaseCounts: {}, ...more });
+const anaWins = [{ name: "Ana", power: 5 }, { name: "Ben", power: 3 }];
+
+test("the week closes at the group's midnight on any device's clock", () => {
+  const { execFileSync } = require("node:child_process");
+  const code = 'require("node:vm").runInThisContext(require("fs").readFileSync("sync.js","utf8"));const S=globalThis.Sync,t=new Date("2026-12-27T23:30:00Z");' +
+    'console.log(S.postingWeek(t),S.revealAt("2026-12-21").toISOString(),S.weekLabel("2026-12-21"),S.seasonNow(t))';
+  for (const TZ of ["Europe/Madrid", "Asia/Tokyo", "America/Los_Angeles", "Etc/GMT+4"])
+    assert.strictEqual(execFileSync(process.execPath, ["-e", code], { cwd: require("node:path").join(__dirname, ".."), env: { ...process.env, TZ } }).toString().trim(),
+      "2026-12-21 2026-12-28T04:00:00.000Z Dec 21 – 27 2026", TZ);
+});
+test("the Monday of a week typed by hand", () => {
+  const monday = (dateLabel, year) => S.mondayOfWeek({ dateLabel, year });
+  for (const l of ["Dec 14 - Dec 20", "Dec 14 to 20", "December 14–20", "Dic 14 al 20", "Dec 15 - Dec 21", "dec 14"]) assert.strictEqual(monday(l, 2026), "2026-12-14", l);
+  assert.strictEqual(monday("Dic 29 - Ene 05", 2026), "2025-12-29");
+  assert.strictEqual(monday("Dec 28 – Jan 3", 2027), "2026-12-28");
+  assert.strictEqual(monday("Jun 01-07", 2026), "2026-06-01");
+  for (const l of ["Week 3", "", "the 14th", "Foo 12"]) assert.strictEqual(monday(l, 2026), null, l);
+  assert.strictEqual(monday("Dec 14", undefined), null);
+  assert.strictEqual(S.seasonFor("Dec 21 - Dec 27", new Date("2026-12-28T15:00:00Z")), 2026); // logged once 2027 began
+  assert.strictEqual(S.seasonFor("Dec 28 - Jan 3", new Date("2026-12-29T15:00:00Z")), 2027);
+  assert.strictEqual(S.seasonFor("Week 3", new Date("2026-12-29T15:00:00Z")), 2027);
+});
+test("a week logged by hand isn't written again when it closes", () => {
+  const b = boardWith([{ id: "week_123", dateLabel: "Dec 14 - 20", year: 2026, winners: ["Ben"] }]);
+  assert.strictEqual(S.closeWeek(b, "2026-12-14", {}, anaWins), b);
+  assert.strictEqual(S.closeWeek(b, "2026-12-21", {}, anaWins).weeks.length, 2);
+  const joined = S.mergeBoards(S.closeWeek(boardWith([]), "2026-12-14", {}, anaWins), b);
+  assert.deepStrictEqual(joined.weeks.map(w => w.id), ["week_2026-12-14"]);
+});
+test("a removed week stays removed, on every device, until it's undone", () => {
+  const b = S.closeWeek(boardWith([]), "2026-12-14", {}, anaWins), out = S.removeWeek(b, "week_2026-12-14");
+  assert.deepStrictEqual(out.weeks, []);
+  assert.strictEqual(S.closeWeek(out, "2026-12-14", {}, anaWins), out);
+  assert.deepStrictEqual(S.mergeBoards(out, b).weeks, []);
+  assert.deepStrictEqual(S.restoreWeek(out, b, "week_2026-12-14"), b);
+  // Of a week that was there twice, only the one removed goes
+  const twice = boardWith([{ id: "hand", dateLabel: "Dec 14 - 20", year: 2026, winners: ["Ana"] }, ...b.weeks]);
+  const one = S.removeWeek(twice, "hand");
+  assert.deepStrictEqual(S.closeWeek(one, "2026-12-14", {}, [{ name: "Ben", power: 9 }]).weeks.map(w => w.winners), [["Ben"]]);
+});
+test("weeks go in by date, whatever order they arrive in", () => {
+  let b = boardWith([{ id: "old1", dateLabel: "Dic 29 - Ene 05", year: 2025, winners: [] }, { id: "old2", dateLabel: "?", winners: [] }]);
+  for (const w of ["2026-12-14", "2026-11-30", "2026-12-07"]) b = S.closeWeek(b, w, {}, anaWins);
+  assert.deepStrictEqual(b.weeks.map(w => w.id), ["old1", "old2", "week_2026-11-30", "week_2026-12-07", "week_2026-12-14"]);
+  const m = S.mergeBoards(b, boardWith([{ id: "h", dateLabel: "Dec 2 - 6", year: 2026, winners: ["Ben"] }, { id: "n", dateLabel: "Nov 16 - 22", year: 2026, winners: ["Ben"] }]));
+  assert.deepStrictEqual(m.weeks.map(w => w.id), ["old1", "old2", "n", "week_2026-11-30", "week_2026-12-07", "week_2026-12-14"]);
+});
+test("coming back to the Board adds what was logged meanwhile and nothing others took out", () => {
+  const both = boardWith([{ id: "w1", winners: ["Ana"] }, { id: "w2", winners: ["Ben"] }], { players: ["Ana", "Ben", "Gone"], shinyLog: [{ id: "s1", player: "Gone" }] });
+  const known = S.boardIds(both);
+  const cloud = { ...S.removePlayer(both, "Gone"), weeks: [both.weeks[0]] };
+  const local = { ...both, weeks: [...both.weeks, { id: "w3", winners: ["Ben"] }], shinyLog: [...both.shinyLog, { id: "s2", player: "Ana" }] };
+  const out = S.catchUp(cloud, local, known);
+  assert.deepStrictEqual([out.players, out.weeks.map(w => w.id), out.shinyLog.map(s => s.id)], [["Ana", "Ben"], ["w1", "w3"], ["s2"]]);
+  assert.deepStrictEqual(S.catchUp(both, S.removeWeek(both, "w1"), known).weeks.map(w => w.id), ["w2"]);
+  assert.strictEqual(JSON.stringify(S.catchUp(both, both, known)), JSON.stringify(both));
+});
+test("the number a removed player won with goes too, unless it's someone else's in a tie", () => {
+  const week = { id: "w", winnerRP: 900, closenessMargin: "by 5" };
+  const [a, b] = S.removePlayer(boardWith([{ ...week, winners: ["Ana"], scores: { Ana: 900, Ben: 500 } }, { ...week, winners: ["Ana", "Ben"] }]), "Ana").weeks;
+  assert.deepStrictEqual([a.winners, a.winnerRP, a.closenessMargin], [["Ben"], undefined, undefined]);
+  assert.deepStrictEqual([b.winners, b.winnerRP], [["Ben"], 900]);
 });

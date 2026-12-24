@@ -643,3 +643,10 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   several Pokémon to none counts the same (`accountEmptied`). `pks_cloud` only remembers what the server confirmed, an empty
   answer from the cache is ignored, and a week that couldn't be read isn't overwritten. Reminder: GitHub ran the 9 p.m. cron
   at about 3 a.m., so there are five earlier starts; one waits for 9 p.m. and notes the day in `boards/main/jobs/reminder`.
+- 2026-12-23 (v89): The rest of the sync and Board review. Weeks run on UTC-4 on every device; `insertWeek` keeps them by date;
+  weeks typed by hand get their Monday from the label (`typedMonday`), so they aren't closed twice; removed weeks are
+  remembered (`removed` in the Board); a week closes only with the server's numbers, and up to two months of unopened weeks
+  are recorded. Coming back to the Board adds only what was logged meanwhile (`catchUp`, `pks_board_known`); a shared Board
+  that can't be read is never written over. Reminders: `push/{uid}.tokens`, one per device, dropped on sign-out. Only
+  `permission-denied` or a missing `allowed` document refuses someone. Rules: the Board needs a name, can't be deleted, and
+  numbers are accepted only for the open week plus a day. To publish by hand in the Firebase console.

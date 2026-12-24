@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 process.env.TZ = "Etc/GMT+4";
-const { reminders, schedule } = require("../scripts/board-reminder.cjs");
+const { reminders, schedule, perDevice } = require("../scripts/board-reminder.cjs");
 
 const pushes = [{ uid: "a", name: "Ana", token: "t1" }, { uid: "b", name: "Ben", token: "t2" }, { uid: "c", name: "Cai", token: "t3" }, { uid: "d", name: "Dee", token: "" }];
 const wed = new Date(2026, 11, 16, 21), sun = new Date(2026, 11, 20, 21);
@@ -60,4 +60,9 @@ test("however late GitHub is, up to 9 hours, one run sends between 9 p.m. and mi
     assert.strictEqual(times.length, 1, late + " min late");
     assert.ok(times[0].getDate() === 20 && times[0].getHours() >= 21, late + " min late: " + times[0]);
   }
+});
+
+test("every device with it on gets one, once", () => {
+  const out = perDevice([{ uid: "a", name: "Ana", tokens: ["phone", "pc"], token: "phone" }, { uid: "b", name: "Ben", token: "before" }, { uid: "c", name: "Cai", tokens: [], token: "x" }, { uid: "d", name: "Dee" }]);
+  assert.deepStrictEqual(out.map(p => [p.name, p.token, !!p.old]), [["Ana", "phone", false], ["Ana", "pc", false], ["Ben", "before", true], ["Cai", "x", true]]);
 });
