@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v94 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v95 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -669,3 +669,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   firestore.rules already allow it. Pace is the number divided by its day of the week, since Drowsy Power starts from nothing
   on Monday. `Sync.chase` gives what someone must add a day to end ahead of whoever would finish highest at their own pace.
   A device still on v93 overwrites `days` when it posts; the pace then uses the post's time. History isn't changed.
+- 2026-12-24 (v95): Nobody's Board entry is written over (Luis). The Board is one text and each device sent all of its own,
+  so a change made offline, or two at the same moment, erased what someone else had logged; both reproduced with two browsers
+  against the emulator. Now `Cloud.changeBoard` is a transaction: `Sync.mergeChanges` puts only what changed here on top of
+  what the server has then. `pks_board_base` is the last Board both agreed on (it replaces `pks_board_known`, still read
+  once). Offline changes wait in the app, not in Firestore's queue. If two people change the same week, the first to arrive
+  stays. A device still on v94 can overwrite until it updates.

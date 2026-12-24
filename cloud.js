@@ -172,11 +172,7 @@
       });
       await batch.commit();
     }
-    const text = await readBoard();
-    if (text) {
-      const next = JSON.stringify(S.removePlayer(JSON.parse(text), name));
-      if (next !== text) await F.setDoc(boardDoc(), { text: next, at: F.serverTimestamp() });
-    }
+    await changeBoard(text => text && JSON.stringify(S.removePlayer(JSON.parse(text), name)));
     return name;
   }
 
@@ -188,17 +184,21 @@
     const d = await F.getDoc(F.doc(db, "allowed", (user.email || "").toLowerCase()));
     return d.exists() && typeof d.data().name === "string" ? d.data().name.trim() || null : null;
   }
-  async function readBoard() {
-    const d = await F.getDoc(boardDoc());
-    return d.exists() ? d.data().text : null;
-  }
-  // onSaved() comes once the shared Board really has it
-  function writeBoard(text, onError, onSaved) {
-    F.setDoc(boardDoc(), { text, at: F.serverTimestamp() }).then(onSaved).catch(onError);
+  // The Board is one text, so it's only written on top of what the server has at that moment: change(text)
+  // gets it (null if there's none) and returns the new one, or null to leave it. It's asked again if someone
+  // writes in between. Needs internet: nothing waits on the device to be sent later. Returns the text that stays.
+  function changeBoard(change) {
+    return F.runTransaction(db, async t => {
+      const d = await t.get(boardDoc()), text = d.exists() ? d.data().text : null, next = change(text);
+      if (!next || next === text) return text;
+      t.set(boardDoc(), { text: next, at: F.serverTimestamp() });
+      return next;
+    });
   }
   // Each listener returns its own stop, so the Board can come and go
   function listenBoard(onText, onError) {
-    return F.onSnapshot(boardDoc(), d => { if (d.exists() && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
+    // Not what this device remembers, which may be older than what it already has
+    return F.onSnapshot(boardDoc(), { includeMetadataChanges: true }, d => { if (d.exists() && !d.metadata.fromCache && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
   }
   // One week: its island and dish, who has posted, this person's own number, and (when asked)
   // everyone's numbers: on.scores(list, sure), sure being that they came from the server just now and not
@@ -296,6 +296,6 @@
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, readBoard, writeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, setBoardWeek,
+    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, setBoardWeek,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

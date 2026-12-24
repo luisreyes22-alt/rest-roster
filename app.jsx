@@ -443,7 +443,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     try {
       // From the first thing deleted, this device forgets it was synced: whatever happens next, the Box stays
       const name = await C.deleteAccount(user, () => { started = true; live.current = null; store.remove(CLOUD_KEY); });
-      store.remove(BOARD_LINK_KEY); store.remove(BOARD_KNOWN_KEY);
+      store.remove(BOARD_LINK_KEY); store.remove(BOARD_KNOWN_KEY); store.remove(BOARD_BASE_KEY);
       if (name) onForgotten(name);
       patch({status: "off", user: null});
       notify(name ? "Cloud copy deleted, and you're off the Board. Your Box stays on this device." : "Cloud copy deleted. Your Box stays on this device.");
@@ -462,68 +462,83 @@ function useCloud(roster, setRoster, notify, onForgotten) {
 // ── The shared Board ──
 // For people signed in to sync: the Board lives in the cloud (boards/main) for the whole group,
 // mirrored in the same place on the device as before. The first time a device joins, the Board it
-// had and the shared one are put together; coming back later, only what was added here meanwhile
-// (pks_board_known: what both had when they last agreed). Returns null until it's connected, then
-// {user, name, broken}: without a name they aren't on the Board, and broken is a shared Board that
-// can't be read, which is never written over.
-const BOARD_LINK_KEY = "pks_board_shared", BOARD_KNOWN_KEY = "pks_board_known";
+// had and the shared one are put together. After that only what changed here goes up, on top of what
+// the server has then (Sync.mergeChanges), so nobody's entry is written over; without internet it
+// waits on this device. pks_board_base is the Board as both last agreed, to know what changed.
+// Returns null until it's connected, then {user, name, broken}: without a name they aren't on the
+// Board, and broken is a shared Board that can't be read, which is never written over.
+const BOARD_LINK_KEY = "pks_board_shared", BOARD_BASE_KEY = "pks_board_base", BOARD_KNOWN_KEY = "pks_board_known"; // known: only the ids, before v95
 function useSharedBoard(cloud, board, setBoard) {
   const C = window.Cloud, S = window.Sync;
   const live = ["synced", "saving", "offline"].includes(cloud.status);
   const user = live && C ? C.currentUser() : null, uid = user ? user.uid : null;
   const [shared, setShared] = useState(null);
   const [tries, setTries] = useState(0);
-  const last = useRef(null), boardNow = useRef(board);
+  const base = useRef(null), push = useRef(null), boardNow = useRef(board);
   boardNow.current = board;
-  const warn = e => console.warn("Board:", e);
-  const agreed = b => store.set(BOARD_KNOWN_KEY, JSON.stringify(S.boardIds(b)));
-  const save = (text, b) => C.writeBoard(text, warn, () => { if (last.current === text) agreed(b); });
+  const warn = e => console.warn("Board:", e), same = (a, b) => S.canon(a) === S.canon(b);
   useEffect(() => {
     if (!uid) { setShared(null); return; }
-    let stop = null, gone = false, broken = false, timer;
+    let stop = null, gone = false, broken = false, joined = false, busy = false, waiting = false, name, timer;
     const again = () => { if (!gone) setTries(n => n + 1); };
+    const later = f => { clearTimeout(timer); timer = setTimeout(f, 30000); }; // likely no internet
+    base.current = readBoard(store.get(BOARD_BASE_KEY));
+    // The shared Board as it is now. from: what this device had when that was asked; anything newer here stays
+    const take = (b, from) => {
+      base.current = b;
+      setBoard(now => { const next = same(now, from) ? b : S.mergeChanges(from, now, b); return same(next, now) ? now : next; });
+    };
+    const listen = () => { stop = stop || C.listenBoard(t => {
+      const b = readBoard(t);
+      if (!b) { broken = true; return setShared({user, name, broken}); }
+      if (broken) return again(); // it can be read again: connect from the start
+      if (!same(b, base.current)) take(b, base.current);
+    }, warn); };
+    async function send() {
+      if (gone || broken) return;
+      if (busy) { waiting = true; return; }
+      busy = true; waiting = false;
+      const mine = boardNow.current, from = base.current;
+      try {
+        let unread = false;
+        const text = await C.changeBoard(t => {
+          const remote = t ? readBoard(t) : null;
+          unread = !!t && !remote;
+          if (unread) return null;
+          let next = !remote ? mine : from ? S.mergeChanges(from, mine, remote, joined)
+            : store.json(BOARD_KNOWN_KEY) || store.get(BOARD_LINK_KEY) === uid ? S.catchUp(remote, mine, store.json(BOARD_KNOWN_KEY) || []) : S.mergeBoards(remote, mine);
+          if (!next.players.includes(name)) next = {...next, players: [...next.players, name]};
+          return remote && same(next, remote) ? null : JSON.stringify(next);
+        });
+        if (gone) return;
+        clearTimeout(timer);
+        broken = unread;
+        if (!broken) { take(readBoard(text), mine); joined = true; store.set(BOARD_LINK_KEY, uid); }
+        listen();
+        setShared({user, name, broken});
+      } catch (e) { warn(e); if (!gone) later(send); }
+      busy = false;
+      if (waiting) send();
+    }
+    push.current = send;
     (async () => {
       try {
-        const name = await C.playerName(user);
+        name = await C.playerName(user);
         if (gone) return;
         if (!name) return setShared({user, name: null});
-        const text = await C.readBoard();
-        if (gone) return;
-        const remote = text ? readBoard(text) : null;
-        broken = !!text && !remote;
-        if (!broken) {
-          const known = store.json(BOARD_KNOWN_KEY), mine = boardNow.current;
-          let next = !remote ? mine : known || store.get(BOARD_LINK_KEY) === uid ? S.catchUp(remote, mine, known || []) : S.mergeBoards(remote, mine);
-          if (!next.players.includes(name)) next = {...next, players: [...next.players, name]};
-          const out = JSON.stringify(next);
-          last.current = out;
-          if (out !== text) save(out, next); else agreed(next);
-          store.set(BOARD_LINK_KEY, uid);
-          setBoard(next);
-        }
-        stop = C.listenBoard(t => {
-          const b = readBoard(t);
-          if (!b) { broken = true; return setShared({user, name, broken}); }
-          if (broken) return again(); // it can be read again: connect from the start
-          if (t === last.current) return;
-          last.current = JSON.stringify(b);
-          agreed(b);
-          setBoard(b);
-        }, warn);
-        setShared({user, name, broken});
-      } catch (e) {
-        warn(e);
-        timer = setTimeout(again, 30000); // likely no internet yet
-      }
+        if (base.current) setShared({user, name, broken}); // it was on the Board before: usable without internet
+        send();
+      } catch (e) { warn(e); if (!gone) later(again); }
     })();
-    return () => { gone = true; clearTimeout(timer); if (stop) stop(); };
+    const online = () => { if (name) send(); else again(); };
+    window.addEventListener("online", online);
+    return () => { gone = true; push.current = null; clearTimeout(timer); window.removeEventListener("online", online); if (stop) stop(); };
   }, [uid, tries]);
   useEffect(() => {
-    if (!shared || !shared.name || shared.broken) return;
-    const text = JSON.stringify(board);
-    if (text === last.current) return;
-    last.current = text;
-    save(text, board);
+    if (!shared || !shared.name || shared.broken || !base.current) return;
+    if (!same(board, base.current)) { if (push.current) push.current(); return; }
+    // Remembered once this device has kept that same Board
+    if (same(readBoard(store.get(BOARD_KEY)), board) && store.set(BOARD_BASE_KEY, JSON.stringify(base.current))) store.remove(BOARD_KNOWN_KEY);
   }, [board, shared]);
   return shared;
 }
