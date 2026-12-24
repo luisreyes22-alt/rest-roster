@@ -56,8 +56,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
 | `.board-table` | Small number table, best of each row in green and bold |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
-| `.dex-open` | Pokédex: the species opened under its row, full width with a green border |
-| `.dex-switch` | Pokédex / Shiny Dex switches; icons hide under 360 px so they stay one line |
+| `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
 | `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |
