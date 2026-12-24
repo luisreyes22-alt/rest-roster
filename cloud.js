@@ -228,6 +228,21 @@
     batch.set(boardWeek(week), {}, { merge: true }); // so the week is listed even if nobody chose its island
     return batch.commit();
   }
+  // A week's island and dish, as the server has them
+  function listenWeekInfo(week, onInfo, onError) {
+    return F.onSnapshot(boardWeek(week), { includeMetadataChanges: true },
+      d => { if (!d.metadata.fromCache && !d.metadata.hasPendingWrites) onInfo(d.exists() ? d.data() : {}); }, onError);
+  }
+  // Fills in only what nobody has chosen yet. Needs internet, so it can't change what someone chose meanwhile.
+  // Returns what it filled in.
+  function fillWeekInfo(week, info) {
+    return F.runTransaction(db, async t => {
+      const d = await t.get(boardWeek(week)), has = d.exists() ? d.data() : {};
+      const add = Object.fromEntries(Object.entries(info).filter(([k, v]) => v && !has[k]));
+      if (Object.keys(add).length) t.set(boardWeek(week), add, { merge: true });
+      return add;
+    });
+  }
   function setBoardWeek(week, meta, onError) {
     F.setDoc(boardWeek(week), meta, { merge: true }).catch(onError);
   }
@@ -296,6 +311,6 @@
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, setBoardWeek,
+    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillWeekInfo, setBoardWeek,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

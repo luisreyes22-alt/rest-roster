@@ -302,7 +302,21 @@
       removed: (local.removed || []).filter(r => !seen.has("removed:" + r)) });
   }
 
+  // The Board's island and dish for this week go into someone's Dream Team too, each once: what they choose
+  // for themselves afterwards stays until the Board changes. info: {island, dishType} on the Board now;
+  // mine: {island, dishType} in their Dream Team; taken: {week, island, dishType} already looked at (none
+  // before v97, when a week already filled in is left as it is). Returns {use, taken}, or null if nothing is new.
+  function fromBoard(info, mine, taken, week) {
+    const last = taken && taken.week === week ? taken : { week }, use = {}, now = { ...last };
+    for (const k of ["island", "dishType"]) {
+      if (!info[k] || info[k] === last[k]) continue;
+      now[k] = info[k];
+      if (info[k] !== mine[k] && (taken || !mine[k])) use[k] = info[k];
+    }
+    return canon(now) === canon(last) ? null : { use, taken: now };
+  }
+
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
-    mergeBoards, mergeChanges, boardIds, catchUp, removePlayer, addDays, seasonOf, seasonNow };
+    mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

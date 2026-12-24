@@ -543,6 +543,28 @@ function useSharedBoard(cloud, board, setBoard) {
   return shared;
 }
 
+// This week's island and dish are chosen once: the Board's go into the Dream Team (Sync.fromBoard), and the ones
+// chosen in the Dream Team fill in the Board if nobody has yet. Returns {info, fill}; info is null until the
+// server has answered.
+function useGroupWeek(shared) {
+  const S = window.Sync, C = window.Cloud, on = !!(shared && shared.name);
+  const [week, setWeek] = useState(() => S.postingWeek()), [info, setInfo] = useState(null);
+  const warn = e => console.warn("Board:", e);
+  useEffect(() => { const t = setInterval(() => setWeek(S.postingWeek()), 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { setInfo(null); return on ? C.listenWeekInfo(week, setInfo, warn) : undefined; }, [on, week]);
+  useEffect(() => {
+    if (!info) return;
+    const mine = openWeek(), found = S.fromBoard({island: GAME.islands[info.island] ? info.island : "", dishType: DISH_TYPE_TO_KEY[info.dishType] ? info.dishType : ""},
+      {island: mine.island, dishType: dishTypeOf(mine.meal)}, mine.fromBoard, week);
+    if (!found) return;
+    store.set(WEEK_KEY, JSON.stringify({...withPatch(mine, groupPatch(found.use)), fromBoard: found.taken}));
+    window.dispatchEvent(new Event("pks-week-arrived")); // the Dream Team, if it's open
+    window.dispatchEvent(new Event("pks-week-saved")); // and their other devices
+  }, [info, week]);
+  const fill = chosen => { if (on) C.fillWeekInfo(week, chosen).catch(warn); };
+  return {info, fill};
+}
+
 function downloadFile(name, text) {
   const url = URL.createObjectURL(new Blob([text], {type:"application/json"}));
   const a = document.createElement("a");
@@ -2894,6 +2916,13 @@ function DishPicture({name, size}) {
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
 const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {} }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}
+const dishTypeOf = meal => Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === meal) || "";
+// The team they kept for strength was for that week: another island, dish type or berries starts over
+const withPatch = (week, patch) => ({...week, ...patch,
+  ...(["island", "meal", "berries"].some(k => k in patch && String(patch[k]) !== String(week[k])) ? {kept: {...week.kept, "": []}} : {})});
+const islandPatch = island => ({island, berries: firstBerries(island), bonus: ""});
+// What choosing the Board's island and dish changes in the week
+const groupPatch = ({island, dishType}) => ({...(island ? islandPatch(island) : {}), ...(dishType ? {meal: DISH_TYPE_TO_KEY[dishType], dish: ""} : {})});
 const EXPERT_BONUSES = { ingredient: "Ingredients", berry: "Berries", skill: "Skills" };
 const isSunday = () => new Date().getDay() === 0;
 const shortNumber = n => Math.round(n).toLocaleString();
@@ -2993,7 +3022,7 @@ function WeekForm({week, onChange}) {
     <div>
       <div className="field">
         <label htmlFor="dt-island">Island</label>
-        <select id="dt-island" value={week.island} onChange={e=>onChange({island: e.target.value, berries: firstBerries(e.target.value), bonus: ""})}>
+        <select id="dt-island" value={week.island} onChange={e=>onChange(islandPatch(e.target.value))}>
           <option value="">Choose this week's island</option>
           {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
         </select>
@@ -3159,7 +3188,7 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
 // The last team they looked at, for Home. Only on this device: it can always be worked out again.
 const TEAM_KEY = "pks_team_v1";
 
-function DreamTeamView({roster, onGoAdd}) {
+function DreamTeamView({roster, onGoAdd, group}) {
   const [week, setWeek] = useState(openWeek);
   useEffect(() => {
     const text = JSON.stringify(week);
@@ -3177,6 +3206,7 @@ function DreamTeamView({roster, onGoAdd}) {
   const needsBerries = island && (island.expert || island.weeklyBerries);
   const ready = roster.length > 0 && !!island && !!week.meal && week.pot > 0 && (!needsBerries || week.berries.every(Boolean));
   const [editing, setEditing] = useState(!ready);
+  const chose = useRef(false); // they chose this week's island or dish here, so the Board can have them too
   // Choosing which dish to look at doesn't need a new search
   const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, ...asked} = week;
   const goal = savedGoal === "dish" ? "dish" : "strength", forStrength = goal === "strength";
@@ -3186,9 +3216,7 @@ function DreamTeamView({roster, onGoAdd}) {
   const event = window.SleepEvents.joinBonus(counted);
   const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
   const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
-  // The team they kept for strength was for that week: another island, dish type or berries starts over
-  const change = patch => setWeek(w => ({...w, ...patch,
-    ...(["island", "meal", "berries"].some(k => k in patch && String(patch[k]) !== String(w[k])) ? {kept: {...w.kept, "": []}} : {})}));
+  const change = patch => setWeek(w => withPatch(w, patch));
   const byId = new Map(roster.map(p => [p.id, p]));
   const options = plan ? plan.options : [];
   const option = options.find(o => o.dish === week.dish) || options[0];
@@ -3220,7 +3248,11 @@ function DreamTeamView({roster, onGoAdd}) {
   };
   const keep = list => change({dish: option.dish || "", team: list.length ? "yours" : "best", kept: {...week.kept, [option.dish || ""]: list}});
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
-  const mealLabel = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
+  const mealLabel = dishTypeOf(week.meal);
+  // The Board's island and dish, when they aren't these
+  const theirs = group.info || {}, other = {
+    ...(GAME.islands[theirs.island] && theirs.island !== week.island ? {island: theirs.island} : {}),
+    ...(DISH_TYPE_TO_KEY[theirs.dishType] && theirs.dishType !== mealLabel ? {dishType: theirs.dishType} : {})};
   const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
   const passed = team?.passed && byId.get(team.passed.id);
   const listNames = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
@@ -3243,8 +3275,8 @@ function DreamTeamView({roster, onGoAdd}) {
       <section aria-label="This week" className={"card" + (editing || !ready ? " dt-editing" : "")} style={{marginBottom:16}}>
         {editing || !ready ? (
           <React.Fragment>
-            <WeekForm week={week} onChange={change}/>
-            <button className="btn wide" disabled={!ready} onClick={()=>setEditing(false)} style={{marginTop:16}}>
+            <WeekForm week={week} onChange={p => { if (p.island || p.meal) chose.current = true; change(p); }}/>
+            <button className="btn wide" disabled={!ready} onClick={()=>{ setEditing(false); if (chose.current) group.fill({island: week.island, dishType: mealLabel}); chose.current = false; }} style={{marginTop:16}}>
               {ready ? "Show my Dream Team" : !island ? "Choose the island to start" : needsBerries && !week.berries.every(Boolean) ? "Choose the three favorite berries" : !week.meal ? "Choose what Snorlax wants to eat" : "Fill in your pot size"}
             </button>
           </React.Fragment>
@@ -3265,6 +3297,12 @@ function DreamTeamView({roster, onGoAdd}) {
                   </div>
                 )}
             </div>
+            {(other.island || other.dishType) && (
+              <div role="status" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--surface-alt)",border:"1px solid var(--border)",fontSize:14}}>
+                <span style={{flex:"1 1 160px"}}>The Board has <b>{[other.island, other.dishType].filter(Boolean).join(" · ")}</b> this week.</span>
+                <button className="btn quiet" style={{minHeight:44,padding:"8px 14px",fontSize:14}} onClick={()=>change(groupPatch(other))}>Use {other.island && other.dishType ? "them" : "it"}</button>
+              </div>
+            )}
             <div className="chips" role="group" aria-label="What to look for" style={{marginTop:14,marginBottom:0}}>
               {[["strength", "Strongest team"], ["dish", "Biggest dish"]].map(([v, label]) => (
                 <button key={v} className="chip" style={{flex:"1 1 0"}} aria-pressed={goal===v} onClick={()=>change({goal: v, team: ""})}>{label}</button>
@@ -4096,6 +4134,7 @@ function App() {
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
   const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
+  const group = useGroupWeek(gameLoaded ? shared : null);
 
   // ── Moving around ──
   // Every step is in the browser's history, so the phone's Back button works. `sheet` is the
@@ -4615,7 +4654,7 @@ function App() {
         )}
         {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
-          <DreamTeamView roster={roster} onGoAdd={()=>go(VIEWS.ADD)}/>
+          <DreamTeamView roster={roster} group={group} onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}

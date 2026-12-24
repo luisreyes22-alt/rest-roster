@@ -260,3 +260,17 @@ test("a device that opens with an empty or incomplete Board erases nothing", () 
   assert.strictEqual(S.mergeChanges(base, empty, base, false), base);
   assert.deepStrictEqual(S.mergeChanges(base, S.removeWeek(base, "w1"), base, false).weeks, []); // a real removal still counts
 });
+
+test("the Board's island and dish go into the Dream Team once, and what each person changes later stays", () => {
+  const W = "2026-12-28", info = { island: "Cyan Beach", dishType: "Salads" }, old = { island: "Lapis Lakeside", dishType: "Salads" };
+  const last = { week: "2026-12-21", island: "Lapis Lakeside", dishType: "Salads" };
+  const first = S.fromBoard(info, old, last, W);
+  assert.deepStrictEqual(first, { use: { island: "Cyan Beach" }, taken: { week: W, ...info } });
+  assert.strictEqual(S.fromBoard(info, { ...info, island: "Amber Canyon" }, first.taken, W), null);        // their own island stays
+  assert.deepStrictEqual(S.fromBoard({ ...info, dishType: "Curries & Stews" }, info, first.taken, W).use, { dishType: "Curries & Stews" });
+  assert.strictEqual(S.fromBoard({}, old, last, W), null);                                                  // nobody has chosen yet
+  assert.deepStrictEqual(S.fromBoard({ island: "Cyan Beach" }, old, last, W).taken, { week: W, island: "Cyan Beach" });
+  // The first time (before v97): a week already filled in isn't changed, an empty one is
+  assert.deepStrictEqual(S.fromBoard(info, old, undefined, W).use, {});
+  assert.deepStrictEqual(S.fromBoard(info, { island: "", dishType: "" }, undefined, W).use, info);
+});
