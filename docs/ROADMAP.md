@@ -1,26 +1,20 @@
 # DrowsyCraft — Roadmap & Android/Play Store guide
 
-_Last updated: 2026-07-07. Working plan agreed with Luis; update it as
-decisions change instead of letting it rot._
+_Last updated: 2026-12-23. Working plan; update it as decisions change instead of letting it rot._
 
 ## Where we are (checkpoint)
 
-- **Product**: personal Pokemon Sleep companion PWA. Tabs: Add (validated
-  entry with species autofill, ingredient rolls, undo), Compare, Roster
-  (154 real Pokemon, search/sort, collapsible cards), Pokedex (owned species
-  with counts), Team (island + expert-mode builder, Top Dishes gallery).
-- **Scoring is honest**: locked subskills derived from level, natures with
-  real multipliers from Neroli's Lab source, score shown on cards,
-  level-gated ingredient matching.
-- **Architecture**: index.html (93-line shell) + app.jsx (~1,550 lines,
-  React via in-browser Babel, no build step, no tests), gameData.json,
-  sw.js (offline-first, v10), deployed on GitHub Pages:
-  https://luisreyes22-alt.github.io/rest-roster/
-- **Data**: localStorage per device; luis-roster.json (gitignored) rebuilt
-  by scripts/build-roster.cjs.
-- **Known debt**: no unit tests (score rounding frozen only by habit),
-  localStorage fragile (no backup
-  nudges).
+- **Live**: v89 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+  scanning), Pokédex, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
+- **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
+- **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
+- **Just finished**: the sync, Board and reminder review (v88, v89). The new firestore.rules went live 2026-12-23, after
+  passing in the Rules Playground.
+- **To confirm**: the first automatic 9 p.m. reminder, and posting a number from a phone under the new rules.
+- **Known debt**: the Board is one shared text, so its members can rewrite results; src/ and index.vite.html are an
+  unused Vite scaffold; no browser tests in the repo.
+- **Undecided**: opening sync to anyone (needs new rules and abuse limits), Google sign-in from the iPhone home screen,
+  Play Store.
 
 ## Next features (priority order)
 
@@ -198,18 +192,9 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   tester emails (Omar, Jeriel) → install via link. Web deploys update
   content instantly; only manifest/icon/URL changes need a new .aab.
 
-### "Mudarnos a proyecto" — working setup going forward
-1. Open Claude Code **in the repo folder**
-   (`C:\workspace\personal\pokemon-sleep\rest-roster`) so sessions get
-   project-scoped memory/settings.
-2. First session there: `/init` to create CLAUDE.md, then move the
-   conventions into it: verify in preview before commit; never push without
-   asking; bump sw.js CACHE_NAME on app changes; dated session-log bullet
-   in USER_GUIDE.md; scripts/build-roster.cjs is the only way to regenerate
-   the roster; design tokens only, no hardcoded hex, no emojis; game
-   formulas come from nerolis-lab source, never guessed.
-3. `.claude/settings.json` allowlist for node/git basics to cut permission
-   prompts.
+### Working setup
+
+Open the repo folder in the coding agent (Codex or Claude Code). The rules for working here are in AGENTS.md.
 
 ## Decision log
 - 2026-07-06: rival-roster features rejected — individual use. (The Board
@@ -650,3 +635,5 @@ bubblewrap build   # produces signed .aab/.apk + keystore
   that can't be read is never written over. Reminders: `push/{uid}.tokens`, one per device, dropped on sign-out. Only
   `permission-denied` or a missing `allowed` document refuses someone. Rules: the Board needs a name, can't be deleted, and
   numbers are accepted only for the open week plus a day. To publish by hand in the Firebase console.
+- 2026-12-23 (docs): Moving to Codex. AGENTS.md holds the agent instructions and CLAUDE.md points to it; the publishing,
+  privacy and testing rules that lived outside the repo are now written there. The v89 firestore.rules are live.
