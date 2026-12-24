@@ -33,8 +33,9 @@ test("a Good Sleep Day still shows on its last night", () => {
 
 test("events running and coming", () => {
   assert.deepStrictEqual(E.runningOn("2026-12-21").map(e => e.id), ["holiday-2026"]);
-  assert.deepStrictEqual(E.runningOn("2026-12-28"), []);
-  assert.deepStrictEqual(E.comingFrom("2026-12-14").map(e => e.id), ["holiday-2026"]);
+  assert.deepStrictEqual(E.runningOn("2026-12-28").map(e => e.id), ["new-year-2027-1"]);
+  assert.deepStrictEqual(E.runningOn("2027-01-11"), []);
+  assert.deepStrictEqual(E.comingFrom("2026-12-14").map(e => e.id), ["holiday-2026", "new-year-2027-1", "new-year-2027-2"]);
 });
 
 test("the game's day starts at 4 a.m.", () => {
@@ -55,4 +56,38 @@ test("calendar file: next Good Sleep Days, all day, with a 6 p.m. reminder and s
   assert.ok(unfolded.includes("Thursday night: Drowsy Power x2\\, EXP x3"));
   const link = E.googleCalendarLink(E.goodSleepDays("2026-12-14", 1)[0]);
   assert.ok(link.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=") && link.includes("&dates=20261223/20261226"));
+});
+
+test("an event's bonus counts in its week and on its islands", () => {
+  const ids = day => E.weekEvents(day).map(e => e.id);
+  assert.deepStrictEqual(ids("2026-12-24"), ["holiday-2026"]);
+  assert.deepStrictEqual(ids("2026-12-30"), ["new-year-2027-1"]);
+  assert.deepStrictEqual(ids("2026-12-20"), []);
+  const [holiday] = E.weekEvents("2026-12-24"), [newYear] = E.weekEvents("2026-12-30");
+  assert.ok(E.counts(holiday, "Greengrass Isle") && E.counts(holiday, "Greengrass Isle (Expert Mode)") && !E.counts(holiday, "Cyan Beach"));
+  assert.ok(E.counts(newYear, "Cyan Beach"));
+});
+
+test("an event says what it does from its own rules", () => {
+  const text = Object.fromEntries(E.EVENTS.map(e => [e.id, E.bonusText(e.bonus)]));
+  assert.strictEqual(text["holiday-2026"], "Ice-type helpers: +1 ingredient each time, main skill x1.25 as often and 3 levels higher");
+  assert.strictEqual(text["new-year-2027-1"], "All helpers: main skill x1.25 as often and 1 level higher");
+  assert.strictEqual(text["new-year-2027-2"], "Dishes x1.25 strength");
+  assert.strictEqual(E.bonusText({ pot: 2, rules: [{ types: ["Ghost", "Dark"], berry: 1.5, carry: 8 }] }), "Ghost and Dark-type helpers: berries x1.5, Carry Limit +8. Pot x2");
+});
+
+test("two events in one week join into one bonus, the larger of each kind", () => {
+  const j = E.joinBonus([{ bonus: { pot: 1.5, rules: [{ skill: 1.25 }] } }, { bonus: { pot: 2, dish: 1.25 } }]);
+  assert.deepStrictEqual(j, { rules: [{ skill: 1.25 }], pot: 2, dish: 1.25, mealEnergy: 0 });
+  assert.strictEqual(E.joinBonus([]), null);
+});
+
+test("every event names real islands, types and berries", () => {
+  const game = require("../gameData.json"), types = new Set(Object.values(game.species).map(s => s.type)), berries = new Set(game.berries.map(b => b.name));
+  for (const { id, start, end, bonus } of E.EVENTS) {
+    assert.ok(start < end, id);
+    for (const i of bonus?.islands || []) assert.ok(game.islands[i], `${id}: ${i}`);
+    if (bonus?.favorite) assert.ok(berries.has(bonus.favorite), id);
+    for (const r of bonus?.rules || []) { for (const t of r.types || []) assert.ok(types.has(t), `${id}: ${t}`); for (const s of r.species || []) assert.ok(game.species[s], `${id}: ${s}`); }
+  }
 });

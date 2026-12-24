@@ -73,10 +73,11 @@ test("one legendary per team, except Latias with Latios", () => {
 
 test("a legendary with a favorite berry is preferred unless it's much worse", () => {
   const week = { ...WEEK, island: "Lapis Lakeside" }; // Mewtwo's Mago is a favorite; Darkrai's Wiki isn't
-  const at = (darkrai, mewtwo) => plan(game, [...everyone.filter(p => !["darkrai", "mewtwo", "latias", "latios"].includes(p.id)), mon("darkrai", "Darkrai", darkrai), mon("mewtwo", "Mewtwo", mewtwo)], week).options[0];
-  const near = at({ frequency: "22 mins 0 secs", mainSkillLevel: 2 }, { frequency: "24 mins 0 secs", mainSkillLevel: 3 });
+  const at = (darkrai, mewtwo) => plan(game, [...everyone.filter(p => !["darkrai", "mewtwo", "latias", "latios"].includes(p.id)), mon("darkrai", "Darkrai", darkrai), mon("mewtwo", "Mewtwo", mewtwo)], week).options;
+  // A dish both can cook (only Darkrai makes some of them possible, and then it goes)
+  const near = at({ frequency: "22 mins 0 secs", mainSkillLevel: 2 }, { frequency: "24 mins 0 secs", mainSkillLevel: 3 }).find(o => o.dish.includes("Corn Stew"));
   assert.ok(!legends(near).includes("darkrai"), legends(near).join());
-  const far = at({ frequency: "3 mins 0 secs", mainSkillLevel: 7 }, { frequency: "90 mins 0 secs", mainSkillLevel: 1, level: 5 });
+  const far = at({ frequency: "3 mins 0 secs", mainSkillLevel: 7 }, { frequency: "90 mins 0 secs", mainSkillLevel: 1, level: 5 })[0];
   assert.ok(legends(far).includes("darkrai"));
 });
 
@@ -119,7 +120,7 @@ test("Expert Mode's weekly bonus helps only Pokemon with a favorite berry", () =
   const ing = Object.keys(game.species).find(n => game.species[n].specialty === "Ingredients" && !["Mago", "Wiki", "Grepa"].includes(game.species[n].berry));
   const other = Object.keys(game.species).find(n => game.species[n].specialty === "Berries" && !["Mago", "Wiki", "Grepa"].includes(game.species[n].berry));
   near(at(ing, "berry").eachBerry / at(ing, "").eachBerry, 1.2);
-  near(at(ing, "skill").skillChance / at(ing, "").skillChance, 1.25);
+  { const r = at(ing, "skill").skillChance / at(ing, "").skillChance; assert.ok(r > 1.15 && r <= 1.25, r); } // a bit under 1.25: the sure activation comes less often
   near(perHelp(at(ing, "ingredient")) - perHelp(at(ing, "")), 1.5);
   near(perHelp(at(other, "ingredient")) - perHelp(at(other, "")), 1);
   for (const b of ["berry", "skill", "ingredient"]) for (const [x, y] of [[at(ing, b, undefined, false), at(ing, "", undefined, false)], [at(ing, b, "Cyan Beach"), at(ing, "", "Cyan Beach")]]) {
@@ -146,14 +147,85 @@ test("with the ticket, dishes that don't fit the normal pot can be planned", () 
   assert.ok(Math.max(...with_.map(o => o.value)) >= Math.max(...without.map(o => o.value)));
 });
 
+const HOLIDAY = { rules: [{ types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 }] };
 test("an event's bonus helps only the types it names", () => {
-  const event = { types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 };
   const ice = mon("w", "Walrein", { mainSkillLevel: 2 }), other = mon("d", "Dodrio");
-  const ctx = makeContext(game, WEEK), evCtx = makeContext(game, { ...WEEK, event });
+  const ctx = makeContext(game, WEEK), evCtx = makeContext(game, { ...WEEK, event: HOLIDAY });
   const [a, b] = [prepare(ice, ctx), prepare(ice, evCtx)];
   assert.ok(b.boosted && !a.boosted);
-  assert.ok(Math.abs(b.skillChance / a.skillChance - 1.25) < 1e-9);
+  assert.ok(b.skillChance / a.skillChance > 1.1 && b.skillChance / a.skillChance <= 1.25);
   assert.strictEqual(b.skillLevel, Math.min(5, game.mainSkills[ice.mainSkill].maxLevel));
   assert.ok(b.itemsPerHelp > a.itemsPerHelp);
   assert.deepStrictEqual({ ...prepare(other, evCtx), ings: null, p: null }, { ...prepare(other, ctx), ings: null, p: null });
+});
+
+test("events differ: everyone, a specialty or a species, and what they do to the pot and the dishes", () => {
+  const as = (event, species = "Raichu") => prepare(mon("r", species, { mainSkillLevel: 1 }), makeContext(game, { ...WEEK, event }));
+  const everyoneToo = as({ rules: [{ skillLevels: 1 }] });
+  assert.ok(everyoneToo.skillLevel === 2 && !everyoneToo.boosted, "a bonus for everyone doesn't single anyone out");
+  assert.ok(as({ rules: [{ specialties: [game.species.Raichu.specialty], berry: 1.5 }] }).boosted);
+  assert.ok(!as({ rules: [{ species: ["Mewtwo"], berry: 1.5 }] }).boosted);
+  const two = as({ rules: [{ skillLevels: 1 }, { types: ["Electric"], skillLevels: 3 }] });
+  assert.strictEqual(two.skillLevel, 4, "of two bonuses of the same kind only the larger counts");
+  assert.strictEqual(globalThis.DreamTeam.potRoom({ pot: 60, event: { pot: 2 }, sunday: true }), 240);
+  const team = [mon("a", "Raichu")], dish = game.recipes.find(r => r.type === "curry");
+  assert.ok(dish);
+  assert.deepStrictEqual(day(team, { ...WEEK, event: { rules: [], dish: 1.25 } }).berries, day(team).berries);
+});
+
+test("Extra Tasty: the chance adds up until one comes out", () => {
+  const { tastyFactor } = globalThis.DreamTeam, near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + " vs " + b);
+  near(tastyFactor(0, 0, false), 1.1);  // 10% of the dishes, x2
+  near(tastyFactor(0, 0, true), 1.6);   // 30% on Sunday, x3
+  // About 4 activations a day of +10%. Counting each for one meal only would give 1.23
+  assert.ok(tastyFactor(1.3, 10, false) > 1.33 && tastyFactor(1.3, 10, false) < 1.4, tastyFactor(1.3, 10, false));
+  assert.ok(tastyFactor(1.3, 10, true) > 1.8);
+});
+
+test("main skills count for the whole team, as they do in the game", () => {
+  const skill = name => Object.keys(game.species).find(n => game.species[n].mainSkill === name);
+  const parts = (...list) => day(list.map((s, i) => mon("m" + i, s))).parts;
+  // Berry Burst brings every teammate's berries too
+  const burst = skill("Berry Burst"), fx = parts(burst, "Golem")[0].fx;
+  assert.ok(fx.berries === 21 && fx.mateBerries === 2);
+  // Metronome and copied skills do something now
+  assert.ok(parts(skill("Metronome"))[0].skill > 0);
+  assert.ok(parts("Ditto", "Raichu")[0].fx.strength === parts("Raichu")[0].fx.strength);
+  // Latias and Latios, and Plus with Minus, do more together
+  assert.ok(parts("Latios", "Latias")[0].fx.berries > parts("Latios", "Golem")[0].fx.berries);
+  const minus = skill("Minus (Cooking Power-Up S)"), plus = skill("Plus (Ingredient Magnet S)");
+  assert.ok(parts(minus, plus)[0].fx.energyOne > 0 && parts(minus, "Golem")[0].fx.energyOne === 0);
+  // Honchkrow's list isn't the ingredients it finds by itself
+  const lucky = parts("Honchkrow")[0].fx.ings;
+  assert.ok(lucky[game.ingredients.findIndex(i => i.name === "Bean Sausage")] > 0 && lucky[game.ingredients.findIndex(i => i.name === "Fiery Herb")] === 0);
+});
+
+const ices = ["Walrein", "Abomasnow", "Glaceon", "Cetitan"].map(s => mon("ice-" + s, s));
+test("each dish has other teams to choose from, all different and none better than the best", () => {
+  const { options } = plan(game, [...everyone, ...ices], { ...WEEK, event: HOLIDAY });
+  for (const o of options) {
+    const { teams } = o, sets = teams.map(t => t.members.map(m => m.id).sort().join());
+    assert.strictEqual(new Set(sets).size, sets.length, "no team twice");
+    assert.ok(teams[0].kinds.includes("best") && teams[0].versusBest === 0);
+    assert.deepStrictEqual(o.members.map(m => m.id), teams[0].members.map(m => m.id));
+    const kinds = teams.flatMap(t => t.kinds);
+    assert.ok(kinds.includes("event") && kinds.includes("usual"));
+    assert.ok(teams.find(t => t.kinds.includes("event")).members.some(m => m.boosted));
+    for (const t of teams) assert.strictEqual(t.members.length, 5);
+  }
+});
+
+test("no event: no event team. And the best teams are ready before the others", () => {
+  let first = null;
+  const { options } = plan(game, everyone, WEEK, p => { first = p; });
+  assert.ok(options.every(o => o.teams.every(t => !t.kinds.includes("event") && !t.kinds.includes("usual"))));
+  assert.deepStrictEqual(first.options.map(o => o.dish), options.map(o => o.dish));
+  assert.ok(first.options.every(o => o.teams.length === 1));
+});
+
+test("their own team comes first and the best one stays, to go back to", () => {
+  const free = plan(game, everyone, WEEK).options[0], keep = everyone.filter(p => !free.members.some(m => m.id === p.id)).slice(0, 1).map(p => p.id);
+  const [o] = plan(game, everyone, { ...WEEK, kept: { [free.dish]: keep } }).options;
+  assert.ok(o.teams[0].kinds[0] === "yours" && o.teams[0].members.some(m => m.id === keep[0] && m.locked));
+  assert.deepStrictEqual(o.teams[1].members.map(m => m.id), free.members.map(m => m.id));
 });

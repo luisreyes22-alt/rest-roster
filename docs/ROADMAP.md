@@ -644,3 +644,12 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-24 (v91): Added Snom, Frosmoth and the holiday Riolu by hand (`manual: true`; Neroli's Lab doesn't have them yet).
   Numbers from nitoyon/pokesleep-tool, equal to RaenonX's as copied by jpurplefox/sleepmon; game8.jp shows the same for Frosmoth.
   Serebii lists Soothing Cacao as Snom's first ingredient; the others all say Rousing Coffee, so that's what we use.
+- 2026-12-24 (v92): Dream Team for events, and its numbers checked (Luis).
+  - `plan()` gives several teams per dish (`teams`, each with `kinds`: yours, best, event, usual, other). The event team
+    has at least two Pokémon with its bonus. The worker answers twice: best teams first, then the others.
+  - An event's bonus is a list of rules in events.js (who: types, species, specialties; what: ingredients, skill,
+    skillLevels, berry, carry; plus pot, dish, mealEnergy, favorite, islands). A new event is only a new entry there.
+    Holiday 2026 only counts on Greengrass (normal and Expert), as the official page says. New Year 2027 added.
+  - Every main skill is counted except Versatile. Extra Tasty adds up until it triggers. Against Neroli's Lab's simulator (d3753f1),
+    300 random teams, average error: activations 8% to 2%, berries 9% to 2%, ingredients 3.3% to 1.5%, skills 11% to 2.3%.
+  - Home: the Board goes first and Dream Team second, because the competition is what they use most.

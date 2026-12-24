@@ -50,7 +50,7 @@
   --on-coral: #3F150A;
   --coral-text: #C23F18;
   --bubble: #FFF9DB;        /* circles behind Pokemon, berries and ingredients */
-  --event-a: #F6EDFF; --event-b: #D9C2FF; --event-dot: #FFFFFF; /* behind event Pokemon */
+  --event-a: #F6EDFF; --event-b: #D9C2FF; --event-dot: #FFFFFF; --event-line: #7445C7; /* behind event Pokemon */
   --brand: #E58C9C;
   --success: #0A7338;
   --success-bg: #E1F7E7;
@@ -90,7 +90,7 @@
   --on-danger: #2B0D06;
   --coral-text: #FFA78E;
   --bubble: #2B4F92;
-  --event-a: #7A5BC4; --event-b: #46307F; --event-dot: #FFE9A8;
+  --event-a: #7A5BC4; --event-b: #46307F; --event-dot: #FFE9A8; --event-line: #C9ADFF;
   --brand: #F4A3AE;
   --success: #74EDA3;
   --success-bg: #184A5A;
@@ -164,6 +164,27 @@ button:disabled { cursor: not-allowed; }
 .box-find { display: flex; gap: 8px; margin-bottom: 10px; }
 @media (max-width: 359px) { .box-find { flex-wrap: wrap; } .box-find > * { flex-basis: 100% !important; } }
 .dt-page { max-width: 860px; margin: 0 auto; }
+/* Dream Team: each dish with its teams, five faces to a row */
+.dish-teams { margin-bottom: 14px; }
+.team-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.team-row { width: 100%; display: block; text-align: left; padding: 9px 12px; background: var(--surface); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); }
+.team-row[data-event] { border-style: dashed; border-color: var(--event-line); }
+.team-row[aria-pressed=true] { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.team-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
+.team-row-head b { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+.team-row[data-event] .team-row-head b { color: var(--event-line); }
+.team-row-head > span { color: var(--accent-strong); font-weight: 700; text-align: right; }
+.team-row-foot { display: block; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
+.faces { display: flex; gap: clamp(1px, 10vw - 30px, 8px); margin: 6px 0 4px; }
+.face { position: relative; flex-shrink: 0; }
+.face-event { position: absolute; right: -5px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--event-line); color: var(--surface); border: 2px solid var(--surface); }
+/* Home: this week's Board, everyone's place */
+.home-ranks { list-style: none; margin-top: 8px; }
+.home-ranks li { display: flex; gap: 10px; padding: 7px 10px; font-size: 15px; border-radius: var(--radius-control); }
+.home-ranks li > :first-child { min-width: 18px; font-weight: 800; color: var(--accent-strong); }
+.home-ranks b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.home-ranks li > :last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+.home-ranks li[data-me] { background: var(--accent-soft); }
 .dt-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 @media (max-width: 419px) { .dt-tools .chip { padding: 6px 4px; } .dt-tools .chip > :first-child { display: none; } }
 @media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
@@ -367,6 +388,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   /* Home on a computer: shortcuts on top, the week and your strongest on the left, the to-do list on the right */
   .app-content .narrow.home-page { max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-items: start;
     grid-template-areas: "nav nav" "week todo" "best todo" "help help" "credits credits"; }
+  .app-content .narrow.home-page.with-board { grid-template-areas: "nav nav" "board week" "best todo" "help help" "credits credits"; }
+  .home-page > .home-board { grid-area: board; }
   .home-page > .home-shortcuts { grid-area: nav; }
   .home-page > .home-week { grid-area: week; }
   .home-page > .home-todo { grid-area: todo; }
