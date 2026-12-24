@@ -235,6 +235,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-23 (safer sync)**: Deleting the cloud copy no longer empties the Box on your other devices, and changes made offline aren't lost. The nightly reminder is set to arrive at 9 p.m., not in the early morning.
 - **2026-12-23 (gaps on the Board)**: This week and Last week show how far each player is behind the next one up.
 - **2026-12-21 (nightly reminder)**: The Board reminder comes every night at 9 p.m. and says who's winning and your place.
 - **2026-12-21 (Board week, berries)**: The Board week now ends Sunday at 11:59 p.m., and the berries look like the ones in the game.

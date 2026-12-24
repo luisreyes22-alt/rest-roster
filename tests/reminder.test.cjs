@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 process.env.TZ = "Etc/GMT+4";
-const { reminders } = require("../scripts/board-reminder.cjs");
+const { reminders, schedule } = require("../scripts/board-reminder.cjs");
 
 const pushes = [{ uid: "a", name: "Ana", token: "t1" }, { uid: "b", name: "Ben", token: "t2" }, { uid: "c", name: "Cai", token: "t3" }, { uid: "d", name: "Dee", token: "" }];
 const wed = new Date(2026, 11, 16, 21), sun = new Date(2026, 11, 20, 21);
@@ -38,4 +38,26 @@ test("Sunday is the last call", () => {
   const [m] = reminders(pushes, [], [], sun);
   assert.strictEqual(m.title, "Last call for this week");
   assert.strictEqual(m.body, "Nobody has posted yet this week. The week closes tonight at 11:59 p.m.");
+});
+
+test("a scheduled run waits for 9 p.m., sends once a day and never after midnight", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m), min = 60000;
+  assert.match(schedule(at(20, 13, 17), null).skip, /too early/);
+  assert.deepStrictEqual(schedule(at(20, 17, 17), "2026-12-19"), { wait: 223 * min });
+  assert.deepStrictEqual(schedule(at(20, 21, 40), "2026-12-19"), { wait: 0 });
+  assert.match(schedule(at(20, 23, 17), "2026-12-20").skip, /already sent/);
+  assert.match(schedule(at(21, 2, 35), "2026-12-19").skip, /too late/);
+});
+test("however late GitHub is, up to 9 hours, one run sends between 9 p.m. and midnight", () => {
+  const starts = [[13, 17], [15, 17], [17, 17], [19, 17], [20, 37]];
+  for (let late = 0; late <= 9 * 60; late += 10) {
+    let sent = null, free = 0; const times = [];
+    for (const [h, m] of starts) {
+      const now = Math.max(+new Date(2026, 11, 20, h, m + late), free), plan = schedule(new Date(now), sent);
+      if (plan.skip) continue;
+      free = now + plan.wait; times.push(new Date(free)); sent = "2026-12-20";
+    }
+    assert.strictEqual(times.length, 1, late + " min late");
+    assert.ok(times[0].getDate() === 20 && times[0].getHours() >= 21, late + " min late: " + times[0]);
+  }
 });

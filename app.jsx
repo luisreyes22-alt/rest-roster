@@ -265,7 +265,10 @@ const CLOUD_KEY = "pks_cloud", BEFORE_SYNC_KEY = "pks_roster_before_sync";
 function useCloud(roster, setRoster, notify, onForgotten) {
   const S = window.Sync, C = window.Cloud;
   const [cloud, setCloud] = useState(() => ({status: store.json(CLOUD_KEY)?.uid ? "starting" : "off", user: null, ask: null}));
-  const live = useRef(null);          // {user, last: Map id -> text as the account has it}
+  // {user, last, base}: Maps id -> text. last is what the account has once everything sent arrives; base is
+  // what it's known to have, and the only one remembered, so a change that never arrived is sent again.
+  const live = useRef(null);
+  const retry = useRef(0);
   const rosterNow = useRef(roster);
   rosterNow.current = roster;
   const lastWeek = useRef(null);
@@ -277,16 +280,38 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     for (const [id, text] of last) base[id] = S.hash(text);
     store.set(CLOUD_KEY, JSON.stringify({uid: user.uid, base}));
   }
-  function goLive(user, last) {
-    live.current = {user, last};
-    remember(user, last);
+  function send(user, set, remove) {
+    if (!set.length && !remove.length) return;
+    C.write(user, set, remove, failed, saved => {
+      const L = live.current;
+      if (!L?.base || L.user !== user) return;
+      for (const s of saved.set) L.base.set(s.id, s.text);
+      for (const id of saved.remove) L.base.delete(id);
+      remember(user, L.base);
+    });
+  }
+  // The cloud copy was deleted from another device or tab: this Box stays, and stops syncing. Without
+  // signing out of Google, which every tab shares: the one deleting still needs it.
+  function keepOnlyHere() {
+    if (!live.current && !store.json(CLOUD_KEY)?.uid) return;
+    live.current = null; store.remove(CLOUD_KEY);
+    C.stop();
+    patch({status: "off", user: null, ask: null});
+    notify("The cloud copy was deleted, so sync is off. Your Box stays on this device.");
+  }
+  function goLive(user, last, base) {
+    live.current = {user, last, base};
+    remember(user, base);
     patch({status: "synced", user: {name: user.displayName, email: user.email}, ask: null});
     C.listen(user, (changes, {offline, saving}) => {
       if (changes.length) {
-        const L = live.current.last;
-        for (const ch of changes) ch.type === "removed" ? L.delete(ch.id) : L.set(ch.id, ch.text);
+        const L = live.current;
+        if (!L?.last) return;
+        const had = L.last.size;
+        for (const m of [L.last, L.base]) for (const ch of changes) ch.type === "removed" ? m.delete(ch.id) : m.set(ch.id, ch.text);
+        if (S.accountEmptied(had, L.last.size)) return keepOnlyHere();
         setRoster(prev => S.applyRemote(prev, changes));
-        remember(user, L);
+        remember(user, L.base);
       }
       patch({status: offline ? "offline" : saving ? "saving" : "synced"});
     }, text => {
@@ -294,7 +319,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
       lastWeek.current = text;
       store.set(WEEK_KEY, text);
       window.dispatchEvent(new Event("pks-week-arrived"));
-    }, failed);
+    }, keepOnlyHere, failed);
   }
   function uploadWeek(user, text) {
     if (text == null || text === lastWeek.current) return;
@@ -312,31 +337,42 @@ function useCloud(roster, setRoster, notify, onForgotten) {
       return;
     }
     const remote = await C.readAll(user);
+    const known = saved?.uid === user.uid ? Object.keys(saved.base || {}).length : 0;
+    if (known && remote.fromCache && !remote.pokemon.length) {
+      // Nobody answered and Firebase kept no copy here: that isn't an empty account. Try again later.
+      patch({status: "offline", user: {name: user.displayName, email: user.email}});
+      clearTimeout(retry.current);
+      retry.current = setTimeout(() => { if (store.json(CLOUD_KEY)?.uid === user.uid) begin(user).catch(failed); }, 30000);
+      return;
+    }
+    if (known && (remote.deleted || S.accountEmptied(known, remote.pokemon.length))) return keepOnlyHere();
+    if (remote.deleted) C.keepAccount(user, failed);
     const cloudMap = new Map(remote.pokemon.map(p => [p.id, p.text]));
     if (remote.week) { lastWeek.current = remote.week; if (remote.week !== store.get(WEEK_KEY)) { store.set(WEEK_KEY, remote.week); window.dispatchEvent(new Event("pks-week-arrived")); } }
-    else uploadWeek(user, store.get(WEEK_KEY));
+    else if (remote.week === null) uploadWeek(user, store.get(WEEK_KEY)); // undefined: couldn't be read, so leave it alone
     if (saved?.uid === user.uid) {
       const r = S.reconcile(saved.base || {}, rosterNow.current, remote.pokemon);
-      C.write(user, r.set, r.remove, failed);
+      const base = new Map(cloudMap);
+      send(user, r.set, r.remove);
       for (const s of r.set) cloudMap.set(s.id, s.text);
       for (const id of r.remove) cloudMap.delete(id);
       setRoster(r.roster);
-      return goLive(user, cloudMap);
+      return goLive(user, cloudMap, base);
     }
     const local = rosterNow.current;
-    const step = S.firstStep(remote.pokemon.length, local.length);
+    const step = S.firstStep(remote.deleted ? 0 : remote.pokemon.length, local.length); // what a deletion left behind doesn't count
     const cloudList = remote.pokemon.map(p => { try { return JSON.parse(p.text); } catch { return null; } }).filter(Boolean);
     if (step === "ask") { live.current = {user, cloudMap, cloudList}; return patch({status: "ask", user: {name: user.displayName, email: user.email}, ask: {cloud: cloudList.length, local: local.length, losses: S.choiceLosses(cloudList, local)}}); }
-    const list = step === "upload" ? local : cloudList;
+    const list = step === "upload" ? local : remote.deleted ? [] : cloudList;
     finish(user, cloudMap, list);
     notify(step === "upload" ? `Synced: your ${list.length} Pokémon are in your account too` : `Synced: ${list.length} Pokémon brought from your account`);
   }
   // Makes the account hold `list` and this device too, then keeps them together
   function finish(user, cloudMap, list) {
     const d = S.diffRoster(cloudMap, list);
-    C.write(user, d.set, d.remove, failed);
+    send(user, d.set, d.remove);
     setRoster(list);
-    goLive(user, d.next);
+    goLive(user, d.next, new Map(cloudMap));
   }
   function choose(choice) {
     const {user, cloudMap, cloudList} = live.current, before = rosterNow.current, ask = cloud.ask;
@@ -351,7 +387,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     if (!L?.last) return;
     C.stop();
     const d = S.diffRoster(L.last, cloudList);
-    C.write(user, d.set, d.remove, failed);
+    send(user, d.set, d.remove);
     live.current = {user, cloudMap: d.next, cloudList};
     store.remove(CLOUD_KEY);
     setRoster(before);
@@ -362,7 +398,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   useEffect(() => {
     if (!C.ready || !store.json(CLOUD_KEY)?.uid) return;
     C.savedUser().then(u => u ? begin(u) : (store.remove(CLOUD_KEY), patch({status: "off"}))).catch(failed);
-    return () => C.stop();
+    return () => { clearTimeout(retry.current); C.stop(); };
   }, []);
   useEffect(() => {
     const onWeek = () => live.current?.last && uploadWeek(live.current.user, store.get(WEEK_KEY));
@@ -376,9 +412,8 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     if (!L?.last) return;
     const d = S.diffRoster(L.last, roster);
     if (!d.set.length && !d.remove.length) return;
-    C.write(L.user, d.set, d.remove, failed);
+    send(L.user, d.set, d.remove);
     L.last = d.next;
-    remember(L.user, d.next);
   }, [roster]);
 
   async function signIn() {
@@ -398,15 +433,22 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   async function deleteAccount() {
     // Asked first in the Box's Options menu
     const user = live.current?.user;
-    live.current = null;
+    if (!user) return notify("Couldn't delete it. Try again with internet.");
+    let started = false;
     try {
-      const name = await C.deleteAccount(user);
-      store.remove(CLOUD_KEY); store.remove(BOARD_LINK_KEY);
+      // From the first thing deleted, this device forgets it was synced: whatever happens next, the Box stays
+      const name = await C.deleteAccount(user, () => { started = true; live.current = null; store.remove(CLOUD_KEY); });
+      store.remove(BOARD_LINK_KEY);
       if (name) onForgotten(name);
       patch({status: "off", user: null});
       notify(name ? "Cloud copy deleted, and you're off the Board. Your Box stays on this device." : "Cloud copy deleted. Your Box stays on this device.");
     }
-    catch (e) { failed(e); notify("Couldn't delete it. Try again with internet."); }
+    catch (e) {
+      console.warn("Sync:", e);
+      if (!started) return notify(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? "Nothing was deleted." : e?.code === "auth/popup-blocked" ? "Nothing was deleted: your browser blocked Google's window. Allow it and try again." : "Nothing was deleted. Try again with internet.");
+      patch({status: "off", user: null});
+      notify("Some of it couldn't be deleted. Sign in and delete it again. Your Box stays on this device.");
+    }
   }
   const dismissRefused = () => patch({refused: null});
   return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose, dismissRefused};
