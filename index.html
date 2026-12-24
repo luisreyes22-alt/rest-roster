@@ -166,6 +166,9 @@ button:disabled { cursor: not-allowed; }
 .dt-page { max-width: 860px; margin: 0 auto; }
 /* Dream Team: each dish with its teams, five faces to a row */
 .dish-teams { margin-bottom: 14px; }
+.menu-dish { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--border); }
+.menu-dish label { display: flex; align-items: center; gap: 6px; margin: 0; flex-shrink: 0; font-weight: 700; }
+.menu-dish input { width: 64px; min-height: 44px; padding: 8px; text-align: center; }
 .team-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .team-row { width: 100%; display: block; text-align: left; padding: 9px 12px; background: var(--surface); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); }
 .team-row[data-event] { border-style: dashed; border-color: var(--event-line); }

@@ -1,10 +1,10 @@
 # DrowsyCraft — Roadmap & Android/Play Store guide
 
-_Last updated: 2026-12-23. Working plan; update it as decisions change instead of letting it rot._
+_Last updated: 2026-12-24. Working plan; update it as decisions change instead of letting it rot._
 
 ## Where we are (checkpoint)
 
-- **Live**: v91 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v93 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -653,3 +653,15 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Every main skill is counted except Versatile. Extra Tasty adds up until it triggers. Against Neroli's Lab's simulator (d3753f1),
     300 random teams, average error: activations 8% to 2%, berries 9% to 2%, ingredients 3.3% to 1.5%, skills 11% to 2.3%.
   - Home: the Board goes first and Dream Team second, because the competition is what they use most.
+- 2026-12-24 (v93): Dream Team looks for the most strength a day first, because the Board is won with Drowsy Power and that
+  grows with Snorlax's strength. It replaces the dish-first search of 2026-12-06 as the default; "Biggest dish" keeps it.
+  - `week.goal` is "strength" (default) or "dish". Strength = berries + skills + dishes, at the player's recipe levels and with
+    the event's dish bonus and Extra Tasty. `menu`: the recipe that adds the most, then others with what's left, up to five in
+    a week and each at least once; on Sunday, three whole meals. The total counts on cooking that menu, so the screen shows it.
+  - Recipe levels aren't guessed any more: `week.recipeLevel` is the usual one and `week.recipeLevels[dish]` a dish's own. Until
+    one is set it's Lv. 30, and the screen says so. Multipliers are Neroli's Lab's.
+  - For strength, a legendary doesn't need a favorite berry; one legendary per team still applies unless it's turned off.
+  - The area bonus isn't asked for: it multiplies berries, skills and dishes alike, so it doesn't change which team wins.
+  - Checked with Neroli's Lab's simulator (d3753f1) on a 500-Pokémon Box, 18 weeks (six islands, three dish types) at recipe
+    Lv. 30, 45 and 60: a team's total is 1% off on average and 5% at most, and the first team gives a median 24% more
+    strength than v92's first one (1% to 75%). Searching the whole Box from random teams never found a stronger one.
