@@ -262,6 +262,35 @@
       weeks: news.reduce(insertWeek, base), shinyLog: [...shinies, ...(local.shinyLog || []).filter(s => !shinies.some(x => x.id === s.id))],
       shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) }, ...(removed.length ? { removed } : {}) };
   }
+  // Someone's changes to the Board put on top of the shared one as it is now, so what others wrote meanwhile
+  // stays. base: the Board both last agreed on; mine: this device's; server: the shared one. If both changed
+  // the same thing, the shared one wins. missingIsRemoved: what mine lacks was taken out here; when false (a
+  // device opening again, whose copy may be incomplete) only weeks marked as removed are. Returns `server`
+  // itself when there is nothing to add.
+  function mergeChanges(base, mine, server, missingIsRemoved = true) {
+    const same = (a, b) => canon(a) === canon(b), byId = list => new Map((list || []).map(x => [x.id, x]));
+    const marks = b => b.removed || [], was = new Set(marks(base)), now = new Set(marks(mine));
+    const undone = missingIsRemoved ? marks(base).filter(r => !now.has(r)) : [];
+    const removed = [...new Set([...marks(server).filter(r => !undone.includes(r)), ...marks(mine).filter(r => !was.has(r))])];
+    // What stays from the shared list, with what changed here; and what is new here
+    const split = (from, own, theirs) => {
+      const old = byId(from), here = byId(own), there = byId(theirs);
+      const kept = (theirs || []).filter(x => !removed.includes(x.id) && !(missingIsRemoved && old.has(x.id) && !here.has(x.id)))
+        .map(x => old.has(x.id) && here.has(x.id) && same(x, old.get(x.id)) ? here.get(x.id) : x);
+      return { kept, added: (own || []).filter(x => !old.has(x.id) && !there.has(x.id) && !removed.includes(x.id)) };
+    };
+    const w = split(base.weeks, mine.weeks, server.weeks), s = split(base.shinyLog, mine.shinyLog, server.shinyLog);
+    const weeks = w.added.reduce((list, x) => { const monday = mondayOfWeek(x);
+      return monday && hasWeek({ weeks: list, removed }, monday) ? list : insertWeek(list, x); }, w.kept);
+    const players = [...server.players.filter(p => !(missingIsRemoved && base.players.includes(p) && !mine.players.includes(p))),
+      ...mine.players.filter(p => !base.players.includes(p) && !server.players.includes(p))];
+    const counts = { ...(server.shinyBaseCounts || {}) };
+    for (const [p, n] of Object.entries(mine.shinyBaseCounts || {})) if (!same(n, (base.shinyBaseCounts || {})[p])) counts[p] = n;
+    if (missingIsRemoved) for (const p of Object.keys(base.shinyBaseCounts || {})) if (!(p in (mine.shinyBaseCounts || {}))) delete counts[p];
+    const { removed: gone, ...rest } = server;
+    const out = { ...rest, players, weeks, shinyLog: [...s.kept, ...s.added], shinyBaseCounts: counts, ...(removed.length ? { removed } : {}) };
+    return same(out, server) ? server : out;
+  }
   // What a Board holds, to tell later what was added on this device while it wasn't connected
   const boardIds = b => [...b.weeks.map(w => w.id), ...(b.shinyLog || []).map(s => s.id), ...(b.removed || []).map(r => "removed:" + r)];
   // Coming back to the shared Board: it wins, plus what this device added or removed since. `known`: boardIds
@@ -275,5 +304,5 @@
 
   root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
-    mergeBoards, boardIds, catchUp, removePlayer, addDays, seasonOf, seasonNow };
+    mergeBoards, mergeChanges, boardIds, catchUp, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

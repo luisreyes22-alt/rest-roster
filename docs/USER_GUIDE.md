@@ -252,6 +252,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-24 (Board history)**: What you log on the Board without internet, or at the same time as someone else, no longer erases what they logged.
 - **2026-12-24 (Board pace)**: The Board and Home say how much you need to add a day to win the week, and the Board keeps each day's number.
 - **2026-12-24 (strongest team)**: Dream Team starts with the team that gives Snorlax the most strength a day, counting your recipes' levels, and shows what it cooks. **Biggest dish** is still there as the other choice.
 - **2026-12-24 (teams for events)**: Dream Team shows several teams per dish, with the event's own one, and counts every main skill much closer to the game. Home puts the Board first.

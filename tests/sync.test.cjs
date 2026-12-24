@@ -236,3 +236,27 @@ test("the numbers of each day don't change how a week is closed", () => {
   const board = { players: ["Ana"], weeks: [], shinyLog: [] }, bare = [{ name: "Ana", power: 5 }];
   assert.deepStrictEqual(S.closeWeek(board, "2026-12-14", {}, bare.map(s => ({ ...s, at: 1, days: { "2026-12-15": 5 } }))), S.closeWeek(board, "2026-12-14", {}, bare));
 });
+
+test("two people changing the Board at once: both changes stay", () => {
+  const base = boardWith([{ id: "w1", winners: ["Ana"] }, { id: "w2", winners: ["Ben"] }], { players: ["Ana", "Ben"], shinyLog: [{ id: "s1" }], shinyBaseCounts: { Ana: 1, Ben: 2 } });
+  const server = { ...S.removeWeek(base, "w1"), shinyLog: [{ id: "s1" }, { id: "theirs" }], shinyBaseCounts: { Ana: 1, Ben: 5 } };
+  const mine = { ...base, weeks: [...base.weeks.map(w => w.id === "w2" ? { ...w, note: "mine" } : w), { id: "w3", winners: ["Ana"] }], shinyLog: [{ id: "s1" }, { id: "mine" }], shinyBaseCounts: { Ana: 4, Ben: 2 } };
+  const out = S.mergeChanges(base, mine, server);
+  assert.deepStrictEqual(out.shinyLog.map(s => s.id), ["s1", "theirs", "mine"]);
+  assert.deepStrictEqual(out.weeks.map(w => [w.id, w.note]), [["w2", "mine"], ["w3", undefined]]); // w1 was removed there
+  assert.deepStrictEqual(out.shinyBaseCounts, { Ana: 4, Ben: 5 });
+  assert.strictEqual(S.mergeChanges(base, out, out), out); // sending it twice changes nothing
+  assert.strictEqual(S.mergeChanges(base, base, server), server);
+});
+test("removing a week and undoing it both reach the shared Board", () => {
+  const base = boardWith([{ id: "w1", winners: ["Ana"] }, { id: "w2", winners: ["Ben"] }]), server = { ...base, shinyLog: [{ id: "new" }] };
+  const mine = S.removeWeek(base, "w1"), out = S.mergeChanges(base, mine, server);
+  assert.deepStrictEqual([out.weeks.map(w => w.id), out.shinyLog.length], [["w2"], 1]);
+  const back = S.mergeChanges(out, S.restoreWeek(out, base, "w1"), out);
+  assert.deepStrictEqual([back.weeks.map(w => w.id).sort(), back.removed], [["w1", "w2"], undefined]);
+});
+test("a device that opens with an empty or incomplete Board erases nothing", () => {
+  const base = boardWith([{ id: "w1", winners: ["Ana"] }], { players: ["Ana"], shinyLog: [{ id: "s1" }] }), empty = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+  assert.strictEqual(S.mergeChanges(base, empty, base, false), base);
+  assert.deepStrictEqual(S.mergeChanges(base, S.removeWeek(base, "w1"), base, false).weeks, []); // a real removal still counts
+});
