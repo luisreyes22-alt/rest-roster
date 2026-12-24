@@ -1,0 +1,43 @@
+{
+  "events": [
+    {
+      "id": "holiday-2026",
+      "name": "Holiday 2026",
+      "start": "2026-12-21",
+      "end": "2026-12-28",
+      "link": "https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/",
+      "bonus": { "islands": ["Greengrass Isle", "Greengrass Isle (Expert Mode)"], "favorite": "Rawst", "rules": [{ "types": ["Ice"], "ingredients": 1, "skill": 1.25, "skillLevels": 3 }] },
+      "candyBoost": { "exp": 2, "shards": 5, "perDay": 500 },
+      "notes": [
+        "Dream Shards from research x2, x3 on Dec 25 and Dec 27. Shards from skills x2.",
+        "Snom and Frosmoth appear from Dec 21, 3 p.m. Riolu in a red hat, and holiday Pikachu, Eevee and Spheal, appear more.",
+        "Candy Boost: candies give double EXP for 5 times the Dream Shards, up to 500 a day.",
+        "Dream Gifts on Dec 24 and 25. 1,225 Sleep Points from Dec 25 to Jan 12."
+      ]
+    },
+    {
+      "id": "new-year-2027-1",
+      "name": "New Year 2027, week 1",
+      "start": "2026-12-28",
+      "end": "2027-01-04",
+      "link": "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
+      "bonus": { "rules": [{ "skill": 1.25, "skillLevels": 1 }] },
+      "notes": [
+        "Candies from the first sleep research of the day x1.5.",
+        "Jan 1: Drowsy Power x3 and sleep EXP x2. Jan 2 and 3: both x1.5."
+      ]
+    },
+    {
+      "id": "new-year-2027-2",
+      "name": "New Year 2027, week 2",
+      "start": "2027-01-04",
+      "end": "2027-01-11",
+      "link": "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
+      "bonus": { "dish": 1.25 },
+      "notes": [
+        "Dream Shards from sleep research x1.5.",
+        "The Candy Cram-o-matic is open."
+      ]
+    }
+  ]
+}

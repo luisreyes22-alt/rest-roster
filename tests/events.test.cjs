@@ -4,7 +4,8 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "events.js"), "utf8"));
-const E = globalThis.SleepEvents;
+const E = globalThis.SleepEvents, FILE = require("../events.json");
+E.setEvents(FILE);
 
 test("full moons of 2026, as Japan dates them", () => {
   const moons = E.goodSleepDays("2026-01-01", 13).map(g => g.moon);
@@ -83,11 +84,29 @@ test("two events in one week join into one bonus, the larger of each kind", () =
 });
 
 test("every event names real islands, types and berries", () => {
-  const game = require("../gameData.json"), types = new Set(Object.values(game.species).map(s => s.type)), berries = new Set(game.berries.map(b => b.name));
+  const game = require("../gameData.json"), types = new Set(Object.values(game.species).map(s => s.type)), berries = new Set(game.berries.map(b => b.name)), specialties = new Set(Object.values(game.species).map(s => s.specialty));
   for (const { id, start, end, bonus } of E.EVENTS) {
     assert.ok(start < end, id);
     for (const i of bonus?.islands || []) assert.ok(game.islands[i], `${id}: ${i}`);
     if (bonus?.favorite) assert.ok(berries.has(bonus.favorite), id);
-    for (const r of bonus?.rules || []) { for (const t of r.types || []) assert.ok(types.has(t), `${id}: ${t}`); for (const s of r.species || []) assert.ok(game.species[s], `${id}: ${s}`); }
+    for (const r of bonus?.rules || []) { for (const t of r.types || []) assert.ok(types.has(t), `${id}: ${t}`); for (const s of r.species || []) assert.ok(game.species[s], `${id}: ${s}`); for (const s of r.specialties || []) assert.ok(specialties.has(s), `${id}: ${s}`); }
   }
+});
+
+test("events.json: the app takes in every event as it's typed", () => {
+  assert.deepStrictEqual(E.readEvents(FILE), FILE.events);
+});
+
+test("an event typed wrong can't break the app or count a wrong bonus", () => {
+  const ok = { id: "a", name: "A", start: "2027-02-01", end: "2027-02-08", bonus: { dish: 1.25 }, notes: ["Hi"] };
+  const read = (...events) => E.readEvents({ events });
+  assert.deepStrictEqual(read(ok, { ...ok }, null, { ...ok, id: "b", end: "2027-02-30" }, { ...ok, id: "c", end: "2027-01-01" }), [ok]);
+  for (const bonus of [{ dish: "1.25" }, { dish: 125 }, { rules: [] }, { rules: [{ types: "Ice", skill: 1.25 }] }, { rules: [{ types: ["Ice"] }] }, { dish: 1.25, newThing: 2 }, { toString: 1 }])
+    assert.deepStrictEqual(read({ ...ok, bonus }), [{ id: "a", name: "A", start: ok.start, end: ok.end, notes: ["Hi"] }], JSON.stringify(bonus));
+  assert.strictEqual("link" in read({ ...ok, link: "javascript:alert(1)" })[0], false);
+  assert.deepStrictEqual(read({ ...ok, notes: undefined })[0].notes, []);
+  const before = JSON.stringify(E.EVENTS);
+  for (const bad of [null, [], {}, { events: "x" }, { events: [{ id: "x" }] }]) assert.strictEqual(E.setEvents(bad), false);
+  assert.strictEqual(JSON.stringify(E.EVENTS), before);
+  assert.strictEqual(E.setEvents(FILE), false); // the same again: nothing to redraw
 });

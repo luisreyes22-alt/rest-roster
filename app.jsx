@@ -3183,8 +3183,8 @@ function DreamTeamView({roster, onGoAdd}) {
   const camp = campOn(week);
   // Events count by themselves where they apply, unless they're turned off
   const {here, away} = weekEvents(week.island), counted = here.filter(e => !eventOff(week, e.id));
-  const countedIds = counted.map(e => e.id).join();
-  const question = React.useMemo(() => ({...asked, goal, sunday, camp, event: window.SleepEvents.joinBonus(counted)}), [JSON.stringify(asked), goal, sunday, camp, countedIds]);
+  const event = window.SleepEvents.joinBonus(counted);
+  const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
   const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
   // The team they kept for strength was for that week: another island, dish type or berries starts over
   const change = patch => setWeek(w => ({...w, ...patch,
@@ -4181,14 +4181,24 @@ function App() {
 
   // Load game data
   useEffect(() => {
+    // The events kept here come with the game data; then what the site says now (sw.js answers "no-store" from the site)
+    let asked = 0; // when the site last answered: once an hour is enough
+    const events = options => fetch("./events.json", options).then(r => r.ok ? r.json() : null)
+      .then(data => { if (options && data) asked = Date.now(); if (window.SleepEvents.setEvents(data)) forceRerender(v => v+1); }).catch(() => {}); // no internet: the ones it has
+    const latest = () => { if (!document.hidden && Date.now() - asked > 36e5) events({cache: "no-store"}); };
+    const kept = events();
+    kept.then(latest);
+    document.addEventListener("visibilitychange", latest);
     fetch("./gameData.json")
       .then(r => r.json())
+      .then(data => kept.then(() => data))
       .then(data => { GAME = data; window.Formulas.setGame(data); setGameLoaded(true); })
       .catch(() => setGameError(true));
     fetch("./species-sprite-ids.json")
       .then(r => r.json())
       .then(data => { SPRITE_IDS = data; forceRerender(v => v+1); })
       .catch(() => { SPRITE_IDS = {}; });
+    return () => document.removeEventListener("visibilitychange", latest);
   }, []);
 
   // The splash leaves by itself; a tap skips it
