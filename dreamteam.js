@@ -591,6 +591,56 @@
     }
     return steps.map((s, i) => ({ ...s, also: also[i], of: others.length }));
   }
+
+  // The long run: on each island whose favorites never change, the strongest team there is today, and who is worth
+  // evolving and raising to Lv. 60. What Snorlax wants to eat changes every week, so each number is the average of the three
+  // kinds of dish. No event, camp ticket or Sunday. Returns {of: how many islands, islands: [{island, total, teams: {meal: [ids]}, team: [ids]}],
+  // builds: [{id, into, to, candy, evolve, needs, shards, gains: {island: strength a day}, share}]}, the most first: share is what
+  // it adds on average over the islands, as a part of each one's strength. onFound gets each island's strength as it's known.
+  const PLAN_MEALS = ["curry", "salad", "dessert"], PLAN_LOOK = 5, SAME_LINE = 0.7;
+  function islandPlan(game, roster, week, onFound) {
+    F.setGame(game);
+    const names = Object.keys(game.islands).filter(i => !game.islands[i].expert && !game.islands[i].weeklyBerries), islands = [];
+    if (roster.length < TEAM_SIZE) return { islands, of: names.length, builds: [] };
+    const later = roster.flatMap(p => !game.species[p.species] ? [] : F.lastForms(p.species)
+      .filter(into => into !== p.species || (p.level || 1) < F.COVER_LEVEL).map(into => ({ id: p.id, into, p, after: F.evolved(p, F.COVER_LEVEL, into) })));
+    const key = b => b.id + "|" + b.into, spots = [];
+    for (const island of names) {
+      const totals = {}, teams = {};
+      for (const meal of PLAN_MEALS) {
+        const { base, all, solo } = lineUp(game, roster, { pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels,
+          island, meal, berries: [], bonus: "", event: null, excluded: [], goal: "strength", sunday: false });
+        const { improve, seatIn } = swapper(base), now = improve(bestFor(base, all, [], solo, { quick: true }).team, all);
+        totals[meal] = now.total; teams[meal] = now.team.map(m => m.id);
+        const gains = new Map(later.map(b => { const x = prepare(b.after, base); return [key(b), { x, gain: Math.max(0, seatIn(now.team, x).total - now.total) }]; }));
+        spots.push({ island, all, now, improve, seatIn, gains });
+      }
+      const total = PLAN_MEALS.reduce((t, m) => t + totals[m], 0) / PLAN_MEALS.length;
+      islands.push({ island, total, teams, team: teams[PLAN_MEALS.reduce((a, b) => totals[b] > totals[a] ? b : a)] });
+      if (onFound) onFound({ islands: [...islands], of: names.length, builds: null });
+    }
+    const totalOf = Object.fromEntries(islands.map(i => [i.island, i.total]));
+    const add = look => b => {
+      const gains = {};
+      for (const s of spots) gains[s.island] = (gains[s.island] || 0) + look(s, b) / PLAN_MEALS.length;
+      return { ...b, gains, share: names.reduce((t, i) => t + gains[i] / totalOf[i], 0) / names.length };
+    };
+    const first = later.map(add((s, b) => s.gains.get(key(b)).gain));
+    // A closer look at the ones that add the most on each island and overall: a stronger member can change who goes along
+    const top = (by, n) => [...first].sort((a, b) => by(b) - by(a)).slice(0, n), close = new Set([...top(b => b.share, 2 * PLAN_LOOK), ...names.flatMap(i => top(b => b.gains[i], PLAN_LOOK))]);
+    const list = found => found.filter(b => names.some(i => b.gains[i] > totalOf[i] * WORTH_IT)).sort((a, b) => b.share - a.share)
+      .filter((b, i, all) => all.findIndex(x => x.id === b.id) === i) // of what one could become, the best
+      .map(({ p, after, ...b }) => {
+        const cost = F.levelUpCost(p, after.level) || { candy: 0, shards: 0 }, grow = F.evolveCost(p.species, b.into);
+        return { ...b, line: F.candyOf(p.species), to: after.level, candy: cost.candy, shards: cost.shards, evolve: grow.candy, needs: grow.needs };
+      })
+      // Two of a line spend the same candies: the cheaper one, unless it does clearly less
+      .filter((b, i, all) => !all.some(x => x.line === b.line && x.candy + x.evolve < b.candy + b.evolve && x.share > b.share * SAME_LINE))
+      .map(({ line, ...b }) => b);
+    if (onFound) onFound({ islands, of: names.length, builds: list([...close]) });
+    const builds = list([...close].map(add((s, b) => { const { x, gain } = s.gains.get(key(b)); return Math.max(gain, s.improve(s.seatIn(s.now.team, x).team, s.all.map(y => y.id === x.id ? x : y)).total - s.now.total); })));
+    return { islands, of: names.length, builds };
+  }
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
     const total = t => legal(t, ctx.week) ? evaluate(t, ctx).total : -1;
@@ -765,5 +815,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan };
 })(typeof self !== "undefined" ? self : globalThis);

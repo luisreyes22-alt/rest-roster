@@ -12,6 +12,13 @@ onmessage = ({ data }) => {
     } catch (e) { console.error(e); postMessage({ error: true }); }
     return;
   }
+  if (data.islandPlan) { // the strongest team on each island, then who to build
+    try {
+      const found = DreamTeam.islandPlan(game, data.roster, data.week, found => postMessage({ found, partial: true }));
+      postMessage({ found });
+    } catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   try { postMessage({ id: data.id, plan: DreamTeam.plan(game, data.roster, data.week, plan => postMessage({ id: data.id, plan, partial: true })) }); }
   catch (e) { console.error(e); postMessage({ id: data.id, error: true }); }
 };
