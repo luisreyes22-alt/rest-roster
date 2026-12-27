@@ -21,6 +21,7 @@ Port 5173 is the usual one: `npx -y serve -l 5173 .`. Two addresses, two sets of
 ## Checks
 
 - `npm test` runs everything in `tests/` (Node's own runner, no browser or network needed).
+- GitHub runs them on every pull request (.github/workflows/tests.yml), with `node scripts/check-release.cjs`, which fails when the app's files change and `CACHE_NAME` doesn't.
 - After a UI change, look at it in a browser at phone (375 px) and computer (1440 px) widths, in light and dark.
 - `git diff` may warn about LF/CRLF on Windows; harmless.
 
@@ -29,7 +30,7 @@ Port 5173 is the usual one: `npx -y serve -l 5173 .`. Two addresses, two sets of
 GitHub Pages serves `main`, so merging to main publishes to real users.
 1. Show the change running locally and wait for the owner's explicit yes. Never publish without it.
 2. For any change to the app's files: `npm run build:app`, bump `CACHE_NAME` in sw.js, and add a dated line to the decision log in docs/ROADMAP.md. Update docs/USER_GUIDE.md if people will notice, and privacy.html (and its date) if what is stored or synced changes.
-3. `feature/` or `fix/` branch, PR, merge, then check that the live files match the repo.
+3. `feature/` or `fix/` branch, PR, wait for its tests to pass, merge, then check that the live files match the repo.
 4. Changes to firestore.rules aren't deployed by the merge. Test them in Firebase → Firestore → Rules → Rules Playground, then paste and publish by hand.
 
 ## Privacy: this repo is public
