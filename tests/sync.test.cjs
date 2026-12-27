@@ -105,6 +105,30 @@ test("Board: joining keeps both Boards' weeks and shinies, the shared one winnin
   assert.deepStrictEqual(m.shinyBaseCounts, { Ana: 3, Ben: 2 });
 });
 
+test("a season's recap: the champion and everyone's bests", () => {
+  const mondays = ["2026-01-05", "2026-01-12", "2026-01-19", "2026-01-26", "2026-02-02", "2026-02-09"];
+  const winners = [["Bo"], ["Ana"], ["Ana"], ["Ana", "Bo"], ["Bo"], ["Ana"]], islands = ["X", "X", "Y", "X", "Y", "Z"];
+  const weeks = mondays.map((week, i) => ({ id: "week_" + week, week, dateLabel: S.weekLabel(week), island: islands[i], winners: winners[i] }));
+  const board = { players: ["Bo", "Ana", "Cy"], weeks: [{ id: "old", dateLabel: "Dic 22-28", year: 2025, island: "X", winners: ["Cy"] }, ...weeks],
+    shinyLog: [{ player: "Ana", species: "Eevee", date: "2025-12-29" }, { player: "Ana", species: "Eevee", date: "2025-12-28" }, { player: "Ana", species: "Eevee", date: "Oct 2" }, { player: "Bo", species: "Eevee", date: "2026-12-28" }] };
+  const r = S.seasonRecap(board, 2026), [ana, bo, cy] = r.players;
+  assert.deepStrictEqual([r.weeks, r.champions, r.island], [6, ["Ana"], { names: ["X"], count: 3 }]);
+  assert.strictEqual(r.since, "2026-02-09"); // Bo had caught up the week before
+  assert.deepStrictEqual([ana.name, ana.points, ana.wins, ana.shinies], ["Ana", 3.5, 4, 1]);
+  assert.deepStrictEqual(ana.streak, { length: 3, from: "2026-01-12", to: "2026-01-26" });
+  assert.deepStrictEqual(ana.islands, { names: ["X"], wins: 2, played: 3 });
+  assert.deepStrictEqual(ana.months, { names: [0], wins: 3 });
+  assert.deepStrictEqual([bo.points, bo.wins, bo.shinies], [2.5, 3, 0]);
+  assert.deepStrictEqual([cy.points, cy.streak, cy.islands.names, cy.top], [0, null, [], null]);
+  // The best week needs most weeks to have a number
+  assert.strictEqual(ana.top, null);
+  const scored = n => ({ ...board, weeks: board.weeks.map((w, i) => i && i <= n ? { ...w, scores: { Ana: 100 * i, Bo: 90 } } : w) });
+  assert.strictEqual(S.seasonRecap(scored(3), 2026).players[0].top, null);
+  assert.strictEqual(S.seasonRecap(scored(4), 2026).players[0].top.power, 400);
+  assert.strictEqual(S.weekPower({ winnerRP: 500, scores: { Ana: 1 } }), 500);
+  assert.strictEqual(S.seasonRecap(board, 2024), null);
+});
+
 test("Board seasons: a week counts for the year it ends in", () => {
   assert.strictEqual(S.seasonOf({ week: "2026-12-21" }), 2026);
   assert.strictEqual(S.seasonOf({ week: "2026-12-28" }), 2027);   // Dec 28 – Jan 3

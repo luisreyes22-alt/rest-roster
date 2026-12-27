@@ -241,6 +241,9 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
   **Champions** lists the winner of each finished year.
+- **Season recap**: when a season ends, the Board shows who won it, by how much and since when they led, and each player's best
+  streak, island and month. It's there until the new season has its first week; after that, tap the year. The best week shows up
+  for seasons where most weeks have their number.
 - **Log a week by hand** (folded under the standings) is there for corrections; give it the season it belongs to.
   Removing a week in History takes two taps.
 - **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
@@ -270,6 +273,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.
 - **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps. It also says who to use a Candy Boost or Mini Candy Boost on, and you can filter your whole Box by type, specialty, Main Skill or ingredient.
 - **2026-12-27 (shinies and ranks)**: The Shiny Log fills itself from your Box, and the Board shows each player's rank on the island.
 - **2026-12-24 (one island and dish)**: The Board's island and dish go into everyone's Dream Team by themselves. Choosing them in Dream Team fills in the Board if nobody has yet; if you pick another island just for you, it stays yours.
