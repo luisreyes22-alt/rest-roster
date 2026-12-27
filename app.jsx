@@ -2538,7 +2538,8 @@ function ImportInput({inputRef, onImport}) {
 // ── To do this week ───────────────────────────────────────────────────────────
 // One list on Home with the best move from each screen: Nap Island, candies, a Good Sleep Day
 // and seeds or mints. Each Pokémon gets one job, so the list never says the same name twice.
-function weekTodo(roster, today = window.SleepEvents.gameDay()) {
+// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen
+function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false) {
   const F = window.Formulas, used = new Set(), out = [];
   const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
   // Someone already on Nap Island: when to bring them back, instead of who to send
@@ -2556,8 +2557,12 @@ function weekTodo(roster, today = window.SleepEvents.gameDay()) {
     out.push({key: "nap", pokemon: nap.pokemon, view: VIEWS.NAP, title: `Send ${nap.pokemon.name} to Nap Island`,
       text: `Back at Lv. ${nap.to} · +${pct(nap)}% Power`});
   }
-  const candy = F.bestCandySteps(roster, used)[0];
-  if (candy) {
+  const step = kinds => { const s = raises && raises.steps.find(s => kinds.includes(s.kind) && !used.has(s.id) && roster.some(p => p.id === s.id)); return s && {...s, pokemon: roster.find(p => p.id === s.id)}; };
+  const raise = step(["candy"]), candy = raises === false && F.bestCandySteps(roster, used)[0];
+  if (raise) {
+    used.add(raise.pokemon.id);
+    out.push({key: "candy", pokemon: raise.pokemon, open: true, title: `Give ${raise.pokemon.name} ${shortNumber(raise.candy)} candies`, text: `To Lv. ${raise.to} · ${stepGain(raise)}${stepIslands(raise)}`});
+  } else if (candy) {
     used.add(candy.pokemon.id);
     out.push({key: "candy", pokemon: candy.pokemon, open: true, title: `Give ${candy.pokemon.name} ${shortNumber(candy.candy)} candies`,
       text: `Lv. ${candy.to}: its ${unlockName(candy.to)} · +${pct({gain: candy.gain, before: powerOf(candy.pokemon).total || 1})}% Power`});
@@ -2572,7 +2577,9 @@ function weekTodo(roster, today = window.SleepEvents.gameDay()) {
         text: `${dayLabel(g.start)} – ${dayLabel(g.end)} · reaches Lv. ${moon.to}`});
     }
   }
-  const seed = Object.keys(SEED_ITEMS).map(item => ({item, r: F.rankItem(roster, item).find(r => !used.has(r.pokemon.id))}))
+  const useful = step(["main", "sub", "mint"]);
+  if (useful) out.push({key: "seed", pokemon: useful.pokemon, open: true, title: `Got a ${SEED_ITEMS[useful.kind].label}? Use it on ${useful.pokemon.name}`, text: stepGain(useful) + stepIslands(useful)});
+  const seed = !useful && raises !== null && Object.keys(SEED_ITEMS).map(item => ({item, r: F.rankItem(roster, item).find(r => !used.has(r.pokemon.id))}))
     .filter(s => s.r).sort((a, b) => b.r.gain / b.r.before - a.r.gain / a.r.before)[0];
   if (seed) out.push({key: "seed", pokemon: seed.r.pokemon, view: VIEWS.SEEDS, item: seed.item,
     title: `Got a ${SEED_ITEMS[seed.item].label}? Use it on ${seed.r.pokemon.name}`, text: `+${pct(seed.r)}% Power`});
@@ -2581,7 +2588,8 @@ function weekTodo(roster, today = window.SleepEvents.gameDay()) {
 
 function WeekTodo({roster, onGo}) {
   const today = window.SleepEvents.gameDay();
-  const list = React.useMemo(() => weekTodo(roster, today), [roster, today]);
+  const raises = useRaises(roster, openWeek());
+  const list = React.useMemo(() => weekTodo(roster, today, raises), [roster, today, raises]);
   if (!list.length) return null;
   return (
     <section className="card" style={{marginTop:14}}>
@@ -3012,6 +3020,74 @@ function useDreamTeam(roster, week, ready) {
   return answer;
 }
 
+// Who to raise for this week's strongest team (DreamTeam.raises), worked out off the page and kept on this device
+// until the Box or the week changes. Returns {total, steps}, null until it's known, or false when there's no answer to give.
+const RAISE_KEY = "pks_raise_v1";
+function useRaises(roster, week, wait) {
+  const island = GAME.islands[week.island], berries = (week.berries || []).filter(Boolean);
+  const ready = roster.length >= 5 && !!island && !!week.meal && week.pot > 0 && (!(island.expert || island.weeklyBerries) || berries.length === 3);
+  const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
+  const ask = JSON.stringify({island: week.island, meal: week.meal, berries: week.berries, bonus: week.bonus, pot: week.pot, oneLegendary: week.oneLegendary, excluded: week.excluded,
+    recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event});
+  const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
+  const [answer, setAnswer] = useState(() => store.json(RAISE_KEY));
+  const mine = !!answer && answer.key === key, known = mine && !answer.partial;
+  useEffect(() => {
+    if (!key || wait || known) return;
+    const kept = store.json(RAISE_KEY);
+    if (kept && kept.key === key) { setAnswer(kept); return; }
+    let worker;
+    const timer = setTimeout(() => {
+      worker = new Worker("./dreamteam-worker.js");
+      worker.onmessage = ({data}) => {
+        const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
+        if (!data.partial) { worker.terminate(); if (!data.error) store.set(RAISE_KEY, JSON.stringify(next)); }
+        setAnswer(next);
+      };
+      worker.onerror = () => setAnswer({key, error: true});
+      worker.postMessage({game: GAME});
+      worker.postMessage({raise: true, roster, week: JSON.parse(ask)});
+    }, 400);
+    return () => { clearTimeout(timer); worker?.terminate(); };
+  }, [key, wait, known]);
+  return !ready || mine && answer.error ? false : mine ? answer : null;
+}
+// "860 candies to Lv. 60", "Main Skill Seed: level 3 to 4"
+const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
+const stepGain = s => `+${roughly(s.gain)} strength a day`;
+const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
+function RaiseList({raises, byId, island, onOpen}) {
+  const steps = raises.steps.filter(s => byId.has(s.id));
+  return (
+    <section aria-label="Who to raise" style={{marginBottom:16}}>
+      <h2 className="bar">Who to raise</h2>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `What one more step on each would add to your strongest team on ${island}. The most for each candy goes first.` : `No single step adds much to your strongest team on ${island} right now.`}</p>
+      <ul style={{listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8}}>
+        {steps.map(s => {
+          const p = byId.get(s.id);
+          const more = [s.kind === "candy" && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
+            s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")].filter(Boolean).join(" · ");
+          return (
+            <li key={s.kind + s.id}>
+              <button className="seed" onClick={()=>onOpen(p.id)}>
+                <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
+                  <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(s)}</span>
+                  <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{stepGain(s)} ({Math.round(s.gain / raises.total * 100)}%)</span>
+                  <span className="hint" style={{display:"block",fontSize:13}}>{more}</span>
+                </span>
+                <Icon name="caret-right" size={14}/>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {steps.length > 0 && <p className="hint" style={{fontSize:13,margin:"8px 2px 0"}}>An estimate. Evolving isn't counted, and candies, seeds and mints can't be taken back.</p>}
+    </section>
+  );
+}
+
 // This game week's events with a bonus, and which of them count on this island
 const weekEvents = island => {
   const E = window.SleepEvents, all = E.weekEvents(E.gameDay());
@@ -3217,7 +3293,7 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
 // The last team they looked at, for Home. Only on this device: it can always be worked out again.
 const TEAM_KEY = "pks_team_v1";
 
-function DreamTeamView({roster, onGoAdd, group}) {
+function DreamTeamView({roster, onGoAdd, onOpen, group}) {
   const [week, setWeek] = useState(openWeek);
   useEffect(() => {
     const text = JSON.stringify(week);
@@ -3245,6 +3321,7 @@ function DreamTeamView({roster, onGoAdd, group}) {
   const event = window.SleepEvents.joinBonus(counted);
   const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
   const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
+  const raises = useRaises(roster, week, !plan || busy || more || !forStrength);
   const change = patch => setWeek(w => withPatch(w, patch));
   const byId = new Map(roster.map(p => [p.id, p]));
   const options = plan ? plan.options : [];
@@ -3379,6 +3456,7 @@ function DreamTeamView({roster, onGoAdd, group}) {
               </div>
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
               {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
+              {raises ? <RaiseList raises={raises} byId={byId} island={week.island} onOpen={onOpen}/> : raises === null && !more && !busy && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for who to raise…</p>}
             </React.Fragment>
           ) : option.dish ? (
             <React.Fragment>
@@ -4783,7 +4861,7 @@ function App() {
         )}
         {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
-          <DreamTeamView roster={roster} group={group} onGoAdd={()=>go(VIEWS.ADD)}/>
+          <DreamTeamView roster={roster} group={group} onOpen={id=>go(VIEWS.ROSTER, id)} onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}

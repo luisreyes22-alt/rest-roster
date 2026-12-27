@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v97 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v99 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -694,3 +694,13 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Rank: `islands[].ranks` in gameData.json, the strength each of the 35 ranks starts at, from nitoyon/pokesleep-tool; all
     nine islands equal Bulbapedia's table (2026-12-27). Serebii has other numbers for Lapis Lakeside. `Sync.rankOf` turns the
     posted number and the week's island into it, so nothing new is stored. It supposes the number is Snorlax's strength.
+- 2026-12-27 (v99): Who to raise, by what it adds to the Dream Team (Luis: it should help win the Board). `DreamTeam.raises` takes one
+  more step on every Pokémon (`Formulas.nextSteps`: candies to the next unlock, a Main or Sub Skill Seed, a mint), puts each
+  in the strongest team and searches again for the ones it shows. Candies go by strength per candy; under 1% of the team's
+  strength isn't shown, since the estimate's own error is about that. `raisesElsewhere` counts on how many of the other
+  islands with fixed berries the step also adds 1%: most only help on one, and candies can't be taken back.
+  - Checked against the whole search with the Pokémon changed: 785 of 789 steps equal on made-up Boxes. Against Neroli's Lab's
+    simulator, steps of 3% or more come out within 1.3 points of the team's strength.
+  - Home's To do this week uses it for candies and seeds once a week is chosen (kept in `pks_raise_v1` on the device); without
+    one it goes by Power as before, like Seeds & Mints. Evolving isn't counted: the candies it takes aren't in our data.
+  - The guide said a Good Sleep Day could change the Board's pace. It doesn't: players post Snorlax's strength.

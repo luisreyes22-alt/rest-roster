@@ -149,6 +149,11 @@ change what you're looking at (the strongest team or one dish), as **Your team**
 four so they don't move. Leaving someone out counts for every team; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
+**Who to raise**, under your strongest teams, says what one more step on each Pokémon would add to this week's team, in strength
+a day: candies up to its next unlock (the most for each candy first), a Main or Sub Skill Seed, or a mint. It also says on how
+many other islands it helps, because most only shine on one and candies can't be taken back. Steps that add less than 1% aren't
+shown, and evolving isn't counted. **To do this week** on Home uses the same list.
+
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
 (Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
 shows it while it's on. Type your pot without the ticket; if you type one that already has it, the app
@@ -217,7 +222,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
-  pace. Sunday's double pot or a Good Sleep Day can change it. **Day by day** shows everyone's last number of each day.
+  pace. Sunday's double pot can change it. **Day by day** shows everyone's last number of each day.
 - **Rank**: next to each number, the ball and rank it reaches on this week's island (Master 7, for example), and under yours
   how much is left for the next one. It comes from the number and the island, so there's nothing to choose.
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
@@ -257,6 +262,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps.
 - **2026-12-27 (shinies and ranks)**: The Shiny Log fills itself from your Box, and the Board shows each player's rank on the island.
 - **2026-12-24 (one island and dish)**: The Board's island and dish go into everyone's Dream Team by themselves. Choosing them in Dream Team fills in the Board if nobody has yet; if you pick another island just for you, it stays yours.
 - **2026-12-24 (events by themselves)**: New game events show up when you open the app with internet, without waiting for a new version.

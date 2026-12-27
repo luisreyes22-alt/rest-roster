@@ -1102,6 +1102,47 @@
     return { ...p, level, species: into, berry: sp.berry, specialty: sp.specialty, frequency: secsText(secs) };
   }
 
+  // The same Pokemon as it would be after one change: {level}, {skillLevel}, {sub: {slot, to}} (a Sub Skill Seed)
+  // or {minted: true}. Unlike production's options it's a whole Pokemon, so the Dream Team can use it: the sub
+  // skills it unlocks also raise its main skill or its carry limit, and its frequency follows.
+  const MORE_SKILL = { "Skill Level Up S": 1, "Skill Level Up M": 2 }, MORE_CARRY = { "Inventory Up S": 6, "Inventory Up M": 12, "Inventory Up L": 18 };
+  function changed(p, { level, skillLevel, sub, minted }) {
+    const subs = sub ? { ...p.subskills, [sub.slot]: { ...p.subskills[sub.slot], name: sub.to } } : p.subskills;
+    const names = (from, lv) => SLOT_LEVELS.filter(s => s <= lv).map(s => from?.[s]?.name);
+    const before = names(p.subskills, p.level || 1), after = names(subs, level || p.level || 1);
+    const more = table => after.reduce((t, n) => t + (table[n] || 0), 0) - before.reduce((t, n) => t + (table[n] || 0), 0);
+    const pace = list => Math.max(0.65, 1 - list.reduce((t, n) => t + ({ "Helping Speed M": 0.14, "Helping Speed S": 0.07 }[n] || 0), 0));
+    const sp = GAME.species[p.species], max = GAME.mainSkills?.[p.mainSkill]?.maxLevel || 1, nature = !p.minted && GAME.natures?.[p.nature];
+    const calm = !minted || !nature ? 1 : nature.buff === "Speed of help" ? 1 / 0.9 : nature.nerf === "Speed of help" ? 1 / 1.075 : 1;
+    const secs = freqToSecs(p.frequency) * pace(after) / pace(before) * (1 - 0.002 * ((level || p.level || 1) - 1)) / (1 - 0.002 * ((p.level || 1) - 1)) * calm;
+    return { ...p, subskills: subs, level: level || p.level, minted: minted || p.minted, frequency: secsText(secs),
+      mainSkillLevel: Math.min(max, (skillLevel || p.mainSkillLevel || 1) + more(MORE_SKILL)), carryLimit: (p.carryLimit || sp.carryLimitBase || 10) + more(MORE_CARRY) };
+  }
+  // Every change that could be made to a Pokemon now, one step each: {kind, options} where options are what may
+  // come out (a Sub Skill Seed picks at random), or null for none. kind: "candy", "main", "sub" or "mint".
+  function nextSteps(p) {
+    const sp = GAME.species[p.species], out = [];
+    if (!sp) return out;
+    const to = nextUnlocks(p)[0], cost = to && levelUpCost(p, to);
+    if (cost && cost.candy) out.push({ kind: "candy", to, candy: cost.candy, shards: cost.shards, options: [changed(p, { level: to })] });
+    for (const kind of ["main", "sub", "mint"]) {
+      const r = seedable(p, kind);
+      if (r) out.push({ kind, ...r.what, options: r.changes.map(c => changed(p, c)) });
+    }
+    return out;
+  }
+  // Whether an item can be used on it, and what may come out, with the same limits as itemGain
+  function seedable(p, item) {
+    if (item === "mint") return p.minted || !p.nature || !GAME.natures?.[p.nature]?.buff ? null : { changes: [{ minted: true }] };
+    const names = SLOT_LEVELS.map(s => p.subskills?.[s]?.name);
+    if (item === "main") {
+      const from = p.mainSkillLevel || 1, max = GAME.mainSkills?.[p.mainSkill]?.maxLevel || 1;
+      return max - (GAME.species[p.species].remainingEvolutions || 0) - from < 1 ? null : { what: { from, to: from + 1 }, changes: [{ skillLevel: from + 1 }] };
+    }
+    const open = SLOT_LEVELS.filter(s => s <= p.level && SEED_UPGRADES[p.subskills?.[s]?.name] && !names.includes(SEED_UPGRADES[p.subskills[s].name]));
+    return open.length ? { what: { subs: open.map(s => ({ from: p.subskills[s].name, to: SEED_UPGRADES[p.subskills[s].name] })) }, changes: open.map(s => ({ sub: { slot: s, to: SEED_UPGRADES[p.subskills[s].name] } })) } : null;
+  }
+
   function coverage(roster, kind) {
     const berries = kind === "berries";
     const names = (berries ? GAME.berries : GAME.ingredients).map(x => x.name);
@@ -1146,7 +1187,7 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps,
     COVER_LEVEL, LEGENDARY, coverage,
   };
 });

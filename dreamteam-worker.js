@@ -4,6 +4,14 @@ importScripts("./formulas.js", "./dreamteam.js");
 let game;
 onmessage = ({ data }) => {
   if (data.game) { game = data.game; return; }
+  if (data.raise) { // who to raise, then on how many other islands it helps too
+    try {
+      const found = DreamTeam.raises(game, data.roster, data.week);
+      postMessage({ found, partial: true });
+      postMessage({ found: { ...found, steps: DreamTeam.raisesElsewhere(game, data.roster, data.week, found.steps) } });
+    } catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   try { postMessage({ id: data.id, plan: DreamTeam.plan(game, data.roster, data.week, plan => postMessage({ id: data.id, plan, partial: true })) }); }
   catch (e) { console.error(e); postMessage({ id: data.id, error: true }); }
 };

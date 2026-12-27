@@ -81,3 +81,19 @@ test("Nap Island stay: days so far and the day the full week is done", () => {
   assert.deepStrictEqual(F.napStay("2026-12-01", "2026-12-20"), { days: 7, readyOn: "2026-12-08", ready: true });
   assert.strictEqual(F.napStay("2026-12-21", "2026-12-20").days, 0);
 });
+
+test("a Pokemon after a step: its new sub skills, frequency, main skill and carry limit", () => {
+  const p = { id: "x", species: "Raichu", level: 48, nature: "Timid", mainSkill: "Charge Strength S", mainSkillLevel: 2, carryLimit: 20, frequency: "40 mins 0 secs",
+    subskills: { 10: { name: "Helping Speed S" }, 25: { name: "Inventory Up S" }, 50: { name: "Skill Level Up M" } } };
+  const up = F.changed(p, { level: 50 }), near = (a, b) => assert.ok(Math.abs(F.freqToSecs(a) - b) <= 1, `${a} vs ${b}`);
+  assert.deepStrictEqual([up.level, up.mainSkillLevel, up.carryLimit], [50, 4, 20]);
+  near(up.frequency, 2400 * (1 - 0.002 * 49) / (1 - 0.002 * 47));
+  near(F.changed(p, { sub: { slot: 10, to: "Helping Speed M" } }).frequency, 2400 * 0.86 / 0.93);
+  assert.strictEqual(F.changed(p, { sub: { slot: 25, to: "Inventory Up M" } }).carryLimit, 26);
+  near(F.changed(p, { minted: true }).frequency, 2400 / 1.075); // Timid helps slower; a mint takes that away
+  assert.strictEqual(F.changed(p, { skillLevel: 3 }).mainSkillLevel, 3);
+  assert.strictEqual(p.subskills[10].name, "Helping Speed S");
+  const steps = F.nextSteps(p);
+  assert.deepStrictEqual(steps.map(s => [s.kind, s.options.length]), [["candy", 1], ["main", 1], ["sub", 2], ["mint", 1]]);
+  assert.strictEqual(steps[0].to, 50);
+});
