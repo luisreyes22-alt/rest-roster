@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v100 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v101 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -718,3 +718,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - The best week needs a number in most of the season's weeks. The weeks kept before v89 only have a winner, so 2024 to 2026 show
     the best month instead of calling the best of two weeks the best of the year.
   - Top Drowsy Power only read numbers typed by hand (`winnerRP`), not the ones posted (`scores`). `Sync.weekPower` reads both.
+- 2026-12-27 (v101): By Sunday, on the Board: the number and rank someone would reach (`Sync.weekEnd`), at their pace and with this
+  week's strongest team from now on. The team's strength a day is Who to raise's `total`, so nothing is worked out twice.
+  - It needs the area bonus, which multiplies berries, dishes and strength skills (game8.jp/pokemonsleep/587171 and pokesleep-tool's
+    `fieldBonus`). It grows 5% a week and nothing in our data gives it, so it's typed once per island, kept in the week
+    (`areaBonus`), and syncs with it. Only the player's own devices see it.
+  - Sunday's double pot isn't counted, so the team's number is on the low side.

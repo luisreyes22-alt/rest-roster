@@ -265,6 +265,14 @@
     const rival = others.reduce((a, b) => end(b) > end(a) ? b : a);
     return { rival: rival.name, need: Math.max(0, (end(rival) - me.power) / left), pace: paceOf(me, week), left, from: weekDays(week)[day - 1], ahead: me.power >= Math.max(...others.map(s => s.power)) };
   }
+  // Where someone would end on Sunday, from their last number: at their own pace, and adding `perDay` each day left.
+  // Without a number yet, perDay counts for the whole week. null once there are no days left.
+  function weekEnd(score, week, perDay) {
+    const day = score && score.power > 0 ? dayNumber(score, week) : 0, left = 7 - day;
+    if (!left) return null;
+    const now = day ? score.power : 0;
+    return { left, pace: day ? now + paceOf(score, week) * left : null, goal: perDay > 0 ? now + perDay * left : null };
+  }
   // The Board with a finished week written in (or rewritten when a late number came in).
   // Returns the same Board when nothing changes, so it isn't saved again; also when that week was
   // logged by hand (what the person wrote stays) or removed.
@@ -406,6 +414,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);
