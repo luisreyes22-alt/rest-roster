@@ -684,3 +684,13 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   themselves stays until the Board changes, and Dream Team says what the Board has. Choosing them in Dream Team fills in the
   Board only where it's empty, in a transaction (`Cloud.fillWeekInfo`), so trying another island never changes the group's.
   Favorite berries, pot and Expert bonus are still each person's. On the first opening a week already filled in stays as it is.
+- 2026-12-27 (v98): Shiny Log from the Box, and Snorlax's rank on the Board (Luis).
+  - A shiny added, scanned or marked in the Box goes into its owner's log with today's date (UTC-4). The entry's id is
+    `shiny_box_` + the Pokémon's id, so two devices log it once and evolving it changes nothing. More than three at once in a
+    scan is someone filling in their Box: those, and the ones already there, are offered in the Shiny Log and go in without a
+    date (`Sync.shiniesToLog`, `logShinies`); a shiny typed by hand counts for one of the same line. Ones left out or removed
+    stay in the Board's `removed`, so they don't come back. Entries can now be removed and get a date. Releasing a Pokémon
+    doesn't take it out of the log.
+  - Rank: `islands[].ranks` in gameData.json, the strength each of the 35 ranks starts at, from nitoyon/pokesleep-tool; all
+    nine islands equal Bulbapedia's table (2026-12-27). Serebii has other numbers for Lapis Lakeside. `Sync.rankOf` turns the
+    posted number and the week's island into it, so nothing new is stored. It supposes the number is Snorlax's strength.

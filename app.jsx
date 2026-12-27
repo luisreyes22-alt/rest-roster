@@ -114,6 +114,35 @@ function Icon({name, size, style}) {
   return <i className={`ph-fill ph-${name}`} style={{fontSize:size||16,lineHeight:1,...style}} aria-hidden="true"/>;
 }
 
+// Snorlax's rank as the game counts it: a ball per tier (Poké, Great, Ultra, Master) and its number. Our own drawings.
+function RankBall({kind, size}) {
+  const mark = {
+    Great: <path d="M3.2 6.600 7.400 9.600 9.700 3.300A9.200 9.200 0 0 0 3.200 6.600zM20.800 6.600 16.600 9.600 14.300 3.300A9.200 9.200 0 0 1 20.800 6.600z" fill="var(--ball-red)"/>,
+    Ultra: <path d="M6.200 4.700 9 3.300V11H6.200zM17.800 4.700 15 3.300V11H17.800z" fill="var(--ball-yellow)"/>,
+    Master: <g><circle cx="6.300" cy="7.600" r="2.300" fill="var(--ball-pink)"/><circle cx="17.700" cy="7.600" r="2.300" fill="var(--ball-pink)"/><path d="M9.700 8.500V4.700L12 7l2.300-2.300v3.800" fill="none" stroke="var(--ball-white)" strokeWidth="1.300"/></g>,
+  }[kind];
+  return (
+    <svg viewBox="0 0 24 24" width={size || 20} height={size || 20} aria-hidden="true" style={{flexShrink:0}}>
+      <circle cx="12" cy="12" r="10" fill="var(--ball-white)"/>
+      <path d="M2 12a10 10 0 0 1 20 0z" fill={`var(--ball-${{Basic: "red", Great: "blue", Ultra: "black", Master: "purple"}[kind]})`}/>
+      {mark}
+      <path d="M2 12h20" stroke="var(--ball-line)" strokeWidth="1.800"/>
+      <circle cx="12" cy="12" r="10" fill="none" stroke="var(--ball-line)" strokeWidth="1.400"/>
+      <circle cx="12" cy="12" r="3" fill="var(--ball-white)" stroke="var(--ball-line)" strokeWidth="1.600"/>
+    </svg>
+  );
+}
+// short: only the ball and its number, where a name doesn't fit. Nothing without an island or a number.
+const rankOn = (island, power) => window.Sync.rankOf(GAME?.islands?.[island]?.ranks, power);
+function Rank({island, power, short}) {
+  const r = rankOn(island, power);
+  return r && (
+    <span className="rank" title={r.name} {...(short ? {role: "img", "aria-label": r.name} : {})}>
+      <RankBall kind={r.kind} size={short ? 18 : 20}/>{short ? r.number : r.name}
+    </span>
+  );
+}
+
 // Event forms (Holiday, Halloween, Captain) share their regular picture, so they get their own background
 const isEventForm = species => /\((Holiday|Halloween|Captain)\)/.test(species || "");
 
@@ -1234,7 +1263,7 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
 }
 
 // ── Species Autocomplete ──────────────────────────────────────────────────────
-function SpeciesInput({value, onSelect}) {
+function SpeciesInput({value, onSelect, id = "species"}) {
   const [text, setText] = useState(value || "");
   const [open, setOpen] = useState(false);
   useEffect(() => setText(value || ""), [value]);
@@ -1249,12 +1278,12 @@ function SpeciesInput({value, onSelect}) {
 
   return (
     <div className="field" style={{position:"relative"}} onBlur={e=>{ if (!e.currentTarget.contains(e.relatedTarget)) { setOpen(false); if (value) setText(value); } }}>
-      <label htmlFor="species">Pokémon</label>
+      <label htmlFor={id}>Pokémon</label>
       <div style={{position:"relative"}}>
         <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",display:"grid"}}>
           {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="magnifying-glass" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
         </span>
-        <input id="species" value={text} placeholder="Type its name, e.g. Pikachu" autoComplete="off" style={{paddingLeft:48}}
+        <input id={id} value={text} placeholder="Type its name, e.g. Pikachu" autoComplete="off" style={{paddingLeft:48}}
           onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={e => { if (e.key === "Enter" && open && matches.length) { e.preventDefault(); choose(matches[0]); } if (e.key === "Escape") setOpen(false); }}/>
       </div>
@@ -1632,11 +1661,11 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   function handleSave() {
     if (!valid) return;
     const p = buildPokemon();
-    onSave(p);
+    const logged = onSave(p);
     setLastSavedId(p.id);
     setSessionCount(c => c + 1);
     if (isEdit) { onDoneEdit(); showToast("✓ Pokémon updated"); }
-    else { setForm(EMPTY_FORM); showToast("✓ Saved to your Box"); }
+    else { setForm(EMPTY_FORM); showToast(logged ? "✓ Saved to your Box and the Shiny Log" : "✓ Saved to your Box"); }
   }
 
   function handleUndo() {
@@ -2590,8 +2619,8 @@ function HomeRow({icon, onClick, children}) {
 // The competition, first on Home: how everyone stands this week (the Board), live
 function HomeBoard({shared, onGo}) {
   const S = window.Sync, week = S.postingWeek(new Date());
-  const [scores, setScores] = useState(null);
-  useEffect(() => window.Cloud.listenBoardWeek(shared.user, week, true, {meta: () => {}, posted: () => {}, mine: () => {}, scores: setScores},
+  const [scores, setScores] = useState(null), [meta, setMeta] = useState({});
+  useEffect(() => window.Cloud.listenBoardWeek(shared.user, week, true, {meta: setMeta, posted: () => {}, mine: () => {}, scores: setScores},
     e => console.warn("Board:", e)), [week]);
   const ranked = [...(scores || [])].sort((a, b) => b.power - a.power), at = ranked.findIndex(s => s.name === shared.name), top = ranked[0];
   const ahead = n => n.toLocaleString("en-US"), pace = scores && chaseText(scores, shared.name);
@@ -2609,7 +2638,7 @@ function HomeBoard({shared, onGo}) {
         <ol className="home-ranks">
           {ranked.map((s, i) => (
             <li key={s.name} data-me={s.name === shared.name || undefined}>
-              <span>{ranked.findIndex(x => x.power === s.power) + 1}</span><b>{s.name}</b><span>{ahead(s.power)}</span>
+              <span>{ranked.findIndex(x => x.power === s.power) + 1}</span><b>{s.name}</b><Rank island={meta.island} power={s.power} short/><span>{ahead(s.power)}</span>
             </li>
           ))}
         </ol>
@@ -3587,38 +3616,116 @@ function WeekEntryForm({board, onAdd}) {
   );
 }
 
-function ShinyLogForm({board, onAdd}) {
-  const [form, setForm] = useState(EMPTY_SHINY_FORM);
+// What the game's name for a Pokémon and all its line comes down to: Vaporeon and Eevee are the same
+function lineOf(species) {
+  let name = species;
+  if (!GAME.species[name]) name = Object.keys(GAME.species).find(n => plainText(n) === plainText(species).trim()) || name;
+  while (GAME.species[name]?.evolvesFrom) name = GAME.species[name].evolvesFrom;
+  return plainText(name).trim();
+}
+// Shinies already in this person's Box that their log doesn't have: they go in with one button
+function ShiniesFromBox({waiting, before, onLog}) {
+  const [out, setOut] = useState([]); // ids left out
+  const chosen = waiting.filter(p => !out.includes(p.id));
+  return (
+    <section className="card" style={{marginBottom:16}}>
+      <h2 className="card-title" style={{marginBottom:2}}>Shiny in your Box, not in your log</h2>
+      <p className="hint" style={{fontSize:14,marginBottom:10}}>Tap any you don't want in the log.
+        They go in without a date{before > 0 ? ", and come out of your count from before the log" : ""}.</p>
+      <div className="shiny-grid">
+        {waiting.map(p => (
+          <button key={p.id} className="shiny-tile" aria-pressed={!out.includes(p.id)} onClick={()=>setOut(l => l.includes(p.id) ? l.filter(x => x !== p.id) : [...l, p.id])}>
+            <PokemonSprite species={p.species} size={48} isShiny/><span>{p.species}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn wide" style={{marginTop:12}} onClick={()=>onLog(chosen, waiting.filter(p => out.includes(p.id)))}>
+        <Icon name="sparkle" size={18}/> {chosen.length ? `Add ${chosen.length === 1 ? chosen[0].species : `${chosen.length} shinies`}` : "Don't add any"}</button>
+    </section>
+  );
+}
+// By hand: for whoever doesn't keep their Box here
+function ShinyLogForm({board, me, onAdd}) {
+  const empty = () => ({...EMPTY_SHINY_FORM, player: me || "", date: window.Sync.groupDay(new Date())});
+  const [form, setForm] = useState(empty);
   function set(k,v){ setForm(prev=>({...prev,[k]:v})); }
-  const valid = form.player && form.species.trim();
+  const valid = form.player && form.species;
   function handleAdd() {
     if (!valid) return;
     onAdd({...form, id: makeId("shiny")});
-    setForm(EMPTY_SHINY_FORM);
+    setForm({...empty(), player: form.player});
   }
   return (
-    <section className="card" style={{marginBottom:16}}>
-      <h2 className="card-title">Log a shiny</h2>
-      <div className="field">
-        <label id="shiny-who">Who found it</label>
-        <div role="group" aria-labelledby="shiny-who" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          {board.players.map(p => (
-            <button key={p} className="chip" style={{flex:"0 0 auto"}} aria-pressed={form.player===p} onClick={()=>set("player", p)}>{p}</button>
-          ))}
+    <details className="card" style={{marginTop:16}}>
+      <summary style={{cursor:"pointer",fontWeight:800,fontSize:16,padding:"12px 0"}}>Log a shiny by hand</summary>
+      <div style={{paddingTop:8}}>
+        <div className="field">
+          <label id="shiny-who">Who found it</label>
+          <div role="group" aria-labelledby="shiny-who" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {board.players.map(p => (
+              <button key={p} className="chip" style={{flex:"0 0 auto"}} aria-pressed={form.player===p} onClick={()=>set("player", p)}>{p}</button>
+            ))}
+          </div>
         </div>
-      </div>
-      <div style={{display:"flex",gap:10}}>
-        <div className="field" style={{flex:1,minWidth:0}}>
-          <label htmlFor="shiny-species">Species</label>
-          <input id="shiny-species" value={form.species} placeholder="e.g. Vaporeon" onChange={e=>set("species", e.target.value)}/>
-        </div>
-        <div className="field" style={{flex:1,minWidth:0}}>
+        <SpeciesInput id="shiny-species" value={form.species} onSelect={v=>set("species", v)}/>
+        <div className="field">
           <label htmlFor="shiny-date">Date</label>
           <input id="shiny-date" type="date" value={form.date} onChange={e=>set("date", e.target.value)}/>
         </div>
+        <button className="btn wide" onClick={handleAdd} disabled={!valid}><Icon name="sparkle" size={18}/> Add shiny</button>
       </div>
-      <button className="btn wide" onClick={handleAdd} disabled={!valid}><Icon name="sparkle" size={18}/> Add shiny</button>
+    </details>
+  );
+}
+// One player's shinies, newest first and the ones without a date last. Tapping one opens its date and Remove.
+const SHINIES_SHOWN = 12;
+function PlayerShinies({player, entries, before, onDate, onRemove}) {
+  const [open, setOpen] = useState(null), [all, setAll] = useState(false);
+  const sorted = entries.map((s, i) => [s, i]).sort(([a, i], [b, j]) => (b.date || "").localeCompare(a.date || "") || j - i).map(([s]) => s);
+  const shown = all || sorted.length <= SHINIES_SHOWN ? sorted : sorted.slice(0, SHINIES_SHOWN);
+  const one = entries.find(s => s.id === open);
+  return (
+    <section className="card">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:8}}>
+        <h2 style={{fontSize:16,fontWeight:800}}>{player}</h2>
+        <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
+          <Icon name="sparkle" size={14} style={{color:"var(--gold-line)"}}/> {entries.length + before}
+          {before > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({before} before the log)</span>}
+        </span>
+      </div>
+      {!entries.length ? <p className="hint">No shinies logged yet</p> : (
+        <div className="shiny-grid">
+          {shown.map(s => (
+            <button key={s.id} className="shiny-tile" aria-expanded={open === s.id} onClick={()=>setOpen(o => o === s.id ? null : s.id)}>
+              <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span>{s.date && <span className="hint">{shortDate(s.date)}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {one && (
+        <div className="shiny-open">
+          <label>{one.species}, found on
+            <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(one.date || "") ? one.date : ""} onChange={e=>onDate(one.id, e.target.value)}/></label>
+          <RemoveButton key={one.id} short className="btn danger" style={{minHeight:46,padding:"0 14px",fontSize:14}} onRemove={()=>{ setOpen(null); onRemove(one.id); }}/>
+        </div>
+      )}
+      {shown.length < sorted.length && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setAll(true)}>Show {sorted.length - shown.length} more</button>}
     </section>
+  );
+}
+function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {
+  const S = window.Sync, waiting = me ? S.shiniesToLog(board, me, roster, lineOf) : [];
+  const count = p => board.shinyLog.filter(s => s.player === p).length + (board.shinyBaseCounts?.[p] || 0);
+  const players = [...board.players].sort((a, b) => (b === me) - (a === me) || count(b) - count(a));
+  return (
+    <div>
+      {waiting.length > 0 && <ShiniesFromBox waiting={waiting} before={board.shinyBaseCounts?.[me] || 0} onLog={onLog}/>}
+      {me && <p className="hint" style={{fontSize:14,margin:"0 2px 12px"}}>A shiny you add or scan into your Box goes into your log by itself.</p>}
+      <div className="card-grid">
+        {players.map(p => <PlayerShinies key={p} player={p} entries={board.shinyLog.filter(s => s.player === p)} before={board.shinyBaseCounts?.[p] || 0} onDate={onDate} onRemove={onRemove}/>)}
+      </div>
+      <ShinyLogForm board={board} me={me} onAdd={onAdd}/>
+    </div>
   );
 }
 
@@ -3736,6 +3843,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
   const setWeekInfo = (k, v) => C.setBoardWeek(week, {[k]: v}, warn);
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
+  const myRank = rankOn(meta.island, mine);
   const leaders = S.winnersOf(scores), pace = chaseText(scores, shared.name);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
@@ -3778,6 +3886,9 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
         <p className="hint" style={{fontSize:13}}>
           Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
         </p>
+        {myRank ? <p className="rank-now"><Rank island={meta.island} power={mine}/>
+            <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
+          : mine > 0 && !meta.island && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose the island to see everyone's rank.</p>}
         {pace && <p style={{marginTop:10,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15,fontWeight:700}}>{pace}</p>}
         <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
           {players.map(name => {
@@ -3792,7 +3903,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
                   <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p ? `Updated ${when(p.at)}` : "Not posted yet"}</span>
                   {power > 0 && <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>About {roughly(S.paceOf(scores.find(x => x.name === name), week))} a day</span>}
                 </span>
-                <span style={{fontWeight:800}}>{power != null ? powerText(power) : "–"}</span>
+                <span className="power-rank">{power != null ? powerText(power) : "–"}<Rank island={meta.island} power={power}/></span>
               </li>
             );
           })}
@@ -3816,7 +3927,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
                   background:won ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:won ? 800 : 600}}>
                   <Icon name={won ? "crown" : "moon"} size={18} style={{color:won ? "var(--gold-line)" : "var(--text-muted)"}}/>
                   <span style={{flex:1,minWidth:0}}>{s.name}{won && winners.length > 1 ? " (tie)" : ""}<PowerGap scores={sorted} name={s.name}/></span>
-                  <span>{powerText(s.power)}</span>
+                  <span className="power-rank">{powerText(s.power)}<Rank island={prevMeta.island} power={s.power}/></span>
                 </li>
               );
             })}
@@ -3852,7 +3963,7 @@ function shortDate(text) {
   return d.toLocaleDateString("en-US", {month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? {year: "numeric"} : {})});
 }
 
-function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShiny, onExport, onImport, shared, cloud, setBoard, notify}) {
+function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, onExport, onImport, shared, cloud, setBoard, notify}) {
   const fileRef = useRef();
   const [tab, setTab] = useState("standings");
   // Each year is a season that starts from zero; "all" is every week ever
@@ -4038,8 +4149,8 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
                     {w.winnerRP && <span>{powerText(w.winnerRP)}</span>}
                     {w.closenessMargin && <span>{w.closenessMargin}</span>}
                   </div>
-                  {w.scores && <div className="hint" style={{marginTop:4}}>
-                    {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${powerText(v)}`).join(" · ")}</div>}
+                  {w.scores && <ul className="week-scores">
+                    {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={w.island} power={v} short/><span>{powerText(v)}</span></li>)}</ul>}
                   {w.note && <div className="hint" style={{marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
                 </section>
               ))}
@@ -4048,37 +4159,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, onAddShin
         </div>
       )}
 
-      {tab === "shiny" && (
-        <div>
-          <ShinyLogForm board={board} onAdd={onAddShiny}/>
-          <div className="card-grid">
-            {board.players.map(p => {
-              const entries = board.shinyLog.filter(s => s.player === p);
-              const baseCount = board.shinyBaseCounts?.[p] || 0;
-              return (
-                <section key={p} className="card">
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6}}>
-                    <h2 style={{fontSize:16,fontWeight:800}}>{p}</h2>
-                    <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
-                      <Icon name="sparkle" size={14} style={{color:"var(--gold-line)"}}/> {entries.length + baseCount}
-                      {baseCount > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({baseCount} before the log)</span>}
-                    </span>
-                  </div>
-                  {entries.length === 0 ? (
-                    <p className="hint">No shinies logged yet</p>
-                  ) : entries.map(s => (
-                    <div key={s.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid var(--border)"}}>
-                      <PokemonSprite species={s.species} size={28} isShiny/>
-                      <span style={{fontSize:14,flex:1}}>{s.species}</span>
-                      {s.date && <span className="hint">{shortDate(s.date)}</span>}
-                    </div>
-                  ))}
-                </section>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {tab === "shiny" && <ShinyLog board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} {...shiny}/>}
 
       <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"center",marginTop:20}}>
         <button className="btn quiet" style={{padding:"10px 16px",fontSize:15}} onClick={onExport}><Icon name="download" size={18}/> Save a copy</button>
@@ -4297,12 +4378,48 @@ function App() {
   const putBack = (list, item, at) => list.some(x => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)];
 
   // Adds a scan or a file to the roster, and lets it be undone
-  function applyPlan(plan, update, msg) {
+  function applyPlan(plan, update, msg, fromScan) {
     const added = new Set(plan.news.map(p => p.id));
     const before = new Map(update ? plan.changed.map(p => [p.id, roster.find(o => o.id === p.id)]) : []);
     if (added.size || before.size) window.Sound.play("save");
     setRoster(prev => plan.apply(prev, update));
-    showToast(msg, (added.size || before.size) && (() => setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p))));
+    const found = !fromScan ? [] : plan.apply(roster, update).filter(p => p.isShiny && (added.has(p.id) || (before.has(p.id) && !before.get(p.id).isShiny)));
+    // More than a few at once is someone filling in their Box, not what they found today: the Board asks about those
+    const unlog = found.length <= 3 ? logNew(found) : null;
+    showToast(unlog ? `${msg} · ${unlog.count} in the Shiny Log` : msg, (added.size || before.size) && (() => { unlog?.undo(); setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p)); }));
+  }
+
+  // ── Shiny Log from the Box ──
+  // Puts back a log as it was before those Pokémon went in
+  const unlogShinies = (list, old) => setBoard(prev => {
+    const ids = new Set(list.map(p => window.Sync.shinyId(p.id))), marks = (prev.removed || []).filter(r => !ids.has(r) || (old.removed || []).includes(r));
+    const {removed, ...rest} = prev;
+    return {...rest, ...(marks.length ? {removed: marks} : {}), shinyLog: prev.shinyLog.filter(s => !ids.has(s.id) || old.shinyLog.some(x => x.id === s.id)), shinyBaseCounts: old.shinyBaseCounts};
+  });
+  // Shinies that just came into the Box, with today's date. Returns {count, undo}, or null if none was new to
+  // the log or this person isn't on the shared Board (then the Shiny Log offers them later).
+  function logNew(list) {
+    const S = window.Sync, ids = new Set(list.map(p => p.id)), old = board;
+    if (!shared?.name || shared.broken || !list.length) return null;
+    const fresh = {...board, removed: (board.removed || []).filter(r => !list.some(p => S.shinyId(p.id) === r))};
+    const news = S.shiniesToLog(fresh, shared.name, [...roster.filter(p => !ids.has(p.id)), ...list], lineOf).filter(p => ids.has(p.id));
+    if (!news.length) return null;
+    setBoard(prev => S.logShinies(prev, shared.name, news, S.groupDay(new Date())));
+    return {count: news.length, undo: () => unlogShinies(news, old)};
+  }
+  function logFromBox(list, skip) {
+    const old = board;
+    setBoard(prev => window.Sync.logShinies(prev, shared.name, list, "", skip));
+    showToast(list.length ? `✓ ${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
+  }
+  function dateShiny(id, date) {
+    setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => s.id === id ? {...s, date} : s)}));
+  }
+  function removeShiny(id) {
+    const entry = board.shinyLog.find(s => s.id === id);
+    if (!entry) return;
+    setBoard(prev => window.Sync.removeShiny(prev, id));
+    showToast(`${entry.species} removed from the log`, () => setBoard(prev => window.Sync.restoreShiny(prev, entry)));
   }
 
   function saveToRoster(pokemon) {
@@ -4314,6 +4431,18 @@ function App() {
       }
       return [...prev, pokemon];
     });
+    // Marked shiny now, it goes into the Shiny Log; unmarked, what came from it goes out. Returns whether it was logged.
+    const was = roster.find(p => p.id === pokemon.id);
+    if (was?.isShiny && !pokemon.isShiny) setBoard(prev => window.Sync.removeShiny(prev, window.Sync.shinyId(pokemon.id)));
+    const logged = pokemon.isShiny && !was?.isShiny && logNew([pokemon]);
+    if (logged && was) showToast(`✓ ${pokemon.species} is in the Shiny Log`);
+    return !!logged;
+  }
+
+  // Add's own Undo: the Pokémon goes, and so does its place in the Shiny Log
+  function undoSave(id) {
+    removeFromRoster(id);
+    setBoard(prev => window.Sync.removeShiny(prev, window.Sync.shinyId(id)));
   }
 
   function removeFromRoster(id) {
@@ -4383,7 +4512,7 @@ function App() {
   function finishDelivery(plan, accepted) {
     const { id } = delivery;
     handledRef.current = id;
-    if (accepted) applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`);
+    if (accepted) applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
     setDelivery(null);
     askScanner("done", {id, accepted, news: plan.news.length, updated: plan.changed.length}).catch(() => {});
   }
@@ -4397,7 +4526,7 @@ function App() {
 
   function applyScan(entries) {
     const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
-    applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`);
+    applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
   }
 
   function scannerPanel() {
@@ -4658,14 +4787,14 @@ function App() {
         )}
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
-            onAddShiny={addShiny} onExport={exportBoard} onImport={importBoard}
+            shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster} onExport={exportBoard} onImport={importBoard}
             shared={shared} cloud={cloud} setBoard={setBoard} notify={m => showToast(m)}/>
         )}
         </ErrorGuard>
         {(addOpened || view === VIEWS.ADD) && (
           <div hidden={view !== VIEWS.ADD || !!editTarget}>
             <ErrorGuard>
-              <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={removeFromRoster} roster={roster} tab={addTab} setTab={setAddTab}
+              <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={undoSave} roster={roster} tab={addTab} setTab={setAddTab}
                 onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery || view !== VIEWS.ADD ? null : scannerPanel()} onScan={toggleScan}/>
             </ErrorGuard>
           </div>
