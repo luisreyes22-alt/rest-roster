@@ -2953,7 +2953,7 @@ function DishPicture({name, size}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {} }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {} }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}
 const dishTypeOf = meal => Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === meal) || "";
 // The team they kept for strength was for that week: another island, dish type or berries starts over
 const withPatch = (week, patch) => ({...week, ...patch,
@@ -3375,7 +3375,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, group}) {
   const [editing, setEditing] = useState(!ready);
   const chose = useRef(false); // they chose this week's island or dish here, so the Board can have them too
   // Choosing which dish to look at doesn't need a new search
-  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, ...asked} = week;
+  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, areaBonus, ...asked} = week;
   const goal = savedGoal === "dish" ? "dish" : "strength", forStrength = goal === "strength";
   const camp = campOn(week);
   // Events count by themselves where they apply, unless they're turned off
@@ -3951,7 +3951,60 @@ function BoardReminder({shared, notify}) {
   );
 }
 
-function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
+// Where they'd end on Sunday: at their pace, and with this week's strongest team. The team's strength needs their
+// area bonus, which the game doesn't let us work out: it's typed once for each island and kept with their week.
+const MOST_AREA_BONUS = 250;
+function WeekGoal({roster, score, island, week}) {
+  const S = window.Sync, [, redraw] = useState(0);
+  useEffect(() => {
+    const take = () => redraw(n => n + 1);
+    window.addEventListener("pks-week-arrived", take);
+    return () => window.removeEventListener("pks-week-arrived", take);
+  }, []);
+  const mine = openWeek(), same = mine.island === island, bonus = mine.areaBonus?.[island], known = bonus >= 0;
+  const boost = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
+  const raises = useRaises(roster, mine, !same || !known, boost?.on ? boostPlan(boost.kind) : undefined); // the same list as Home, so it's worked out once
+  const end = S.weekEnd(score, week, same && known && raises ? raises.total * (1 + bonus / 100) : 0);
+  const [text, setText] = useState(null);
+  if (!end || !island || !same && !end.pace) return null;
+  const save = () => {
+    const n = parseInt(text, 10);
+    setText(null);
+    if (!(n >= 0)) return;
+    store.set(WEEK_KEY, JSON.stringify({...(store.json(WEEK_KEY) || {}), areaBonus: {...mine.areaBonus, [island]: Math.min(MOST_AREA_BONUS, n)}}));
+    window.dispatchEvent(new Event("pks-week-saved")); // the cloud copy follows (useCloud)
+    redraw(n => n + 1);
+  };
+  const row = (label, power) => (
+    <li style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"6px 0"}}>
+      <span style={{minWidth:0}}>{label}</span><span className="power-rank" style={{fontWeight:800}}>{roughly(power)}<Rank island={island} power={power}/></span>
+    </li>
+  );
+  return (
+    <section aria-label="By Sunday" style={{marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15}}>
+      <h3 style={{fontSize:15}}>By Sunday you'd reach about</h3>
+      <ul style={{listStyle:"none"}}>
+        {end.pace && row("At your pace", end.pace)}
+        {end.goal && row(end.pace ? "With your strongest team from now on" : "With your strongest team all week", end.goal)}
+      </ul>
+      {same && known && raises === null && <p role="status" className="hint" style={{fontSize:14}}>Working out your strongest team…</p>}
+      {same && known && raises === false && roster.length >= 5 && <p className="hint" style={{fontSize:14}}>Finish this week's choices in Dream Team to see your strongest team's.</p>}
+      {same && roster.length >= 5 && (
+        <div style={{display:"flex",alignItems:"center",gap:10,marginTop:4}}>
+          <label htmlFor="area-bonus" style={{flex:1,minWidth:0,fontSize:14}}>Your area bonus on {island}, in %</label>
+          <input id="area-bonus" inputMode="numeric" value={text ?? (known ? String(bonus) : "")} placeholder="e.g. 55" style={{width:84}}
+            onChange={e=>setText(e.target.value.replace(/\D/g, ""))} onBlur={save} onKeyDown={e=>{ if (e.key === "Enter") e.target.blur(); }}/>
+        </div>
+      )}
+      <p className="hint" style={{fontSize:13,marginTop:6}}>{!same ? `Your Dream Team is on ${mine.island || "no island"}, so only your pace is counted.`
+        : !known ? "Type it once to see how far your strongest team would take you. The game shows it on the island's map."
+        : end.goal && end.pace > end.goal ? "You're adding more than your team's estimate, which doesn't count Sunday's bigger pot or your bag. Check your recipe levels in Dream Team and your area bonus."
+        : "An estimate. It doesn't count Sunday's bigger pot or ingredients already in your bag. Change the bonus when it goes up."}</p>
+    </section>
+  );
+}
+
+function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const S = window.Sync, C = window.Cloud;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
@@ -4033,6 +4086,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify}) {
             <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
           : mine > 0 && !meta.island && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose the island to see everyone's rank.</p>}
         {pace && <p style={{marginTop:10,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15,fontWeight:700}}>{pace}</p>}
+        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={meta.island} week={week}/>
         <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
           {players.map(name => {
             const p = postedBy(name), power = powerOfPlayer(name), ahead = leaders.includes(name);
@@ -4198,7 +4252,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
         <div className="board-cols">
           <div>
             {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
-              : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify}/>
+              : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
               : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
               : <BoardJoin cloud={cloud}/>}
 

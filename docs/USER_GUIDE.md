@@ -231,6 +231,9 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
   pace. Sunday's double pot can change it. **Day by day** shows everyone's last number of each day.
+- **By Sunday** says about where you'd end, with its rank: at your pace, and with this week's strongest team from Dream Team. For
+  the team, type your **area bonus** on that island once (the game shows it on the island's map) and change it when it goes up.
+  Sunday's bigger pot and what's already in your bag aren't counted.
 - **Rank**: next to each number, the ball and rank it reaches on this week's island (Master 7, for example), and under yours
   how much is left for the next one. It comes from the number and the island, so there's nothing to choose.
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
@@ -273,6 +276,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (by Sunday)**: The Board says about what number and rank you'd reach by Sunday, at your pace and with your strongest team.
 - **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.
 - **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps. It also says who to use a Candy Boost or Mini Candy Boost on, and you can filter your whole Box by type, specialty, Main Skill or ingredient.
 - **2026-12-27 (shinies and ranks)**: The Shiny Log fills itself from your Box, and the Board shows each player's rank on the island.

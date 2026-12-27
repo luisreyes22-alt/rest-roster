@@ -256,6 +256,13 @@ test("pace: what someone adds a day, and what they need to win", () => {
   assert.strictEqual(S.chase([ben, ana], "Cai", week), null); // no number yet
   assert.strictEqual(S.chase([ben, { ...ana, days: days(27, 600) }], "Ana", week), null); // Sunday: no days left
 });
+test("where someone would end on Sunday", () => {
+  const week = "2026-12-21", ben = { name: "Ben", power: 800, days: { "2026-12-24": 800 } };
+  assert.deepStrictEqual({ ...S.weekEnd(ben, week, 300) }, { left: 3, pace: 1400, goal: 1700 });
+  assert.deepStrictEqual({ ...S.weekEnd(ben, week, 0) }, { left: 3, pace: 1400, goal: null });
+  assert.deepStrictEqual({ ...S.weekEnd(undefined, week, 300) }, { left: 7, pace: null, goal: 2100 }); // no number yet: the whole week
+  assert.strictEqual(S.weekEnd({ ...ben, days: { "2026-12-27": 800 } }, week, 300), null); // Sunday: nothing left to add
+});
 test("the numbers of each day don't change how a week is closed", () => {
   const board = { players: ["Ana"], weeks: [], shinyLog: [] }, bare = [{ name: "Ana", power: 5 }];
   assert.deepStrictEqual(S.closeWeek(board, "2026-12-14", {}, bare.map(s => ({ ...s, at: 1, days: { "2026-12-15": 5 } }))), S.closeWeek(board, "2026-12-14", {}, bare));
