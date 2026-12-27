@@ -53,6 +53,35 @@ test("Candy Boost: double EXP per candy, more Dream Shards each", () => {
   assert.deepStrictEqual([r.candy, r.shards], [488, 413765]);
 });
 
+test("Candy Boost: how far its candies go in the days it's on", () => {
+  const p = { species: "Ralts", level: 12, nature: "Bashful", frequency: "80 mins 0 secs", mainSkillLevel: 1, subskills: {}, ingredients: {} };
+  const candy = boost => F.nextSteps(p, boost).filter(s => s.kind === "candy");
+  const full = { exp: 2, shards: 5, perDay: 500, days: 1 };
+  assert.deepStrictEqual(candy(full).map(s => s.to), [25, 30, 50]); // 488 of the day's 500 candies
+  const to50 = candy(full)[2], plain = F.levelUpCost(p, 50);
+  assert.deepStrictEqual([to50.candy, to50.shards, to50.days, to50.plain], [488, 413765, 1, { candy: plain.candy, shards: plain.shards }]);
+  assert.strictEqual(to50.options[0].level, 50);
+  // Too few candies for the next unlock: the last level they reach
+  const short = candy({ exp: 2, shards: 4, perDay: 50, days: 1 }), cost = to => F.levelUpCost(p, to, 0, { exp: 2, shards: 4 }).candy;
+  assert.ok(short.length === 1 && short[0].to < 25 && cost(short[0].to) <= 50 && cost(short[0].to + 1) > 50);
+  assert.deepStrictEqual(candy().map(s => [s.to, s.plain]), [[25, undefined]]);
+});
+
+test("looking through the Box: the best at Lv. 60 first, each with its next step", () => {
+  const mon = (id, species, level, extra) => ({ id, species, level, nature: "Bashful", frequency: "60 mins 0 secs", mainSkill: "Charge Energy S", mainSkillLevel: 1, subskills: {}, ingredients: {}, ...extra });
+  const box = [mon("a", "Torchic", 20), mon("b", "Blaziken", 12), mon("c", "Blaziken", 48), mon("d", "Blaziken", F.TOP_LEVEL), mon("e", "Blaziken", 30, { mainSkillLevel: 4 })];
+  const order = F.raiseOrder(box), id = list => list.map(s => s.id);
+  assert.deepStrictEqual(id(order).sort(), ["a", "b", "c", "e"]); // nothing left to raise at the top level
+  assert.deepStrictEqual([order[0].id, order[3].id], ["e", "a"]);
+  for (const s of order) {
+    assert.strictEqual(s.to, F.nextUnlocks(s.pokemon)[0]);
+    assert.strictEqual(s.candy, F.levelUpCost(s.pokemon, s.to).candy);
+    assert.ok(s.gain > 0 && Math.abs(s.before + s.gain - F.production(s.pokemon, { level: s.to }).total) < 1e-6);
+  }
+  const boosted = F.raiseOrder(box, { exp: 2, shards: 5, perDay: 500, days: 1 });
+  assert.ok(boosted.length === 4 && boosted.every(s => s.candy <= 500 && s.plain.candy > s.candy));
+});
+
 test("candies this week: the next unlock that adds the most Power per candy", () => {
   const sub = (n10, n25, n50) => ({ 10: { name: n10 }, 25: { name: n25 }, 50: { name: n50 }, 70: { name: "Inventory Up S" }, 80: { name: "Inventory Up S" } });
   const roster = [
@@ -80,4 +109,20 @@ test("Nap Island stay: days so far and the day the full week is done", () => {
   assert.deepStrictEqual(F.napStay("2026-12-19", "2026-12-26"), { days: 7, readyOn: "2026-12-26", ready: true });
   assert.deepStrictEqual(F.napStay("2026-12-01", "2026-12-20"), { days: 7, readyOn: "2026-12-08", ready: true });
   assert.strictEqual(F.napStay("2026-12-21", "2026-12-20").days, 0);
+});
+
+test("a Pokemon after a step: its new sub skills, frequency, main skill and carry limit", () => {
+  const p = { id: "x", species: "Raichu", level: 48, nature: "Timid", mainSkill: "Charge Strength S", mainSkillLevel: 2, carryLimit: 20, frequency: "40 mins 0 secs",
+    subskills: { 10: { name: "Helping Speed S" }, 25: { name: "Inventory Up S" }, 50: { name: "Skill Level Up M" } } };
+  const up = F.changed(p, { level: 50 }), near = (a, b) => assert.ok(Math.abs(F.freqToSecs(a) - b) <= 1, `${a} vs ${b}`);
+  assert.deepStrictEqual([up.level, up.mainSkillLevel, up.carryLimit], [50, 4, 20]);
+  near(up.frequency, 2400 * (1 - 0.002 * 49) / (1 - 0.002 * 47));
+  near(F.changed(p, { sub: { slot: 10, to: "Helping Speed M" } }).frequency, 2400 * 0.86 / 0.93);
+  assert.strictEqual(F.changed(p, { sub: { slot: 25, to: "Inventory Up M" } }).carryLimit, 26);
+  near(F.changed(p, { minted: true }).frequency, 2400 / 1.075); // Timid helps slower; a mint takes that away
+  assert.strictEqual(F.changed(p, { skillLevel: 3 }).mainSkillLevel, 3);
+  assert.strictEqual(p.subskills[10].name, "Helping Speed S");
+  const steps = F.nextSteps(p);
+  assert.deepStrictEqual(steps.map(s => [s.kind, s.options.length]), [["candy", 1], ["main", 1], ["sub", 2], ["mint", 1]]);
+  assert.strictEqual(steps[0].to, 50);
 });

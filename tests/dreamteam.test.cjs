@@ -284,3 +284,45 @@ test("for strength, their own team is kept under no dish", () => {
   assert.ok(o.kinds[0] === "yours" && o.members.some(m => m.id === one && m.locked));
   assert.ok(o.teams.some(t => t.kinds.includes("best")));
 });
+
+test("who to raise: each step's gain is what the whole search finds with that Pokemon changed", () => {
+  const F = globalThis.Formulas, sub = name => ({ name });
+  const box = [
+    mon("a", "Raichu", { level: 48, subskills: { 10: sub("Helping Speed S"), 25: sub("Skill Trigger M"), 50: sub("Berry Finding S") } }), mon("b", "Blastoise", { level: 57 }), mon("c", "Feraligatr", { level: 45, mainSkillLevel: 2 }),
+    mon("d", "Pinsir", { level: 58 }), mon("e", "Gengar", { level: 49 }), mon("f", "Wigglytuff", { level: 29 }), mon("g", "Vaporeon", { level: 40 }), mon("h", "Clefable", { level: 24 }),
+  ];
+  const week = { ...WEEK, goal: "strength" }, best = list => Math.max(...plan(game, list, week).options[0].teams.map(t => t.total));
+  const before = JSON.stringify(box), r = globalThis.DreamTeam.raises(game, box, week), now = best(box);
+  assert.strictEqual(JSON.stringify(box), before);
+  assert.ok(Math.abs(r.total - now) < 1 && r.steps.length > 0);
+  let same = 0;
+  for (const s of r.steps) {
+    const { options } = F.nextSteps(box.find(p => p.id === s.id)).find(x => x.kind === s.kind);
+    const gain = options.reduce((t, o) => t + best(box.map(p => p.id === s.id ? o : p)) - now, 0) / options.length;
+    // The whole search also tries the biggest dish's team, so once in a while it finds a little more
+    assert.ok(s.gain < gain + now * 0.002, `${s.kind} ${s.id}: ${s.gain} vs ${gain}`);
+    if (Math.abs(s.gain - gain) < now * 0.002) same++;
+    assert.ok(s.gain > r.total * 0.01 && s.team.length === 5);
+  }
+  assert.ok(same >= r.steps.length - 1);
+  const candy = r.steps.filter(s => s.kind === "candy").map(s => s.gain / s.candy);
+  assert.deepStrictEqual(candy, [...candy].sort((a, b) => b - a));
+  const more = globalThis.DreamTeam.raisesElsewhere(game, box, week, r.steps);
+  assert.ok(more.every(s => s.of >= 5 && s.also >= 0 && s.also <= s.of));
+  assert.deepStrictEqual(globalThis.DreamTeam.raises(game, box.slice(0, 4), week).steps, []);
+  // The quick answer that comes first is never above the final one
+  let quick = null;
+  globalThis.DreamTeam.raises(game, box, week, a => { quick = a; });
+  assert.ok(quick.total === r.total && quick.steps.length > 0 && quick.steps.every(q => { const s = r.steps.find(s => s.id === q.id && s.kind === q.kind); return s && s.gain >= q.gain - 1e-6; }));
+  // With a Candy Boost: one level each, within its days, the most for each Dream Shard first
+  const boost = { exp: 2, shards: 5, perDay: 500, days: 2 }, b = globalThis.DreamTeam.raises(game, box, { ...week, boost }), fed = b.steps.filter(s => s.kind === "candy");
+  assert.ok(Math.abs(b.total - now) < 1 && fed.length > 0 && new Set(fed.map(s => s.id)).size === fed.length);
+  const rate = fed.map(s => s.gain / s.shards);
+  assert.deepStrictEqual(rate, [...rate].sort((x, y) => y - x));
+  for (const s of fed) {
+    const o = F.nextSteps(box.find(p => p.id === s.id), boost).find(x => x.kind === "candy" && x.to === s.to).options[0];
+    assert.ok(s.candy <= 1000 && s.plain.candy > s.candy && s.shards > s.plain.shards);
+    assert.ok(s.gain < best(box.map(p => p.id === s.id ? o : p)) - now + now * 0.002);
+  }
+  assert.ok(globalThis.DreamTeam.raisesElsewhere(game, box, { ...week, boost }, b.steps).every(s => s.also <= s.of));
+});
