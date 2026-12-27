@@ -4106,6 +4106,48 @@ function shortDate(text) {
   return d.toLocaleDateString("en-US", {month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? {year: "numeric"} : {})});
 }
 
+// A finished season in a few lines: who won it and each player's bests (Sync.seasonRecap)
+const MONTH_NAMES = Array.from({length: 12}, (_, i) => new Date(2026, i, 1).toLocaleDateString("en-US", {month: "long"}));
+function SeasonRecap({board, year}) {
+  const S = window.Sync, recap = React.useMemo(() => S.seasonRecap(board, year), [board, year]);
+  if (!recap) return null;
+  const [first, ...others] = recap.players, next = others.find(p => p.points < first.points), {listed} = window.SleepEvents;
+  const lead = next && Math.round((first.points - next.points) * 10) / 10;
+  // One or two names, or how many when there are more
+  const names = (list, one) => list.length > 2 ? `in ${list.length} different ${one}s` : listed(list);
+  const bests = p => [
+    p.streak && ["Best streak", `${p.streak.length} weeks in a row${p.streak.from && p.streak.to ? `, ${dayLabel(p.streak.from).replace(/^\w+, /, "")} to ${dayLabel(S.addDays(p.streak.to, 6)).replace(/^\w+, /, "")}` : ""}`],
+    p.islands.wins > 0 && ["Best island", p.islands.names.length > 2 ? `${countText(p.islands.wins, "win")} ${names(p.islands.names, "island")}`
+      : `${names(p.islands.names)}, ${countText(p.islands.wins, "win")} in ${countText(p.islands.played, "week")}${p.islands.names.length > 1 ? " each" : ""}`],
+    p.months.wins > 1 && ["Best month", p.months.names.length > 2 ? `${countText(p.months.wins, "win")} ${names(p.months.names, "month")}`
+      : `${names(p.months.names.map(m => MONTH_NAMES[m]))}, ${countText(p.months.wins, "win")}${p.months.names.length > 1 ? " each" : ""}`],
+    p.top && ["Best week", `${powerText(p.top.power)}${p.top.island ? ` on ${p.top.island}` : ""}, ${p.top.dateLabel}`],
+    p.shinies > 0 && ["Shinies", `${p.shinies} with a date in the Shiny Log`],
+  ].filter(Boolean);
+  return (
+    <section className="card" aria-label={`${year} season recap`} style={{marginBottom:16}}>
+      <h2 className="card-title">{year} season recap</h2>
+      <p style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800}}><Icon name="crown" size={20} style={{color:"var(--gold-line)"}}/> {listed(recap.champions)} won {year}</p>
+      <p className="hint" style={{fontSize:14,margin:"4px 0 12px"}}>{[
+        `${countText(recap.weeks, "week")} played`, lead > 0 && `${countText(lead, "point")} ahead of ${listed(others.filter(p => p.points === next.points).map(p => p.name))}`,
+        recap.since && `in front for good since the week of ${dayLabel(recap.since).replace(/^\w+, /, "")}`,
+        recap.island.count > 1 && recap.island.names.length < 3 && `most played: ${listed(recap.island.names)}, ${countText(recap.island.count, "week")}${recap.island.names.length > 1 ? " each" : ""}`,
+      ].filter(Boolean).join(" · ")}</p>
+      {recap.players.map(p => (
+        <div key={p.name} style={{padding:"10px 0",borderTop:"1px solid var(--border)"}}>
+          <h3 style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:16}}>
+            <span style={{overflowWrap:"anywhere"}}>{p.name}</span>
+            <span style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",whiteSpace:"nowrap"}}>{p.points === p.wins ? countText(p.wins, "win") : `${countText(p.points, "point")} · ${countText(p.wins, "win")}`}</span>
+          </h3>
+          <dl style={{display:"grid",gridTemplateColumns:"auto minmax(0, 1fr)",gap:"4px 14px",margin:"6px 0 0",fontSize:14}}>
+            {bests(p).map(([label, text]) => <React.Fragment key={label}><dt className="hint" style={{fontSize:14}}>{label}</dt><dd style={{margin:0,fontWeight:700}}>{text}</dd></React.Fragment>)}
+          </dl>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, onExport, onImport, shared, cloud, setBoard, notify}) {
   const fileRef = useRef();
   const [tab, setTab] = useState("standings");
@@ -4185,6 +4227,9 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
               )}
             </section>
 
+            {/* A finished season, or the last one while the new one has no weeks yet */}
+            {season !== "all" && (season < current || board.weeks.length === 0) && <SeasonRecap board={fullBoard} year={season < current ? season : current - 1}/>}
+
             {champions.length > 0 && (
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Champions</h2>
@@ -4252,14 +4297,14 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
               </section>
             )}
 
-            {board.weeks.some(w=>w.winnerRP) && (
+            {board.weeks.some(S.weekPower) && (
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Top Drowsy Power</h2>
-                {[...board.weeks].filter(w=>w.winnerRP).sort((a,b)=>b.winnerRP-a.winnerRP).slice(0,5).map(w => (
+                {board.weeks.filter(S.weekPower).sort((a,b)=>S.weekPower(b)-S.weekPower(a)).slice(0,5).map(w => (
                   <div key={w.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:14,padding:"8px 0",
                     borderTop:"1px solid var(--border)"}}>
                     <span><b>{w.winners.join(" & ")}</b> · {w.dateLabel}</span>
-                    <span style={{fontWeight:800}}>{powerText(w.winnerRP)}</span>
+                    <span style={{fontWeight:800}}>{powerText(S.weekPower(w))}</span>
                   </div>
                 ))}
               </section>

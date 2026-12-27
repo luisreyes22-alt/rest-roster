@@ -156,6 +156,52 @@
     const year = seasonNow(now), monday = typedMonday(label, year);
     return monday && monday > postingWeek(now) ? year - 1 : year;
   }
+  // The winner's number: typed by hand, or the highest one posted
+  const weekPower = w => +w.winnerRP || Math.max(0, ...Object.values(w.scores || {}));
+
+  // ── A season's recap ──
+  // {weeks, champions, since, island, players: [{name, points, wins, streak, islands, months, top, shinies}]}, the best
+  // first, or null without weeks. Every player has their own bests; null or empty where there's nothing to say.
+  //   since: the Monday from which the champion stayed alone in front to the end
+  //   top: their highest winning number, only when most weeks have one; before v89 weeks were kept without it
+  function seasonRecap(board, year) {
+    const weeks = board.weeks.filter(w => seasonOf(w) === year && w.winners.length);
+    if (!weeks.length) return null;
+    const share = (w, p) => w.winners.includes(p) ? 1 / w.winners.length : 0;
+    const total = (list, p) => Math.round(list.reduce((t, w) => t + share(w, p), 0) * 10) / 10;
+    // The names with the highest count, and that count
+    const most = (list, of) => {
+      const counts = {};
+      for (const w of list) { const k = of(w); if (k !== null && k !== undefined && k !== "") counts[k] = (counts[k] || 0) + 1; }
+      const count = Math.max(0, ...Object.values(counts));
+      return { names: Object.keys(counts).filter(k => counts[k] === count), count };
+    };
+    const monthOf = w => { const monday = mondayOfWeek(w); return monday && dayOf(addDays(monday, 3)).getUTCMonth(); };
+    const known = weeks.filter(w => weekPower(w) > 0), names = [...new Set([...board.players, ...weeks.flatMap(w => w.winners)])];
+    const players = names.map(name => {
+      const won = weeks.filter(w => w.winners.includes(name));
+      let run = [], streak = [];
+      for (const w of weeks) { run = w.winners.includes(name) ? [...run, w] : []; if (run.length > streak.length) streak = run; }
+      const played = i => weeks.filter(w => w.island === i).length, best = most(won, w => w.island), least = Math.min(...best.names.map(played));
+      const numbers = known.length > weeks.length / 2 ? won.filter(w => weekPower(w) > 0).sort((a, b) => weekPower(b) - weekPower(a)) : [];
+      const month = most(won, monthOf);
+      return { name, points: total(weeks, name), wins: won.length,
+        streak: streak.length > 1 ? { length: streak.length, from: mondayOfWeek(streak[0]), to: mondayOfWeek(streak[streak.length - 1]) } : null,
+        // As many wins in fewer weeks there is better
+        islands: { names: best.names.filter(i => played(i) === least), wins: best.count, played: best.count ? least : 0 },
+        months: { names: month.names.map(Number).sort((a, b) => a - b), wins: month.count },
+        top: numbers.length ? { power: weekPower(numbers[0]), island: numbers[0].island, dateLabel: numbers[0].dateLabel } : null,
+        shinies: (board.shinyLog || []).filter(s => s.player === name && /^\d{4}-\d\d-\d\d$/.test(s.date || "") && seasonOf({ week: mondayOf(s.date) }) === year).length };
+    }).sort((a, b) => b.points - a.points);
+    const champions = players.filter(p => p.points === players[0].points).map(p => p.name);
+    let since = null;
+    if (champions.length === 1) for (let i = weeks.length; i > 0; i--) {
+      const list = weeks.slice(0, i), mine = total(list, champions[0]);
+      if (names.some(n => n !== champions[0] && total(list, n) >= mine)) break;
+      since = weeks[i - 1];
+    }
+    return { weeks: weeks.length, champions, since: since && since !== weeks[0] ? mondayOfWeek(since) : null, island: most(weeks, w => w.island), players };
+  }
   // Puts a week where it goes by date, oldest first: streaks and History count on that order.
   // One without a date goes by its season, and what can't be told stays where it was.
   function insertWeek(weeks, week) {
@@ -361,5 +407,5 @@
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
-    mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow };
+    mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

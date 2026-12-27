@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v99 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v100 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -712,3 +712,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     or more is shown, usually 6 to 8 of them. The rest are ordered by Power at Lv. 60 (`Formulas.raiseOrder`), who ends up
     worth the candies, since Power per candy would put every Lv. 5 first. The list shows a first answer while the longer search runs.
   - The guide said a Good Sleep Day could change the Board's pace. It doesn't: players post Snorlax's strength.
+- 2026-12-27 (v100): A finished season gets a recap on the Board (`Sync.seasonRecap`): the champion, how far ahead and since when, and
+  each player's best streak, island and month, and shinies with a date. It shows by itself until the new season has a week, then under
+  the season's year. It's worked out from the Board each time, so a late number or a corrected week changes it; nothing new is saved.
+  - The best week needs a number in most of the season's weeks. The weeks kept before v89 only have a winner, so 2024 to 2026 show
+    the best month instead of calling the best of two weeks the best of the year.
+  - Top Drowsy Power only read numbers typed by hand (`winnerRP`), not the ones posted (`scores`). `Sync.weekPower` reads both.
