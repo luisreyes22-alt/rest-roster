@@ -1143,6 +1143,17 @@
     }
     return out;
   }
+  // Everyone who can take candies, for looking through the Box: the best at Lv. 60 first, since that's who ends up
+  // worth them, each with its next step (or the one a boost pays best) and the Power it adds: [{pokemon, at60, gain, before, ...step}]
+  function raiseOrder(roster, boost) {
+    const power = (p, level) => production(p, { level })?.total || 0;
+    return roster.map(p => {
+      const before = power(p, p.level || 1);
+      const steps = nextSteps(p, boost).filter(s => s.kind === "candy").map(({ options, ...s }) => ({ ...s, gain: power(p, s.to) - before })).filter(s => s.gain > 0);
+      const best = steps.sort((a, b) => b.gain / b.shards - a.gain / a.shards)[0];
+      return best && before > 0 ? { ...best, id: p.id, pokemon: p, before, at60: power(p, 60) } : null;
+    }).filter(Boolean).sort((a, b) => b.at60 - a.at60);
+  }
   // Whether an item can be used on it, and what may come out, with the same limits as itemGain
   function seedable(p, item) {
     if (item === "mint") return p.minted || !p.nature || !GAME.natures?.[p.nature]?.buff ? null : { changes: [{ minted: true }] };
@@ -1199,7 +1210,7 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder,
     COVER_LEVEL, LEGENDARY, coverage,
   };
 });

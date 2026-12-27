@@ -310,6 +310,10 @@ test("who to raise: each step's gain is what the whole search finds with that Po
   const more = globalThis.DreamTeam.raisesElsewhere(game, box, week, r.steps);
   assert.ok(more.every(s => s.of >= 5 && s.also >= 0 && s.also <= s.of));
   assert.deepStrictEqual(globalThis.DreamTeam.raises(game, box.slice(0, 4), week).steps, []);
+  // The quick answer that comes first is never above the final one
+  let quick = null;
+  globalThis.DreamTeam.raises(game, box, week, a => { quick = a; });
+  assert.ok(quick.total === r.total && quick.steps.length > 0 && quick.steps.every(q => { const s = r.steps.find(s => s.id === q.id && s.kind === q.kind); return s && s.gain >= q.gain - 1e-6; }));
   // With a Candy Boost: one level each, within its days, the most for each Dream Shard first
   const boost = { exp: 2, shards: 5, perDay: 500, days: 2 }, b = globalThis.DreamTeam.raises(game, box, { ...week, boost }), fed = b.steps.filter(s => s.kind === "candy");
   assert.ok(Math.abs(b.total - now) < 1 && fed.length > 0 && new Set(fed.map(s => s.id)).size === fed.length);

@@ -540,13 +540,13 @@
 
   // Who to raise: what one more step (candies to the next unlock, a seed or a mint) on each Pokemon would add to the
   // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
-  // seeds and mints, the most strength first.
+  // seeds and mints, the most strength first. onFound gets a first answer before the longer search.
   // week.boost: a Candy Boost (see Formulas.nextSteps). It halves the candies but takes far more Dream Shards, so
   // shards are what runs out: the most strength for each shard goes first, with one level per Pokemon.
   // Under 1% of the team's strength it's smaller than the estimate's own error, so it isn't offered
   const WORTH_IT = 0.01, LOOK_CLOSER = 10; // how many of each kind get a closer look
-  const SHOWN = { candy: 5, main: 1, sub: 1, mint: 1 };
-  function raises(game, roster, week) {
+  const SHOWN = { candy: LOOK_CLOSER, main: 1, sub: 1, mint: 1 };
+  function raises(game, roster, week, onFound) {
     F.setGame(game);
     const { base, all, solo } = lineUp(game, roster, { ...week, goal: "strength", sunday: false });
     if (all.length < TEAM_SIZE) return { total: 0, steps: [] };
@@ -564,12 +564,15 @@
     }).sort((a, b) => worth(b) - worth(a));
     // The ones to show get the same search as the Dream Team, since a stronger member can change who goes with them
     const again = (x, pool) => { solo.set(x, evaluate([x], base, true)); return improve(bestFor(base, pool, [], solo).team, pool); };
-    const best = kind => {
-      const near = steps.filter(s => s.kind === kind && s.gain > now.total * WORTH_IT / 3).sort((a, b) => worth(b) - worth(a)).slice(0, LOOK_CLOSER);
-      const closer = refine(near, (x, pool) => improve(seat(x).team, pool)).filter((s, i, list) => list.findIndex(x => x.id === s.id) === i);
-      return refine(closer.slice(0, SHOWN[kind]), again).filter(enough);
+    const answer = lists => ({ total: now.total, team: now.team.map(m => m.id), steps: lists.flat().filter(enough).map(({ after, ...s }) => s) });
+    const near = kind => {
+      const list = steps.filter(s => s.kind === kind && s.gain > now.total * WORTH_IT / 3).sort((a, b) => worth(b) - worth(a)).slice(0, LOOK_CLOSER);
+      const closer = refine(list, (x, pool) => improve(seat(x).team, pool)).filter((s, i, all) => all.findIndex(x => x.id === s.id) === i);
+      return closer.slice(0, SHOWN[kind]);
     };
-    return { total: now.total, team: now.team.map(m => m.id), steps: Object.keys(SHOWN).flatMap(best).map(({ after, ...s }) => s) };
+    const found = Object.keys(SHOWN).map(near);
+    if (onFound) onFound(answer(found));
+    return answer(found.map(list => refine(list, again)));
   }
 
   // How many other islands each of those steps helps on too, since candies and seeds can't be taken back: their

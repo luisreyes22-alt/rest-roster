@@ -708,4 +708,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     `SleepEvents.candyBoost` takes the event's own numbers and days left; `BOOSTS` is for planning without one. Every unlock its
     candies reach is tried, or the last level when none is in reach, and it goes by strength per shard: a boost saves candies but
     costs 2 to 2.5 times the shards.
+  - The whole Box, with filters (Luis: five were too few, and strength isn't the only reason to raise someone). Every candy step of 1%
+    or more is shown, usually 6 to 8 of them. The rest are ordered by Power at Lv. 60 (`Formulas.raiseOrder`), who ends up
+    worth the candies, since Power per candy would put every Lv. 5 first. The list shows a first answer while the longer search runs.
   - The guide said a Good Sleep Day could change the Board's pace. It doesn't: players post Snorlax's strength.

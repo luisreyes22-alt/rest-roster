@@ -3066,9 +3066,46 @@ function boostPlan(kind, today = window.SleepEvents.gameDay()) {
 const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
 const stepGain = s => `+${roughly(s.gain)} strength a day`;
 const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
-function RaiseList({raises, byId, island, onOpen, boostKind, onBoost}) {
+// One Pokémon and what to do with it. gain: what that brings, in bold; more: the small print
+function RaiseRow({step, pokemon: p, gain, more, onOpen}) {
+  return (
+    <li>
+      <button className="seed" onClick={()=>onOpen(p.id)}>
+        <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
+        <span style={{flex:1,minWidth:0}}>
+          <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
+          <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(step)}</span>
+          <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
+          {step.plain && <span style={{display:"block",fontSize:13}}>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)}</span>}
+          <span className="hint" style={{display:"block",fontSize:13}}>{more.filter(Boolean).join(" · ")}</span>
+        </span>
+        <Icon name="caret-right" size={14}/>
+      </button>
+    </li>
+  );
+}
+// What Who to raise can look for. `of` gives the value(s) a Pokémon has.
+const RAISE_FILTERS = {
+  type:       {any: "Any type", of: p => [GAME.species[p.species]?.type]},
+  specialty:  {any: "Any specialty", of: p => [p.specialty]},
+  skill:      {any: "Any Main Skill", of: p => [mainSkillGroup(p.mainSkill)]},
+  ingredient: {any: "Any ingredient", of: p => [p.ingredients?.[0] || GAME.species[p.species]?.ingredient0?.[0]?.ingredient, p.ingredients?.[30], p.ingredients?.[60]]},
+};
+const RAISE_PAGE = 10;
+const NO_LOOK = {text: "", type: "", specialty: "", skill: "", ingredient: ""};
+let raiseLook = NO_LOOK, raiseBoost = null; // kept while going to a Pokémon and back
+const listStyle = {listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8};
+function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, onBoost}) {
+  const [look, setLook] = useState(raiseLook), [count, setCount] = useState(RAISE_PAGE);
+  const change = patch => { raiseLook = {...look, ...patch}; setLook(raiseLook); setCount(RAISE_PAGE); };
+  const query = plainText(look.text.trim()), looking = !!query || Object.keys(RAISE_FILTERS).some(k => look[k]);
+  const fits = p => (!query || plainText(p.name).includes(query) || plainText(p.species).includes(query)) && Object.entries(RAISE_FILTERS).every(([k, f]) => !look[k] || f.of(p).includes(look[k]));
+  const values = React.useMemo(() => Object.fromEntries(Object.entries(RAISE_FILTERS).map(([k, f]) => [k, [...new Set(roster.flatMap(f.of))].filter(Boolean).sort()])), [roster]);
   const boost = boostPlan(boostKind), name = BOOST_NAMES[boostKind], event = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
-  const steps = raises ? raises.steps.filter(s => byId.has(s.id) && (!boost || s.kind === "candy")) : [];
+  const steps = raises ? raises.steps.filter(s => byId.has(s.id) && (!boost || s.kind === "candy") && fits(byId.get(s.id))) : [];
+  // Everyone else, by how good they'd be: few change the strongest team, but others may be worth raising for later
+  const order = React.useMemo(() => window.Formulas.raiseOrder(roster, boost), [roster, JSON.stringify(boost)]);
+  const rest = raises ? order.filter(s => !excluded.includes(s.id) && !steps.some(x => x.id === s.id && x.kind === "candy") && fits(s.pokemon)) : [];
   const when = name && (event && event.kind === boostKind ? event.on ? `${event.event.name} has it until ${dayLabel(event.event.end)}, 4 a.m.` : `It starts ${dayLabel(event.event.start)} with ${event.event.name}.` : "Planned for a week with it.");
   return (
     <section aria-label="Who to raise" style={{marginBottom:16}}>
@@ -3076,33 +3113,39 @@ function RaiseList({raises, byId, island, onOpen, boostKind, onBoost}) {
       <div className="chips fit" role="group" aria-label="Candy Boost">
         {["", "mini", "full"].map(k => <button key={k} className="chip" aria-pressed={boostKind === k} onClick={()=>onBoost(k)}>{k === "mini" ? "Mini Boost" : k ? "Candy Boost" : "No boost"}</button>)}
       </div>
+      <input type="search" value={look.text} onChange={e=>change({text: e.target.value})} aria-label="Search who to raise" placeholder="Search by name or species" style={{marginBottom:8}}/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8,marginBottom:10}}>
+        {Object.entries(RAISE_FILTERS).map(([k, f]) => (
+          <select key={k} aria-label={f.any.replace("Any ", "Filter by ")} value={look[k]} onChange={e=>change({[k]: e.target.value})} style={{minWidth:0,padding:"9px 30px 9px 10px",fontSize:14,textOverflow:"ellipsis"}}>
+            <option value="">{f.any}</option>
+            {values[k].map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
+        ))}
+      </div>
+      {looking && <button className="btn quiet" style={{marginBottom:10}} onClick={()=>change(NO_LOOK)}>Clear filters</button>}
       {boost && <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{`${name}: ${boost.exp === 2 ? "double" : `${boost.exp} times the`} EXP from candies for ${boost.shards} times the Dream Shards, up to ${boost.perDay} candies a day in all. ${when}`}</p>}
       {!raises ? <p role="status" className="hint" style={{textAlign:"center",fontSize:14}}>Looking for who to raise…</p>
+        : looking && !steps.length ? <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{rest.length ? `None of them adds much to your strongest team on ${island}.` : "Nobody in your Box matches, or they can't go any higher."}</p>
         : boost ? <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `Who to use it on for your strongest team on ${island}. The most for each Dream Shard goes first.` : `Nobody adds much to your strongest team on ${island} in that time.`}</p>
         : <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `What one more step on each would add to your strongest team on ${island}. The most for each candy goes first.` : `No single step adds much to your strongest team on ${island} right now.`}</p>}
-      <ul style={{listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8}}>
-        {steps.map(s => {
-          const p = byId.get(s.id);
-          const more = [s.kind === "candy" && unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
-            s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")].filter(Boolean).join(" · ");
-          return (
-            <li key={s.kind + s.id}>
-              <button className="seed" onClick={()=>onOpen(p.id)}>
-                <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
-                <span style={{flex:1,minWidth:0}}>
-                  <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
-                  <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(s)}</span>
-                  <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{stepGain(s)} ({Math.round(s.gain / raises.total * 100)}%)</span>
-                  {s.plain && <span style={{display:"block",fontSize:13}}>{shortNumber(s.shards)} Dream Shards. Without the boost, {shortNumber(s.plain.candy)} candies and {shortNumber(s.plain.shards)}</span>}
-                  <span className="hint" style={{display:"block",fontSize:13}}>{more}</span>
-                </span>
-                <Icon name="caret-right" size={14}/>
-              </button>
-            </li>
-          );
-        })}
+      {raises && raises.partial && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>Still checking…</p>}
+      <ul style={listStyle}>
+        {steps.map(s => <RaiseRow key={s.kind + s.id} step={s} pokemon={byId.get(s.id)} onOpen={onOpen} gain={`${stepGain(s)} (${Math.round(s.gain / raises.total * 100)}%)`}
+          more={[s.kind === "candy" && unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
+            s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")]}/>)}
       </ul>
-      {steps.length > 0 && <p className="hint" style={{fontSize:13,margin:"8px 2px 0"}}>An estimate. Evolving isn't counted, and candies, seeds and mints can't be taken back.</p>}
+      {rest.length > 0 && (
+        <React.Fragment>
+          <h3 style={{fontSize:15,margin:"18px 2px 4px"}}>{looking ? "Others that match" : "More from your Box"}</h3>
+          <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>They add little or nothing to this week's team. The strongest at Lv. 60 go first.</p>
+          <ul style={listStyle}>
+            {rest.slice(0, count).map(s => <RaiseRow key={s.id} step={s} pokemon={s.pokemon} onOpen={onOpen} gain={`+${Math.max(1, Math.round(s.gain / s.before * 100))}% Power`}
+              more={[`${shortNumber(s.at60)} Power at Lv. 60`, unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, mainSkillGroup(s.pokemon.mainSkill)]}/>)}
+          </ul>
+          {rest.length > count && <button className="btn quiet" style={{marginTop:10}} onClick={()=>setCount(c => c + RAISE_PAGE)}>Show more ({shortNumber(rest.length - count)} left)</button>}
+        </React.Fragment>
+      )}
+      {steps.length + rest.length > 0 && <p className="hint" style={{fontSize:13,margin:"8px 2px 0"}}>An estimate. Evolving isn't counted, and candies, seeds and mints can't be taken back.</p>}
     </section>
   );
 }
@@ -3341,7 +3384,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, group}) {
   const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
   const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
   // A Candy Boost that is on or about to start is chosen by itself
-  const [boostPick, setBoostKind] = useState(null);
+  const [boostPick, setBoostPick] = useState(raiseBoost), setBoostKind = k => { raiseBoost = k; setBoostPick(k); };
   const boostKind = boostPick ?? (window.SleepEvents.candyBoost(window.SleepEvents.gameDay())?.kind || "");
   const raises = useRaises(roster, week, !plan || busy || more || !forStrength, boostPlan(boostKind));
   const change = patch => setWeek(w => withPatch(w, patch));
@@ -3478,7 +3521,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, group}) {
               </div>
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
               {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
-              {(raises || raises === null && !more && !busy) && <RaiseList raises={raises} byId={byId} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind}/>}
+              {(raises || raises === null && !more && !busy) && <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind}/>}
             </React.Fragment>
           ) : option.dish ? (
             <React.Fragment>

@@ -67,6 +67,21 @@ test("Candy Boost: how far its candies go in the days it's on", () => {
   assert.deepStrictEqual(candy().map(s => [s.to, s.plain]), [[25, undefined]]);
 });
 
+test("looking through the Box: the best at Lv. 60 first, each with its next step", () => {
+  const mon = (id, species, level, extra) => ({ id, species, level, nature: "Bashful", frequency: "60 mins 0 secs", mainSkill: "Charge Energy S", mainSkillLevel: 1, subskills: {}, ingredients: {}, ...extra });
+  const box = [mon("a", "Torchic", 20), mon("b", "Blaziken", 12), mon("c", "Blaziken", 48), mon("d", "Blaziken", F.TOP_LEVEL), mon("e", "Blaziken", 30, { mainSkillLevel: 4 })];
+  const order = F.raiseOrder(box), id = list => list.map(s => s.id);
+  assert.deepStrictEqual(id(order).sort(), ["a", "b", "c", "e"]); // nothing left to raise at the top level
+  assert.deepStrictEqual([order[0].id, order[3].id], ["e", "a"]);
+  for (const s of order) {
+    assert.strictEqual(s.to, F.nextUnlocks(s.pokemon)[0]);
+    assert.strictEqual(s.candy, F.levelUpCost(s.pokemon, s.to).candy);
+    assert.ok(s.gain > 0 && Math.abs(s.before + s.gain - F.production(s.pokemon, { level: s.to }).total) < 1e-6);
+  }
+  const boosted = F.raiseOrder(box, { exp: 2, shards: 5, perDay: 500, days: 1 });
+  assert.ok(boosted.length === 4 && boosted.every(s => s.candy <= 500 && s.plain.candy > s.candy));
+});
+
 test("candies this week: the next unlock that adds the most Power per candy", () => {
   const sub = (n10, n25, n50) => ({ 10: { name: n10 }, 25: { name: n25 }, 50: { name: n50 }, 70: { name: "Inventory Up S" }, 80: { name: "Inventory Up S" } });
   const roster = [
