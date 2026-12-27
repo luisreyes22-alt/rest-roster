@@ -724,3 +724,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     `fieldBonus`). It grows 5% a week and nothing in our data gives it, so it's typed once per island, kept in the week
     (`areaBonus`), and syncs with it. Only the player's own devices see it.
   - Sunday's double pot isn't counted, so the team's number is on the low side.
+- 2026-12-27: GitHub runs the tests on every pull request and on main. It also fails when the
+  app's files change without a new `CACHE_NAME`, which would leave phones on the old version. Nothing in the app changes.
