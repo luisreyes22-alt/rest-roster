@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v101 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v102 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -726,3 +726,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Sunday's double pot isn't counted, so the team's number is on the low side.
 - 2026-12-27: GitHub runs the tests on every pull request and on main. It also fails when the
   app's files change without a new `CACHE_NAME`, which would leave phones on the old version. Nothing in the app changes.
+- 2026-12-27 (v102): The Box's arrows left the last Pokémon's stats under the next one's: `PokemonStats` and `LevelUp` were siblings
+  with the same `key`, so React kept the old ones. The key is now on the block that holds both.

@@ -1243,9 +1243,9 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
       <div ref={frame} role="dialog" aria-modal="true" aria-label={pokemon.name} tabIndex={-1} onKeyDown={onKey} style={{outline:"none"}}>
         <div ref={body} className="sheet-body">
           <MonHead pokemon={pokemon} size={64}/>
-          <div className="in" style={{marginTop:18}}>
-            <PokemonStats key={pokemon.id} pokemon={pokemon} power={power} atLevel={atLevel > pokemon.level ? atLevel : null} barMax={Math.max(1, power.berries, power.ingredients, power.skill)} onUpdateIngredient={onUpdateIngredient}/>
-            <LevelUp key={pokemon.id} pokemon={pokemon}/>
+          <div key={pokemon.id} className="in" style={{marginTop:18}}>
+            <PokemonStats pokemon={pokemon} power={power} atLevel={atLevel > pokemon.level ? atLevel : null} barMax={Math.max(1, power.berries, power.ingredients, power.skill)} onUpdateIngredient={onUpdateIngredient}/>
+            <LevelUp pokemon={pokemon}/>
           </div>
         </div>
         <div className="sheet-foot">
