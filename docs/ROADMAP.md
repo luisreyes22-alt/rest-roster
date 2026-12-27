@@ -703,4 +703,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     simulator, steps of 3% or more come out within 1.3 points of the team's strength.
   - Home's To do this week uses it for candies and seeds once a week is chosen (kept in `pks_raise_v1` on the device); without
     one it goes by Power as before, like Seeds & Mints. Evolving isn't counted: the candies it takes aren't in our data.
+  - Candy Boost (Luis asked for it before publishing): the same list with `week.boost` {exp, shards, perDay, days}. Official news:
+    the full one is x2 EXP, x5 Dream Shards, 500 candies a day (Holiday 2026); the mini x2, x4, 50 a day (Meal Prep Week Vol. 1).
+    `SleepEvents.candyBoost` takes the event's own numbers and days left; `BOOSTS` is for planning without one. Every unlock its
+    candies reach is tried, or the last level when none is in reach, and it goes by strength per shard: a boost saves candies but
+    costs 2 to 2.5 times the shards.
   - The guide said a Good Sleep Day could change the Board's pace. It doesn't: players post Snorlax's strength.

@@ -91,6 +91,16 @@
   // Events running on a game day, or still to come from it
   const runningOn = (day, list = EVENTS) => list.filter(e => e.start <= day && day < e.end);
   const comingFrom = (day, list = EVENTS) => list.filter(e => day < e.end).sort((a, b) => a.start.localeCompare(b.start));
+  // The two Candy Boosts the game has had, from the official news: Holiday 2026 (Dec 21) and Meal Prep Week Vol. 1.
+  // The news says each one may change, so an event's own numbers go first.
+  const BOOSTS = { mini: { exp: 2, shards: 4, perDay: 50 }, full: { exp: 2, shards: 5, perDay: 500 } };
+  // The Candy Boost that is on, or starts within a week: {kind, event, on, days (left), exp, shards, perDay}
+  function candyBoost(day, list = EVENTS) {
+    const event = comingFrom(day, list).find(e => e.candyBoost && Date.parse(e.start) - Date.parse(day) <= 7 * DAY);
+    if (!event) return null;
+    const on = event.start <= day, days = Math.round((Date.parse(event.end) - Date.parse(on ? day : event.start)) / DAY);
+    return { kind: event.candyBoost.perDay < 200 ? "mini" : "full", event, on, days, ...event.candyBoost };
+  }
   // ── What an event does to a team ──
   const counts = (e, island) => !!e.bonus && (!e.bonus.islands || !island || e.bonus.islands.includes(island));
   // The events with a bonus in this game week (Monday to Monday), whatever the island
@@ -165,5 +175,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -154,6 +154,11 @@ a day: candies up to its next unlock (the most for each candy first), a Main or 
 many other islands it helps, because most only shine on one and candies can't be taken back. Steps that add less than 1% aren't
 shown, and evolving isn't counted. **To do this week** on Home uses the same list.
 
+Choose **Mini Boost** (the Mini Candy Boost) or **Candy Boost** there to see who to use one on. It counts how far its candies go in the days it's
+on (50 a day with the mini, 500 with the full one, for all your Pokémon together) and puts the most strength for each Dream Shard
+first, because shards run out before candies do. Each one also shows what it would cost without the boost. When an event has a boost, or one starts
+within a week, it's chosen by itself with that event's numbers; the rest of the time it plans for a full week.
+
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
 (Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
 shows it while it's on. Type your pot without the ticket; if you type one that already has it, the app
@@ -262,7 +267,7 @@ then set both in Dream Team.
 
 ## Session log
 
-- **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps.
+- **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps. It also says who to use a Candy Boost or Mini Candy Boost on.
 - **2026-12-27 (shinies and ranks)**: The Shiny Log fills itself from your Box, and the Board shows each player's rank on the island.
 - **2026-12-24 (one island and dish)**: The Board's island and dish go into everyone's Dream Team by themselves. Choosing them in Dream Team fills in the Board if nobody has yet; if you pick another island just for you, it stays yours.
 - **2026-12-24 (events by themselves)**: New game events show up when you open the app with internet, without waiting for a new version.

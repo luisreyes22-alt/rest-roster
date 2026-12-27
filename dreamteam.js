@@ -541,6 +541,8 @@
   // Who to raise: what one more step (candies to the next unlock, a seed or a mint) on each Pokemon would add to the
   // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
   // seeds and mints, the most strength first.
+  // week.boost: a Candy Boost (see Formulas.nextSteps). It halves the candies but takes far more Dream Shards, so
+  // shards are what runs out: the most strength for each shard goes first, with one level per Pokemon.
   // Under 1% of the team's strength it's smaller than the estimate's own error, so it isn't offered
   const WORTH_IT = 0.01, LOOK_CLOSER = 10; // how many of each kind get a closer look
   const SHOWN = { candy: 5, main: 1, sub: 1, mint: 1 };
@@ -551,11 +553,11 @@
     const { improve, seatIn } = swapper(base), now = improve(bestFor(base, all, [], solo).team, all), seat = m => seatIn(now.team, m);
     const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
     const steps = [];
-    for (const m of all) for (const { options, ...step } of F.nextSteps(m.p)) {
+    for (const m of all) for (const { options, ...step } of F.nextSteps(m.p, week.boost)) {
       const after = options.map(p => prepare(p, base));
       steps.push({ ...step, id: m.id, after, gain: mean(after.map(x => Math.max(0, seat(x).total - now.total))), joins: !now.team.includes(m) });
     }
-    const worth = s => s.kind === "candy" ? s.gain / s.candy : s.gain, enough = s => s.gain > now.total * WORTH_IT;
+    const worth = s => s.kind === "candy" ? s.gain / (week.boost ? s.shards : s.candy) : s.gain, enough = s => s.gain > now.total * WORTH_IT;
     const refine = (list, look) => list.map(s => {
       const found = s.after.map(x => look(x, all.map(y => y.id === x.id ? x : y))), gain = mean(found.map(f => Math.max(0, f.total - now.total)));
       return gain > s.gain || !s.team ? { ...s, gain: Math.max(gain, s.gain), team: found[0].team.map(m => m.id) } : s;
@@ -564,7 +566,8 @@
     const again = (x, pool) => { solo.set(x, evaluate([x], base, true)); return improve(bestFor(base, pool, [], solo).team, pool); };
     const best = kind => {
       const near = steps.filter(s => s.kind === kind && s.gain > now.total * WORTH_IT / 3).sort((a, b) => worth(b) - worth(a)).slice(0, LOOK_CLOSER);
-      return refine(refine(near, (x, pool) => improve(seat(x).team, pool)).slice(0, SHOWN[kind]), again).filter(enough);
+      const closer = refine(near, (x, pool) => improve(seat(x).team, pool)).filter((s, i, list) => list.findIndex(x => x.id === s.id) === i);
+      return refine(closer.slice(0, SHOWN[kind]), again).filter(enough);
     };
     return { total: now.total, team: now.team.map(m => m.id), steps: Object.keys(SHOWN).flatMap(best).map(({ after, ...s }) => s) };
   }
@@ -579,7 +582,7 @@
       const { base, all, solo } = lineUp(game, roster, { ...week, island, berries: [], bonus: "", event: null, goal: "strength", sunday: false });
       const { improve, seatIn } = swapper(base), now = improve(bestFor(base, all, [], solo, { quick: true }).team, all);
       steps.forEach((s, i) => {
-        const m = all.find(x => x.id === s.id), step = m && F.nextSteps(m.p).find(x => x.kind === s.kind);
+        const m = all.find(x => x.id === s.id), step = m && F.nextSteps(m.p, week.boost).find(x => x.kind === s.kind && x.to === s.to);
         if (step && step.options.some(p => { const x = prepare(p, base); return improve(seatIn(now.team, x).team, all.map(y => y.id === x.id ? x : y)).total > now.total * (1 + WORTH_IT); })) also[i]++;
       });
     }

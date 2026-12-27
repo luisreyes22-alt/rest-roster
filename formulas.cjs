@@ -1120,11 +1120,23 @@
   }
   // Every change that could be made to a Pokemon now, one step each: {kind, options} where options are what may
   // come out (a Sub Skill Seed picks at random), or null for none. kind: "candy", "main", "sub" or "mint".
-  function nextSteps(p) {
+  // boost: a Candy Boost, {exp, shards, perDay, days}. Candies then go as far as any unlock its days allow, or
+  // to the last level they do, and also say what they'd cost without it: {plain: {candy, shards}, days}.
+  function nextSteps(p, boost) {
     const sp = GAME.species[p.species], out = [];
     if (!sp) return out;
-    const to = nextUnlocks(p)[0], cost = to && levelUpCost(p, to);
-    if (cost && cost.candy) out.push({ kind: "candy", to, candy: cost.candy, shards: cost.shards, options: [changed(p, { level: to })] });
+    const cost = to => levelUpCost(p, to, 0, boost), inTime = to => cost(to).candy <= boost.perDay * boost.days;
+    let goals = nextUnlocks(p).slice(0, boost ? undefined : 1);
+    if (boost) {
+      goals = goals.filter(inTime);
+      let last = p.level || 1;
+      while (!goals.length && last < TOP_LEVEL && inTime(last + 1)) last++;
+      if (last > (p.level || 1)) goals = [last];
+    }
+    for (const to of goals) {
+      const { candy, shards } = cost(to), plain = boost && levelUpCost(p, to);
+      if (candy) out.push({ kind: "candy", to, candy, shards, ...(boost ? { plain: { candy: plain.candy, shards: plain.shards }, days: Math.ceil(candy / boost.perDay) } : {}), options: [changed(p, { level: to })] });
+    }
     for (const kind of ["main", "sub", "mint"]) {
       const r = seedable(p, kind);
       if (r) out.push({ kind, ...r.what, options: r.changes.map(c => changed(p, c)) });

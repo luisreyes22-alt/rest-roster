@@ -53,6 +53,20 @@ test("Candy Boost: double EXP per candy, more Dream Shards each", () => {
   assert.deepStrictEqual([r.candy, r.shards], [488, 413765]);
 });
 
+test("Candy Boost: how far its candies go in the days it's on", () => {
+  const p = { species: "Ralts", level: 12, nature: "Bashful", frequency: "80 mins 0 secs", mainSkillLevel: 1, subskills: {}, ingredients: {} };
+  const candy = boost => F.nextSteps(p, boost).filter(s => s.kind === "candy");
+  const full = { exp: 2, shards: 5, perDay: 500, days: 1 };
+  assert.deepStrictEqual(candy(full).map(s => s.to), [25, 30, 50]); // 488 of the day's 500 candies
+  const to50 = candy(full)[2], plain = F.levelUpCost(p, 50);
+  assert.deepStrictEqual([to50.candy, to50.shards, to50.days, to50.plain], [488, 413765, 1, { candy: plain.candy, shards: plain.shards }]);
+  assert.strictEqual(to50.options[0].level, 50);
+  // Too few candies for the next unlock: the last level they reach
+  const short = candy({ exp: 2, shards: 4, perDay: 50, days: 1 }), cost = to => F.levelUpCost(p, to, 0, { exp: 2, shards: 4 }).candy;
+  assert.ok(short.length === 1 && short[0].to < 25 && cost(short[0].to) <= 50 && cost(short[0].to + 1) > 50);
+  assert.deepStrictEqual(candy().map(s => [s.to, s.plain]), [[25, undefined]]);
+});
+
 test("candies this week: the next unlock that adds the most Power per candy", () => {
   const sub = (n10, n25, n50) => ({ 10: { name: n10 }, 25: { name: n25 }, 50: { name: n50 }, 70: { name: "Inventory Up S" }, 80: { name: "Inventory Up S" } });
   const roster = [

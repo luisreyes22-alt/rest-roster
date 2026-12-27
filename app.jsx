@@ -2538,8 +2538,8 @@ function ImportInput({inputRef, onImport}) {
 // ── To do this week ───────────────────────────────────────────────────────────
 // One list on Home with the best move from each screen: Nap Island, candies, a Good Sleep Day
 // and seeds or mints. Each Pokémon gets one job, so the list never says the same name twice.
-// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen
-function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false) {
+// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen. boost: the kind of Candy Boost they count
+function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, boost = "") {
   const F = window.Formulas, used = new Set(), out = [];
   const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
   // Someone already on Nap Island: when to bring them back, instead of who to send
@@ -2561,7 +2561,7 @@ function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false) 
   const raise = step(["candy"]), candy = raises === false && F.bestCandySteps(roster, used)[0];
   if (raise) {
     used.add(raise.pokemon.id);
-    out.push({key: "candy", pokemon: raise.pokemon, open: true, title: `Give ${raise.pokemon.name} ${shortNumber(raise.candy)} candies`, text: `To Lv. ${raise.to} · ${stepGain(raise)}${stepIslands(raise)}`});
+    out.push({key: "candy", pokemon: raise.pokemon, open: true, title: `Give ${raise.pokemon.name} ${shortNumber(raise.candy)} candies`, text: `To Lv. ${raise.to}${raise.plain ? ` · ${BOOST_NAMES[boost]}` : ""} · ${stepGain(raise)}${stepIslands(raise)}`});
   } else if (candy) {
     used.add(candy.pokemon.id);
     out.push({key: "candy", pokemon: candy.pokemon, open: true, title: `Give ${candy.pokemon.name} ${shortNumber(candy.candy)} candies`,
@@ -2588,8 +2588,9 @@ function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false) 
 
 function WeekTodo({roster, onGo}) {
   const today = window.SleepEvents.gameDay();
-  const raises = useRaises(roster, openWeek());
-  const list = React.useMemo(() => weekTodo(roster, today, raises), [roster, today, raises]);
+  const boost = window.SleepEvents.candyBoost(today); // on Home only once it can be used
+  const raises = useRaises(roster, openWeek(), false, boost?.on ? boostPlan(boost.kind, today) : undefined);
+  const list = React.useMemo(() => weekTodo(roster, today, raises, boost?.kind), [roster, today, raises, boost?.kind]);
   if (!list.length) return null;
   return (
     <section className="card" style={{marginTop:14}}>
@@ -3022,26 +3023,28 @@ function useDreamTeam(roster, week, ready) {
 
 // Who to raise for this week's strongest team (DreamTeam.raises), worked out off the page and kept on this device
 // until the Box or the week changes. Returns {total, steps}, null until it's known, or false when there's no answer to give.
-const RAISE_KEY = "pks_raise_v1";
-function useRaises(roster, week, wait) {
+// boost: a Candy Boost to spend them in (boostPlan).
+const RAISE_KEY = "pks_raise_v1", RAISES_KEPT = 4;
+const keptRaises = () => { const list = store.json(RAISE_KEY); return Array.isArray(list) ? list : []; };
+function useRaises(roster, week, wait, boost) {
   const island = GAME.islands[week.island], berries = (week.berries || []).filter(Boolean);
   const ready = roster.length >= 5 && !!island && !!week.meal && week.pot > 0 && (!(island.expert || island.weeklyBerries) || berries.length === 3);
   const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
   const ask = JSON.stringify({island: week.island, meal: week.meal, berries: week.berries, bonus: week.bonus, pot: week.pot, oneLegendary: week.oneLegendary, excluded: week.excluded,
-    recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event});
+    recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event, boost});
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
-  const [answer, setAnswer] = useState(() => store.json(RAISE_KEY));
-  const mine = !!answer && answer.key === key, known = mine && !answer.partial;
+  const [answer, setAnswer] = useState(null);
+  const kept = React.useMemo(() => keptRaises().find(a => a.key === key), [key]);
+  const now = answer && answer.key === key ? answer : kept;
+  const mine = !!now, known = mine && !now.partial;
   useEffect(() => {
     if (!key || wait || known) return;
-    const kept = store.json(RAISE_KEY);
-    if (kept && kept.key === key) { setAnswer(kept); return; }
     let worker;
     const timer = setTimeout(() => {
       worker = new Worker("./dreamteam-worker.js");
       worker.onmessage = ({data}) => {
         const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
-        if (!data.partial) { worker.terminate(); if (!data.error) store.set(RAISE_KEY, JSON.stringify(next)); }
+        if (!data.partial) { worker.terminate(); if (!data.error) store.set(RAISE_KEY, JSON.stringify([next, ...keptRaises().filter(a => a.key !== key)].slice(0, RAISES_KEPT))); }
         setAnswer(next);
       };
       worker.onerror = () => setAnswer({key, error: true});
@@ -3050,22 +3053,37 @@ function useRaises(roster, week, wait) {
     }, 400);
     return () => { clearTimeout(timer); worker?.terminate(); };
   }, [key, wait, known]);
-  return !ready || mine && answer.error ? false : mine ? answer : null;
+  return !ready || mine && now.error ? false : now || null;
+}
+// A Candy Boost to plan with: the event's own if there is one of that kind, or else what the game usually gives, for a week
+const BOOST_NAMES = {mini: "Mini Candy Boost", full: "Candy Boost"};
+function boostPlan(kind, today = window.SleepEvents.gameDay()) {
+  if (!kind) return undefined;
+  const E = window.SleepEvents, now = E.candyBoost(today), {exp, shards, perDay, days} = now && now.kind === kind ? now : {...E.BOOSTS[kind], days: 7};
+  return {exp, shards, perDay, days};
 }
 // "860 candies to Lv. 60", "Main Skill Seed: level 3 to 4"
-const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
+const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
 const stepGain = s => `+${roughly(s.gain)} strength a day`;
 const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
-function RaiseList({raises, byId, island, onOpen}) {
-  const steps = raises.steps.filter(s => byId.has(s.id));
+function RaiseList({raises, byId, island, onOpen, boostKind, onBoost}) {
+  const boost = boostPlan(boostKind), name = BOOST_NAMES[boostKind], event = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
+  const steps = raises ? raises.steps.filter(s => byId.has(s.id) && (!boost || s.kind === "candy")) : [];
+  const when = name && (event && event.kind === boostKind ? event.on ? `${event.event.name} has it until ${dayLabel(event.event.end)}, 4 a.m.` : `It starts ${dayLabel(event.event.start)} with ${event.event.name}.` : "Planned for a week with it.");
   return (
     <section aria-label="Who to raise" style={{marginBottom:16}}>
       <h2 className="bar">Who to raise</h2>
-      <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `What one more step on each would add to your strongest team on ${island}. The most for each candy goes first.` : `No single step adds much to your strongest team on ${island} right now.`}</p>
+      <div className="chips fit" role="group" aria-label="Candy Boost">
+        {["", "mini", "full"].map(k => <button key={k} className="chip" aria-pressed={boostKind === k} onClick={()=>onBoost(k)}>{k === "mini" ? "Mini Boost" : k ? "Candy Boost" : "No boost"}</button>)}
+      </div>
+      {boost && <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{`${name}: ${boost.exp === 2 ? "double" : `${boost.exp} times the`} EXP from candies for ${boost.shards} times the Dream Shards, up to ${boost.perDay} candies a day in all. ${when}`}</p>}
+      {!raises ? <p role="status" className="hint" style={{textAlign:"center",fontSize:14}}>Looking for who to raise…</p>
+        : boost ? <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `Who to use it on for your strongest team on ${island}. The most for each Dream Shard goes first.` : `Nobody adds much to your strongest team on ${island} in that time.`}</p>
+        : <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{steps.length ? `What one more step on each would add to your strongest team on ${island}. The most for each candy goes first.` : `No single step adds much to your strongest team on ${island} right now.`}</p>}
       <ul style={{listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8}}>
         {steps.map(s => {
           const p = byId.get(s.id);
-          const more = [s.kind === "candy" && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
+          const more = [s.kind === "candy" && unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
             s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")].filter(Boolean).join(" · ");
           return (
             <li key={s.kind + s.id}>
@@ -3075,6 +3093,7 @@ function RaiseList({raises, byId, island, onOpen}) {
                   <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
                   <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(s)}</span>
                   <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{stepGain(s)} ({Math.round(s.gain / raises.total * 100)}%)</span>
+                  {s.plain && <span style={{display:"block",fontSize:13}}>{shortNumber(s.shards)} Dream Shards. Without the boost, {shortNumber(s.plain.candy)} candies and {shortNumber(s.plain.shards)}</span>}
                   <span className="hint" style={{display:"block",fontSize:13}}>{more}</span>
                 </span>
                 <Icon name="caret-right" size={14}/>
@@ -3321,7 +3340,10 @@ function DreamTeamView({roster, onGoAdd, onOpen, group}) {
   const event = window.SleepEvents.joinBonus(counted);
   const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
   const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
-  const raises = useRaises(roster, week, !plan || busy || more || !forStrength);
+  // A Candy Boost that is on or about to start is chosen by itself
+  const [boostPick, setBoostKind] = useState(null);
+  const boostKind = boostPick ?? (window.SleepEvents.candyBoost(window.SleepEvents.gameDay())?.kind || "");
+  const raises = useRaises(roster, week, !plan || busy || more || !forStrength, boostPlan(boostKind));
   const change = patch => setWeek(w => withPatch(w, patch));
   const byId = new Map(roster.map(p => [p.id, p]));
   const options = plan ? plan.options : [];
@@ -3456,7 +3478,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, group}) {
               </div>
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
               {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
-              {raises ? <RaiseList raises={raises} byId={byId} island={week.island} onOpen={onOpen}/> : raises === null && !more && !busy && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for who to raise…</p>}
+              {(raises || raises === null && !more && !busy) && <RaiseList raises={raises} byId={byId} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind}/>}
             </React.Fragment>
           ) : option.dish ? (
             <React.Fragment>

@@ -110,3 +110,14 @@ test("an event typed wrong can't break the app or count a wrong bonus", () => {
   assert.strictEqual(JSON.stringify(E.EVENTS), before);
   assert.strictEqual(E.setEvents(FILE), false); // the same again: nothing to redraw
 });
+
+test("the Candy Boost that is on or about to start, with its own numbers", () => {
+  const boost = (perDay, start, end) => ({ id: start, name: "Made-up Week", start, end, candyBoost: { exp: 2, shards: 4, perDay }, notes: [] });
+  const list = [boost(500, "2027-03-08", "2027-03-15"), boost(60, "2027-02-01", "2027-02-08")];
+  const at = day => { const b = E.candyBoost(day, list); return b && [b.kind, b.on, b.days, b.perDay]; };
+  assert.deepStrictEqual(at("2027-01-24"), null);
+  assert.deepStrictEqual(at("2027-01-25"), ["mini", false, 7, 60]);
+  assert.deepStrictEqual(at("2027-02-07"), ["mini", true, 1, 60]);
+  assert.deepStrictEqual(at("2027-02-08"), null);
+  assert.deepStrictEqual(at("2027-03-10"), ["full", true, 5, 500]);
+});
