@@ -256,10 +256,10 @@
     const base = cloud.weeks.filter(w => !removed.includes(w.id)), board = { weeks: base, removed };
     const news = local.weeks.filter(w => { const monday = mondayOfWeek(w);
       return !base.some(x => x.id === w.id) && !removed.includes(w.id) && !(monday && hasWeek(board, monday)); });
-    const shinies = cloud.shinyLog || [];
+    const kept = list => (list || []).filter(s => !removed.includes(s.id)), shinies = kept(cloud.shinyLog);
     const { removed: marks, ...rest } = { ...cloud, ...local, ...cloud };
     return { ...rest, players: [...new Set([...cloud.players, ...local.players])],
-      weeks: news.reduce(insertWeek, base), shinyLog: [...shinies, ...(local.shinyLog || []).filter(s => !shinies.some(x => x.id === s.id))],
+      weeks: news.reduce(insertWeek, base), shinyLog: [...shinies, ...kept(local.shinyLog).filter(s => !shinies.some(x => x.id === s.id))],
       shinyBaseCounts: { ...(local.shinyBaseCounts || {}), ...(cloud.shinyBaseCounts || {}) }, ...(removed.length ? { removed } : {}) };
   }
   // Someone's changes to the Board put on top of the shared one as it is now, so what others wrote meanwhile
@@ -316,7 +316,50 @@
     return canon(now) === canon(last) ? null : { use, taken: now };
   }
 
-  root.Sync = { canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
+  // ── Shiny Log ──
+  // A shiny logged from someone's Box gets its Pokémon's id, so no two devices log it twice and evolving it
+  // doesn't make it new.
+  const shinyId = pokemonId => "shiny_box_" + pokemonId;
+  // The shinies in a player's Box that their log doesn't have. One typed by hand counts for one of the same
+  // line (lineOf: Vaporeon and Eevee are the same). One taken out of the log isn't offered again.
+  function shiniesToLog(board, player, roster, lineOf) {
+    const log = board.shinyLog || [], ids = new Set([...log.map(s => s.id), ...(board.removed || [])]), byHand = {};
+    for (const s of log) if (s.player === player && !String(s.id).startsWith("shiny_box_")) { const l = lineOf(s.species); byHand[l] = (byHand[l] || 0) + 1; }
+    return roster.filter(p => p.isShiny && !ids.has(shinyId(p.id))).filter(p => { const l = lineOf(p.species); return byHand[l] > 0 ? !byHand[l]-- : true; });
+  }
+  // The Board with those Pokémon in the player's log. date: the day they were found, "" if it isn't known;
+  // then they come out of the count "before the log", which already had them. skip: ones not to offer again.
+  function logShinies(board, player, list, date, skip = []) {
+    const log = board.shinyLog || [], ids = new Set(list.map(p => shinyId(p.id)));
+    const news = list.filter(p => !log.some(s => s.id === shinyId(p.id))).map(p => ({ id: shinyId(p.id), player, species: p.species, date, note: "" }));
+    const { removed: before, ...rest } = board, had = (board.shinyBaseCounts || {})[player] || 0;
+    const removed = [...new Set([...(before || []).filter(r => !ids.has(r)), ...skip.map(p => shinyId(p.id))])];
+    return { ...rest, shinyLog: [...log, ...news], ...(removed.length ? { removed } : {}),
+      ...(had && !date ? { shinyBaseCounts: { ...board.shinyBaseCounts, [player]: Math.max(0, had - news.length) } } : {}) };
+  }
+  // Out of the log, and remembered as removed so it doesn't come back from the Box or another device
+  function removeShiny(board, id) {
+    if (!(board.shinyLog || []).some(s => s.id === id)) return board;
+    return { ...board, shinyLog: board.shinyLog.filter(s => s.id !== id), removed: [...new Set([...(board.removed || []), id])] };
+  }
+  function restoreShiny(board, entry) {
+    if (board.shinyLog.some(s => s.id === entry.id)) return board;
+    const { removed, ...rest } = board, left = (removed || []).filter(r => r !== entry.id);
+    return { ...rest, ...(left.length ? { removed: left } : {}), shinyLog: [...board.shinyLog, entry] };
+  }
+
+  // ── Snorlax's rank ──
+  // ranks: the strength each of an island's 35 ranks starts at (Basic, Great and Ultra 1 to 5, Master 1 to 20).
+  // Returns {kind, number, name, next: {name, left}}; next is null at the top, and all of it without a number or island.
+  const rankName = i => i < 15 ? [["Basic", "Great", "Ultra"][Math.floor(i / 5)], i % 5 + 1] : ["Master", i - 14];
+  function rankOf(ranks, strength) {
+    if (!ranks || !ranks.length || !(strength > 0)) return null;
+    const i = ranks.filter(r => r <= strength).length - 1, [kind, number] = rankName(i);
+    return { kind, number, name: `${kind} ${number}`, next: i + 1 < ranks.length ? { name: rankName(i + 1).join(" "), left: ranks[i + 1] - strength } : null };
+  }
+
+  root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
+    canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow };
 })(typeof self !== "undefined" ? self : globalThis);

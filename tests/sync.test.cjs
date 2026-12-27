@@ -274,3 +274,68 @@ test("the Board's island and dish go into the Dream Team once, and what each per
   assert.deepStrictEqual(S.fromBoard(info, old, undefined, W).use, {});
   assert.deepStrictEqual(S.fromBoard(info, { island: "", dishType: "" }, undefined, W).use, info);
 });
+
+// ── Shiny Log from the Box ──
+const game = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "gameData.json"), "utf8"));
+const lineOf = n => { while (game.species[n]?.evolvesFrom) n = game.species[n].evolvesFrom; return n; };
+const logged = (id, player, species) => ({ id, player, species, date: "2026-12-01" });
+const box = [{ id: "p1", species: "Vaporeon", isShiny: true }, { id: "p2", species: "Pikachu", isShiny: true }, { id: "p3", species: "Ralts" }];
+const shinyBoard = more => ({ players: ["Ana", "Ben"], weeks: [], shinyLog: [], shinyBaseCounts: {}, ...more });
+const waiting = b => S.shiniesToLog(b, "Ana", box, lineOf).map(p => p.id);
+
+test("the Box's shinies that aren't in the log are offered once", () => {
+  assert.deepStrictEqual(waiting(shinyBoard()), ["p1", "p2"]);
+  // Eevee typed by hand is this Vaporeon; Ben's Pikachu isn't Ana's
+  assert.deepStrictEqual(waiting(shinyBoard({ shinyLog: [logged("s1", "Ana", "Eevee"), logged("s2", "Ben", "Pikachu")] })), ["p2"]);
+  const b = S.logShinies(shinyBoard(), "Ana", [box[0]], "2026-12-27", [box[1]]);
+  assert.deepStrictEqual(b.shinyLog.map(s => [s.id, s.player, s.species, s.date]), [["shiny_box_p1", "Ana", "Vaporeon", "2026-12-27"]]);
+  assert.deepStrictEqual(waiting(b), []);
+  assert.strictEqual(S.logShinies(b, "Ana", [box[0]], "").shinyLog.length, 1);
+});
+
+test("one line logged once by hand stands for only one in the Box", () => {
+  const two = [{ id: "x", species: "Eevee", isShiny: true }, { id: "y", species: "Jolteon", isShiny: true }];
+  assert.deepStrictEqual(S.shiniesToLog(shinyBoard({ shinyLog: [logged("s1", "Ana", "Eevee")] }), "Ana", two, lineOf).map(p => p.id), ["y"]);
+});
+
+test("old shinies come out of the count before the log, new ones don't", () => {
+  const b = shinyBoard({ shinyBaseCounts: { Ana: 5, Ben: 2 } });
+  assert.deepStrictEqual(S.logShinies(b, "Ana", box.slice(0, 2), "").shinyBaseCounts, { Ana: 3, Ben: 2 });
+  assert.deepStrictEqual(S.logShinies(b, "Ana", box.slice(0, 2), "2026-12-27").shinyBaseCounts, { Ana: 5, Ben: 2 });
+});
+
+test("a shiny taken out of the log stays out, on every device, until it's undone", () => {
+  const b = S.logShinies(shinyBoard(), "Ana", box.slice(0, 2), ""), entry = b.shinyLog[0], out = S.removeShiny(b, entry.id);
+  assert.deepStrictEqual([out.shinyLog.length, waiting(out)], [1, []]);
+  assert.strictEqual(S.mergeBoards(out, b).shinyLog.length, 1);
+  assert.strictEqual(S.mergeChanges(b, b, out).shinyLog.length, 1);
+  assert.strictEqual(S.mergeChanges(b, out, b).shinyLog.length, 1);
+  const back = S.restoreShiny(out, entry);
+  assert.deepStrictEqual([back.shinyLog.length, back.removed], [2, undefined]);
+  assert.strictEqual(S.mergeChanges(out, back, out).shinyLog.length, 2);
+});
+
+test("two devices logging the same Pokémon keep one", () => {
+  const base = shinyBoard(), one = S.logShinies(base, "Ana", [box[0]], "2026-12-27"), other = S.logShinies(base, "Ana", [box[0]], "2026-12-28");
+  assert.deepStrictEqual(S.mergeChanges(base, other, one).shinyLog.map(s => s.date), ["2026-12-27"]);
+});
+
+// ── Snorlax's rank ──
+test("every island has its 35 ranks, each higher than the one before", () => {
+  for (const [name, i] of Object.entries(game.islands)) {
+    assert.strictEqual(i.ranks.length, 35, name);
+    assert.ok(i.ranks.every((r, n) => n === 0 ? r === 0 : r > i.ranks[n - 1]), name);
+  }
+});
+
+test("a number becomes the rank it reaches on that island", () => {
+  const at = (island, n) => S.rankOf(game.islands[island].ranks, n);
+  assert.strictEqual(at("Greengrass Isle", 253168).name, "Master 2");
+  assert.deepStrictEqual(at("Greengrass Isle", 253169), { kind: "Master", number: 3, name: "Master 3", next: { name: "Master 4", left: 33652 } });
+  assert.strictEqual(at("Amber Canyon", 253169).name, "Great 1");
+  assert.strictEqual(at("Snowdrop Tundra", 1).name, "Basic 1");
+  assert.strictEqual(at("Taupe Hollow", 174869).name, "Ultra 1");
+  assert.deepStrictEqual([at("Cyan Beach", 9e6).name, at("Cyan Beach", 9e6).next], ["Master 20", null]);
+  assert.strictEqual(at("Cyan Beach", 0), null);
+  assert.strictEqual(S.rankOf(undefined, 5), null);
+});

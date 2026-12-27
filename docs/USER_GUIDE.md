@@ -218,6 +218,11 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
   pace. Sunday's double pot or a Good Sleep Day can change it. **Day by day** shows everyone's last number of each day.
+- **Rank**: next to each number, the ball and rank it reaches on this week's island (Master 7, for example), and under yours
+  how much is left for the next one. It comes from the number and the island, so there's nothing to choose.
+- **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
+  had show up there to add with one button. Tap a shiny to change its date or remove it. **Log a shiny by hand** is for
+  whoever doesn't keep their Box here.
 - **Last week**: the week closes Sunday at 11:59 p.m. and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
@@ -252,6 +257,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (shinies and ranks)**: The Shiny Log fills itself from your Box, and the Board shows each player's rank on the island.
 - **2026-12-24 (one island and dish)**: The Board's island and dish go into everyone's Dream Team by themselves. Choosing them in Dream Team fills in the Board if nobody has yet; if you pick another island just for you, it stays yours.
 - **2026-12-24 (events by themselves)**: New game events show up when you open the app with internet, without waiting for a new version.
 - **2026-12-24 (Board history)**: What you log on the Board without internet, or at the same time as someone else, no longer erases what they logged.
