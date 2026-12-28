@@ -99,7 +99,7 @@ Ingredients and Main Skill side by side, best of each in green; tap a name to ju
 
 ## Sync between devices
 
-In **Box → Options → Sync with Google**, sign in with Google to keep the same Box on your phone and your computer.
+In **Box → Options → Sign in with Google**, sign in to keep the same Box on your phone and your computer.
 Only accounts added to the project can sync. Changes go both ways by themselves, and while you're offline they wait
 and go up when you're back. The Box line says **Synced**, **Saving…** or **Offline**.
 

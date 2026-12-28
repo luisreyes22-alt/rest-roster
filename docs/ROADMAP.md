@@ -753,3 +753,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Expert Mode's berries open as wide as the form. Compare says each Pokémon's level, and its RP if that's the same too.
   - Messages show above the tab bar instead of over the title, red when something failed. Tick boxes are our own, so they aren't
     white squares at night. Bringing in a copy asks in the app's own window (`Ask`), and can now be canceled.
+  - Second stage, the shared pieces: gold icons were under 3:1 by day (`--gold-icon`), dark Pokémon got lost at night
+    (`--behind-mon`), and the pills and coral are calmer at night. The magnifier is a line, since a small filled one looked like a dot.
+  - Every notice uses `.btn`. Of the ones that aren't a problem only the most important shows, so they don't push the screen down.
+  - The splash shows the sleeping drawing, as its words say. `splash.jpg` stays in the repo but the app no longer loads it (300 KB less).

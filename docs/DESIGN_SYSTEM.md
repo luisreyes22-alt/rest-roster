@@ -27,7 +27,8 @@ how to use them; it doesn't repeat their values.
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
 | Actions, section bars | green | bright green |
 | Where you are in a Pokémon, Back | coral | coral |
-| Behind a Pokémon or ingredient | pale yellow circle | blue circle |
+| Behind a Pokémon or ingredient | pale yellow circle | blue circle, lighter behind a Pokémon (`--behind-mon`) so the dark ones show |
+| Gold icons (sparkle, crown, lightning) | `--gold-icon`, darker than the gold borders | bright gold |
 
 Type is M PLUS Rounded 1c (500, 700, 800). Its request lists the characters we use so it stays small; add new
 ones to the address in both `index.html` and `sw.js`.
@@ -71,6 +72,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
 | `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
 | `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
+| `Notice`, `.notice-line` | Stays until dealt with. What went wrong always shows; the others one at a time (`dataNotices`) |
 | `Ask` (`.ask`) | A question over the screen, instead of the browser's own window |
 | `.sheet-foot[data-sure]` | The bottom bar while it asks before removing |
 | `.berry-fields`, `.berry-list` | Expert Mode's favorite berries, and the list that opens across them |

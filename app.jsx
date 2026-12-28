@@ -94,7 +94,9 @@ const POKE_ICONS = {
   // A Poké Ball under a magnifying glass
   "poke-search": <g><path fillRule="evenodd" d="M10 1a9 9 0 0 1 7.300 14.200l5 5a1.500 1.500 0 0 1-2.100 2.100l-5-5A9 9 0 1 1 10 1zm0 2.400a6.600 6.600 0 1 0 0 13.200 6.600 6.600 0 0 0 0-13.200z"/><Ball x={10} y={10} r={5}/></g>,
   // A Poké Ball asleep in the moon
-  "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z" opacity=".55"/><Ball x={17} y={8} r={5.800}/></g>,
+  "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z"/><Ball x={17} y={8} r={5.800}/></g>,
+  // Drawn as a line: filled in, a small one looks like a dot
+  "search": <path d="M10.500 2a8.500 8.500 0 0 1 6.700 13.700l4.400 4.400a1.400 1.400 0 0 1-2 2l-4.400-4.400A8.500 8.500 0 1 1 10.500 2zm0 2.800a5.700 5.700 0 1 0 0 11.400 5.700 5.700 0 0 0 0-11.400z" fillRule="evenodd"/>,
   // Trophy with a Poké Ball
   "poke-trophy": <g><path fillRule="evenodd" d="M5.500 1.500h13v2H22v3a5 5 0 0 1-4.300 5 6.500 6.500 0 0 1-4.200 3.300v3.700H17a1 1 0 0 1 1 1v3H6v-3a1 1 0 0 1 1-1h3.500v-3.700a6.500 6.500 0 0 1-4.200-3.300A5 5 0 0 1 2 6.500v-3h3.500zm-1.700 3.700v1.300a3.200 3.200 0 0 0 1.700 2.800V5.200zm16.400 0h-1.700v4.100a3.200 3.200 0 0 0 1.700-2.800z"/><circle cx="12" cy="7.600" r="4.900" fill="var(--icon-bg, var(--surface))"/><Ball x={12} y={7.600} r={4.200}/></g>,
 };
@@ -156,18 +158,18 @@ function PokemonSprite({species, size, isShiny}) {
         border:"1px solid var(--border)",display:"flex",alignItems:"center",justifyContent:"center",
         flexShrink:0,fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)",position:"relative"}}>
         {species?.[0] || "?"}
-        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--gold-line)"}}/>}
+        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--gold-icon)"}}/>}
       </div>
     );
   }
   return (
     <div className={isEventForm(species) ? "event-form" : undefined} title={isEventForm(species) ? "Event Pokémon" : undefined}
-      style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
+      style={{width:s,height:s,borderRadius:"50%",background:"var(--behind-mon)",
       border:isShiny?"2px solid var(--gold-line)":"none",flexShrink:0,position:"relative"}}>
-      {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)"}}>{species?.[0]}</span>}
+      {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-primary)"}}>{species?.[0]}</span>}
       <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)} onLoad={e=>{ const img = e.currentTarget; (img.decode ? img.decode() : Promise.resolve()).catch(()=>{}).then(()=>setLoaded(true)); }}
         style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
-      {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-line)",
+      {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-icon)",
         filter:"drop-shadow(0 0 2px var(--surface))"}}/>}
     </div>
   );
@@ -608,7 +610,8 @@ const NOTICE_TONES = {
   warn: ["var(--danger-bg)", "var(--danger)", "warning"],
   info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
 };
-// A message that stays until it's dealt with. actions: [label, onClick], the first is the main one.
+// A message that stays until it's dealt with. actions: [label, onClick, detail], the first is
+// the main one; with details or more than two, each goes on its own row.
 function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
   const [bg, line, toneIcon] = NOTICE_TONES[tone], icon = ownIcon || toneIcon;
   // Compact: a smaller box whose buttons sit under the words, for reminders that shouldn't cover a screen
@@ -635,12 +638,11 @@ function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
           <div style={{fontSize:14,lineHeight:1.45,marginTop:2}}>{children}</div>
         </div>
       </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
-        {actions.map(([label, onClick], i) => (
-          <button key={label} onClick={onClick} style={{flex:"1 1 130px",padding:"11px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
-            border:`1px solid ${i ? "var(--border-strong)" : "var(--accent)"}`,background:i ? "var(--surface)" : "var(--accent)",color:i ? "var(--text-primary)" : "var(--on-accent)"}}>{label}</button>
+      {actions.length > 0 && <div className={actions.length > 2 || actions.some(a => a[2]) ? "notice-actions rows" : "notice-actions"}>
+        {actions.map(([label, onClick, detail], i) => (
+          <button key={label} className={i ? "btn quiet" : "btn"} onClick={onClick}><span>{label}{detail && <small>{detail}</small>}</span></button>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -1323,7 +1325,7 @@ function SpeciesInput({value, onSelect, id = "species"}) {
       <label htmlFor={id}>Pokémon</label>
       <div style={{position:"relative"}}>
         <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",display:"grid"}}>
-          {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="magnifying-glass" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
+          {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="search" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
         </span>
         <input id={id} value={text} placeholder="Type its name, e.g. Pikachu" autoComplete="off" style={{paddingLeft:48}}
           onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -1457,7 +1459,7 @@ function RecordingScan({roster, onApply}) {
   const shinyCheck = (c, x) => (
     <label className="check">
       <input type="checkbox" checked={x.owned ? x.markShiny : x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})}/>
-      <Icon name="sparkle" size={17} style={{color:"var(--gold-line)"}}/>
+      <Icon name="sparkle" size={17} style={{color:"var(--gold-icon)"}}/>
       <span>{x.owned ? "Mark it shiny" : "It's shiny"}{x.looks && <span className="hint">Looks shiny from its colors</span>}</span>
     </label>
   );
@@ -1756,7 +1758,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const check = (key, label, icon, note) => (
     <label className="check">
       <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)}/>
-      <Icon name={icon} size={17} style={{color:"var(--gold-line)"}}/>
+      <Icon name={icon} size={17} style={{color:icon === "leaf" ? "var(--success)" : "var(--gold-icon)"}}/>
       <span>{label}{note && <span className="hint">{note}</span>}</span>
     </label>
   );
@@ -1944,7 +1946,7 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
   return (
     <div>
       <div style={{position:"relative",marginBottom:14}}>
-        <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
+        <Icon name="search" size={18} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
         <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box"
           placeholder="Search by name or species" style={{paddingLeft:32}}/>
       </div>
@@ -2317,7 +2319,7 @@ function BulkEditTable({roster, onUpdateField}) {
     <div>
       <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap",alignItems:"center"}}>
         <div style={{flex:"1 1 200px",position:"relative"}}>
-          <Icon name="magnifying-glass" size={18} style={{position:"absolute",left:14,top:14,color:"var(--text-muted)"}}/>
+          <Icon name="search" size={18} style={{position:"absolute",left:14,top:14,color:"var(--text-muted)"}}/>
           <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search by name or species"
             placeholder="Search by name or species" style={{paddingLeft:40}}/>
         </div>
@@ -2354,14 +2356,11 @@ function BulkEditTable({roster, onUpdateField}) {
 const listNames = list => list.slice(0, 6).map(p => p.name).join(", ") + (list.length > 6 ? ` and ${list.length - 6} more` : "");
 
 function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
-  const button = (main) => ({padding:"9px 16px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,
-    background:main?"var(--accent)":"var(--surface)",color:main?"var(--on-accent)":"var(--text-secondary)",
-    border:`1px solid ${main?"var(--accent)":"var(--border)"}`});
   const total = plan ? plan.news.length + plan.changed.length : 0;
   return (
     <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--accent-soft)":"var(--surface-alt)",border:`1px solid ${plan?"var(--accent)":"var(--border)"}`,
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <Icon name={status === "on" ? "check-circle" : "magnifying-glass"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
+      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
       <div style={{flex:1,minWidth:200}}>
         <div style={{fontSize:15,fontWeight:700}}>
           {plan ? (total ? "The scanner sent your Pokémon" : "Your Box already has all of it")
@@ -2378,10 +2377,10 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
             : "Open DrowsyCraft Scanner from your Desktop. If the browser asks to access apps or devices on this computer, choose Allow."}
         </div>
       </div>
-      <div style={{display:"flex",gap:8}}>
-        {plan && total > 0 && <button onClick={onAccept} style={button(true)}>Add to my Box</button>}
-        {plan ? <button onClick={onDiscard} style={button(false)}>{total > 0 ? "Discard" : "OK"}</button>
-          : <button onClick={onClose} style={button(false)}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
+      <div className="notice-actions" style={{marginTop:0}}>
+        {plan && total > 0 && <button className="btn" onClick={onAccept}>Add to my Box</button>}
+        {plan ? <button className="btn quiet" onClick={onDiscard}>{total > 0 ? "Discard" : "OK"}</button>
+          : <button className="btn quiet" onClick={onClose}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
       </div>
     </section>
   );
@@ -2448,7 +2447,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
             </div>
           ) : menu && (
             <div>
-              {cloud.ready && !cloud.user && option("cloud-arrow-up", "Sync with Google", cloud.signIn, "main")}
+              {cloud.ready && !cloud.user && option("google-logo", "Sign in with Google", cloud.signIn, "main")}
               <p className="menu-label">Your Box</p>
               {option("download", "Save a copy", onExport)}
               {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
@@ -2467,7 +2466,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </div>
       )}><span style={{whiteSpace:"nowrap"}}>{roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
-          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
+          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
         <React.Fragment>
@@ -2497,7 +2496,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           <div className="box-bar">
           <div className="box-find">
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
-              <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
+              <Icon name="search" size={18} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
               <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
             </div>
             <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{flex:"1 1 0",minWidth:0}}>
@@ -2737,7 +2736,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
         {onSignIn && (
           <React.Fragment>
             <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn} disabled={signingIn} aria-busy={signingIn}>
-              <Icon name="cloud-arrow-down" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
+              <Icon name="google-logo" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
             <p className="hint" style={{textAlign:"center",marginTop:6}}>Brings your Box from another device. For invited players. <a href="./privacy.html">What sync keeps</a></p>
           </React.Fragment>
         )}
@@ -4110,7 +4109,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:8}}>
         <h2 style={{fontSize:16,fontWeight:800}}>{player}</h2>
         <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
-          <Icon name="sparkle" size={14} style={{color:"var(--gold-line)"}}/> {entries.length + before}
+          <Icon name="sparkle" size={14} style={{color:"var(--gold-icon)"}}/> {entries.length + before}
           {before > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({before} before the log)</span>}
         </span>
       </div>
@@ -4386,7 +4385,7 @@ function BoardJoin({cloud}) {
       <p style={{margin:"4px 0 10px"}}>
         {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and when the week ends on Sunday night DrowsyCraft writes down the winner."}
       </p>
-      {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
+      {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sign in with Google</button>}
     </section>
   );
 }
@@ -4421,7 +4420,7 @@ function SeasonRecap({board, year}) {
   return (
     <section className="card" aria-label={`${year} season recap`} style={{marginBottom:16}}>
       <h2 className="card-title">{year} season recap</h2>
-      <p style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800}}><Icon name="crown" size={20} style={{color:"var(--gold-line)"}}/> {listed(recap.champions)} won {year}</p>
+      <p style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800}}><Icon name="crown" size={20} style={{color:"var(--gold-icon)"}}/> {listed(recap.champions)} won {year}</p>
       <p className="hint" style={{fontSize:14,margin:"4px 0 12px"}}>{[
         `${countText(recap.weeks, "week")} played`, lead > 0 && `${countText(lead, "point")} ahead of ${listed(others.filter(p => p.points === next.points).map(p => p.name))}`,
         recap.since && `in front for good since the week of ${dayLabel(recap.since).replace(/^\w+, /, "")}`,
@@ -4516,7 +4515,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                 <h2 className="card-title">Champions</h2>
                 {champions.map(c => (
                   <div key={c.year} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderTop:"1px solid var(--border)"}}>
-                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>
+                    <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/>
                     <span style={{fontWeight:800,width:44}}>{c.year}</span>
                     <span style={{flex:1,fontWeight:700}}>{c.names.join(" & ")}</span>
                     <span style={{fontSize:14,color:"var(--text-secondary)"}}>{countText(c.points, "point")}</span>
@@ -4611,7 +4610,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                     <RemoveButton short className="btn danger calm" style={{minHeight:44,padding:"0 12px",fontSize:14}} onRemove={()=>onRemoveWeek(w.id)}/>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
-                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/> {w.winners.join(" & ")}
+                    <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/> {w.winners.join(" & ")}
                   </div>
                   <div className="hint" style={{display:"flex",gap:10,flexWrap:"wrap"}}>
                     {w.dishType && <span>{w.dishType}</span>}
@@ -5084,6 +5083,8 @@ function App() {
     const saved = point ? window.SafeData.readRoster(JSON.stringify(point.list)).list : [];
     const missing = saved.filter(p => !roster.some(o => o.id === p.id));
     const keepFile = key => ["Save the damaged file", () => downloadFile(`damaged-${key}-${today()}.json`, store.get(DAMAGED[key]) || store.get(key) || "")];
+    // What went wrong always shows; the rest one at a time, the most important first
+    const wrong = rosterUnsaved || boardUnsaved || damaged.length > 0 || !!cloud.refused, calm = !wrong && !cloud.ask;
     return (
       <React.Fragment>
         {(rosterUnsaved || boardUnsaved) && (
@@ -5106,9 +5107,9 @@ function App() {
         )}
         {cloud.ask && (
           <Notice tone="info" icon="cloud" title="Your account already has a Box"
-            actions={[["Join them", () => cloud.choose("join")],
-              [`Use the account's ${cloud.ask.cloud}` + (cloud.ask.losses?.cloud ? ` · removes ${cloud.ask.losses.cloud} here` : ""), () => cloud.choose("cloud")],
-              [`Use this device's ${cloud.ask.local}` + (cloud.ask.losses?.local ? ` · removes ${cloud.ask.losses.local} from the account` : ""), () => cloud.choose("local")]]}>
+            actions={[["Join them", () => cloud.choose("join"), "Keeps everyone"],
+              [`Use the account's ${cloud.ask.cloud}`, () => cloud.choose("cloud"), cloud.ask.losses?.cloud > 0 && `Removes ${cloud.ask.losses.cloud} from this device`],
+              [`Use this device's ${cloud.ask.local}`, () => cloud.choose("local"), cloud.ask.losses?.local > 0 && `Removes ${cloud.ask.losses.local} from the account`]]}>
             Your account has {cloud.ask.cloud} Pokémon and this device {cloud.ask.local}. Joining keeps everyone; if the same Pokémon differs, the account's wins. Both will then match, and you can undo it for a few seconds.
           </Notice>
         )}
@@ -5118,7 +5119,13 @@ function App() {
             {cloud.refused} isn't one of DrowsyCraft's invited players. Ask whoever invited you to add it, or sign in with another Google account.
           </Notice>
         )}
-        {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
+        {calm && updateReady && (
+          <div role="status" className="notice-line">
+            <span>A new version of DrowsyCraft is ready</span>
+            <button className="btn" onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.", null, true) : window.location.reload()}>Update</button>
+          </div>
+        )}
+        {calm && !updateReady && scan === "off" && view === VIEWS.ROSTER && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
           <Notice tone="info" compact title="Keep a copy of your Box"
             actions={[["Save a copy", () => { exportRoster(); showToast("Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
             Your {roster.length} Pokémon are only on this device.
@@ -5157,11 +5164,11 @@ function App() {
     { id: VIEWS.MISSING, label: "Missing",    icon: "poke-search" },
   ];
   if (gameError) return (
-    <div style={{padding:40,textAlign:"center"}}>
+    <div style={{minHeight:"100vh",padding:"24px 32px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
       <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
       <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
-      <button onClick={()=>window.location.reload()} style={{padding:"12px 24px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:16,fontWeight:800}}>Try again</button>
+      <button className="btn" onClick={()=>window.location.reload()}>Try again</button>
     </div>
   );
 
@@ -5171,11 +5178,11 @@ function App() {
       style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",
         justifyContent:"center",gap:18,padding:"40px 24px",background:"var(--bg)",textAlign:"center",
         cursor:gameLoaded?"pointer":"default"}}>
-      <img src="./splash.jpg" alt="" style={{width:"min(280px, 70vw)",borderRadius:"var(--radius-card)",
+      <img src="./bg-night.jpg" alt="" style={{width:"min(300px, 76vw)",aspectRatio:"1",objectFit:"cover",objectPosition:"50% 62%",borderRadius:"var(--radius-card)",
         boxShadow:"var(--shadow-card-hover)"}}/>
       <div className="display" style={{fontSize:26,fontWeight:700,color:"var(--text-primary)"}}>DrowsyCraft</div>
-      <div style={{fontSize:15,color:"var(--text-secondary)",maxWidth:280}}>
-        Shhh&hellip; the whole crew's out cold. 😴
+      <div style={{display:"flex",alignItems:"center",gap:8,fontSize:15,color:"var(--text-secondary)",maxWidth:300}}>
+        <Icon name="moon-stars" size={20} style={{color:"var(--accent-strong)"}}/> Shhh&hellip; the whole crew's out cold.
       </div>
     </div>
   );
@@ -5235,13 +5242,6 @@ function App() {
       </nav>
 
       <main className="app-content" id="content" tabIndex={-1}>
-        {updateReady && (
-          <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
-            borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
-            <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
-            <button onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.", null, true) : window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
-          </div>
-        )}
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
