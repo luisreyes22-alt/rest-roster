@@ -400,6 +400,10 @@
   const OTHER_SUBSKILLS = { "Sleep EXP Bonus": 0.221, "Research EXP Bonus": 0.221, "Dream Shard Bonus": 0.221, "Inventory Up S": 0.071, "Inventory Up M": 0.139, "Inventory Up L": 0.181 };
   const floorTo = (x, d) => Math.floor(x * 10 ** d + 1e-7) / 10 ** d;
 
+  // How much faster a sleep ribbon makes it, by evolutions left: without one, then with each of the two that change it
+  const ribbonSpeeds = left => left > 1 ? [1, 0.89, 0.75] : left === 1 ? [1, 0.95, 0.88] : [1, 1, 1];
+  const ribbonStep = (actual, left) => left > 0 ? Math.max(0, ribbonSpeeds(left).findIndex(r => Math.abs(r - actual) < 0.02)) : 0;
+
   // opts: level / skillLevel / minted / subskills override the Pokemon's own; fullRP adds OTHER_SUBSKILLS back.
   function production(p, opts = {}) {
     const sp = GAME?.species?.[p.species];
@@ -414,12 +418,7 @@
       * Math.max(0.65, 1 - sumOf(names, { "Helping Speed M": 0.14, "Helping Speed S": 0.07 }));
 
     // Sleep ribbons speed up Pokemon that can still evolve; infer it from the shown frequency.
-    let ribbon = 1;
-    if (sp.remainingEvolutions > 0) {
-      const actual = freqToSecs(p.frequency) / (sp.baseFrequency * pace(p.level || 1, (p.minted ? null : GAME.natures?.[p.nature]) || {}, subsAt(p.level || 1)));
-      const steps = sp.remainingEvolutions === 1 ? [1, 0.95, 0.88] : [1, 0.89, 0.75];
-      ribbon = steps.find(r => Math.abs(r - actual) < 0.02) || 1;
-    }
+    const ribbon = ribbonSpeeds(sp.remainingEvolutions)[ribbonStep(freqToSecs(p.frequency) / (sp.baseFrequency * pace(p.level || 1, (p.minted ? null : GAME.natures?.[p.nature]) || {}, subsAt(p.level || 1))), sp.remainingEvolutions)];
     const help = 5 * floorTo(3600 / (sp.baseFrequency * floorTo(pace(level, nat, subs) * ribbon, 4)), 2);
     const ingChance = floorTo(sp.ingredientPercent / 100 * mod(nat, "Ingredient finding", 1.2, 0.8) * (1 + sumOf(subs, INGREDIENT_FINDER_BONUS)), 4);
     const skillChance = floorTo(sp.skillPercent / 100 * (1 + sumOf(subs, SKILL_TRIGGER_BONUS)) * mod(nat, "Main skill chance", 1.2, 0.8), 4);
@@ -1091,17 +1090,6 @@
   const lineAfter = name => evolvesTo(name).flatMap(n => [n, ...lineAfter(n)]);
   const secsText = s => `${Math.floor(s / 60)} mins ${Math.round(s % 60)} secs`;
 
-  // The same Pokemon raised to a level, evolved if `into` says so. Its measured frequency keeps its
-  // nature and ribbons; only the level, the sub skills it unlocks and the species change.
-  function raisedTo(p, level, into = p.species) {
-    const from = p.level || 1, sp = GAME.species[into];
-    const speed = lv => Math.max(0.65, 1 - SLOT_LEVELS.filter(s => s <= lv)
-      .reduce((t, s) => t + ({ "Helping Speed M": 0.14, "Helping Speed S": 0.07 }[p.subskills?.[s]?.name] || 0), 0));
-    const pace = lv => (1 - 0.002 * (lv - 1)) * speed(lv);
-    const secs = freqToSecs(p.frequency) * pace(level) / pace(from) * sp.baseFrequency / GAME.species[p.species].baseFrequency;
-    return { ...p, level, species: into, berry: sp.berry, specialty: sp.specialty, frequency: secsText(secs) };
-  }
-
   // The same Pokemon as it would be after one change: {level}, {skillLevel}, {sub: {slot, to}} (a Sub Skill Seed)
   // or {minted: true}. Unlike production's options it's a whole Pokemon, so the Dream Team can use it: the sub
   // skills it unlocks also raise its main skill or its carry limit, and its frequency follows.
@@ -1117,6 +1105,119 @@
     const secs = freqToSecs(p.frequency) * pace(after) / pace(before) * (1 - 0.002 * ((level || p.level || 1) - 1)) / (1 - 0.002 * ((p.level || 1) - 1)) * calm;
     return { ...p, subskills: subs, level: level || p.level, minted: minted || p.minted, frequency: secsText(secs),
       mainSkillLevel: Math.min(max, (skillLevel || p.mainSkillLevel || 1) + more(MORE_SKILL)), carryLimit: (p.carryLimit || sp.carryLimitBase || 10) + more(MORE_CARRY) };
+  }
+  // The same Pokemon raised to a level and evolved into `into`. Each evolution raises its main skill one level and
+  // its Carry Limit by 5 more than the species' own; the speed a sleep ribbon gave it goes with the evolutions left.
+  // Its measured frequency keeps its nature. The main skill, berry and specialty are the new species'.
+  function evolved(p, level, into = p.species) {
+    const up = changed(p, { level: Math.max(p.level || 1, level) }), from = GAME.species[p.species], sp = GAME.species[into];
+    if (into === p.species) return { ...up, berry: sp.berry, specialty: sp.specialty };
+    const left = from.remainingEvolutions, nature = (!p.minted && GAME.natures?.[p.nature]) || {};
+    const speed = Math.max(0.65, 1 - SLOT_LEVELS.filter(s => s <= up.level).reduce((t, s) => t + ({ "Helping Speed M": 0.14, "Helping Speed S": 0.07 }[p.subskills?.[s]?.name] || 0), 0));
+    const plain = from.baseFrequency * (1 - 0.002 * (up.level - 1)) * speed * (nature.buff === "Speed of help" ? 0.9 : nature.nerf === "Speed of help" ? 1.075 : 1);
+    const secs = freqToSecs(up.frequency), step = ribbonStep(secs / plain, left), times = left - sp.remainingEvolutions;
+    const max = GAME.mainSkills?.[sp.mainSkill]?.maxLevel || 1;
+    return { ...up, species: into, berry: sp.berry, specialty: sp.specialty, mainSkill: sp.mainSkill,
+      frequency: secsText(secs / ribbonSpeeds(left)[step] * ribbonSpeeds(sp.remainingEvolutions)[step] * sp.baseFrequency / from.baseFrequency),
+      mainSkillLevel: Math.min(max, (up.mainSkillLevel || 1) + times), carryLimit: up.carryLimit - from.carryLimitBase + sp.carryLimitBase + 5 * times };
+  }
+  // What it can end up as: every last evolution of its line from here, or itself
+  const lastForms = species => { const next = evolvesTo(species); return next.length ? next.flatMap(lastForms) : [species]; };
+
+  // Candies for each evolution (Bulbapedia, "Candy (Sleep)"; checked against RankedBoost's list): 40 for the first and 80
+  // for the second, unless it's here. The key is who evolves.
+  const EVOLVE_CANDY = { Dragonair: 100, Pupitar: 100, Shelgon: 100, Pichu: 20, Cleffa: 20, Igglybuff: 20, Togepi: 20, Wynaut: 20, Bonsly: 20,
+    Vulpix: 80, "Vulpix (Alolan Form)": 80, Growlithe: 80, "Growlithe (Hisuian Form)": 80, Onix: 80, Eevee: 80, Murkrow: 80, Misdreavus: 80, Sneasel: 80, Riolu: 80,
+    Munna: 80, Happiny: 80, Cottonee: 80, Tyrunt: 80, "Pumpkaboo (Small Variety)": 80, "Pumpkaboo (Medium Variety)": 80, "Pumpkaboo (Large Variety)": 80,
+    "Pumpkaboo (Jumbo Variety)": 80, Toxel: 80, Snom: 80, Cetoddle: 80 };
+  // What an evolution asks for besides candies and a level. The key is who it becomes.
+  const EVOLVE_NEEDS = {
+    ...Object.fromEntries(Object.entries({ "Thunder Stone": ["Raichu", "Magnezone", "Jolteon", "Vikavolt"], "Fire Stone": ["Ninetales", "Arcanine", "Arcanine (Hisuian Form)", "Flareon"],
+      "Water Stone": ["Vaporeon"], "Leaf Stone": ["Victreebel", "Leafeon"], "Ice Stone": ["Ninetales (Alolan Form)", "Glaceon", "Cetitan"], "Moon Stone": ["Clefable", "Wigglytuff", "Musharna"],
+      "Shiny Stone": ["Togekiss"], "Dusk Stone": ["Honchkrow", "Mismagius"], "Dawn Stone": ["Gallade"], "Sun Stone": ["Whimsicott"], "Oval Stone": ["Chansey"], "Razor Claw": ["Weavile"],
+      "Linking Cord": ["Golem", "Gengar", "Gourgeist (Small Variety)", "Gourgeist (Medium Variety)", "Gourgeist (Large Variety)", "Gourgeist (Jumbo Variety)"] })
+      .flatMap(([item, list]) => list.map(n => [n, `a${/^[AEIOU]/.test(item) ? "n" : ""} ${item}`]))),
+    Steelix: "a Linking Cord and a Metal Coat", Slowking: "a Linking Cord and a King's Rock",
+    ...Object.fromEntries(["Pikachu", "Clefairy", "Jigglypuff", "Togetic"].map(n => [n, "50 hours of sleep together"])),
+    ...Object.fromEntries(["Espeon", "Umbreon", "Sylveon", "Lucario", "Blissey", "Pawmot", "Frosmoth"].map(n => [n, "150 hours of sleep together"])),
+  };
+  // {candy, needs} to take `species` to `into`, every evolution on the way included
+  function evolveCost(species, into) {
+    let candy = 0; const needs = [];
+    for (let at = into; at !== species; at = GAME.species[at].evolvesFrom) {
+      const from = GAME.species[at] && GAME.species[at].evolvesFrom;
+      if (!from) return null;
+      candy += into === "Slowking" && at === into ? 80 : EVOLVE_CANDY[from] || (GAME.species[from].evolvesFrom ? 80 : 40);
+      if (EVOLVE_NEEDS[at]) needs.unshift(EVOLVE_NEEDS[at]);
+    }
+    return { candy, needs };
+  }
+  // Whose candies it uses: its line's first species, and event forms share them
+  function candyOf(species) {
+    let name = (species || "").replace(/ \((Holiday|Halloween|Captain)\)$/, "");
+    while (GAME.species[name]?.evolvesFrom) name = GAME.species[name].evolvesFrom;
+    return name;
+  }
+  // The highest level these candies and shards reach, the same level if none
+  function levelWithin(p, candy, shards, boost) {
+    let lv = p.level || 1;
+    for (let c; lv < TOP_LEVEL && (c = levelUpCost(p, lv + 1, 0, boost)) && c.candy <= candy && c.shards <= shards;) lv++;
+    return lv;
+  }
+
+  // ── Who can go ─────────────────────────────────────────────────────────────
+  // What a Pokemon gives as it will be at Lv. 60 (or its own level) as `into`. main: what its specialty is for, where the
+  // better one can't be behind at all; rest: everything else, where ALMOST as good will do, since a Pokemon that finds
+  // more ingredients always finds fewer berries.
+  const ALMOST = 0.8;
+  const TEAM_SKILLS = Object.keys({ ...TEAM_SUBSKILLS, "Sleep EXP Bonus": 1, "Dream Shard Bonus": 1, "Research EXP Bonus": 1 });
+  function worthKeeping(p, into) {
+    const x = evolved(p, COVER_LEVEL, into), { berries, ingredients, skill, total } = production(x), special = x.specialty;
+    const finds = Object.fromEntries(Object.entries(ingredientRatesByName(x)).map(([n, v]) => ["finds " + n, v]));
+    const jobs = { Berries: { berries }, Ingredients: finds, Skills: { skill }, All: { berries, skill, ...finds } };
+    const nature = (!p.minted && GAME.natures?.[p.nature]) || {}, has = {};
+    for (const s of SLOT_LEVELS.filter(s => s <= TOP_LEVEL)) { const n = p.subskills?.[s]?.name; if (TEAM_SKILLS.includes(n)) has[n] = 1; }
+    if (nature.buff === "EXP gains") has.exp = 1;
+    return { main: { ...jobs[special], ...has, total, level: p.level || 1, grown: 9 - GAME.species[p.species].remainingEvolutions }, rest: { berries, ingredients, skill, carry: x.carryLimit } };
+  }
+  // Those another Pokemon of the same line can replace in everything above, whatever they evolve into.
+  // stay: ids never to list. They can still be the better one. Returns {list: [{pokemon, better, more}], unknown}, the
+  // weakest first: more, how much more Power the better one ends up with; unknown, how many lack something needed to judge them.
+  function canGo(roster, stay = new Set()) {
+    const lines = new Map(); let unknown = 0;
+    for (const p of roster) {
+      const sp = GAME.species[p.species];
+      if (!sp) continue;
+      const slots = SLOT_LEVELS.every(s => p.subskills?.[s]?.name);
+      if (!(freqToSecs(p.frequency) > 0) || !p.ingredients?.[30] || !p.ingredients?.[60] || !slots || !p.nature) { unknown++; continue; }
+      const key = candyOf(p.species), ends = lastForms(p.species);
+      if (!lines.has(key)) lines.set(key, []);
+      lines.get(key).push({ p, ends: Object.fromEntries(ends.map(e => [e, worthKeeping(p, e)])) });
+    }
+    const beats = (a, b) => { // a is at least as good as b in everything
+      let more = false;
+      for (const end in b.ends) {
+        const x = a.ends[end], y = b.ends[end];
+        if (!x) return false;
+        for (const k in y.main) if ((x.main[k] || 0) < y.main[k] - 1e-9) return false;
+        for (const k in y.rest) if (x.rest[k] < y.rest[k] * ALMOST) return false;
+        if (x.main.total > y.main.total + 1e-9) more = true;
+      }
+      return more || String(a.p.id) < String(b.p.id); // of two alike, one stays
+    };
+    const list = [];
+    for (const all of lines.values()) for (const b of all) {
+      if (stay.has(b.p.id) || b.p.isShiny || LEGENDARY.has(b.p.species) || /\((Holiday|Halloween|Captain)\)/.test(b.p.species)) continue;
+      const better = all.filter(a => a !== b && beats(a, b));
+      if (better.length) list.push({ pokemon: b.p, all: better });
+    }
+    // The better one shown is always one that stays
+    const going = new Set(list.map(x => x.pokemon.id));
+    const power = (p, into) => production(evolved(p, COVER_LEVEL, into))?.total || 1;
+    return { unknown, list: list.map(({ pokemon, all }) => {
+      const better = all.map(x => x.p).filter(p => !going.has(p.id)).sort((a, b) => (b.level || 0) - (a.level || 0))[0];
+      return better && { pokemon, better, more: Math.min(...lastForms(pokemon.species).map(e => power(better, e) / power(pokemon, e) - 1)), power: Math.max(...lastForms(pokemon.species).map(e => power(pokemon, e))) };
+    }).filter(Boolean).sort((a, b) => a.power - b.power) };
   }
   // Every change that could be made to a Pokemon now, one step each: {kind, options} where options are what may
   // come out (a Sub Skill Seed picks at random), or null for none. kind: "candy", "main", "sub" or "mint".
@@ -1189,7 +1290,7 @@
       pokemon: p, now: ratesOf(berries ? { ...p, berry: GAME.species[p.species].berry } : p),
       later: (p.level || 1) >= COVER_LEVEL && !evolvesTo(p.species).length ? []
         : [p.species, ...lineAfter(p.species)].filter(n => !evolvesTo(n).length)
-          .map(into => ({ into, rates: ratesOf(raisedTo(p, Math.max(p.level || 1, COVER_LEVEL), into)) })),
+          .map(into => ({ into, rates: ratesOf(evolved(p, COVER_LEVEL, into)) })),
     }));
     return names.filter(n => ideal[n]).map(name => {
       const look = ideal[name].sort((a, b) => b.rate - a.rate), top = look[0].rate;
@@ -1210,7 +1311,7 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder, evolved, lastForms, evolveCost, candyOf, levelWithin, canGo,
     COVER_LEVEL, LEGENDARY, coverage,
   };
 });

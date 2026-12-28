@@ -332,6 +332,10 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .seed { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .seed[data-best] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .seed-list { list-style: none; display: grid; gap: 10px; }
+.island-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.island-row[data-on] { border: 2px solid var(--accent); }
+.island-row > button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; background: none; border: none; color: var(--text-primary); }
+.island-more { display: grid; gap: 8px; padding: 0 14px 12px; }
 .camp { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); text-transform: none; }
 .camp[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
 .camp > i { color: var(--text-secondary); } .camp[aria-checked=true] > i { color: var(--accent-strong); }

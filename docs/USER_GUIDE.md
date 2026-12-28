@@ -54,7 +54,7 @@ Pokedex number, level), show one specialty, or tap **Shiny** to see only your sh
 
 If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a line says how many. **Show them** lists only those;
 then **scan them again** fills them in from a new recording once you approve it, and also corrects a species that
-was saved wrong. **Compare** and **Seeds & Mints** are the two buttons under the title.
+was saved wrong. **Compare**, **Seeds & Mints** and **Who can go** are the buttons under the title.
 
 Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
 next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
@@ -152,7 +152,7 @@ On a computer the team sits in a second column beside the dishes and their ingre
 **Who to raise**, under your strongest teams, says what one more step on each Pokémon would add to this week's team, in strength
 a day: candies up to its next unlock (the most for each candy first), a Main or Sub Skill Seed, or a mint. It also says on how
 many other islands it helps, because most only shine on one and candies can't be taken back. Steps that add less than 1% aren't
-shown, and evolving isn't counted. **To do this week** on Home uses the same list.
+shown, and evolving isn't counted there (Island plan does). **To do this week** on Home uses the same list.
 
 Under those, **More from your Box** has everyone else who can take candies, the strongest at Lv. 60 first, with the Power their next
 step adds. Search by name or species, or filter by type, specialty, Main Skill or ingredient, to find who to raise for something else.
@@ -161,6 +161,15 @@ Choose **Mini Boost** (the Mini Candy Boost) or **Candy Boost** there to see who
 on (50 a day with the mini, 500 with the full one, for all your Pokémon together) and puts the most strength for each Dream Shard
 first, because shards run out before candies do. Each one also shows what it would cost without the boost. When an event has a boost, or one starts
 within a week, it's chosen by itself with that event's numbers; the rest of the time it plans for a full week.
+
+**What I can pay** shows only what your candies and Dream Shards reach. Type your Dream Shards once, and your candies under each
+Pokémon (its whole line shares them). They're sorted into what you can do now, what still needs your candies typed, and what
+you're short of, with the level you do reach. Change the numbers after spending. They sync between your devices and nobody else sees them.
+
+**Island plan** (the last row of this week's card, or the menu on a computer) looks further than this week: how much strength a day your best team
+gives on each island, and who is worth evolving and raising to Lv. 60, with the candies, Dream Shards and items it takes. Tap an
+island to see its team, only the ones that help there, and the rank you'd reach in a week once you type its area bonus. Numbers are
+the average of curries, salads and desserts. Greengrass Isle and Expert Mode aren't there because their favorite berries change every week.
 
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
 (Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
@@ -221,6 +230,13 @@ Only Pokémon that would be among the strongest quarter of their specialty appea
 so a rare item isn't spent on one you won't use. Eight show first; **Show N more** lists up to 40. Tap one to
 open its page. On a computer the list has two columns, with the best one across both.
 
+## Who can go
+
+In the Box. It lists Pokémon that another of yours, from the same line, can replace: at least the same level, more or equal Power at Lv. 60,
+and nothing lost in its specialty or its team Sub Skills, whatever they evolve into. In the rest it can be up to 20% behind, so tap
+**Compare** before letting one go in the game, which can't be undone. Shinies, legendaries, event Pokémon, anyone on your teams or worth building on
+any island are never listed. Tap **Keep** on a favorite and it won't come up again. DrowsyCraft doesn't remove anyone by itself.
+
 ## Board
 
 The weekly competition with your group: everyone goes to the same island, and whoever ends the week with the
@@ -276,6 +292,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (island plan)**: See how strong you are on every island and who to evolve and raise next, show only what your candies and Dream Shards can pay, and find who can go.
 - **2026-12-27 (by Sunday)**: The Board says about what number and rank you'd reach by Sunday, at your pace and with your strongest team.
 - **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.
 - **2026-12-27 (who to raise)**: Dream Team and Home say who to give candies, seeds or a mint to, by how much strength a day your team gains, and on how many islands it helps. It also says who to use a Candy Boost or Mini Candy Boost on, and you can filter your whole Box by type, specialty, Main Skill or ingredient.

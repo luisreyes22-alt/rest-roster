@@ -4,8 +4,8 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v102 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
-  scanning), What you're missing, Compare, Seeds & Mints, Nap Island, Events, Board. All had a design review (v67 to v81).
+- **Live**: v103 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+  scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
 - **Just finished**: the sync, Board and reminder review (v88, v89). The new firestore.rules went live 2026-12-23, after
@@ -728,3 +728,15 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   app's files change without a new `CACHE_NAME`, which would leave phones on the old version. Nothing in the app changes.
 - 2026-12-27 (v102): The Box's arrows left the last Pokémon's stats under the next one's: `PokemonStats` and `LevelUp` were siblings
   with the same `key`, so React kept the old ones. The key is now on the block that holds both.
+- 2026-12-27 (v103): Three things for the long run, asked for together: Island plan, what they can pay, and Who can go.
+  - **Island plan** (`DreamTeam.islandPlan`): the strongest team on each island whose favorites don't change, averaged over the
+    three kinds of dish, and what each Pokémon would add once evolved (every branch) and at Lv. 60. Of two in a line, which spend the
+    same candies, only the cheaper is offered unless it does much less. `Formulas.evolved` is the evolved Pokémon: +1 main skill level
+    and +5 Carry Limit per evolution (checked against a real Box), without the speed its sleep ribbon gave it. Missing uses it too.
+  - Evolution candies follow Bulbapedia's "Candy (Sleep)" rules, checked against RankedBoost's list; Neroli's Lab doesn't have them.
+    A new species whose first evolution isn't 40 candies has to be added to `EVOLVE_CANDY` by hand, and its item to `EVOLVE_NEEDS`.
+  - **What I can pay**, in Who to raise: Dream Shards and candies by line, typed and kept in the week (`have`).
+  - **Who can go** (`Formulas.canGo`): the better one is of the same line, at least the same level and as evolved, with at least the same
+    Power, specialty and team sub skills, and within 20% in the rest. The strict version (better in every single thing) found nobody,
+    since whoever finds more ingredients finds fewer berries. There were no favorites in the app, so Keep marks them (`keep`, in the week).
+    It waits for Island plan so nobody on a strongest team, or worth building, is ever listed. Nothing is removed from there.
