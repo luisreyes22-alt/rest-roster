@@ -69,6 +69,7 @@
   --specialty-all: #7A3FA0;
   --ball-red: #E4483B; --ball-blue: #2F7FD6; --ball-black: #3A3D42; --ball-purple: #7B3FA8; --ball-yellow: #FFCB2E; --ball-pink: #F07CB8; --ball-white: #FFFFFF; --ball-line: #2B2E33; /* Snorlax's rank, the same day and night */
   --bronze: #F6D3B0; --bronze-line: #B8733A; --on-bronze: #5A2E0C; /* third place; first is gold, second is white */
+  --champion: #FFF1C2;      /* behind the week's winner */
   --race: #9DB396;          /* the bar of who isn't first and isn't you */
   --seg-on: #FFFFFF;        /* the chosen part of a .seg */
   --from-dishes: #C98500;   /* strength from dishes, beside berries and skills */
@@ -114,6 +115,7 @@
   --specialty-ingredients: #FFD968;
   --specialty-skills: #9CCBFF;
   --specialty-all: #DDB4FF;
+  --champion: #4A4A63;
   --race: #6E8FCC;
   --seg-on: #34579B;
   --from-dishes: #FFD968;
@@ -166,6 +168,7 @@ label > input, label > select { margin-top: 5px; font-weight: 500; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 [hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .field { margin-bottom: 14px; }
 .add-stats { margin-top: 24px; }
 .hint { font-size: 13px; color: var(--text-secondary); }
@@ -223,13 +226,48 @@ button:disabled { cursor: not-allowed; }
 .race > li[data-me] .race-bar > span { background: var(--accent); }
 .race > li[data-first] .race-bar > span { background: var(--gold-line); }
 .race-note { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
-.medal { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); font-size: 15px; font-weight: 800; line-height: 1; }
+.medal { position: relative; width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); font-size: 15px; font-weight: 800; line-height: 1; }
 .medal[data-place="1"] { background: var(--gold); border-color: var(--gold-line); color: var(--on-gold); }
 .medal[data-place="2"] { background: var(--white); border-color: var(--white-line); color: var(--on-white); }
 .medal[data-place="3"] { background: var(--bronze); border-color: var(--bronze-line); color: var(--on-bronze); }
 /* What it takes to pass someone, or to stay ahead */
 .pace { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--info-bg); font-size: 14px; font-weight: 700; line-height: 1.4; }
 .pace > i { flex-shrink: 0; color: var(--info); }
+/* An island's scene, with rounded corners; .place is one beside its name */
+.island-pic { display: inline-block; flex-shrink: 0; overflow: hidden; line-height: 0; vertical-align: middle; }
+.place { display: inline-flex; align-items: center; gap: 7px; }
+/* Dream Team: a member, and what they bring each day as drawings with their number */
+.member { padding: 12px 14px 6px; margin-bottom: 10px; } .member[data-kept] { border-color: var(--accent); }
+.member-top { display: flex; align-items: center; gap: 12px; }
+.member .dt-tools { margin-top: 8px; padding-top: 4px; }
+@media (min-width: 360px) { .member .dt-tools { display: flex; justify-content: space-between; gap: 2px; } .member .dt-tools .chip { flex: 0 1 auto; flex-direction: row; gap: 4px; min-height: 44px; padding: 4px 6px; } }
+.member h3 { font-size: 17px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; } .member h3 .lv { font-size: 14px; } .member h3 small { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+.member-event { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--event-line); }
+.member-more { display: grid; gap: 4px; margin: 0 0 12px 18px; font-size: 14px; }
+.brings { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; margin: 10px 0 0; } .brings:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+@media (max-width: 359px) { .brings { grid-template-columns: 1fr 1fr; } }
+.brings > li { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.brings b, .brings small { display: block; line-height: 1.2; white-space: nowrap; } .brings b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; } .brings small { font-size: 13px; color: var(--text-secondary); letter-spacing: -.02em; }
+.brings-pic { position: relative; width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--bubble); color: var(--specialty-skills); }
+.brings [data-kind=favorite] .brings-pic { box-shadow: 0 0 0 2px var(--accent); }
+.brings-pic > i:nth-child(2) { position: absolute; right: -5px; bottom: -4px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+/* What an event gives: a drawing, the number and what it is */
+.gives { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.gives > li { flex: 1 1 128px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-control); background: var(--surface-alt); }
+.gives > li > span:first-child { flex-shrink: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--accent-strong); }
+.gives > [data-kind=skill] > span:first-child, .gives > [data-kind=levels] > span:first-child, .gives > [data-kind=shards] > span:first-child { color: var(--specialty-skills); } .gives > [data-kind=ingredients] > span:first-child, .gives > [data-kind=candy] > span:first-child, .gives > [data-kind=dish] > span:first-child, .gives > [data-kind=pot] > span:first-child { color: var(--specialty-ingredients); }
+.gives > [data-kind=power] > span:first-child, .gives > [data-kind=exp] > span:first-child { color: var(--event-line); }
+.gives b { display: block; font-size: 18px; font-weight: 800; line-height: 1.15; } .gives small { display: block; font-size: 13px; line-height: 1.25; color: var(--text-secondary); }
+.go-fold { margin-top: 8px; } .go-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 0; list-style: none; font-size: 16px; } .go-fold > summary::-webkit-details-marker { display: none; } .go-fold > summary > span:first-child { flex: 1; } .go-fold[open] > summary > i { transform: rotate(180deg); }
+.event-bonus { display: grid; gap: 10px; margin-top: 10px; } .event-bonus h4 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 15px; font-weight: 800; } .event-bonus > .place { font-size: 13px; color: var(--text-secondary); }
+.event-also { margin: 14px 0 6px; font-size: 15px; font-weight: 800; } .event-notes { display: grid; gap: 4px; margin-left: 18px; }
+.moon-bonus { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--accent-soft); font-size: 14px; } .moon-bonus > i { margin-top: 2px; }
+/* Monday: who won the week that just closed */
+.champion { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border: 2px solid var(--gold-line); border-radius: var(--radius-card); background: linear-gradient(120deg, var(--champion), var(--surface)); box-shadow: var(--shadow-card); }
+.champion > span { width: 104px; height: 104px; flex-shrink: 0; } .champion > div { min-width: 0; } .champion h2 { margin: 6px 0 2px; font-size: 21px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; } .champion p { font-size: 14px; } .champion p + p { margin-top: 4px; }
+.home-rank { margin-top: 14px; } .home-rank > .champion { margin-bottom: 14px; }
+.medal > i { position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-8deg); color: var(--gold-icon); }
+.race > [data-won] { margin-top: 8px; }
 /* What to do with a member: four quiet buttons under a line, icon over name */
 /* Who to raise: a row that opens, and under it what they have, when choosing what they can pay */
 .raise { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); font-size: 14px; }
@@ -259,6 +297,7 @@ button:disabled { cursor: not-allowed; }
 /* A chip row where every choice must show: smaller chips instead of scrolling */
 /* The Box's quick filters stay in one row on a phone */
 @media (max-width: 419px) { .quick-filters { gap: 5px; } .quick-filters .chip { padding: 6px 8px; font-size: 13px; } }
+@media (min-width: 360px) and (max-width: 419px) { .quick-filters .chip { gap: 5px; } .quick-filters .chip:has(> i + span) { flex: 0 0 44px; padding: 0; } .quick-filters .chip > i + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 374px) { .chips.fit { gap: 6px; } .chips.fit .chip { padding: 6px; font-size: 13px; } }
 /* Add: a wrong number says so under its field; a tick box the size of a button */
 input[aria-invalid="true"] { border-color: var(--danger); }
@@ -383,7 +422,10 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .tile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 9px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-card); content-visibility: auto; contain-intrinsic-size: auto 128px; }
-.tile .lv { align-self: flex-start; font-size: 13px; }
+.tile-top { width: 100%; display: flex; justify-content: space-between; align-items: center; } .tile .lv { font-size: 13px; }
+/* Its specialty's color on top, and its berry beside the picture */
+.tile[data-specialty] { border-top: 4px solid var(--kind); padding-top: 5px; } .tile[data-specialty=Berries] { --kind: var(--specialty-berries); } .tile[data-specialty=Ingredients] { --kind: var(--specialty-ingredients); } .tile[data-specialty=Skills] { --kind: var(--specialty-skills); } .tile[data-specialty=All] { --kind: var(--specialty-all); }
+.tile-berry { position: absolute; right: 6px; top: 62px; z-index: 1; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); }
 .tile .nm { width: 100%; font-size: 14px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .nm small { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
 .tile .val { margin-top: auto; font-size: 13px; color: var(--text-secondary); }
@@ -431,7 +473,8 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .island-row[data-on] { border: 2px solid var(--accent); }
 .island-row > button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; background: none; border: none; color: var(--text-primary); }
 .home-week { display: grid; gap: 14px; margin-top: 14px; }
-.home-go ul { list-style: none; display: grid; gap: 12px; margin: 12px 0 8px; } .home-go li { font-size: 14px; } .home-go li > b, .home-go li > .hint { display: block; } .home-go li > b { margin-top: 2px; font-size: 16px; font-weight: 800; }
+.helps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; font-size: 14px; font-weight: 800; color: var(--accent-strong); } .helps > span { display: inline-flex; align-items: center; gap: 5px; }
+.home-go ul { list-style: none; display: grid; gap: 12px; margin: 12px 0 8px; } .home-go li { position: relative; min-height: 64px; padding-left: 76px; font-size: 14px; } .home-go li > .island-pic { position: absolute; left: 0; top: 0; } .home-go li > b, .home-go li > .hint { display: block; } .home-go li > b { margin-top: 2px; font-size: 16px; font-weight: 800; }
 .go-to { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-alt); font-size: 14px; }
 .go-to[data-pick] { border: 2px solid var(--accent); background: var(--surface); }
 .go-to summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; list-style: none; font-weight: 500; line-height: 1.4; }
@@ -539,7 +582,7 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 .filter-open[data-on] { background: var(--accent); color: var(--on-accent); }
 .filter-open > b { position: absolute; top: -9px; right: -7px; min-width: 22px; padding: 0 5px; border-radius: 99px; background: var(--coral); color: var(--on-coral); font-size: 13px; line-height: 22px; box-shadow: 0 0 0 2px var(--bg); }
 @media (max-width: 899px) { .box-find .filter-open > span { display: none; } }
-@media (max-width: 359px) { .filter-open > span, .quick-filters .chip > i { display: none; } }
+@media (max-width: 359px) { .filter-open > span, .quick-filters .chip > i, .quick-filters .type-dot { display: none; } }
 .chips.filter-on { flex-wrap: wrap; } .chips.filter-on .chip { flex: 0 0 auto; }
 /* Expert Mode's berries: the list opens under its row, as wide as all the fields */
 .berry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); grid-auto-flow: dense; gap: 0 10px; }
@@ -615,7 +658,7 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content .narrow.home-page.with-board { grid-template-areas: "hero hero" "nav nav" "board week" "board todo" "best todo" "help help" "credits credits"; }
   .home-page > .hero { grid-area: hero; margin-bottom: 0; }
   .with-board { grid-template-rows: auto auto auto auto 1fr; }
-  .home-page > .home-board { grid-area: board; }
+  .home-page > .home-rank { grid-area: board; }
   .home-page > .home-shortcuts { grid-area: nav; }
   .home-page > .home-week { grid-area: week; }
   .home-page > .home-todo { grid-area: todo; }

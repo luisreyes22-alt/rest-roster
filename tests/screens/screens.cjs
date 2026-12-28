@@ -191,4 +191,20 @@ test("Board: post a number, turn notifications on, and the day's estimate is kep
     assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["bell", true], ["power", "2026-12-28", "Ana", 9500000]]);
   });
 });
+
+test("Mondays: Home and the Board open with who won the week; on other days they don't", async t => {
+  await open(t, { signedIn: true, time: "2026-12-28T09:00:00-04:00" }, async page => {
+    const winner = page.getByRole("region", { name: "Last week's winner" });
+    await winner.getByText("Ben won the week!").waitFor();
+    await looksRight(page);
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByText("Board notifications").waitFor();
+    await winner.getByText("Ben won the week!").waitFor();
+  });
+  await open(t, { signedIn: true, time: "2026-12-29T09:00:00-04:00" }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByText("Last week", { exact: true }).waitFor();
+    assert.strictEqual(await page.locator(".champion").count(), 0);
+  });
+});
 });

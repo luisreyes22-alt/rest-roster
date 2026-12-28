@@ -14,6 +14,9 @@
 //   rules      [{ types, species, specialties (who; leave out for everyone),
 //                 ingredients: +1, skill: x1.25, skillLevels: +3, berry: x1.5, carry: +8 }]
 //   pot: x2, dish: x1.25 (strength of dishes), mealEnergy: +5
+// `extras` is what the event gives that doesn't change a team, as the app shows it, a drawing and a number each:
+//   [{ kind: "shards" | "candy" | "power" | "exp" | "gift" | "pokemon", value: "x2", text: "Dream Shards from research" }]
+//   The main ones go here, short; `notes` has everything in full, folded under them.
 // `appear` is who shows up more on each island: {"Amber Canyon": ["Sandshrew", ...]}, every island where someone does.
 // An event whose bonus changes from week to week goes in as one entry per week. The words people
 // read (bonusText) and what Dream Team does (dreamteam.js) both come from this.
@@ -66,6 +69,8 @@
   const RULE = { types: texts, species: texts, specialties: texts, ...GIVES };
   const BONUS = { islands: texts, favorite: isText, pot: from(1, 5), dish: from(1, 5), mealEnergy: from(1, 50, true),
     rules: a => Array.isArray(a) && a.length > 0 && a.every(r => fits(r, RULE) && Object.keys(GIVES).some(k => k in r)) };
+  // The rest of what an event gives, for the app to show as a drawing and a number: {kind, value: "x2", text: "Dream Shards"}
+  const EXTRAS = ["shards", "candy", "power", "exp", "gift", "pokemon"], isExtra = x => isObject(x) && EXTRAS.includes(x.kind) && isText(x.value) && x.value.length <= 8 && isText(x.text) && x.text.length <= 60;
   const CANDY = { exp: from(1, 10), shards: from(1, 20), perDay: from(1, 5000, true) };
   function readEvents(data) {
     if (!isObject(data) || !Array.isArray(data.events)) return null;
@@ -80,6 +85,7 @@
       ...(fits(e.bonus, BONUS) ? { bonus: e.bonus } : {}),
       ...(fits(e.candyBoost, CANDY) && Object.keys(CANDY).every(k => k in e.candyBoost) ? { candyBoost: e.candyBoost } : {}),
       ...(isObject(e.appear) && Object.keys(e.appear).length && Object.values(e.appear).every(texts) ? { appear: e.appear } : {}),
+      ...(Array.isArray(e.extras) && e.extras.some(isExtra) ? { extras: e.extras.filter(isExtra).map(({ kind, value, text }) => ({ kind, value, text })) } : {}),
       notes: Array.isArray(e.notes) ? e.notes.filter(isText) : [],
     }));
   }
@@ -164,6 +170,18 @@
     return lines.join(". ");
   }
 
+  // The same in pieces, for a drawing and a number each: [{who, types, gives: [{kind, value, text}]}]
+  function bonusParts(bonus) {
+    const parts = (bonus.rules || []).map(r => ({ who: who(r), types: r.types || [], gives: [
+      r.ingredients && { kind: "ingredients", value: `+${r.ingredients}`, text: `ingredient${r.ingredients > 1 ? "s" : ""} each time` },
+      r.skill && { kind: "skill", value: `x${r.skill}`, text: "main skill chance" },
+      r.skillLevels && { kind: "levels", value: `+${r.skillLevels}`, text: `main skill level${r.skillLevels > 1 ? "s" : ""}` },
+      r.berry && { kind: "berries", value: `x${r.berry}`, text: "berries" }, r.carry && { kind: "carry", value: `+${r.carry}`, text: "Carry Limit" }].filter(Boolean) }));
+    const all = [bonus.pot && { kind: "pot", value: `x${bonus.pot}`, text: "pot" }, bonus.dish && { kind: "dish", value: `x${bonus.dish}`, text: "strength of dishes" },
+      bonus.mealEnergy && { kind: "energy", value: `+${bonus.mealEnergy}`, text: "energy from dishes" }].filter(Boolean);
+    return all.length ? [...parts, { who: "", types: [], gives: all }] : parts;
+  }
+
   // Today as the game counts it: a day starts at 4 a.m. here
   const gameDay = (now = Date.now()) => { const d = new Date(now - 4 * 36e5); return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 
@@ -203,5 +221,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, whereToGo, eventToPlan, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, whereToGo, eventToPlan, bonusText, bonusParts, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

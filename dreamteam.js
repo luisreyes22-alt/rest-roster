@@ -840,7 +840,7 @@
       tired: team.length > 0 && !full.parts.some(p => p.fx.energyAll || p.fx.energyOne),
       passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
       members: team.map((m, i) => ({
-        id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx, used), counted: !NOT_COUNTED.has(m.p.mainSkill),
+        id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx, used), finds: finds(full.parts[i], ctx, used), does: does(m, full.parts[i]), counted: !NOT_COUNTED.has(m.p.mainSkill),
         swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team))
           .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
           .map(o => ({ id: o.id, times: o.r.times - full.times, strength: forStrength ? o.r.total - full.total : o.r.berries + o.r.skills - full.berries - full.skills })),
@@ -849,14 +849,23 @@
   }
 
   const NOT_ONE_THING = /^Metronome$|Skill Copy/; // their activations do different things
+  // The ingredients of theirs that count, most useful first: [[name, how many a day]]
+  function finds(part, ctx, used) {
+    const list = used.map(([x, need]) => [ctx.ingNames[x], part.made[x], part.made[x] / need]).filter(f => f[1] >= (ctx.dish ? 1 : 3)).sort((a, b) => b[2] - a[2]).slice(0, 2);
+    return list.length && list[0][2] >= 0.15 ? list.map(([name, n]) => [name, Math.round(n)]) : [];
+  }
+  // What their main skill is for (the drawing the app puts on it) and how many times a day
+  function does(m, { fx, procs }) {
+    const name = m.p.mainSkill, kind = NOT_ONE_THING.test(name) ? "any" : fx.energyAll || fx.energyOne || fx.energySelf ? "energy" : fx.pot ? "pot" : fx.tasty ? "tasty" : fx.helpsAll || fx.helpsOne || fx.skillHelps ? "helps"
+      : fx.berries || fx.mateBerries || fx.zone ? "berries" : fx.strength ? "strength" : /Ingredient/.test(name) ? "ingredients" : /Dream Shard/.test(name) ? "shards" : "other";
+    return { kind, times: procs };
+  }
   // What each member brings, most useful first, in plain words
   function reasons(m, part, ctx, used) {
     const out = [], { fx, procs: k } = part, whole = n => Math.round(n).toLocaleString("en-US");
     const often = k >= 1.5 ? `about ${Math.round(k)} times a day` : k >= 0.75 ? "about once a day" : "less than once a day";
-    if (used.length) {
-      const finds = used.map(([x, need]) => [part.made[x], ctx.ingNames[x], part.made[x] / need]).filter(f => f[0] >= (ctx.dish ? 1 : 3)).sort((a, b) => b[2] - a[2]).slice(0, 2);
-      if (finds.length && finds[0][2] >= 0.15) out.push(`Finds ${finds.map(f => `${whole(f[0])} ${f[1]}`).join(" and ")} a day`);
-    }
+    const found = finds(part, ctx, used);
+    if (found.length) out.push(`Finds ${found.map(([name, n]) => `${whole(n)} ${name}`).join(" and ")} a day`);
     if (NOT_ONE_THING.test(m.p.mainSkill)) out.push(`${m.p.mainSkill.replace(/ \(.*/, "")} ${often}: counted as an average of what it can do`);
     else if (fx.energyAll || fx.energyOne) out.push(`Restores the team's energy ${often}`);
     else if (fx.pot) out.push(`Makes room in the pot ${often}`);

@@ -1,4 +1,4 @@
-// Our own drawings of the ingredients and dishes, as SVG text. They follow the colors and features
+// Our own drawings of the ingredients, dishes, islands and the Board's cup, as SVG text. They follow the colors and features
 // people know from the game, but none of its art is copied.
 //
 // An ingredient is drawn once, in a 24x24 box. A dish is a shape (plate, bowl, glass, cake...)
@@ -168,5 +168,30 @@
     return wrap(100, shadow + SHAPES[shapeOf(recipe)](names.length ? names : [""], colorOf(recipe)));
   }
 
-  root.DishArt = { ingredient, berry, dish: dishSvg, shapeOf, INGREDIENTS, BERRIES };
+  // ── Islands, in a 48x48 box that the page rounds: one scene each, so they're known at a glance ─────
+  const sky = (top, low) => r(0, 0, 48, 48, 0, low) + p("M0 0h48v15c-8 3-16-3-24 0S8 18 0 15z", top);
+  const cloud = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" opacity=".9">` + c(0, 0, 3, "#fff") + c(4, -1.500, 3.800, "#fff") + c(8, 0, 3, "#fff") + r(-1, 0, 10, 3, 1.500, "#fff") + "</g>";
+  const palm = l("M31 36c1-7 0-12-3-17", "#A8703C", 3) + p("M28 19c-3-5-9-5-12-1 5-1 8 0 12 1zM28 19c-5-1-9 3-9 8 3-4 5-6 9-8zM28 19c1-6 7-8 11-5-5 0-8 2-11 5zM28 19c5-2 10 1 11 6-4-4-6-5-11-6z", "#2F9E4F");
+  const pine = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">` + r(-1.200, 0, 2.400, 4, 0, "#8A5A3A") + p("M0-15 7 0H-7z", "#3E8F7C") + p("M0-15l3 6.500c-2-1.200-4 1.200-6 0z", "#fff") + "</g>";
+  const ISLANDS = {
+    "Greengrass Isle": sky("#8FD3F5", "#C9ECFA") + cloud(6, 11) + p("M0 32c8-9 18-10 26-4 8-5 16-4 22 1v19H0z", "#8BD45F") + p("M0 38c12-6 30-5 48 1v9H0z", "#5DB843") + r(29.500, 20, 3.400, 13, 1, "#96643A") + c(26, 18, 6, "#3FA34A") + c(36, 18, 6, "#3FA34A") + c(31, 13, 7, "#57BC58") + l("M9 42l1.500-3M12 42.500V39M37 43l1.500-3M40 43.500V40", "#3C8F33", 1.500),
+    "Cyan Beach": sky("#5CC6F2", "#A9E6FA") + c(10, 10, 5, "#FFE27A") + r(0, 25, 48, 23, 0, "#1FA7D8") + p("M0 30c6-3 10 2 16 0s10-3 16 0 10 2 16 0v18H0z", "#48C6E8") + p("M0 41c10-8 34-10 48-3v10H0z", "#FBE3A6") + palm,
+    "Taupe Hollow": sky("#F2B48A", "#F8D6B4") + p("M0 34 12 13h9l6 12 5-7h7l9 16v14H0z", "#B0714A") + p("M12 13h9l-3 8-4-3-6 9z", "#CF9163") + p("M32 18h7l-3 7-3-2z", "#CF9163") + p("M0 48V36c14-4 34-4 48 0v12z", "#8C5638") + p("M16 48c0-15 16-15 16 0z", "#4B2C22") + p("M20 48c0-9 8-9 8 0z", "#F08A3C") + p("M22.500 48c0-5 3-5 3 0z", "#FFD25E"),
+    "Snowdrop Tundra": sky("#7FA8E0", "#CFE2F8") + p("M4 36 20 11l16 25z", "#8AA9D6") + p("M20 11l7 11c-3-2-4 2-7 0s-4 2-7 0z", "#fff") + p("M22 36l12-17 14 17z", "#9FBBE2") + p("M34 19l5 6.200c-2-1-3 1.500-5 0s-3 1-4.500 0z", "#fff") + p("M0 36c14-6 32-6 48-1v13H0z", "#F4F9FF") + pine(10, 38, 1) + pine(39, 40, .85) + c(6, 8, 1.200, "#fff") + c(38, 7, 1.200, "#fff") + c(30, 12, 1, "#fff"),
+    "Lapis Lakeside": sky("#8E8FE6", "#D9CDF6") + p("M0 28 11 14l9 10 9-13 19 17v6H0z", "#5F66C4") + p("M0 29c10-5 18-3 24-1s16 2 24-1v8H0z", "#4FA36B") + p("M0 32h48v16H0z", "#3D6FDC") + e(24, 40, 17, 4.500, "#6E9BF2") + l("M12 37h9M27 41h10M15 44h7", "#C8DBFF", 1.500) + p("M6 34c0-6 1-9 2-11 1 2 2 5 2 11zM40 34c0-7 1.500-10 2.500-12 1 2 2.500 5 2.500 12z", "#2F7D55"),
+    "Old Gold Power Plant": sky("#54598C", "#F0A860") + c(38, 11, 4, "#FFE9A8") + r(4, 24, 24, 16, 1, "#C99A35") + p("M4 24l8-6v6l8-6v6l8-6v7H4z", "#E3B84C") + r(31, 12, 5, 28, 1, "#A97B2B") + r(39, 18, 5, 22, 1, "#8F6623") + r(30, 12, 7, 3, 1, "#D9AE48") + r(38, 18, 7, 3, 1, "#C1932F") + r(0, 39, 48, 9, 0, "#5B4A3C") + p("M18.500 24.500 11 33h4.500L13 39.500l8.500-9H17z", "#FFF3B8"),
+    "Amber Canyon": sky("#F58F4E", "#FFD08A") + c(24, 21, 7, "#FFF0B8") + p("M0 15h13l3 9 3 3 2 21H0z", "#C2542B") + p("M48 12H36l-3 11-4 5-2 20h21z", "#D9682F") + p("M0 15h13l1.600 5H0zM48 12H36l-1.600 6H48z", "#EE9350") + l("M0 28h15M0 35h12M34 27h14M33 35h15", "#9C3E1E", 1.300, `opacity=".55"`) + p("M21 48c0-8 2-12 3-17 2 5 4 9 5 17z", "#4FB6C9"),
+  };
+  // A new island still gets a scene; Expert Mode is the same island with a gold star
+  const island = name => { const at = String(name).replace(/ \(Expert Mode\)$/, "");
+    return wrap(48, (ISLANDS[at] || sky("#8FD3F5", "#C9ECFA") + r(0, 30, 48, 18, 0, "#48C6E8") + e(24, 34, 15, 6, "#8BD45F"))
+      + (at !== name ? c(38, 38, 8.500, "#4A2A86") + p("M38 31.500l2 4.300 4.700.6-3.500 3.200.9 4.700-4.100-2.300-4.100 2.300.9-4.700-3.500-3.200 4.700-.6z", "#FFD84D") : "")); };
+
+  // The Board's cup, for who won the week: our own, with a crown over it
+  const trophy = () => wrap(100, [[12, 30, 20, "#F07CB8"], [86, 26, -25, "#3C93EA"], [20, 58, 60, "#5DB843"], [82, 56, 15, "#F0642B"], [30, 12, -15, "#FFCB2E"], [72, 10, 35, "#9A4FD0"], [6, 74, 40, "#3C93EA"], [93, 76, -40, "#F07CB8"]].map(([x, y, turn, color]) => `<g transform="translate(${x} ${y}) rotate(${turn})">` + r(-2.500, -4, 5, 8, 1.500, color) + "</g>").join("")
+    + e(50, 93, 26, 4, "#000", `opacity=".16"`) + l("M31 42c-15-2-14 19 5 20M69 42c15-2 14 19-5 20", "#E39A16", 5) + p("M28 34h44c1 24-8 36-22 36S27 58 28 34z", "#FFCB2E") + p("M32 38h8c0 12 2 20 6 26-10-3-14-13-14-26z", "#FFF0A8", `opacity=".8"`) + r(45, 68, 10, 11, 0, "#E39A16") + r(34, 78, 32, 12, 3, "#8A4B2A") + r(41, 81, 18, 5, 2, "#FFE27A")
+    + c(50, 49, 9.500, "#fff") + p("M40.500 49a9.500 9.500 0 0 1 19 0z", "#E4483B") + l("M40.500 49h19", "#2B2E33", 2) + c(50, 49, 9.500, "none", `stroke="#2B2E33" stroke-width="1.600"`) + c(50, 49, 3, "#fff", `stroke="#2B2E33" stroke-width="1.800"`)
+    + p("M33 30 30 12l11 8 9-13 9 13 11-8-3 18z", "#FFE27A", `stroke="#E39A16" stroke-width="2" stroke-linejoin="round"`) + c(50, 23, 2.600, "#E4483B") + c(40, 25, 2, "#3C93EA") + c(60, 25, 2, "#3C93EA"));
+
+  root.DishArt = { ingredient, berry, dish: dishSvg, island, trophy, shapeOf, INGREDIENTS, BERRIES, ISLANDS };
 })(typeof self !== "undefined" ? self : globalThis);

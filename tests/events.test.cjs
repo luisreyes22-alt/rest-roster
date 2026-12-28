@@ -150,3 +150,12 @@ test("the Candy Boost that is on or about to start, with its own numbers", () =>
   assert.deepStrictEqual(at("2027-02-08"), null);
   assert.deepStrictEqual(at("2027-03-10"), ["full", true, 5, 500]);
 });
+
+test("what an event gives comes in pieces, a number each, and wrong ones are left out", () => {
+  const values = bonus => E.bonusParts(bonus).map(p => [p.who, ...p.gives.map(g => `${g.kind} ${g.value}`)]);
+  assert.deepStrictEqual(values({ rules: [{ types: ["Ice"], ingredients: 1, skill: 1.25, skillLevels: 3 }] }), [["Ice-type helpers", "ingredients +1", "skill x1.25", "levels +3"]]);
+  assert.deepStrictEqual(values({ pot: 2, dish: 1.25, mealEnergy: 5, rules: [{ berry: 1.5, carry: 8 }] }), [["All helpers", "berries x1.5", "carry +8"], ["", "pot x2", "dish x1.25", "energy +5"]]);
+  const good = { kind: "shards", value: "x2", text: "Dream Shards" }, read = extras => E.readEvents({ events: [{ id: "a", name: "A", start: "2027-02-01", end: "2027-02-08", notes: [], extras }] })[0];
+  assert.deepStrictEqual(read([good, { ...good, kind: "x" }, { ...good, value: 2 }, null]).extras, [good]);
+  for (const bad of ["x", [], [{ kind: "shards" }]]) assert.strictEqual("extras" in read(bad), false);
+});
