@@ -201,7 +201,8 @@ Home shows a reminder a week before.
 10% of your strength), for the Board (where your team is strongest) and for variety (the most event Pokemon). Tap an
 island to see who appears more there, which of them aren't in your Box yet, and your strongest team. The strength counts the event's
 bonus, and your area bonuses once you've typed all of them in Island plan. Greengrass Isle and Expert Mode change their
-favorite berries every week, so they show who appears but not a strength.
+favorite berries every week, so they show who appears but not a strength. Home shows the three islands in short, for the event that is
+on or, from the day before, the one about to start.
 
 ## Levelling up and Nap Island
 
@@ -298,6 +299,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (where to go on Home)**: Home shows the islands to choose for the event, without opening Events.
 - **2026-12-28 (where to go)**: Each event says which island to choose: for the event, for the Board, or for the most Pokémon.
 - **2026-12-28 (Board closes at 4 a.m.)**: The Board week now closes Monday at 4 a.m. instead of Sunday at midnight, so Sunday night's last number still counts.
 - **2026-12-27 (holidays)**: The drawings are dressed for Christmas and New Year.

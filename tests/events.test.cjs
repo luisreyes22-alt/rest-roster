@@ -132,6 +132,14 @@ test("where to go: for the event, for the Board and for variety", () => {
   assert.deepStrictEqual(E.whereToGo({ appear }, [{ island: "A", total: 95 }, { island: "D", total: 100 }]).map(i => [i.island, i.appear.length]), [["A", 1], ["D", 0], ["G", 4], ["C", 3], ["B", 2]]);
 });
 
+test("the event to choose an island for: the next one from the day before", () => {
+  const plan = day => E.eventToPlan(day)?.id;
+  assert.deepStrictEqual(["2026-12-13", "2026-12-14", "2026-12-26", "2026-12-27", "2026-12-28", "2027-01-02", "2027-01-03", "2027-01-10", "2027-01-11"].map(plan),
+    [undefined, "holiday-2026", "holiday-2026", "new-year-2027-1", "new-year-2027-1", "new-year-2027-1", "new-year-2027-2", "new-year-2027-2", undefined]);
+  // One that changes nothing about the islands isn't it
+  assert.strictEqual(E.eventToPlan("2027-02-01", [{ id: "x", name: "X", start: "2027-02-01", end: "2027-02-08", notes: [] }]), null);
+});
+
 test("the Candy Boost that is on or about to start, with its own numbers", () => {
   const boost = (perDay, start, end) => ({ id: start, name: "Made-up Week", start, end, candyBoost: { exp: 2, shards: 4, perDay }, notes: [] });
   const list = [boost(500, "2027-03-08", "2027-03-15"), boost(60, "2027-02-01", "2027-02-08")];

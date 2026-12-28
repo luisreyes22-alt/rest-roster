@@ -137,6 +137,12 @@
     const place = i => i.picks.length ? PICKS.indexOf(i.picks[0]) : PICKS.length;
     return all.sort((a, b) => place(a) - place(b) || strong(b) - strong(a) || count(b) - count(a));
   }
+  // The event to choose an island for: the one that is on, or from the day before, when people think about where to go
+  // next, the one about to start. With none on, the next within a week.
+  function eventToPlan(day, list = EVENTS) {
+    const coming = comingFrom(day, list).filter(e => e.appear || e.bonus), within = n => coming.filter(e => Date.parse(e.start) - Date.parse(day) <= n * DAY);
+    return within(1).pop() || within(7)[0] || null;
+  }
   const listed = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
   function who(r) {
     if (r.species) return listed(r.species);
@@ -197,5 +203,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, whereToGo, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, whereToGo, eventToPlan, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

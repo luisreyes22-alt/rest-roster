@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v108 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v109 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -778,3 +778,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - `DreamTeam.eventIslands` is Island plan's strength with the event's bonus. "For the event" is the most event Pokémon among the islands
     within 10% of the strongest (`NEAR`), our own limit: under that, going there costs too much on the Board.
   - Area bonuses count only once every island has one typed: with some missing, those islands would look weaker than they are.
+- 2026-12-28 (v109): Where to go on Home too (Luis), in short and before Dream Team; the whole list stays in Events. `SleepEvents.eventToPlan`
+  picks the event: the one that is on, the next one from the day before it starts, or with none on, the next within a week.
