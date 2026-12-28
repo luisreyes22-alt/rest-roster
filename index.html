@@ -30,10 +30,10 @@
    Pokemon Sleep (green section bars, label pills, a coral frame around a Pokemon, blue nights)
    with our own drawings and open-source type. No game art. Text pairs meet 4.5:1 contrast. */
 :root {
-  --bg: #F3F7F1;
+  --bg: #F3F7F1; --sky: #DDF1E1; /* the page, and the color it starts from at the top */
   --surface: #FFFFFF;
   --surface-alt: #EDF3EA;
-  --border: #D5DED1;
+  --border: #DCE5D8;
   --border-strong: #A9B8A4;
   --text-primary: #424542;
   --text-secondary: #5A615A;
@@ -67,15 +67,20 @@
   --specialty-skills: #1F66B0;
   --specialty-all: #7A3FA0;
   --ball-red: #E4483B; --ball-blue: #2F7FD6; --ball-black: #3A3D42; --ball-purple: #7B3FA8; --ball-yellow: #FFCB2E; --ball-pink: #F07CB8; --ball-white: #FFFFFF; --ball-line: #2B2E33; /* Snorlax's rank, the same day and night */
+  --bronze: #F6D3B0; --bronze-line: #B8733A; --on-bronze: #5A2E0C; /* third place; first is gold, second is white */
+  --race: #9DB396;          /* the bar of who isn't first and isn't you */
+  --seg-on: #FFFFFF;        /* the chosen part of a .seg */
+  --from-dishes: #C98500;   /* strength from dishes, beside berries and skills */
+  --hero: #27324B; --on-hero: #FFFFFF; --on-hero-soft: #D9E2F3; /* Home's picture, the same day and night: its wall and the text on it */
   --radius-sm: 10px;
-  --radius-card: 18px;
+  --radius-card: 20px;
   --radius-control: 14px;
   --radius-pill: 999px;
-  --shadow-card: 0 2px 0 rgba(60, 80, 60, 0.10);
-  --shadow-card-hover: 0 3px 0 rgba(60, 80, 60, 0.18);
+  --shadow-card: 0 1px 2px rgba(35, 70, 45, 0.07), 0 4px 14px rgba(35, 70, 45, 0.07);
+  --shadow-card-hover: 0 2px 4px rgba(35, 70, 45, 0.10), 0 8px 22px rgba(35, 70, 45, 0.12);
 }
 [data-theme="dark"] {
-  --bg: #0D2149;
+  --bg: #0D2149; --sky: #1B3A78;
   --surface: #17346B;
   --surface-alt: #20427F;
   --border: #35599C;
@@ -104,23 +109,29 @@
   --specialty-ingredients: #FFD968;
   --specialty-skills: #9CCBFF;
   --specialty-all: #DDB4FF;
-  --shadow-card: 0 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-card-hover: 0 3px 0 rgba(0, 0, 0, 0.35);
+  --race: #6E8FCC;
+  --seg-on: #34579B;
+  --from-dishes: #FFD968;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.20), 0 4px 14px rgba(0, 0, 0, 0.16);
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 22px rgba(0, 0, 0, 0.24);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text-primary); font: 500 15px/1.45 'M PLUS Rounded 1c', 'Nunito', -apple-system, 'Segoe UI', sans-serif; -webkit-text-size-adjust: 100%; }
-/* Our drawings, behind every screen: awake by day, asleep at night */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .17;
-  background: url(./bg-day.jpg) center 35% / cover no-repeat; }
-[data-theme="dark"] body::before { background-image: url(./bg-night.jpg); opacity: .24; }
-/* On a computer the whole drawing sits on the right, and a blurred copy fills the rest of the screen so there's no edge */
-@media (min-width: 900px) {
-  body::before { background-size: auto 100%; background-position: right bottom;
-    -webkit-mask-image: linear-gradient(to right, transparent calc(100% - 57vh), #000 calc(100% - 30vh)); mask-image: linear-gradient(to right, transparent calc(100% - 57vh), #000 calc(100% - 30vh)); }
-  body::after { content: ""; position: fixed; inset: -60px; z-index: -2; pointer-events: none; opacity: .17;
-    background: url(./bg-day.jpg) center 40% / cover no-repeat; filter: blur(28px); }
-  [data-theme="dark"] body::after { background-image: url(./bg-night.jpg); opacity: .24; }
-}
+/* A clean page that starts a little greener (or bluer, at night) under the header */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(var(--sky), var(--bg) 420px); }
+/* Our drawings, at the top of Home: awake by day, asleep at night. The left side fades into the room's wall, where the text goes */
+.hero { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 176px; margin-bottom: 14px; padding: 16px 18px;
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card); background: var(--hero); color: var(--on-hero); }
+.hero::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 236px; background: url(./bg-day.jpg) 0 -110px / 100% auto no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 60%); mask-image: linear-gradient(to right, transparent, #000 60%); }
+[data-theme="dark"] .hero::before { background-image: url(./bg-night.jpg); background-position-y: -130px; }
+@media (min-width: 900px) { .hero { min-height: 210px; padding: 20px 24px; } .hero h1 { font-size: 30px; } .hero::before { width: 380px; background-position-y: -205px; } [data-theme="dark"] .hero::before { background-position-y: -186px; } }
+.hero > * { position: relative; max-width: 56%; }
+.hero h1, .hero p { text-shadow: 0 1px 6px var(--hero); }
+@media (max-width: 359px) { .hero::before { width: 196px; background-position-y: -80px; } [data-theme="dark"] .hero::before { background-position-y: -90px; } }
+.hero h1 { font-size: 24px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.hero p { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--on-hero-soft); }
+.hero > .tag { align-self: flex-start; margin-bottom: auto; }
 .round-button { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .display { letter-spacing: -0.01em; }
 button, input, select, textarea { font-family: inherit; }
@@ -179,19 +190,48 @@ button:disabled { cursor: not-allowed; }
 .team-row-head b { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
 .team-row[data-event] .team-row-head b { color: var(--event-line); }
 .team-row-head > span { color: var(--accent-strong); font-weight: 700; text-align: right; }
+.team-row .faces { justify-content: space-between; max-width: 350px; }
 .team-row-foot { display: block; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
 .faces { display: flex; gap: clamp(1px, 10vw - 30px, 8px); margin: 6px 0 4px; }
 .face { position: relative; flex-shrink: 0; }
 .face-event { position: absolute; right: -5px; bottom: -3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--event-line); color: var(--surface); border: 2px solid var(--surface); }
-/* Home: this week's Board, everyone's place */
-.home-ranks { list-style: none; margin-top: 8px; }
-.home-ranks li { display: flex; gap: 10px; padding: 7px 10px; font-size: 15px; border-radius: var(--radius-control); }
-.home-ranks li > :first-child { min-width: 18px; font-weight: 800; color: var(--accent-strong); }
-.home-ranks b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.home-ranks li > :last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
-.home-ranks li[data-me] { background: var(--accent-soft); }
-.dt-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-@media (max-width: 419px) { .dt-tools .chip { padding: 6px 4px; } .dt-tools .chip > :first-child { display: none; } }
+/* Everyone's place, as a race: the bar is their number beside the first one's */
+.race { list-style: none; display: grid; gap: 6px; margin-top: 12px; }
+.race > li { padding: 9px 12px 11px; border-radius: var(--radius-control); background: var(--surface-alt); }
+.race > li[data-me] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.race-top { display: flex; align-items: center; gap: 10px; }
+.race-name { flex: 1; min-width: 0; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.race-name small { display: block; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.race-value { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 17px; font-weight: 800; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* On Home, one line each */
+.home-board .race-value { flex-direction: row-reverse; align-items: center; gap: 10px; }
+.race-bar { display: block; height: 8px; margin-top: 8px; border-radius: 99px; background: color-mix(in srgb, var(--text-muted) 20%, transparent); overflow: hidden; }
+.race-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--race); transition: width .4s; }
+.race > li[data-me] .race-bar > span { background: var(--accent); }
+.race > li[data-first] .race-bar > span { background: var(--gold-line); }
+.race-note { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
+.medal { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); color: var(--text-secondary); font-size: 15px; font-weight: 800; line-height: 1; }
+.medal[data-place="1"] { background: var(--gold); border-color: var(--gold-line); color: var(--on-gold); }
+.medal[data-place="2"] { background: var(--white); border-color: var(--white-line); color: var(--on-white); }
+.medal[data-place="3"] { background: var(--bronze); border-color: var(--bronze-line); color: var(--on-bronze); }
+/* What it takes to pass someone, or to stay ahead */
+.pace { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--info-bg); font-size: 14px; font-weight: 700; line-height: 1.4; }
+.pace > i { flex-shrink: 0; color: var(--info); }
+/* What to do with a member: four quiet buttons under a line, icon over name */
+.dt-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--border); }
+.dt-tools .chip { flex-direction: column; gap: 3px; min-width: 0; min-height: 50px; padding: 5px 2px; border: none; border-radius: var(--radius-control); background: none; font-size: 13px; line-height: 1.2; }
+.dt-tools .chip[aria-pressed=true] { background: var(--accent-soft); }
+.dt-tools .chip > :first-child { color: var(--accent-strong); }
+/* A team's strength a day, and where it comes from */
+.team-sum { margin-bottom: 12px; }
+.team-sum .total { font-size: 28px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.team-sum .total small { font-size: 15px; font-weight: 700; color: var(--text-secondary); }
+.from-bar { display: flex; gap: 2px; height: 14px; margin: 10px 0 8px; border-radius: 99px; overflow: hidden; }
+.from-bar > span { min-width: 3px; }
+.from-list { list-style: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--text-secondary); }
+.from-list b { display: block; font-size: 16px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.from-list i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.from-list b, .from-bar { font-weight: 800; }
 @media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
 /* A chip row where every choice must show: smaller chips instead of scrolling */
 /* The Box's five filters stay in one row on a phone */
@@ -210,7 +250,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .rank-now { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; margin-top: 8px; font-size: 14px; color: var(--text-secondary); }
 .rank-now .rank { font-size: 16px; font-weight: 800; }
 .power-rank { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-weight: 800; }
-.home-ranks .rank { min-width: 42px; }
 .week-scores { list-style: none; margin-top: 6px; font-size: 13px; color: var(--text-secondary); }
 .week-scores li { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
 .week-scores li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -288,6 +327,8 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-deep); }
 .btn.quiet { background: var(--surface); color: var(--text-primary); border: 2px solid var(--border-strong); box-shadow: 0 2px 0 var(--border); }
 .btn.danger { background: var(--danger-bg); color: var(--danger); border: 2px solid var(--danger); box-shadow: none; }
+/* In a list of many: red only once it asks */
+.btn.danger.calm:not([data-sure]) { background: none; border-color: transparent; color: var(--text-muted); }
 .btn.wide { width: 100%; }
 .btn:disabled { background: var(--surface-alt); color: var(--text-muted); box-shadow: none; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; margin: 0 -2px 10px; scrollbar-width: none; }
@@ -296,6 +337,10 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .nap-stay[data-ready] { background: var(--accent-soft); }
 .chip { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 700; border: 2px solid var(--border); background: var(--surface); color: var(--text-secondary); }
 .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+/* One of two to four: the parts share a track, so they read as one switch */
+.chips.seg { gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 99px; background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
+.chips.seg > .chip { flex: 1 1 auto; min-width: 0; padding: 6px 4px; border: none; background: none; line-height: 1.2; color: var(--text-primary); }
+.chips.seg > .chip[aria-pressed=true] { background: var(--seg-on); color: var(--accent-strong); font-weight: 800; box-shadow: 0 1px 4px rgba(20, 50, 35, 0.22); }
 
 /* A Pokemon's name card, with the coral tab on its left */
 .mon-head { width: 100%; display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--text-primary); text-align: left; border: 2px solid var(--coral); border-left-width: 12px; border-radius: 0 14px 14px 0; padding: 9px 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12); }
@@ -308,7 +353,13 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .tile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 9px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-card); content-visibility: auto; contain-intrinsic-size: auto 128px; }
 .tile .lv { align-self: flex-start; font-size: 13px; }
 .tile .nm { width: 100%; font-size: 14px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile .val { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.tile .val { font-size: 13px; color: var(--text-secondary); }
+.tile .val b { font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+/* The Box's other screens: three in a row on a phone, icon over name */
+.box-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.box-tools > .btn { min-height: 44px; padding: 8px 6px; font-size: 14px; }
+@media (max-width: 899px) { .box-tools > .btn { flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-card); font-size: 13px; }
+  .box-tools > .btn > :first-child { color: var(--accent-strong); } }
 
 .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(10, 25, 45, 0.55); display: flex; justify-content: center; }
 .sheet > div { width: 100%; max-width: 520px; background: var(--surface); display: flex; flex-direction: column; }
@@ -319,7 +370,7 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 @media (max-width: 359px) { .sheet-foot button { padding: 8px 11px; } .sheet-foot { gap: 5px; padding-left: 8px; padding-right: 8px; } }
 .sheet-foot .back, .back { clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); border-radius: 0 10px 10px 0 !important; padding-left: 26px !important; }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.page-head h1 { font-size: 24px; font-weight: 800; line-height: 1.2; }
+.page-head h1 { font-size: 26px; font-weight: 800; line-height: 1.2; }
 .page-head .back { min-height: 44px; border: none; background: var(--coral); color: var(--on-coral); font-size: 14px; font-weight: 800; padding-right: 14px; }
 .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -414,8 +465,10 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .app-content .narrow.seeds-page { max-width: 1040px; }
   /* Home on a computer: shortcuts on top, the week and your strongest on the left, the to-do list on the right */
   .app-content .narrow.home-page { max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-items: start;
-    grid-template-areas: "nav nav" "week todo" "best todo" "help help" "credits credits"; }
-  .app-content .narrow.home-page.with-board { grid-template-areas: "nav nav" "board week" "best todo" "help help" "credits credits"; }
+    grid-template-areas: "hero hero" "nav nav" "week todo" "best todo" "help help" "credits credits"; }
+  .app-content .narrow.home-page.with-board { grid-template-areas: "hero hero" "nav nav" "board week" "board todo" "best todo" "help help" "credits credits"; }
+  .home-page > .hero { grid-area: hero; margin-bottom: 0; }
+  .with-board { grid-template-rows: auto auto auto auto 1fr; }
   .home-page > .home-board { grid-area: board; }
   .home-page > .home-shortcuts { grid-area: nav; }
   .home-page > .home-week { grid-area: week; }
@@ -458,27 +511,19 @@ main:focus { outline: none; }
   .app-nav a[data-also="true"]:not([data-active="true"]) { color: var(--text-secondary); font-weight: 700; }
   .app-nav a[data-also="true"]:not([data-active="true"]) > span:first-child { background: none; --icon-bg: var(--surface); }
   .home-page > .home-shortcuts { display: none; }
-  .box-tools > .btn { flex: 0 0 auto !important; padding: 8px 18px !important; }
+  .box-tools { display: flex; }
+  .box-tools > .btn { padding: 8px 18px; font-size: 15px; }
   .box-bar { display: flex; align-items: flex-start; gap: 0 12px; flex-wrap: wrap; }
   .box-bar .box-find { flex: 1 1 360px; max-width: 560px; }
   .box-bar .chips { flex: 0 1 auto; margin: 0 0 10px; }
   .box-bar .chip { flex: 0 0 auto; padding: 6px 18px; }
   .dt-page .dt-editing { max-width: 680px; }
   #dt-pot { max-width: 160px; }
-  /* The drawing steps back on screens full of cards */
-  body[data-view="roster"]::before, body[data-view="missing"]::before, body[data-view="board"]::before, body[data-view="compare"]::before, body[data-view="team"]::before { opacity: .09; }
-  body[data-view="roster"]::after, body[data-view="missing"]::after, body[data-view="board"]::after, body[data-view="compare"]::after, body[data-view="team"]::after { opacity: .09; }
-  [data-theme="dark"] body[data-view="roster"]::after, [data-theme="dark"] body[data-view="missing"]::after, [data-theme="dark"] body[data-view="board"]::after,
-  [data-theme="dark"] body[data-view="compare"]::after, [data-theme="dark"] body[data-view="team"]::after { opacity: .13; }
-  [data-theme="dark"] body[data-view="roster"]::before, [data-theme="dark"] body[data-view="missing"]::before, [data-theme="dark"] body[data-view="board"]::before,
-  [data-theme="dark"] body[data-view="compare"]::before, [data-theme="dark"] body[data-view="team"]::before { opacity: .13; }
 }
 @media (min-width: 1100px) {
   .app-content .narrow.compare-pick { max-width: 1040px; }
   .scan-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
 }
-/* Cards and tiles let a little of the drawing through */
-.card, .home-shortcut { background: color-mix(in srgb, var(--surface) 84%, transparent); }
 </style>
 </head>
 <body>

@@ -23,7 +23,8 @@ how to use them; it doesn't repeat their values.
 
 | What | Day | Night |
 |---|---|---|
-| Page | white cards on very pale green | deep blue, like the sleep screens |
+| Page | white cards on very pale green, a little greener at the top | deep blue, like the sleep screens |
+| Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
 | Actions, section bars | green | bright green |
 | Where you are in a Pokémon, Back | coral | coral |
 | Behind a Pokémon or ingredient | pale yellow circle | blue circle |
@@ -55,6 +56,13 @@ ones to the address in both `index.html` and `sw.js`.
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |
 | `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the best one across both |
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
+| `.hero` | Home's picture with the week, island and dish. Text stays on its left side, over the wall |
+| `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, green for you |
+| `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
+| `TeamStrength` (`.team-sum`) | A team's total and how much comes from berries, skills and dishes |
+| `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
+| `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
+| `.dt-tools`, `.box-tools` | Small actions with the icon over the name |
 | `.chips.fit` | A chip row where every choice must show: under 375 px the chips get smaller instead of scrolling |
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
 | `.board-table` | Small number table, best of each row in green and bold |

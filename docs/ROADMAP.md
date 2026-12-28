@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v103 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v104 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -740,3 +740,10 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     Power, specialty and team sub skills, and within 20% in the rest. The strict version (better in every single thing) found nobody,
     since whoever finds more ingredients finds fewer berries. There were no favorites in the app, so Keep marks them (`keep`, in the week).
     It waits for Island plan so nobody on a strongest team, or worth building, is ever listed. Nothing is removed from there.
+- 2026-12-27 (v104): A visual refresh, asked for as "make visuals look better". The numbers and what each screen does are the same.
+  - The drawings were a faint layer behind every screen, which greyed the page and showed through the cards. They're now in full color
+    at the top of Home (`.hero`), with the week, island and dish; the other screens have a clean page and solid cards.
+  - The Board is a race (`Race`): place, number, rank and a bar beside the first one's. On the Board it goes before the form, since
+    seeing who's ahead is why people open it; the number to post still shows without scrolling on a phone with three players.
+  - Choices of two to four use one switch (`.chips.seg`), so filters and tabs no longer look like buttons.
+  - Dream Team shows where a team's strength comes from as a bar (`TeamStrength`) instead of a sentence.
