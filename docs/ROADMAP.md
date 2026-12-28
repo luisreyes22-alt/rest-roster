@@ -788,3 +788,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   posted first and firestore.rules didn't change. Ranks use each one's island (`Sync.placeOf`); without one there's no rank.
   - The week's shared `island` isn't written any more, nor put into everyone's Dream Team: each takes their own. The dish is still shared.
   - A finished week goes into History with the winner's island (none if a tie was on different ones). Weeks from before keep theirs.
+  - Fair score (Luis): the number divided by 1 + the area bonus (`Sync.fairScores`), beside the real one, which still decides the week. The
+    bonus multiplies everything a team adds (see v101), but it can grow during the week, so it's an estimate.

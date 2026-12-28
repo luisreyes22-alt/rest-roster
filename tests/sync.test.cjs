@@ -374,6 +374,13 @@ test("a number becomes the rank it reaches on that island", () => {
   assert.strictEqual(S.rankOf(undefined, 5), null);
 });
 
+test("fair score: each number without its area bonus, only for who typed one", () => {
+  const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55 }, u2: { name: "Ben", island: "Amber Canyon", bonus: 0 }, u3: { name: "Cai", island: "Cyan Beach", bonus: null } };
+  const scores = [{ name: "Ana", power: 1550000 }, { name: "Ben", power: 1200000 }, { name: "Cai", power: 9000000 }];
+  assert.deepStrictEqual(S.fairScores({ places }, scores), { Ana: { score: 1000000, first: false }, Ben: { score: 1200000, first: true } });
+  assert.deepStrictEqual(S.fairScores({ places }, scores.slice(0, 1)), { Ana: { score: 1000000, first: false } });
+  assert.deepStrictEqual(S.fairScores({}, scores), {});
+});
 test("everyone's own island and area bonus, and the winner's goes into History", () => {
   const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55 }, u2: { name: "Ben", island: "Amber Canyon", bonus: null }, u3: { name: "Cai", island: "", bonus: 0 } };
   assert.deepStrictEqual(S.placeOf({ places }, "Ana"), { island: "Taupe Hollow", bonus: 55 });

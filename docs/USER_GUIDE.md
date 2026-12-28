@@ -262,6 +262,9 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   Sunday's bigger pot and what's already in your bag aren't counted.
 - **Rank**: next to each number, the ball and rank it reaches on that person's island (Master 7, for example), and under yours
   how much is left for the next one. It comes from the number and the island, so there's nothing to choose.
+- **Fair score**: each number without that person's area bonus (1,550,000 with +55% is 1,000,000), to compare players on different
+  islands. It shows once their bonus is typed, and it's only for reference: the highest Drowsy Power wins the week. It doesn't correct
+  for favorite berries or for how strong each Box is.
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
   had show up there to add with one button. Tap a shiny to change its date or remove it. **Log a shiny by hand** is for
   whoever doesn't keep their Box here.
@@ -302,7 +305,7 @@ then set both in Dream Team.
 
 ## Session log
 
-- **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week.
+- **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week. **Fair score** compares the numbers without the bonus, just for reference.
 - **2026-12-28 (where to go on Home)**: Home shows the islands to choose for the event, without opening Events.
 - **2026-12-28 (where to go)**: Each event says which island to choose: for the event, for the Board, or for the most Pokémon.
 - **2026-12-28 (Board closes at 4 a.m.)**: The Board week now closes Monday at 4 a.m. instead of Sunday at midnight, so Sunday night's last number still counts.

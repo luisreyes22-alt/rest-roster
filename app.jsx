@@ -2772,7 +2772,7 @@ function HomeRow({icon, onClick, children}) {
     </button>
   );
 }
-// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, left, right}
+// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, left, right, fair (Sync.fairScores)}
 function Race({rows, me}) {
   return (
     <ol className="race">
@@ -2785,6 +2785,7 @@ function Race({rows, me}) {
           </span>
           {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
           {(r.left || r.right) && <span className="race-note"><span>{r.left}</span><span>{r.right}</span></span>}
+          {r.fair && <span className="race-note"><span><b>Fair score {powerText(r.fair.score)}</b>{r.fair.first && " · the highest"}</span></span>}
         </li>
       ))}
     </ol>
@@ -2792,6 +2793,7 @@ function Race({rows, me}) {
 }
 // "Taupe Hollow +55%": the island someone plays on and their area bonus there
 const placeText = p => p && p.island + (p.bonus !== null ? ` +${p.bonus}%` : "");
+const FairNote = ({fair}) => Object.keys(fair).length > 0 && <p className="hint" style={{fontSize:13,marginTop:8}}>Fair score is the number without the area bonus, to compare different islands. It's only for reference: the highest Drowsy Power wins.</p>;
 const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size={20}/><span>{children}</span></p>;
 // The competition, first on Home: how everyone stands this week (the Board), live
 function HomeBoard({shared, onGo}) {
@@ -4450,7 +4452,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
   const myRank = rankOn(here?.island, mine);
-  const pace = chaseText(scores, shared.name);
+  const pace = chaseText(scores, shared.name), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -4469,8 +4471,9 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
             value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: placeText(place) || "Island not chosen yet",
-            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`};
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`, fair: fair[name]};
         })}/>
+        <FairNote fair={fair}/>
         <div className="field" style={{marginTop:16,marginBottom:6}}>
           <label htmlFor="my-power">Your Drowsy Power</label>
           <div style={{display:"flex",gap:8}}>
@@ -4517,7 +4520,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
           <Race me={shared.name} rows={sorted.map(s => ({name: s.name, place: sorted.filter(x => x.power > s.power).length + 1,
-            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: placeText(S.placeOf(prevMeta, s.name)), rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>}))}/>
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: placeText(S.placeOf(prevMeta, s.name)), rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
         )}
         {(prevMeta.dishType || prevMeta.island && !prevMeta.places) && <p className="hint" style={{fontSize:13,marginTop:8}}>{[!prevMeta.places && prevMeta.island, prevMeta.dishType].filter(Boolean).join(" · ")}</p>}
       </section>

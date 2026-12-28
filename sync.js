@@ -283,6 +283,16 @@
     const p = Object.values((meta && meta.places) || {}).find(x => x && x.name === name && x.island);
     return p ? { island: p.island, bonus: p.bonus >= 0 && p.bonus !== null ? p.bonus : null } : null;
   }
+  // ── Fair score ──
+  // Each number without its area bonus, to compare players on different islands. The bonus multiplies berries, dishes
+  // and strength skills alike, so it divides the whole number. Only for reference: the week goes to the highest number.
+  // Returns {name: {score, first}} for who has a number and a bonus; first needs someone to compare with.
+  function fairScores(meta, scores) {
+    const list = scores.map(s => ({ name: s.name, power: s.power, bonus: placeOf(meta, s.name)?.bonus ?? null }))
+      .filter(s => s.power > 0 && s.bonus !== null).map(s => ({ name: s.name, score: Math.round(s.power / (1 + s.bonus / 100)) }));
+    const top = Math.max(0, ...list.map(s => s.score));
+    return Object.fromEntries(list.map(s => [s.name, { score: s.score, first: list.length > 1 && s.score === top }]));
+  }
   // The island of someone's number in a finished week. Before v111 the whole group shared the week's `island`.
   function islandIn(meta, name) {
     const mine = placeOf(meta, name), anyone = Object.values((meta && meta.places) || {}).some(p => p && p.island);
@@ -434,6 +444,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, islandIn, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);
