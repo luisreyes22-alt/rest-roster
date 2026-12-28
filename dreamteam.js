@@ -491,6 +491,23 @@
     }) };
   }
 
+  // Every dish of one kind, the biggest first, each with the team Dream Team would give it this week. Unlike plan, it
+  // leaves none out: a dish the pot can't hold or the Box can't supply comes with whoever gets closest to it.
+  // onFound gets the ones known so far. Returns {of: how many there are, dishes}.
+  function dishTeams(game, roster, week, onFound) {
+    F.setGame(game);
+    week = { ...week, goal: "dish", sunday: false };
+    const { base, all, solo } = lineUp(game, roster, week), room = potRoom(week), of = base.recipes.length, dishes = [];
+    if (!all.length) return { of, dishes };
+    const usual = withoutEvent(game, roster, week);
+    for (const dish of base.recipes) {
+      const ctx = { ...base, dish }, { best } = eventTeams(ctx, all, solo, usual, bestFor(ctx, all, [], solo));
+      dishes.push({ ...describe(ctx, { ...best, dish }, room, false), level: levelOf(week, dish.name), strong: dish.strong });
+      if (onFound) onFound({ of, dishes: [...dishes] });
+    }
+    return { of, dishes };
+  }
+
   // The five that give the most strength a day, whatever they cook, and other teams to compare with.
   // One option without a dish of its own, in the same shape as plan's.
   function strongest(game, roster, week, onBest) {
@@ -824,7 +841,7 @@
     return { team: best.team, locked, bench, times: full.times, passed };
   }
 
-  function describe(ctx, { dish, team, locked, bench, times, passed }, room) {
+  function describe(ctx, { dish, team, locked, bench, times, passed }, room, withSwaps = true) {
     const full = evaluate(team, ctx, true);
     const span = ctx.week.sunday ? 7 : 1;
     const forStrength = ctx.week.goal === "strength";
@@ -841,7 +858,7 @@
       passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
       members: team.map((m, i) => ({
         id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx, used), finds: finds(full.parts[i], ctx, used), does: does(m, full.parts[i]), counted: !NOT_COUNTED.has(m.p.mainSkill),
-        swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team))
+        swaps: !withSwaps ? [] : bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team))
           .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
           .map(o => ({ id: o.id, times: o.r.times - full.times, strength: forStrength ? o.r.total - full.total : o.r.berries + o.r.skills - full.berries - full.skills })),
       })),
@@ -876,5 +893,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan, eventIslands, newcomers };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers };
 })(typeof self !== "undefined" ? self : globalThis);

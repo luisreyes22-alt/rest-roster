@@ -17,7 +17,7 @@ const WEEK = { island: "Cyan Beach", meal: "salad", pot: 69, berries: ["", "", "
 const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 640, "dark"], "computer, light": [1440, 900, "light"], "computer, dark": [1440, 900, "dark"] };
 // Each screen's address and what the tab says there
 const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "What you're missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
-  events: "Events", board: "Board", plan: "Island plan", go: "Who can go" };
+  events: "Events", board: "Board", plan: "Island plan", go: "Who can go", dishes: "Dishes" };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
 
 // Several at once, each with its own browser storage
@@ -171,6 +171,25 @@ test("Dream Team: finds a team of five and who to raise", async t => {
     const team = await saved(page, "pks_team_v1");
     assert.ok(JSON.stringify(team).includes(BOX[0].id.slice(0, 7)), "no team was found");
     await looksRight(page);
+  });
+});
+
+test("Dishes: each dish with its five, what they find, and back to the same place", async t => {
+  await open(t, { at: "#dishes" }, async page => {
+    const rows = page.locator(".dish-row"), count = type => JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).recipes.filter(r => r.type === type && r.ingredients.length).length;
+    const all = n => page.waitForFunction(n => document.querySelectorAll(".dish-row").length === n && !document.querySelector("main [role=status]"), n);
+    await all(count("salad")); // what Snorlax wants to eat this week
+    assert.strictEqual(await rows.first().locator(".face").count(), 5);
+    await page.getByRole("button", { name: "Curries & Stews" }).click();
+    await all(count("curry"));
+    await rows.first().getByRole("button").first().click();
+    await rows.first().getByText("This team finds").waitFor();
+    await looksRight(page);
+    await rows.first().getByRole("button", { name: /^Open / }).first().click();
+    await page.getByRole("dialog").waitFor();
+    await page.goBack();
+    await rows.first().getByText("This team finds").waitFor();
+    assert.strictEqual(await page.getByRole("button", { name: "Curries & Stews" }).getAttribute("aria-pressed"), "true");
   });
 });
 
