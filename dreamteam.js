@@ -597,10 +597,11 @@
   // kinds of dish. No event, camp ticket or Sunday. Returns {of: how many islands, islands: [{island, total, teams: {meal: [ids]}, team: [ids]}],
   // builds: [{id, into, to, candy, evolve, needs, shards, gains: {island: strength a day}, share}]}, the most first: share is what
   // it adds on average over the islands, as a part of each one's strength. onFound gets each island's strength as it's known.
+  const fixedIslands = game => Object.keys(game.islands).filter(i => !game.islands[i].expert && !game.islands[i].weeklyBerries);
   const PLAN_MEALS = ["curry", "salad", "dessert"], PLAN_LOOK = 5, SAME_LINE = 0.7;
   function islandPlan(game, roster, week, onFound) {
     F.setGame(game);
-    const names = Object.keys(game.islands).filter(i => !game.islands[i].expert && !game.islands[i].weeklyBerries), islands = [];
+    const names = fixedIslands(game), islands = [];
     if (roster.length < TEAM_SIZE) return { islands, of: names.length, builds: [] };
     const later = roster.flatMap(p => !game.species[p.species] ? [] : F.lastForms(p.species)
       .filter(into => into !== p.species || (p.level || 1) < F.COVER_LEVEL).map(into => ({ id: p.id, into, p, after: F.evolved(p, F.COVER_LEVEL, into) })));
@@ -608,8 +609,7 @@
     for (const island of names) {
       const totals = {}, teams = {};
       for (const meal of PLAN_MEALS) {
-        const { base, all, solo } = lineUp(game, roster, { pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels,
-          island, meal, berries: [], bonus: "", event: null, excluded: [], goal: "strength", sunday: false });
+        const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal));
         const { improve, seatIn } = swapper(base), now = improve(bestFor(base, all, [], solo, { quick: true }).team, all);
         totals[meal] = now.total; teams[meal] = now.team.map(m => m.id);
         const gains = new Map(later.map(b => { const x = prepare(b.after, base); return [key(b), { x, gain: Math.max(0, seatIn(now.team, x).total - now.total) }]; }));
@@ -640,6 +640,26 @@
     if (onFound) onFound({ islands, of: names.length, builds: list([...close]) });
     const builds = list([...close].map(add((s, b) => { const { x, gain } = s.gains.get(key(b)); return Math.max(gain, s.improve(s.seatIn(s.now.team, x).team, s.all.map(y => y.id === x.id ? x : y)).total - s.now.total); })));
     return { islands, of: names.length, builds };
+  }
+  // A usual week on an island, with an event's bonus (SleepEvents.joinBonus) if there is one
+  const islandWeek = (week, island, meal, event = null) => ({ pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels,
+    island, meal, berries: [], bonus: "", event, excluded: [], goal: "strength", sunday: false });
+
+  // How strong their best team is during an event on each of islandPlan's islands, the average of the three kinds of dish too.
+  // bonuses: {island: the event's bonus there, or null}. Returns {of, islands: [{island, total, team: [ids]}]}.
+  function eventIslands(game, roster, week, bonuses, onFound) {
+    F.setGame(game);
+    const names = fixedIslands(game), islands = [];
+    if (roster.length < TEAM_SIZE) return { islands, of: names.length };
+    for (const island of names) {
+      const found = PLAN_MEALS.map(meal => {
+        const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal, bonuses[island] || null));
+        return swapper(base).improve(bestFor(base, all, [], solo, { quick: true }).team, all);
+      });
+      islands.push({ island, total: found.reduce((t, f) => t + f.total, 0) / found.length, team: found.reduce((a, b) => b.total > a.total ? b : a).team.map(m => m.id) });
+      if (onFound) onFound({ islands: [...islands], of: names.length });
+    }
+    return { islands, of: names.length };
   }
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
@@ -815,5 +835,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan, eventIslands };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -197,6 +197,12 @@ helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to t
 where it applies, and shows teams with and without it. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
 Home shows a reminder a week before.
 
+**Where to go**, on an event's card, says which island to choose for the event (the most event Pokemon without losing over
+10% of your strength), for the Board (where your team is strongest) and for variety (the most event Pokemon). Tap an
+island to see who appears more there, which of them aren't in your Box yet, and your strongest team. The strength counts the event's
+bonus, and your area bonuses once you've typed all of them in Island plan. Greengrass Isle and Expert Mode change their
+favorite berries every week, so they show who appears but not a strength.
+
 ## Levelling up and Nap Island
 
 A Pokemon's page in the Box has **Level up**: pick a level (the next ones that unlock a sub skill or an
@@ -292,6 +298,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (where to go)**: Each event says which island to choose: for the event, for the Board, or for the most Pokémon.
 - **2026-12-28 (Board closes at 4 a.m.)**: The Board week now closes Monday at 4 a.m. instead of Sunday at midnight, so Sunday night's last number still counts.
 - **2026-12-27 (holidays)**: The drawings are dressed for Christmas and New Year.
 - **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.

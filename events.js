@@ -14,6 +14,7 @@
 //   rules      [{ types, species, specialties (who; leave out for everyone),
 //                 ingredients: +1, skill: x1.25, skillLevels: +3, berry: x1.5, carry: +8 }]
 //   pot: x2, dish: x1.25 (strength of dishes), mealEnergy: +5
+// `appear` is who shows up more on each island: {"Amber Canyon": ["Sandshrew", ...]}, every island where someone does.
 // An event whose bonus changes from week to week goes in as one entry per week. The words people
 // read (bonusText) and what Dream Team does (dreamteam.js) both come from this.
 (function (root) {
@@ -78,6 +79,7 @@
       ...(typeof e.link === "string" && e.link.startsWith("https://www.pokemonsleep.net/") ? { link: e.link } : {}),
       ...(fits(e.bonus, BONUS) ? { bonus: e.bonus } : {}),
       ...(fits(e.candyBoost, CANDY) && Object.keys(CANDY).every(k => k in e.candyBoost) ? { candyBoost: e.candyBoost } : {}),
+      ...(isObject(e.appear) && Object.keys(e.appear).length && Object.values(e.appear).every(texts) ? { appear: e.appear } : {}),
       notes: Array.isArray(e.notes) ? e.notes.filter(isText) : [],
     }));
   }
@@ -114,6 +116,26 @@
     if (!events.length) return null;
     const most = (key, none) => Math.max(none, ...events.map(e => e.bonus[key] || none));
     return { rules: events.flatMap(e => e.bonus.rules || []), pot: most("pot", 1), dish: most("dish", 1), mealEnergy: most("mealEnergy", 0) };
+  }
+  // ── Where to go ──
+  // islands: [{island, total}], what their best team gives a day on each. Returns every island worth naming,
+  // [{island, total (missing when it isn't known), appear: [species], picks}], the picks first. picks:
+  //   "board"    the strongest
+  //   "event"    the most of the event's Pokemon without giving up more than NEAR of that strength; if none of those
+  //              has any, the strongest that does
+  //   "variety"  the most of the event's Pokemon, whatever the strength
+  const NEAR = 0.1, PICKS = ["event", "board", "variety"];
+  function whereToGo(event, islands) {
+    const appear = event.appear || {}, known = new Set(islands.map(i => i.island));
+    const all = [...islands, ...Object.keys(appear).filter(i => !known.has(i)).map(island => ({ island }))].map(i => ({ ...i, appear: appear[i.island] || [], picks: [] }));
+    const strong = i => i.total || 0, count = i => i.appear.length, first = (list, by) => [...list].sort(by)[0];
+    const board = first(all.filter(strong), (a, b) => strong(b) - strong(a));
+    const most = (a, b) => count(b) - count(a) || strong(b) - strong(a);
+    const some = all.filter(count), near = board ? some.filter(i => strong(i) >= strong(board) * (1 - NEAR)) : [];
+    const picks = { board, variety: first(some, most), event: near.length ? first(near, most) : first(some.filter(strong), (a, b) => strong(b) - strong(a)) };
+    for (const kind of PICKS) if (picks[kind]) picks[kind].picks.push(kind);
+    const place = i => i.picks.length ? PICKS.indexOf(i.picks[0]) : PICKS.length;
+    return all.sort((a, b) => place(a) - place(b) || strong(b) - strong(a) || count(b) - count(a));
   }
   const listed = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
   function who(r) {
@@ -175,5 +197,5 @@
       + "&dates=" + compact(g.start) + "/" + compact(dayAfter(g.end)) + "&details=" + encodeURIComponent(details);
   }
 
-  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
+  root.SleepEvents = { fullMoonAt, goodSleepDays, EVENTS, readEvents, setEvents, counts, weekEvents, joinBonus, whereToGo, bonusText, listed, runningOn, comingFrom, BOOSTS, candyBoost, gameDay, MOON_POWER, calendarFile, googleCalendarLink };
 })(typeof self !== "undefined" ? self : globalThis);

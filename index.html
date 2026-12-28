@@ -425,6 +425,13 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .island-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .island-row[data-on] { border: 2px solid var(--accent); }
 .island-row > button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; background: none; border: none; color: var(--text-primary); }
+.go-to { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-alt); font-size: 14px; }
+.go-to[data-pick] { border: 2px solid var(--accent); background: var(--surface); }
+.go-to summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; list-style: none; font-weight: 500; line-height: 1.4; }
+.go-to summary::-webkit-details-marker { display: none; } .go-to summary b, .go-to summary .hint { display: block; } .go-to summary b { font-size: 16px; font-weight: 800; } .go-to summary .tag { margin-bottom: 4px; }
+.go-to details[open] > summary > i { transform: rotate(180deg); }
+.go-to-more { display: grid; gap: 8px; padding: 0 12px 12px; } .go-to-more h5 { font-size: 14px; font-weight: 800; }
+.go-to-mons { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px 4px; } .go-to-mons li { display: grid; justify-items: center; gap: 2px; text-align: center; font-size: 13px; line-height: 1.25; }
 .island-more { display: grid; gap: 8px; padding: 0 14px 12px; }
 .camp { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); text-transform: none; }
 .camp[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }

@@ -85,7 +85,12 @@ test("two events in one week join into one bonus, the larger of each kind", () =
 
 test("every event names real islands, types and berries", () => {
   const game = require("../gameData.json"), types = new Set(Object.values(game.species).map(s => s.type)), berries = new Set(game.berries.map(b => b.name)), specialties = new Set(Object.values(game.species).map(s => s.specialty));
-  for (const { id, start, end, bonus } of E.EVENTS) {
+  for (const { id, start, end, bonus, appear } of E.EVENTS) {
+    for (const [i, list] of Object.entries(appear || {})) {
+      assert.ok(game.islands[i], `${id}: ${i}`);
+      assert.strictEqual(new Set(list).size, list.length, `${id}: ${i}`);
+      for (const s of list) assert.ok(game.species[s], `${id}: ${s}`);
+    }
     assert.ok(start < end, id);
     for (const i of bonus?.islands || []) assert.ok(game.islands[i], `${id}: ${i}`);
     if (bonus?.favorite) assert.ok(berries.has(bonus.favorite), id);
@@ -103,12 +108,28 @@ test("an event typed wrong can't break the app or count a wrong bonus", () => {
   assert.deepStrictEqual(read(ok, { ...ok }, null, { ...ok, id: "b", end: "2027-02-30" }, { ...ok, id: "c", end: "2027-01-01" }), [ok]);
   for (const bonus of [{ dish: "1.25" }, { dish: 125 }, { rules: [] }, { rules: [{ types: "Ice", skill: 1.25 }] }, { rules: [{ types: ["Ice"] }] }, { dish: 1.25, newThing: 2 }, { toString: 1 }])
     assert.deepStrictEqual(read({ ...ok, bonus }), [{ id: "a", name: "A", start: ok.start, end: ok.end, notes: ["Hi"] }], JSON.stringify(bonus));
+  for (const appear of [[], {}, { "Cyan Beach": [] }, { "Cyan Beach": "Shuckle" }, { "Cyan Beach": [1] }]) assert.strictEqual("appear" in read({ ...ok, appear })[0], false, JSON.stringify(appear));
   assert.strictEqual("link" in read({ ...ok, link: "javascript:alert(1)" })[0], false);
   assert.deepStrictEqual(read({ ...ok, notes: undefined })[0].notes, []);
   const before = JSON.stringify(E.EVENTS);
   for (const bad of [null, [], {}, { events: "x" }, { events: [{ id: "x" }] }]) assert.strictEqual(E.setEvents(bad), false);
   assert.strictEqual(JSON.stringify(E.EVENTS), before);
   assert.strictEqual(E.setEvents(FILE), false); // the same again: nothing to redraw
+});
+
+test("where to go: for the event, for the Board and for variety", () => {
+  const appear = { A: ["Shuckle"], B: ["Shuckle", "Drampa"], C: ["Shuckle", "Drampa", "Noibat"], G: ["Shuckle", "Drampa", "Noibat", "Tyrunt"] };
+  const picks = (event, totals) => Object.fromEntries(E.whereToGo(event, Object.entries(totals).map(([island, total]) => ({ island, total }))).filter(i => i.picks.length).map(i => [i.island, i.picks]));
+  // C is too weak, and nobody knows how strong they are on G
+  assert.deepStrictEqual(picks({ appear }, { A: 95, B: 91, C: 80, D: 100 }), { B: ["event"], D: ["board"], G: ["variety"] });
+  // One island can be the best for several things
+  assert.deepStrictEqual(picks({ appear: { A: ["Shuckle"] } }, { A: 100, D: 90 }), { A: ["event", "board", "variety"] });
+  // Nobody appears near the strongest: the strongest island where someone does
+  assert.deepStrictEqual(picks({ appear }, { A: 50, B: 40, D: 100 }), { A: ["event"], D: ["board"], G: ["variety"] });
+  // Without the list there's only the Board, and without a Box only the variety
+  assert.deepStrictEqual(picks({}, { A: 50, D: 100 }), { D: ["board"] });
+  assert.deepStrictEqual(picks({ appear }, {}), { G: ["variety"] });
+  assert.deepStrictEqual(E.whereToGo({ appear }, [{ island: "A", total: 95 }, { island: "D", total: 100 }]).map(i => [i.island, i.appear.length]), [["A", 1], ["D", 0], ["G", 4], ["C", 3], ["B", 2]]);
 });
 
 test("the Candy Boost that is on or about to start, with its own numbers", () => {
