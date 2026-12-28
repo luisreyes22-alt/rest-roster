@@ -35,6 +35,10 @@ The game writes nothing about shinies, so Scan compares the colors of each Pokem
 shiny pictures: when they clearly look shiny, **It's shiny** comes ticked (or, for one already in your Box, **Mark it shiny**).
 When it can't tell, as with grey Pokemon or shinies that barely change color, the tick is yours to set.
 
+**Should you keep it?** Before you save a new Pokémon, typed or scanned, DrowsyCraft says **Keep it**, **Up to you** or **You can
+let it go**, and why: what it adds to your best team on an island, as it is or raised to Lv. 60, its place among the ones you have
+in its line, or who already does its job better. It also says when it's better than one you have. Nothing is removed for you.
+
 Typing one in follows the order of its page in the game: Pokemon (any part of the name works),
 nickname, level, RP, its Lv. 30 and Lv. 60 ingredients, Main Skill level, Sub Skills and Nature. The gray
 "e.g." numbers are only examples. A level out of range is marked in red under the field. If the button is
@@ -213,6 +217,10 @@ ingredient are ready to tap) to see the candies, Dream Shards and days on Nap Is
 EXP left to its next level; type it in for the exact number. Each candy gives less EXP from Lv. 25 and again from
 Lv. 30, and Natures that raise or lower EXP change it. Numbers go up to Lv. 70.
 
+When you've done it in the game, tap **I used candies** or **It grew by sleeping**: the level, frequency and RP update, sub skills
+unlock, and the candies and Dream Shards go down if you typed yours. **Did it change?**, below, does the same after an evolution, a
+seed or a mint. Dream Team's **Who to raise** has **I did it** on each step. **Undo** puts everything back.
+
 **Nap Island** (on Home) lists who gains the most Power from a week there. **No ticket** / **With a ticket** at the top
 is for a Relaxing Nap Ticket, and counts both for the list and for who you send.
 Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
@@ -305,6 +313,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (I did it, and keep it?)**: After raising, evolving or using a seed or mint, one tap updates that Pokémon and takes the candies and Dream Shards off yours. When you add or scan a new one, DrowsyCraft says if it's worth keeping.
 - **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week. **Fair score** compares the numbers without the bonus, just for reference.
 - **2026-12-28 (where to go on Home)**: Home shows the islands to choose for the event, without opening Events.
 - **2026-12-28 (where to go)**: Each event says which island to choose: for the event, for the Board, or for the most Pokémon.

@@ -665,6 +665,34 @@
     }
     return { islands, of: names.length };
   }
+  // What new Pokemon would bring to those teams: {id: {now, later}}, each {into, island, share} for the island where it
+  // adds the most (share: as a part of that team's strength, averaged over the kinds of dish), or null under 1%.
+  // now: as it is; later: evolved and at Lv. 60. Each one alone, without the other new ones.
+  function newcomers(game, roster, week, list) {
+    F.setGame(game);
+    const ids = new Set(list.map(p => p.id)), box = roster.filter(p => !ids.has(p.id)), out = {}, tries = [];
+    for (const p of list) if (game.species[p.species]) {
+      out[p.id] = { now: null, later: null };
+      tries.push({ id: p.id, when: "now", into: p.species, after: p });
+      for (const into of F.lastForms(p.species)) tries.push({ id: p.id, when: "later", into, after: F.evolved(p, F.COVER_LEVEL, into) });
+    }
+    if (box.length < TEAM_SIZE) return out;
+    for (const island of fixedIslands(game)) {
+      const spots = PLAN_MEALS.map(meal => {
+        const { base, all, solo } = lineUp(game, box, islandWeek(week, island, meal)), { improve, seatIn } = swapper(base);
+        return { base, all, improve, seatIn, now: improve(bestFor(base, all, [], solo, { quick: true }).team, all) };
+      }), total = spots.reduce((t, s) => t + s.now.total, 0);
+      for (const t of tries) {
+        const seats = spots.map(s => s.seatIn(s.now.team, prepare(t.after, s.base)));
+        let gain = seats.reduce((g, seat, i) => g + Math.max(0, seat.total - spots[i].now.total), 0);
+        if (gain > total * WORTH_IT / 3) gain = seats.reduce((g, seat, i) => g + Math.max(0, spots[i].improve(seat.team, spots[i].all).total - spots[i].now.total), 0);
+        const share = gain / total, was = out[t.id][t.when];
+        if (share > WORTH_IT && (!was || share > was.share)) out[t.id][t.when] = { into: t.into, island, share };
+      }
+    }
+    return out;
+  }
+
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
     const total = t => legal(t) ? evaluate(t, ctx).total : -1;
@@ -839,5 +867,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan, eventIslands };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, raises, raisesElsewhere, islandPlan, eventIslands, newcomers };
 })(typeof self !== "undefined" ? self : globalThis);
