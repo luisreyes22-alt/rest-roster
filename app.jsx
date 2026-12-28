@@ -830,7 +830,7 @@ function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFrom
 function RemoveButton({onRemove, short, ...rest}) {
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  return <button {...rest} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Sure?" : short ? "" : "Remove"}</button>;
+  return <button {...rest} data-sure={sure || undefined} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Sure?" : short ? "" : "Remove"}</button>;
 }
 
 // ── Levelling up ─────────────────────────────────────────────────────────────
@@ -1156,7 +1156,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
     <div className="narrow nap-page">
       <PageHead title="Nap Island" onBack={onBack}>Who is there, and who to send</PageHead>
 
-      <div className="chips" role="group" aria-label="Relaxing Nap Ticket">
+      <div className="chips seg" role="group" aria-label="Relaxing Nap Ticket">
         <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>No ticket</button>
         <button className="chip" aria-pressed={ticket} onClick={()=>setTicket(true)}>With a ticket</button>
       </div>
@@ -1730,10 +1730,9 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       <PageHead title={isEdit ? `Edit ${editTarget.name}` : "Add Pokémon"} onBack={isEdit ? onDoneEdit : undefined}/>
 
       {!isEdit && (
-        <div role="group" aria-label="How to add" className="add-tabs" style={{display:"flex",gap:8,marginBottom:16}}>
+        <div role="group" aria-label="How to add" className="chips seg add-tabs" style={{marginBottom:16}}>
           {[["scan", "Scan my screen", "device-mobile"], ["manual", "Type it in", "pencil-simple"]].map(([id, label, icon]) => (
-            <button key={id} className="chip" aria-pressed={tab===id} onClick={()=>setTab(id)}
-              style={{flex:1,minHeight:48,padding:"8px 10px",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:7}}><Icon name={icon} size={17}/> {label}</button>
+            <button key={id} className="chip" aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon name={icon} size={17}/> {label}</button>
           ))}
         </div>
       )}
@@ -2159,7 +2158,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
   return (
     <div className="narrow seeds-page">
       <PageHead title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
-      <div className="chips fit" role="group" aria-label="What you have">
+      <div className="chips fit seg" role="group" aria-label="What you have">
         {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>show({item: k, all: false})}>{v.label}</button>)}
       </div>
       <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}
@@ -2469,10 +2468,10 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </React.Fragment>
       ) : (
         <React.Fragment>
-          <div className="box-tools" style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:12}}>
-            <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoCompare}><Icon name="poke-compare" size={20}/> Compare</button>
-            <button className="btn quiet" style={{flex:"1 1 0",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoSeeds}><Icon name="plant" size={20}/> Seeds & Mints</button>
-            <button className="btn quiet" style={{flex:"1 1 100%",minWidth:0,minHeight:44,padding:"8px 10px",fontSize:15}} onClick={onGoWho}><Icon name="hand-waving" size={20}/> Who can go</button>
+          <div className="box-tools">
+            <button className="btn quiet" onClick={onGoCompare}><Icon name="poke-compare" size={20}/> Compare</button>
+            <button className="btn quiet" onClick={onGoSeeds}><Icon name="plant" size={20}/> Seeds & Mints</button>
+            <button className="btn quiet" onClick={onGoWho}><Icon name="hand-waving" size={20}/> Who can go</button>
           </div>
           {unfilled.length > 0 && (
             <section className="card" style={{marginBottom:12,padding:"8px 8px 8px 14px"}}>
@@ -2515,7 +2514,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
                   <span className="lv">Lv. {p.level}</span>
                   <PokemonSprite species={p.species} size={60} isShiny={p.isShiny}/>
                   <span className="nm">{p.name}</span>
-                  <span className="val">{showPower ? "Power" : "RP"} {showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</span>
+                  <span className="val">{showPower ? "Power" : "RP"} <b>{showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</b></span>
                 </button>
               ))}
             </div>
@@ -2630,6 +2629,25 @@ function HomeRow({icon, onClick, children}) {
     </button>
   );
 }
+// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, left, right}
+function Race({rows, me}) {
+  return (
+    <ol className="race">
+      {rows.map(r => (
+        <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined}>
+          <span className="race-top">
+            <span className="medal" data-place={r.place || undefined}>{r.place || "–"}</span>
+            <span className="race-name">{r.name}{r.gap && <small>{r.gap}</small>}</span>
+            <span className="race-value">{r.value}{r.rank}</span>
+          </span>
+          {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
+          {(r.left || r.right) && <span className="race-note"><span>{r.left}</span><span>{r.right}</span></span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size={20}/><span>{children}</span></p>;
 // The competition, first on Home: how everyone stands this week (the Board), live
 function HomeBoard({shared, onGo}) {
   const S = window.Sync, week = S.postingWeek(new Date());
@@ -2638,6 +2656,7 @@ function HomeBoard({shared, onGo}) {
     e => console.warn("Board:", e)), [week]);
   const ranked = [...(scores || [])].sort((a, b) => b.power - a.power), at = ranked.findIndex(s => s.name === shared.name), top = ranked[0];
   const ahead = n => n.toLocaleString("en-US"), pace = scores && chaseText(scores, shared.name);
+  const place = s => ranked.findIndex(x => x.power === s.power) + 1;
   const text = !scores ? "Seeing how this week is going…"
     : !top ? "Nobody has posted yet. Be the first"
     : at < 0 ? `${top.name} leads. You haven't posted yet`
@@ -2645,18 +2664,10 @@ function HomeBoard({shared, onGo}) {
     : `You're ${ahead(top.power - ranked[at].power)} behind ${top.name}`;
   return (
     <section className="card home-board" style={{marginTop:14}}>
-      <h1 style={{fontSize:19,fontWeight:800,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week's Board</h1>
+      <h2 style={{fontSize:19,fontWeight:800,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week's Board</h2>
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
-      {pace && <p style={{fontSize:14,marginTop:4}}>{pace}</p>}
-      {ranked.length > 0 && (
-        <ol className="home-ranks">
-          {ranked.map((s, i) => (
-            <li key={s.name} data-me={s.name === shared.name || undefined}>
-              <span>{ranked.findIndex(x => x.power === s.power) + 1}</span><b>{s.name}</b><Rank island={meta.island} power={s.power} short/><span>{ahead(s.power)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {ranked.length > 0 && <Race me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: ahead(s.power), rank: <Rank island={meta.island} power={s.power} short/>}))}/>}
+      {pace && <PaceNote>{pace}</PaceNote>}
       <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.BOARD)}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
     </section>
   );
@@ -2731,6 +2742,11 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
 
   return (
     <div className={"narrow home-page" + (onBoard ? " with-board" : "")}>
+      <header className="hero">
+        <span className="tag">{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
+        <h1>{week.island || "Your week"}</h1>
+        <p>{meal || "Choose your island to get your Dream Team"}</p>
+      </header>
       <nav className="home-shortcuts" aria-label="More screens">
         {shortcut("poke-compare", "Compare", VIEWS.COMPARE)}
         {shortcut("plant", "Seeds", VIEWS.SEEDS)}
@@ -2745,7 +2761,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
         <div style={{display:"flex",alignItems:"center",gap:12}}>
           <div style={{flex:1,minWidth:0}}>
             <h2 style={{fontSize:19,fontWeight:800}}>This week's Dream Team</h2>
-            <p style={{fontSize:15,color:"var(--text-secondary)"}}>{week.island && meal ? `${week.island} · ${meal}` : "Tell us your island and what Snorlax wants to eat."}</p>
+            {!(week.island && meal) && <p style={{fontSize:15,color:"var(--text-secondary)"}}>Tell us your island and what Snorlax wants to eat.</p>}
             {campOn(week) && <p style={{marginTop:2,display:"flex",alignItems:"center",gap:6,fontSize:13,fontWeight:700,color:"var(--accent-strong)"}}><Icon name="ticket" size={16}/> Good Camp Ticket until {campEnd(week)}</p>}
           </div>
           {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={52}/>}
@@ -2877,7 +2893,7 @@ function MissingView({roster, onGoAdd, onOpen}) {
   return (
     <div className="narrow seeds-page">
       <PageHead title="What you're missing">Who to raise or look for next</PageHead>
-      <div className="chips fit" role="group" aria-label="Show">
+      <div className="chips fit seg" role="group" aria-label="Show">
         {[["ingredients", "Ingredients"], ["berries", "Berries"]].map(([k, label]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>choose(k)}>{label}</button>)}
       </div>
       {COVER_GROUPS.map(g => ({...g, list: rows.filter(r => r.state === g.state)})).filter(g => g.list.length).map(g => (
@@ -3186,10 +3202,10 @@ function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, o
   return (
     <section aria-label="Who to raise" style={{marginBottom:16}}>
       <h2 className="bar">Who to raise</h2>
-      <div className="chips fit" role="group" aria-label="Candy Boost">
+      <div className="chips fit seg" role="group" aria-label="Candy Boost">
         {["", "mini", "full"].map(k => <button key={k} className="chip" aria-pressed={boostKind === k} onClick={()=>onBoost(k)}>{k === "mini" ? "Mini Boost" : k ? "Candy Boost" : "No boost"}</button>)}
       </div>
-      <div className="chips fit" role="group" aria-label="Who to show">
+      <div className="chips fit seg" role="group" aria-label="Who to show">
         {[[false, "Everyone"], [true, "What I can pay"]].map(([v, label]) => <button key={label} className="chip" aria-pressed={pay === v} onClick={()=>{ raisePay = v; setPay(v); setCount(RAISE_PAGE); }}>{label}</button>)}
       </div>
       {pay && <div style={{marginBottom:10}}><NumberRow id="have-shards" label="Your Dream Shards" wide value={have.shards} placeholder="e.g. 250000" onSave={shards => onHave({...have, shards})}/></div>}
@@ -3353,8 +3369,7 @@ function swapText({times, strength}, sunday) {
 function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap}) {
   const [panel, setPanel] = useState("");
   const tool = (icon, label, on, click) => (
-    <button className="chip" onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on}
-      style={{flex:"1 0 auto",padding:"6px 10px",fontSize:14}}><Icon name={icon} size={16}/> {label}</button>
+    <button className="chip" onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on}><Icon name={icon} size={19}/> {label}</button>
   );
   return (
     <div style={{background:"var(--surface)",border:`1px solid ${member.locked?"var(--accent)":"var(--border)"}`,borderRadius:"var(--radius-card)",padding:"14px 16px",marginBottom:10,boxShadow:"var(--shadow-card)"}}>
@@ -3439,12 +3454,24 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
         <b>{team.kinds.includes("event") && <Icon name="calendar-star" size={16}/>}{teamName(team, events, forStrength)}</b>
         <span>{forStrength ? `${shortNumber(team.total)} ${sunday ? "on Sunday" : "a day"}` : howOften(team.times, sunday)}</span>
       </span>
-      <TeamFaces members={team.members} byId={byId} size={42}/>
+      <TeamFaces members={team.members} byId={byId} size={50}/>
       <span className="team-row-foot">
         {[forStrength && team.biggest && `Cooks ${team.biggest}`, !forStrength && `${shortNumber(team.total)} strength ${sunday ? "on Sunday" : "a day"}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`), boosted > 0 && `${boosted} with the event's bonus`,
           best && team.kinds.includes("usual") && "the same without the event"].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase()) || "The most strength for Snorlax"}
       </span>
     </button>
+  );
+}
+
+// A team's strength, and how much of it comes from berries, skills and dishes
+function TeamStrength({team, sunday}) {
+  const from = [["berries", team.berries, "var(--specialty-berries)"], ["skills", team.skills, "var(--specialty-skills)"], ["dishes", team.total - team.berries - team.skills, "var(--from-dishes)"]].filter(([, n]) => n >= 1);
+  return (
+    <section className="card team-sum" aria-label="Strength">
+      <p className="total"><small>About</small> {shortNumber(team.total)} <small>strength {sunday ? "on Sunday" : "a day"}</small></p>
+      <div className="from-bar" aria-hidden="true">{from.map(([name, n, color]) => <span key={name} style={{flex:`${n} 0 0`,background:color}}/>)}</div>
+      <ul className="from-list">{from.map(([name, n, color]) => <li key={name}><b>{shortNumber(n)}</b><i style={{background:color}}/>from {name}</li>)}</ul>
+    </section>
   );
 }
 
@@ -3570,14 +3597,14 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
                 <button className="btn quiet" style={{minHeight:44,padding:"8px 14px",fontSize:14}} onClick={()=>change(groupPatch(other))}>Use {other.island && other.dishType ? "them" : "it"}</button>
               </div>
             )}
-            <div className="chips" role="group" aria-label="What to look for" style={{marginTop:14,marginBottom:0}}>
+            <div className="chips seg" role="group" aria-label="What to look for" style={{marginTop:14,marginBottom:0}}>
               {[["strength", "Strongest team"], ["dish", "Biggest dish"]].map(([v, label]) => (
                 <button key={v} className="chip" style={{flex:"1 1 0"}} aria-pressed={goal===v} onClick={()=>change({goal: v, team: ""})}>{label}</button>
               ))}
             </div>
-            <div className="chips" role="group" aria-label="Cooking day" style={{marginTop:10,marginBottom:0}}>
+            <div className="chips seg" role="group" aria-label="Cooking day" style={{marginTop:10,marginBottom:0}}>
               {[[false, "Monday to Saturday"], [true, "Sunday"]].map(([v, label]) => (
-                <button key={label} className="chip" style={{flex:"1 1 0"}} aria-pressed={sunday===v} onClick={()=>setSunday(v)}>{label}</button>
+                <button key={label} className="chip" aria-pressed={sunday===v} onClick={()=>setSunday(v)}>{label}</button>
               ))}
             </div>
             <div style={{marginTop:10}}><CampSwitch week={week} onChange={change}/></div>
@@ -3657,10 +3684,11 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
               <h2 ref={teamTop} style={{fontSize:19,fontWeight:800,scrollMarginTop:80}}>{teamName(team, eventNames, forStrength)}</h2>
-              <div className="hint" style={{fontSize:14}}>{forStrength ? <React.Fragment>About <b>{shortNumber(team.total)}</b> strength {sunday ? "on Sunday" : "a day"}: {listNames([[team.berries, "berries"], [team.skills, "skills"], [team.total - team.berries - team.skills, "dishes"]].filter(([n]) => n >= 1).map(([n, from]) => `${shortNumber(n)} from ${from}`))}</React.Fragment> : <React.Fragment>{option.dish ? <React.Fragment>For <b>{option.dish}</b>, {howOften(team.times, sunday)}. Besides it, about </React.Fragment> : "About "}{shortNumber(team.berries + team.skills)} strength a day from berries and skills</React.Fragment>}</div>
+              {!forStrength && <div className="hint" style={{fontSize:14}}>{option.dish ? <React.Fragment>For <b>{option.dish}</b>, {howOften(team.times, sunday)}. Besides it, about </React.Fragment> : "About "}{shortNumber(team.berries + team.skills)} strength a day from berries and skills</div>}
             </div>
             {kept.length > 0 && <button className="btn quiet" onClick={()=>keep([])} style={{minHeight:44,padding:"8px 14px",fontSize:14}}>Back to the best team</button>}
           </div>
+          {forStrength && <TeamStrength team={team} sunday={sunday}/>}
           {team.tired && (
             <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
@@ -4118,9 +4146,9 @@ function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {
 // 11:59 p.m., when it's written into the Board with its winner.
 const powerText = n => Number(n).toLocaleString("en-US");
 // "120,000 behind Ana": the distance to the next player up, nothing for who's first
-function PowerGap({scores, name}) {
+function gapText(scores, name) {
   const gap = window.Sync.gapAbove(scores, name);
-  return gap && <span style={{display:"block",fontSize:13,fontWeight:700,color:"var(--text-primary)"}}>{powerText(gap.by)} behind {gap.names.join(" and ")}</span>;
+  return gap && `${powerText(gap.by)} behind ${gap.names.join(" and ")}`;
 }
 const roughly = n => powerText(Number(n.toPrecision(3)));
 const dayName = id => new Date(id + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "long", timeZone: "UTC"});
@@ -4266,7 +4294,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
   const myRank = rankOn(meta.island, mine);
-  const leaders = S.winnersOf(scores), pace = chaseText(scores, shared.name);
+  const pace = chaseText(scores, shared.name);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -4281,7 +4309,29 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           <h2 className="card-title" style={{marginBottom:0}}>This week</h2>
           <span className="tag">{S.weekLabel(week)}</span>
         </div>
-        <div style={{display:"flex",gap:10,marginTop:10}}>
+        <Race me={shared.name} rows={players.map(name => {
+          const p = postedBy(name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
+          return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
+            value: power != null ? powerText(power) : "–", rank: <Rank island={meta.island} power={power}/>,
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`};
+        })}/>
+        <div className="field" style={{marginTop:16,marginBottom:6}}>
+          <label htmlFor="my-power">Your Drowsy Power</label>
+          <div style={{display:"flex",gap:8}}>
+            <input id="my-power" inputMode="numeric" value={draft} placeholder={mine != null ? powerText(mine) : "e.g. 12,345,678"}
+              onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{ if (e.key === "Enter") post(); }} style={{flex:1,minWidth:0}}/>
+            <button className="btn" onClick={post} disabled={!typed} style={{padding:"10px 18px"}}>{mine != null ? "Update" : "Save"}</button>
+          </div>
+        </div>
+        <p className="hint" style={{fontSize:13}}>
+          Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
+        </p>
+        {myRank ? <p className="rank-now"><Rank island={meta.island} power={mine}/>
+            <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
+          : mine > 0 && !meta.island && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose the island to see everyone's rank.</p>}
+        {pace && <PaceNote>{pace}</PaceNote>}
+        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={meta.island} week={week}/>
+        <div style={{display:"flex",gap:10,marginTop:16}}>
           <div className="field" style={{flex:1}}>
             <label>Island</label>
             <select value={meta.island || ""} onChange={e=>setWeekInfo("island", e.target.value)}>
@@ -4297,40 +4347,6 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
             </select>
           </div>
         </div>
-        <div className="field" style={{marginBottom:6}}>
-          <label htmlFor="my-power">Your Drowsy Power</label>
-          <div style={{display:"flex",gap:8}}>
-            <input id="my-power" inputMode="numeric" value={draft} placeholder={mine != null ? powerText(mine) : "e.g. 12,345,678"}
-              onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{ if (e.key === "Enter") post(); }} style={{flex:1,minWidth:0}}/>
-            <button className="btn" onClick={post} disabled={!typed} style={{padding:"10px 18px"}}>{mine != null ? "Update" : "Save"}</button>
-          </div>
-        </div>
-        <p className="hint" style={{fontSize:13}}>
-          Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
-        </p>
-        {myRank ? <p className="rank-now"><Rank island={meta.island} power={mine}/>
-            <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
-          : mine > 0 && !meta.island && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose the island to see everyone's rank.</p>}
-        {pace && <p style={{marginTop:10,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15,fontWeight:700}}>{pace}</p>}
-        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={meta.island} week={week}/>
-        <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:12}}>
-          {players.map(name => {
-            const p = postedBy(name), power = powerOfPlayer(name), ahead = leaders.includes(name);
-            return (
-              <li key={name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
-                background:ahead ? "var(--accent-soft)" : "var(--surface-alt)"}}>
-                <Icon name={ahead ? "crown" : p ? "check-circle" : "clock"} size={18} style={{color:ahead ? "var(--gold-line)" : p ? "var(--success)" : "var(--text-muted)"}}/>
-                <span style={{flex:1,minWidth:0}}>
-                  <span style={{display:"block",fontWeight:700}}>{name}</span>
-                  <PowerGap scores={scores} name={name}/>
-                  <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p ? `Updated ${when(p.at)}` : "Not posted yet"}</span>
-                  {power > 0 && <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>About {roughly(S.paceOf(scores.find(x => x.name === name), week))} a day</span>}
-                </span>
-                <span className="power-rank">{power != null ? powerText(power) : "–"}<Rank island={meta.island} power={power}/></span>
-              </li>
-            );
-          })}
-        </ul>
         <DayByDay scores={scores} week={week}/>
         <BoardReminder shared={shared} notify={notify}/>
       </section>
@@ -4342,19 +4358,8 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         </div>
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
-          <ul style={{listStyle:"none",display:"grid",gap:6,marginTop:10}}>
-            {sorted.map(s => {
-              const won = winners.includes(s.name);
-              return (
-                <li key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
-                  background:won ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:won ? 800 : 600}}>
-                  <Icon name={won ? "crown" : "moon"} size={18} style={{color:won ? "var(--gold-line)" : "var(--text-muted)"}}/>
-                  <span style={{flex:1,minWidth:0}}>{s.name}{won && winners.length > 1 ? " (tie)" : ""}<PowerGap scores={sorted} name={s.name}/></span>
-                  <span className="power-rank">{powerText(s.power)}<Rank island={prevMeta.island} power={s.power}/></span>
-                </li>
-              );
-            })}
-          </ul>
+          <Race me={shared.name} rows={sorted.map(s => ({name: s.name, place: sorted.filter(x => x.power > s.power).length + 1,
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), rank: <Rank island={prevMeta.island} power={s.power}/>}))}/>
         )}
         {prevMeta.island && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}{prevMeta.dishType ? " · " + prevMeta.dishType : ""}</p>}
       </section>
@@ -4442,7 +4447,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
     return {year: y, names: st.filter(s => top > 0 && s.points === top).map(s => s.player), points: top};
   }).filter(c => c.names.length);
   const seasonPicker = (
-    <div className="chips" role="group" aria-label="Season">
+    <div className="chips seg" role="group" aria-label="Season">
       {[...seasons, "all"].map(y => (
         <button key={y} className="chip" aria-pressed={season === y} onClick={()=>setSeason(y)}>{y === "all" ? "All time" : y}</button>
       ))}
@@ -4466,9 +4471,9 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
     <div>
       <PageHead title="Board" onBack={onBack}>{countText(fullBoard.weeks.length, "week")} of results</PageHead>
 
-      <div className="chips board-tabs" role="group" aria-label="Board" style={{marginBottom:16}}>
+      <div className="chips seg board-tabs" role="group" aria-label="Board" style={{marginBottom:16}}>
         {TABS.map(t => (
-          <button key={t.key} className="chip" style={{flex:"1 1 0",minWidth:0,padding:"6px 8px"}} aria-pressed={tab === t.key} onClick={()=>setTab(t.key)}>
+          <button key={t.key} className="chip" aria-pressed={tab === t.key} onClick={()=>setTab(t.key)}>
             <Icon name={t.icon} size={16}/> {t.label}
           </button>
         ))}
@@ -4486,21 +4491,8 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
             <section className="card" style={{marginBottom:16}}>
               <h2 className="card-title">
                 {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season, final`}</h2>
-              {standings.map((s,i) => (
-                <div key={s.player} style={{marginBottom:12}}>
-                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
-                    {i===0 && s.points>0 && <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>}
-                    <span style={{fontSize:15,fontWeight:700}}>{s.player}</span>
-                    <span style={{fontSize:14,color:"var(--text-secondary)",marginLeft:"auto"}}>
-                      {s.points === s.wins ? countText(s.wins, "win") : `${countText(s.points, "point")} · ${countText(s.wins, "win")}`}
-                    </span>
-                  </div>
-                  <div style={{height:8,background:"var(--surface-alt)",borderRadius:4}}>
-                    <div style={{height:"100%",width:`${maxPoints>0?(s.points/maxPoints)*100:0}%`,
-                      background:i===0?"var(--tier-s)":"var(--accent)",borderRadius:4}}/>
-                  </div>
-                </div>
-              ))}
+              <Race me={shared && shared.name} rows={standings.map(s => ({name: s.player, place: s.points > 0 ? standings.filter(x => x.points > s.points).length + 1 : 0, share: s.points / maxPoints,
+                value: s.points === s.wins ? countText(s.wins, "win") : `${countText(s.points, "point")} · ${countText(s.wins, "win")}`}))}/>
               {standings.every(s=>s.points===0) && (
                 <p className="hint">
                   {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>
@@ -4540,7 +4532,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                     padding:"8px 0",borderTop:"1px solid var(--border)"}}>
                     <span style={{fontWeight:700}}>{p}</span>
                     <span style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:10}}>
-                      {current > 0 && <span style={{color:"var(--danger)",display:"flex",alignItems:"center",gap:4}}><Icon name="flame" size={14}/> {current} in a row</span>}
+                      {current > 0 && <span style={{color:"var(--coral-text)",fontWeight:700,display:"flex",alignItems:"center",gap:4}}><Icon name="flame" size={14}/> {current} in a row</span>}
                       <span>Best {best}</span>
                     </span>
                   </div>
@@ -4607,7 +4599,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                       <h2 style={{fontSize:16,fontWeight:800}}>{w.dateLabel}</h2>
                       <div className="hint">{w.island}</div>
                     </div>
-                    <RemoveButton short className="btn danger" style={{minHeight:44,padding:"0 12px",fontSize:14}} onRemove={()=>onRemoveWeek(w.id)}/>
+                    <RemoveButton short className="btn danger calm" style={{minHeight:44,padding:"0 12px",fontSize:14}} onRemove={()=>onRemoveWeek(w.id)}/>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
                     <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/> {w.winners.join(" & ")}

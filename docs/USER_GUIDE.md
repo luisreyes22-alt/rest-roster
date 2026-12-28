@@ -292,6 +292,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.
 - **2026-12-27 (island plan)**: See how strong you are on every island and who to evolve and raise next, show only what your candies and Dream Shards can pay, and find who can go.
 - **2026-12-27 (by Sunday)**: The Board says about what number and rank you'd reach by Sunday, at your pace and with your strongest team.
 - **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.
