@@ -95,6 +95,8 @@ const POKE_ICONS = {
   "poke-search": <g><path fillRule="evenodd" d="M10 1a9 9 0 0 1 7.300 14.200l5 5a1.500 1.500 0 0 1-2.100 2.100l-5-5A9 9 0 1 1 10 1zm0 2.400a6.600 6.600 0 1 0 0 13.200 6.600 6.600 0 0 0 0-13.200z"/><Ball x={10} y={10} r={5}/></g>,
   // A Poké Ball asleep in the moon
   "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z"/><Ball x={17} y={8} r={5.800}/></g>,
+  // A dragon's face, for its type: Phosphor has none
+  "dragon": <path fillRule="evenodd" d="M4.500 1.500 9.600 6.600h4.800l5.100-5.100-.3 7.300 2.300 3.700-4.700 2-1.500 6.500L12 23l-3.300-2-1.500-6.500-4.700-2 2.300-3.700zM7.600 10.400l1 2.400 2.500.4zM16.400 10.400l-1 2.400-2.500.4z"/>,
   // Drawn as a line: filled in, a small one looks like a dot
   "search": <path d="M10.500 2a8.500 8.500 0 0 1 6.700 13.700l4.400 4.400a1.400 1.400 0 0 1-2 2l-4.400-4.400A8.500 8.500 0 1 1 10.500 2zm0 2.800a5.700 5.700 0 1 0 0 11.400 5.700 5.700 0 0 0 0-11.400z" fillRule="evenodd"/>,
   // Trophy with a Poké Ball
@@ -847,24 +849,28 @@ function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFrom
   );
 }
 
-// A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
-// onClose: Escape or a tap outside.
-function Ask({title, children, actions, onClose}) {
-  const frame = useRef();
+// For what opens over the screen: the page behind stays still, the focus goes in and comes back, and Escape closes it.
+// Gives the onKeyDown that keeps the focus inside.
+function useOverScreen(frame, onClose) {
   useEffect(() => {
     const before = document.activeElement, scroll = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     frame.current?.focus();
     return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
   }, []);
-  const onKey = e => {
+  return e => {
     if (e.key === "Escape") onClose();
     if (e.key !== "Tab") return;
-    // Keep the focus inside
-    const all = [...frame.current.querySelectorAll("button")], first = all[0], last = all[all.length - 1], on = document.activeElement;
+    const all = [...frame.current.querySelectorAll("button:not(:disabled), input")], first = all[0], last = all[all.length - 1], on = document.activeElement;
     if (e.shiftKey && (on === first || on === frame.current)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); }
   };
+}
+
+// A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
+// onClose: Escape or a tap outside.
+function Ask({title, children, actions, onClose}) {
+  const frame = useRef(), onKey = useOverScreen(frame, onClose);
   return (
     <div className="ask" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKey}>
@@ -2580,20 +2586,148 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
   );
 }
 
-// Remembered while the app is open, so coming back from an edit finds the Box as it was left
-const boxMemory = {search: "", sort: "score", kind: "", shiny: false};
+// ── Filters ──────────────────────────────────────────────────────────────────
+// The Box and Who to raise look for Pokémon the way the game's own search does: any of what's chosen in a group, and
+// every group at once. `of` gives the value(s) a Pokémon has; with `unlocked`, only the ones its level already opened.
+const typeOf = p => GAME.species[p.species]?.type;
+const LOOK_FOR = {
+  type:       {title: "Types", of: p => [typeOf(p)]},
+  specialty:  {title: "Specialty", of: p => [p.specialty]},
+  berry:      {title: "Berries", of: p => [p.berry || GAME.species[p.species]?.berry]},
+  ingredient: {title: "Ingredients", of: (p, unlocked) => [p.ingredients?.[0] || GAME.species[p.species]?.ingredient0?.[0]?.ingredient, ...[30, 60].map(lv => (!unlocked || p.level >= lv) && p.ingredients?.[lv])], many: true},
+  skill:      {title: "Main Skill", of: p => [mainSkillGroup(p.mainSkill)]},
+  sub:        {title: "Sub Skills", of: (p, unlocked) => SLOT_LEVELS.map(lv => (!unlocked || !isSubskillLocked(p.level, lv)) && p.subskills?.[lv]?.name), many: true},
+};
+const NO_LOOK = {text: "", shiny: false, unlocked: [], every: [], ...Object.fromEntries(Object.keys(LOOK_FOR).map(k => [k, []]))};
+const toggled = (list, v) => list.includes(v) ? list.filter(x => x !== v) : [...list, v];
+const lookCount = look => Object.keys(LOOK_FOR).reduce((n, k) => n + look[k].length, look.shiny ? 1 : 0);
+function fitsLook(p, look) {
+  const q = plainText(look.text.trim());
+  return (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!look.shiny || p.isShiny) && Object.entries(LOOK_FOR).every(([k, f]) => {
+    if (!look[k].length) return true;
+    const has = f.of(p, look.unlocked.includes(k));
+    return look.every.includes(k) ? look[k].every(v => has.includes(v)) : look[k].some(v => has.includes(v));
+  });
+}
+
+const TYPE_ICONS = {Normal: "paw-print", Fire: "fire", Water: "drop", Electric: "lightning", Grass: "leaf", Ice: "snowflake", Fighting: "hand-fist", Poison: "flask", Ground: "mountains",
+  Flying: "feather", Psychic: "spiral", Bug: "bug", Rock: "sketch-logo", Ghost: "ghost", Dragon: "dragon", Dark: "moon", Steel: "nut", Fairy: "butterfly"};
+const TypeIcon = ({type, size = 20}) => <span className="type-dot" aria-hidden="true" style={{width:size,height:size,background:`var(--type-${type.toLowerCase()})`}}><Icon name={TYPE_ICONS[type]} size={Math.round(size * .6)}/></span>;
+// In the game's order, the one people know by heart; a new one goes last
+const LOOK_ORDER = {
+  ingredient: ["Large Leek", "Tasty Mushroom", "Fancy Egg", "Soft Potato", "Fancy Apple", "Fiery Herb", "Bean Sausage", "Moomoo Milk", "Honey", "Pure Oil", "Warming Ginger", "Snoozy Tomato", "Soothing Cacao", "Slowpoke Tail", "Greengrass Soybeans", "Greengrass Corn", "Rousing Coffee", "Plump Pumpkin", "Glossy Avocado"],
+  skill: ["Charge Strength S", "Charge Strength M", "Dream Shard Magnet S", "Energizing Cheer S", "Charge Energy S", "Energy For Everyone S", "Extra Helpful S", "Ingredient Magnet S", "Cooking Power-Up S", "Metronome", "Tasty Chance S", "Helper Boost", "Berry Burst", "Skill Copy", "Ingredient Draw S"],
+};
+const inOrder = (k, names) => { const at = v => (LOOK_ORDER[k].indexOf(v) + 1) || 99; return [...names].sort((a, b) => at(a) - at(b) || a.localeCompare(b)); };
+const specialtyName = s => s === "All" ? "All three" : s;
+const lookIcon = {type: (v, size) => <TypeIcon type={v} size={size}/>, berry: (v, size) => <BerryIcon name={v} size={size}/>, ingredient: (v, size) => <IngredientIcon name={v} size={size}/>};
+
+// The window with every filter. Nothing changes behind it until OK. `pool` is who they'd be looking among.
+function FilterSheet({look, pool, onDone, onClose}) {
+  const frame = useRef(), [draft, setDraft] = useState(look), after = useRef(null), left = useRef(false);
+  // The phone's Back button closes it, so every way out goes through the history
+  const close = useRef(); close.current = () => { if (after.current) onDone(after.current); onClose(); };
+  useEffect(() => {
+    const at = window.scrollY, state = window.history.state || {};
+    window.history.pushState({...state, deep: (state.deep || 0) + 1}, "");
+    const onPop = () => { close.current(); setTimeout(() => window.scrollTo(0, at), 0); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const leave = next => { if (left.current) return; left.current = true; after.current = next || null; window.history.back(); }; // once: a double tap would leave the screen too
+  const onKey = useOverScreen(frame, () => leave());
+  const owned = React.useMemo(() => Object.fromEntries(Object.entries(LOOK_FOR).map(([k, f]) => [k, new Set(pool.flatMap(p => f.of(p)))])), [pool]);
+  const hits = pool.filter(p => fitsLook(p, draft)).length;
+  const flip = (k, v) => setDraft(d => ({...d, [k]: toggled(d[k], v)}));
+  // One they have nobody for stays in its place, but can't be chosen
+  const pick = (k, v) => ({"aria-pressed": draft[k].includes(v), disabled: !owned[k].has(v) && !draft[k].includes(v), onClick: () => flip(k, v)});
+  const group = (k, className, children) => (
+    <section aria-label={LOOK_FOR[k].title}>
+      <h3 className="filter-title">{LOOK_FOR[k].title}</h3>
+      <div className={className}>{children}</div>
+      {LOOK_FOR[k].many && [["unlocked", "Only if already unlocked"], ["every", "Must have all of these"]].map(([option, label]) => (
+        <button key={option} className="camp" role="switch" aria-checked={draft[option].includes(k)} onClick={()=>flip(option, k)}><b style={{flex:1}}>{label}</b><span className="knob"/></button>
+      ))}
+    </section>
+  );
+  const pictures = (k, names) => names.map(v => (
+    <button key={v} className="filter-pick" {...pick(k, v)}>
+      <span className={k === "type" ? "filter-pic" : "filter-pic bubble"}>{lookIcon[k](v, k === "type" ? 44 : 38)}<Icon name="check-fat" size={28}/></span><span>{v}</span>
+    </button>
+  ));
+  const skills = inOrder("skill", new Set([...owned.skill, ...draft.skill].filter(Boolean)));
+  const subs = ["gold", "blue", "white"].flatMap(r => Object.keys(GAME.subskills).filter(n => GAME.subskills[n].rarity === r).sort());
+  return (
+    <div className="ask filters" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label="Filters" tabIndex={-1} onKeyDown={onKey}>
+        <div className="filters-head">
+          <Icon name="search" size={20}/><h2><span role="status">{hits} of {pool.length}</span></h2>
+          <button disabled={!lookCount(draft) && !draft.unlocked.length && !draft.every.length} onClick={()=>setDraft({...NO_LOOK, text: draft.text})}>Reset</button>
+        </div>
+        <div className="filters-body">
+          {group("type", "filter-types", pictures("type", Object.keys(TYPE_ICONS)))}
+          {group("specialty", "filter-pills", ["Berries", "Ingredients", "Skills", ...(owned.specialty.has("All") || draft.specialty.includes("All") ? ["All"] : [])].map(v => (
+            <button key={v} data-kind={v} {...pick("specialty", v)}>{draft.specialty.includes(v) && <Icon name="check-fat" size={15}/>}{specialtyName(v)}</button>)))}
+          {(draft.shiny || pool.some(p => p.isShiny)) && (
+            <section aria-label="Looks">
+              <button className="camp" role="switch" aria-checked={draft.shiny} onClick={()=>setDraft(d => ({...d, shiny: !d.shiny}))}><Icon name="sparkle" size={20} style={{color:"var(--gold-icon)"}}/><b style={{flex:1}}>Only shiny</b><span className="knob"/></button>
+            </section>
+          )}
+          {group("berry", "filter-grid", pictures("berry", Object.keys(TYPE_ICONS).map(t => GAME.berries.find(b => b.type === t).name)))}
+          {group("ingredient", "filter-grid", pictures("ingredient", inOrder("ingredient", GAME.ingredients.map(i => i.name))))}
+          {group("skill", "filter-checks", skills.map(v => <label key={v} className="check"><input type="checkbox" checked={draft.skill.includes(v)} onChange={()=>flip("skill", v)}/><span>{v}</span></label>))}
+          {group("sub", "filter-checks", subs.map(v => <button key={v} className={"sub " + GAME.subskills[v].rarity} {...pick("sub", v)}><span>{v}</span>{draft.sub.includes(v) && <Icon name="check-fat" size={20}/>}</button>))}
+        </div>
+        <div className="filters-foot"><button className="btn quiet" onClick={()=>leave()}>Cancel</button><button className="btn" onClick={()=>leave(draft)}>OK</button></div>
+      </div>
+    </div>
+  );
+}
+
+// Opens the filters; it goes beside the search
+function FilterButton({look, pool, onChange}) {
+  const [open, setOpen] = useState(false), n = lookCount(look);
+  return (
+    <React.Fragment>
+      <button className="filter-open" aria-haspopup="dialog" aria-label={n ? `Filters, ${n} on` : "Filters"} data-on={n > 0 || undefined} onClick={()=>setOpen(true)}><Icon name="funnel" size={20}/><span>Filters</span>{n > 0 && <b>{n}</b>}</button>
+      {open && <FilterSheet look={look} pool={pool} onDone={onChange} onClose={()=>setOpen(false)}/>}
+    </React.Fragment>
+  );
+}
+// The ones used most, always in sight, and under them what else is on, each with its way out
+function QuickFilters({look, shiny, onChange}) {
+  const quick = ["Berries", "Ingredients", "Skills"], titles = Object.entries(LOOK_FOR);
+  const on = titles.flatMap(([k]) => look[k].map(v => ({k, v}))).filter(x => !(x.k === "specialty" && quick.includes(x.v)));
+  const rules = titles.flatMap(([k, f]) => [look[k].length > 0 && look.unlocked.includes(k) && ["unlocked", k, `${f.title}: unlocked`], look[k].length > 1 && look.every.includes(k) && ["every", k, `${f.title}: all of these`]]).filter(Boolean);
+  const out = (key, k, v, text) => <button key={k + v + key} className="chip" aria-label={`Remove ${text}`} onClick={()=>onChange({...look, [key]: toggled(look[key], v)})}>{key === k && lookIcon[k]?.(v, 22)}{text} <Icon name="x-circle" size={16}/></button>;
+  return (
+    <React.Fragment>
+      <div className="chips quick-filters" role="group" aria-label="Show">
+        {quick.map(k => <button key={k} className="chip" aria-pressed={look.specialty.includes(k)} onClick={()=>onChange({...look, specialty: toggled(look.specialty, k)})}>{k}</button>)}
+        {(shiny || look.shiny) && <button className="chip" aria-pressed={look.shiny} onClick={()=>onChange({...look, shiny: !look.shiny})}><Icon name="sparkle" size={15}/> Shiny</button>}
+      </div>
+      {on.length > 0 && (
+        <div className="chips filter-on" role="group" aria-label="Filters on">
+          {on.map(({k, v}) => out(k, k, v, k === "specialty" ? specialtyName(v) : v))}
+          {rules.map(([option, k, text]) => out(option, "", k, text))}
+          <button className="chip" onClick={()=>onChange({...NO_LOOK, text: look.text})}>Clear all</button>
+        </div>
+      )}
+    </React.Fragment>
+  );
+}
+
+const boxMemory = {look: NO_LOOK, sort: "score"};
 
 const SYNC_WORDS = {starting: "Connecting…", synced: "Synced", saving: "Saving…", offline: "Offline: syncs when you're back", error: "Sync paused: try again later", ask: "Choose a Box to keep"};
 function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onGoWho, onExport, onImport, onUpdateIngredient, onUpdateField, onDone, openId, onOpen, onClose}) {
   const fileRef = useRef(), menuRef = useRef();
-  const [search, setSearch] = useState(boxMemory.search);
+  const [look, setLook] = useState(boxMemory.look);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
-  const [kind, setKind] = useState(boxMemory.kind);
-  const [shiny, setShiny] = useState(boxMemory.shiny);
   const [fillIn, setFillIn] = useState(boxMemory.fillIn);
   const [menu, setMenu] = useState(false);
   const [mode, setMode] = useState("cards");
-  Object.assign(boxMemory, {search, sort: sortKey, kind, shiny, fillIn});
+  Object.assign(boxMemory, {look, sort: sortKey, fillIn});
   useEffect(() => {
     if (!menu) return;
     const away = e => { if (e.type === "keydown" ? e.key === "Escape" : !menuRef.current?.contains(e.target)) setMenu(false); };
@@ -2601,12 +2735,11 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
   }, [menu]);
 
-  const q = plainText(search.trim()), sort = ROSTER_SORTS[sortKey];
+  const sort = ROSTER_SORTS[sortKey];
   const unfilled = React.useMemo(() => roster.filter(missesIngredients), [roster]);
   const onlyUnfilled = fillIn && unfilled.length > 0;
   const shinies = React.useMemo(() => roster.filter(p => p.isShiny), [roster]);
-  const onlyShiny = shiny && shinies.length > 0;
-  const sorted = (onlyUnfilled ? unfilled : roster).filter(p => (!q || plainText(p.name).includes(q) || plainText(p.species).includes(q)) && (!kind || p.specialty === kind) && (!onlyShiny || p.isShiny)).sort(sort.cmp);
+  const pool = onlyUnfilled ? unfilled : roster, sorted = pool.filter(p => fitsLook(p, look)).sort(sort.cmp);
   const showPower = /^(score|potential)$/.test(sortKey);
   const opened = openId && roster.find(p => p.id === openId);
   const option = (icon, label, click, kind) => <button key={label} className={kind ? "menu-" + kind : undefined} onClick={()=>{ setMenu(false); click(); }}>
@@ -2689,24 +2822,22 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           )}
           <div className="box-bar">
           <div className="box-find">
-            <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
+            <div style={{flex:"1 1 30px",minWidth:0,position:"relative"}}>
               <Icon name="search" size={18} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
-              <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
+              <input type="search" value={look.text} onChange={e=>setLook({...look, text: e.target.value})} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
             </div>
             <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{flex:"1 1 0",minWidth:0}}>
               {Object.entries(ROSTER_SORTS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
+            <FilterButton look={look} pool={pool} onChange={setLook}/>
           </div>
-          <div className="chips" role="group" aria-label="Show">
-            {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={k ? kind === k : !kind && !onlyShiny} onClick={()=>{ setKind(k); if (!k) setShiny(false); }}>{k || "All"}</button>)}
-            {shinies.length > 0 && <button className="chip" aria-pressed={onlyShiny} onClick={()=>setShiny(v => !v)}><Icon name="sparkle" size={15}/> Shiny</button>}
+          <QuickFilters look={look} shiny={shinies.length > 0} onChange={setLook}/>
           </div>
-          </div>
-          {onlyShiny && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{shinies.length} shiny Pokémon, {new Set(shinies.map(p => p.species)).size} species</p>}
+          {look.shiny && shinies.length > 0 && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{shinies.length} shiny Pokémon, {new Set(shinies.map(p => p.species)).size} species</p>}
           {sorted.length === 0 ? (
             <div className="card" style={{textAlign:"center"}}>
               <p style={{marginBottom:12}}>Nobody here matches.</p>
-              <button className="btn quiet" onClick={()=>{ setSearch(""); setKind(""); setShiny(false); setFillIn(false); }}>Show everyone</button>
+              <button className="btn quiet" onClick={()=>{ setLook(NO_LOOK); setFillIn(false); }}>Show everyone</button>
             </div>
           ) : (
             <div className="tiles">
@@ -3407,15 +3538,7 @@ function RaiseRow({step, pokemon: p, gain, more, onOpen, onDone, children}) {
     </li>
   );
 }
-// What Who to raise can look for. `of` gives the value(s) a Pokémon has.
-const RAISE_FILTERS = {
-  type:       {any: "Any type", of: p => [GAME.species[p.species]?.type]},
-  specialty:  {any: "Any specialty", of: p => [p.specialty]},
-  skill:      {any: "Any Main Skill", of: p => [mainSkillGroup(p.mainSkill)]},
-  ingredient: {any: "Any ingredient", of: p => [p.ingredients?.[0] || GAME.species[p.species]?.ingredient0?.[0]?.ingredient, p.ingredients?.[30], p.ingredients?.[60]]},
-};
 const RAISE_PAGE = 10;
-const NO_LOOK = {text: "", type: "", specialty: "", skill: "", ingredient: ""};
 let raiseLook = NO_LOOK, raiseBoost = null, raisePay = false; // kept while going to a Pokémon and back
 const listStyle = {listStyle:"none",display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8};
 // Who to raise with the candies and Dream Shards they say they have. rows: RaiseRow's props, the best first
@@ -3460,9 +3583,7 @@ function PayList({rows, have, onHave, boost, count, onMore}) {
 function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, onBoost, have, onHave, onDone}) {
   const [look, setLook] = useState(raiseLook), [count, setCount] = useState(RAISE_PAGE), [pay, setPay] = useState(raisePay);
   const change = patch => { raiseLook = {...look, ...patch}; setLook(raiseLook); setCount(RAISE_PAGE); };
-  const query = plainText(look.text.trim()), looking = !!query || Object.keys(RAISE_FILTERS).some(k => look[k]);
-  const fits = p => (!query || plainText(p.name).includes(query) || plainText(p.species).includes(query)) && Object.entries(RAISE_FILTERS).every(([k, f]) => !look[k] || f.of(p).includes(look[k]));
-  const values = React.useMemo(() => Object.fromEntries(Object.entries(RAISE_FILTERS).map(([k, f]) => [k, [...new Set(roster.flatMap(f.of))].filter(Boolean).sort()])), [roster]);
+  const looking = !!look.text.trim() || lookCount(look) > 0, fits = p => fitsLook(p, look);
   const boost = boostPlan(boostKind), name = BOOST_NAMES[boostKind], event = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
   const steps = raises ? raises.steps.filter(s => byId.has(s.id) && (!boost || s.kind === "candy") && fits(byId.get(s.id))) : [];
   // Everyone else, by how good they'd be: few change the strongest team, but others may be worth raising for later
@@ -3486,16 +3607,11 @@ function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, o
         {[[false, "Everyone"], [true, "What I can pay"]].map(([v, label]) => <button key={label} className="chip" aria-pressed={pay === v} onClick={()=>{ raisePay = v; setPay(v); setCount(RAISE_PAGE); }}>{label}</button>)}
       </div>
       {pay && <div style={{marginBottom:10}}><NumberRow id="have-shards" label="Your Dream Shards" wide value={have.shards} placeholder="e.g. 250000" onSave={shards => onHave({...have, shards})}/></div>}
-      <input type="search" value={look.text} onChange={e=>change({text: e.target.value})} aria-label="Search who to raise" placeholder="Search by name or species" style={{marginBottom:8}}/>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8,marginBottom:10}}>
-        {Object.entries(RAISE_FILTERS).map(([k, f]) => (
-          <select key={k} aria-label={f.any.replace("Any ", "Filter by ")} value={look[k]} onChange={e=>change({[k]: e.target.value})} style={{minWidth:0,padding:"9px 30px 9px 10px",fontSize:14,textOverflow:"ellipsis"}}>
-            <option value="">{f.any}</option>
-            {values[k].map(v => <option key={v} value={v}>{v}</option>)}
-          </select>
-        ))}
+      <div style={{display:"flex",gap:8,marginBottom:10}}>
+        <input type="search" value={look.text} onChange={e=>change({text: e.target.value})} aria-label="Search who to raise" placeholder="Name or species" style={{flex:1,minWidth:0}}/>
+        <FilterButton look={look} pool={roster} onChange={change}/>
       </div>
-      {looking && <button className="btn quiet" style={{marginBottom:10}} onClick={()=>change(NO_LOOK)}>Clear filters</button>}
+      <QuickFilters look={look} shiny={roster.some(p => p.isShiny)} onChange={change}/>
       {boost && <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{`${name}: ${boost.exp === 2 ? "double" : `${boost.exp} times the`} EXP from candies for ${boost.shards} times the Dream Shards, up to ${boost.perDay} candies a day in all. ${when}`}</p>}
       {!raises ? <p role="status" className="hint" style={{textAlign:"center",fontSize:14}}>Looking for who to raise…</p>
         : looking && !steps.length ? <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{rest.length ? `None of them adds much to your strongest team on ${island}.` : "Nobody in your Box matches, or they can't go any higher."}</p>

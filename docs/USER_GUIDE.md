@@ -56,6 +56,10 @@ grayed out, the line above it says what's still needed. On a computer the form h
 Your Pokemon, like the game's Pokemon Box. Search by name, sort (Power now, Power at Lv. 60, RP, name,
 Pokedex number, level), show one specialty, or tap **Shiny** to see only your shinies and how many species they are.
 
+**Filters**, the funnel beside the search, chooses by type, specialty, berry, ingredient, Main Skill or Sub Skill. In one group any of
+the ones you tap counts; between groups all of them must fit. Ingredients and Sub Skills can also ask for all of them, or only the
+ones already unlocked. The top says how many match before you tap OK. Faded ones are those nobody in your Box has.
+
 If some Pokemon have no Lv. 30 or Lv. 60 ingredient saved, a line says how many. **Show them** lists only those;
 then **scan them again** fills them in from a new recording once you approve it, and also corrects a species that
 was saved wrong. **Compare**, **Seeds & Mints** and **Who can go** are the buttons under the title.
@@ -161,7 +165,7 @@ many other islands it helps, because most only shine on one and candies can't be
 shown, and evolving isn't counted there (Island plan does). Tap one to see the rest, and to open that Pokémon. **To do this week** on Home uses the same list.
 
 Under those, **More from your Box** has everyone else who can take candies, the strongest at Lv. 60 first, with the Power their next
-step adds. Search by name or species, or filter by type, specialty, Main Skill or ingredient, to find who to raise for something else.
+step adds. Search by name or species, or tap **Filters** (the same ones as in the Box), to find who to raise for something else.
 
 Choose **Mini Boost** (the Mini Candy Boost) or **Candy Boost** there to see who to use one on. It counts how far its candies go in the days it's
 on (50 a day with the mini, 500 with the full one, for all your Pokémon together) and puts the most strength for each Dream Shard
@@ -314,6 +318,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (filters with pictures)**: The Box and Who to raise have a new **Filters** button: tap the types, berries and ingredients by their picture, or choose Main Skills and Sub Skills, like in the game. Choose as many as you want.
 - **2026-12-28 (Board news)**: With the Board notifications on, you also hear when someone passes you and, on Monday, who won the week.
 - **2026-12-28 (I did it, and keep it?)**: After raising, evolving or using a seed or mint, one tap updates that Pokémon and takes the candies and Dream Shards off yours. When you add or scan a new one, DrowsyCraft says if it's worth keeping.
 - **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week. **Fair score** compares the numbers without the bonus, just for reference.

@@ -73,6 +73,9 @@
   --seg-on: #FFFFFF;        /* the chosen part of a .seg */
   --from-dishes: #C98500;   /* strength from dishes, beside berries and skills */
   --hero: #27324B; --on-hero: #FFFFFF; --on-hero-soft: #D9E2F3; /* Home's picture, the same day and night: its wall and the text on it */
+  /* Types, the same day and night, with a white drawing on top */
+  --type-normal: #8C8F92; --type-fire: #F0642B; --type-water: #2F8BE6; --type-electric: #D9A400; --type-grass: #43A82A; --type-ice: #2FB3D1; --type-fighting: #E08600; --type-poison: #9A4FD0; --type-ground: #A8763A;
+  --type-flying: #6FA6DF; --type-psychic: #EE5C80; --type-bug: #93A01E; --type-rock: #A39F6C; --type-ghost: #70487A; --type-dragon: #5566DC; --type-dark: #55494A; --type-steel: #5A9DC0; --type-fairy: #E083DC; --on-type: #FFFFFF;
   --radius-sm: 10px;
   --radius-card: 20px;
   --radius-control: 14px;
@@ -185,7 +188,7 @@ button:disabled { cursor: not-allowed; }
 .card-title { font-size: 19px; font-weight: 800; line-height: 1.25; margin-bottom: 10px; }
 .board-cols { display: block; }
 .box-find { display: flex; gap: 8px; margin-bottom: 10px; }
-@media (max-width: 359px) { .box-find { flex-wrap: wrap; } .box-find > * { flex-basis: 100% !important; } }
+@media (max-width: 359px) { .box-find { flex-wrap: wrap; } .box-find > :first-child { flex-basis: 100% !important; } }
 .dt-page { max-width: 860px; margin: 0 auto; } @media (min-width: 900px) { .dt-page { margin: 0; } }
 /* Dream Team: each dish with its teams, five faces to a row */
 .dish-teams { margin-bottom: 14px; }
@@ -254,8 +257,8 @@ button:disabled { cursor: not-allowed; }
 .from-list b, .from-bar { font-weight: 800; }
 @media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
 /* A chip row where every choice must show: smaller chips instead of scrolling */
-/* The Box's five filters stay in one row on a phone */
-@media (max-width: 419px) { .box-bar .chips { gap: 5px; } .box-bar .chip { padding: 6px 8px; font-size: 13px; } .box-bar .chip > i { display: none; } }
+/* The Box's quick filters stay in one row on a phone */
+@media (max-width: 419px) { .quick-filters { gap: 5px; } .quick-filters .chip { padding: 6px 8px; font-size: 13px; } }
 @media (max-width: 374px) { .chips.fit { gap: 6px; } .chips.fit .chip { padding: 6px; font-size: 13px; } }
 /* Add: a wrong number says so under its field; a tick box the size of a button */
 input[aria-invalid="true"] { border-color: var(--danger); }
@@ -500,6 +503,44 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
 .ask { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(10, 25, 45, 0.55); }
 .ask > div { width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; padding: 22px 20px 20px; border-radius: var(--radius-card); background: var(--surface); outline: none; }
 .ask p { margin-bottom: 18px; } .ask .btn + .btn { margin-top: 10px; }
+/* The filters: a window like the game's own search. How many match on top, pictures to tap, and OK at the bottom */
+.ask.filters { padding: 16px 12px; }
+.ask.filters > div { display: flex; flex-direction: column; max-width: 520px; height: min(100%, 760px); padding: 0; overflow: hidden; }
+.filters-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 18px; background: var(--coral); color: var(--on-coral); }
+.filters-head h2 { flex: 1; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.filters-head button { min-height: 44px; padding: 8px 26px; border: none; border-radius: 99px; background: var(--surface); color: var(--text-primary); font-size: 15px; font-weight: 800; }
+.filters-head button:disabled { opacity: .6; }
+.filters-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 20px; }
+.ask .filters-foot > .btn + .btn { margin-top: 0; }
+.filters-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+.filter-title { margin: 20px 0 14px; padding: 4px 0 8px 14px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 800; background: linear-gradient(var(--accent), var(--accent)) 0 2px / 6px 24px no-repeat; }
+.filter-types { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 2px; }
+.filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; }
+.filter-pick { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 2px 0; border: none; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.filter-types .filter-pick { overflow-wrap: normal; white-space: nowrap; letter-spacing: -.02em; }
+@media (max-width: 359px) { .filter-types { grid-template-columns: repeat(5, minmax(0, 1fr)); } .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.filter-pic { position: relative; display: grid; place-items: center; border-radius: 50%; }
+.filter-pic > * { grid-area: 1 / 1; } .filter-pic > :last-child { display: none; color: var(--accent); filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 2px var(--surface)); }
+.filter-pick[aria-pressed=true] { color: var(--accent-strong); font-weight: 800; }
+.filter-pick[aria-pressed=true] .filter-pic { box-shadow: 0 0 0 3px var(--accent); }
+.filter-pick[aria-pressed=true] .filter-pic > :first-child { opacity: .4; } .filter-pick[aria-pressed=true] .filter-pic > :last-child { display: block; }
+.filter-pick:disabled, .filter-checks > :disabled, .filter-pills > :disabled { opacity: .35; }
+.type-dot { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; color: var(--on-type); }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-pills > button { flex: 1 1 0; min-width: max-content; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 2px solid var(--kind); border-radius: 99px; background: var(--surface); color: var(--kind); font-size: 14px; font-weight: 800; }
+.filter-pills > [data-kind=Berries] { --kind: var(--specialty-berries); } .filter-pills > [data-kind=Ingredients] { --kind: var(--specialty-ingredients); }
+.filter-pills > [data-kind=Skills] { --kind: var(--specialty-skills); } .filter-pills > [data-kind=All] { --kind: var(--specialty-all); }
+.filter-pills > [aria-pressed=true] { background: var(--kind); color: var(--surface); }
+.filter-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.filter-checks > .check { margin: 0; padding: 6px 10px; font-size: 14px; line-height: 1.25; } .filter-checks > .check > span { min-width: 0; overflow-wrap: anywhere; }
+.filter-checks > .sub { grid-auto-flow: column; gap: 6px; } .filter-checks > .sub[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.filters-body .camp { margin-top: 12px; padding: 8px 14px; } .filters-body .camp b { font-size: 14px; font-weight: 700; }
+.filter-open { position: relative; flex: 0 0 auto; min-width: 48px; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 2px solid var(--accent); border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-strong); font-size: 15px; font-weight: 800; }
+.filter-open[data-on] { background: var(--accent); color: var(--on-accent); }
+.filter-open > b { position: absolute; top: -9px; right: -7px; min-width: 22px; padding: 0 5px; border-radius: 99px; background: var(--coral); color: var(--on-coral); font-size: 13px; line-height: 22px; box-shadow: 0 0 0 2px var(--bg); }
+@media (max-width: 899px) { .box-find .filter-open > span { display: none; } }
+@media (max-width: 359px) { .filter-open > span, .quick-filters .chip > i { display: none; } }
+.chips.filter-on { flex-wrap: wrap; } .chips.filter-on .chip { flex: 0 0 auto; }
 /* Expert Mode's berries: the list opens under its row, as wide as all the fields */
 .berry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); grid-auto-flow: dense; gap: 0 10px; }
 .berry-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin: -4px 0 14px; padding: 10px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-control); }
@@ -622,7 +663,7 @@ main:focus { outline: none; }
   .box-tools > .btn { padding: 8px 18px; font-size: 15px; }
   .box-bar { display: flex; align-items: flex-start; gap: 0 12px; flex-wrap: wrap; }
   .box-bar .box-find { flex: 1 1 360px; max-width: 560px; }
-  .box-bar .chips { flex: 0 1 auto; margin: 0 0 10px; }
+  .box-bar .chips { flex: 0 1 auto; margin: 0 0 10px; } .box-bar .filter-on { flex-basis: 100%; }
   .box-bar .chip { flex: 0 0 auto; padding: 6px 18px; }
   .dt-page .dt-editing { max-width: 680px; }
   #dt-pot { max-width: 160px; }
