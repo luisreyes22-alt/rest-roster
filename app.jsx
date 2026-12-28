@@ -574,25 +574,40 @@ function useSharedBoard(cloud, board, setBoard) {
   return shared;
 }
 
-// This week's island and dish are chosen once: the Board's go into the Dream Team (Sync.fromBoard), and the ones
-// chosen in the Dream Team fill in the Board if nobody has yet. Returns {info, fill}; info is null until the
-// server has answered.
+// This week's island and dish are chosen once: this person's island and the dish on the Board go into the Dream Team
+// (Sync.fromBoard), and the ones chosen in the Dream Team fill in the Board if they aren't there yet. Returns
+// {info, fill}; info is {island, dishType} on the Board, null until the server has answered.
+const placeOn = (name, island) => { const bonus = openWeek().areaBonus?.[island]; return {name, island, bonus: bonus >= 0 ? bonus : null}; };
 function useGroupWeek(shared) {
   const S = window.Sync, C = window.Cloud, on = !!(shared && shared.name);
-  const [week, setWeek] = useState(() => S.postingWeek()), [info, setInfo] = useState(null);
+  const [week, setWeek] = useState(() => S.postingWeek()), [meta, setMeta] = useState(null);
+  const place = on && S.placeOf(meta, shared.name), info = meta && {island: place?.island || "", dishType: meta.dishType || ""};
   const warn = e => console.warn("Board:", e);
   useEffect(() => { const t = setInterval(() => setWeek(S.postingWeek()), 60000); return () => clearInterval(t); }, []);
-  useEffect(() => { setInfo(null); return on ? C.listenWeekInfo(week, setInfo, warn) : undefined; }, [on, week]);
+  useEffect(() => { setMeta(null); return on ? C.listenWeekInfo(week, setMeta, warn) : undefined; }, [on, week]);
   useEffect(() => {
     if (!info) return;
     const mine = openWeek(), found = S.fromBoard({island: GAME.islands[info.island] ? info.island : "", dishType: DISH_TYPE_TO_KEY[info.dishType] ? info.dishType : ""},
-      {island: mine.island, dishType: dishTypeOf(mine.meal)}, mine.fromBoard, week);
+      {island: mine.island, dishType: dishTypeOf(mine.meal)}, mine.fromBoard || (place ? {week} : undefined), week); // an island they chose on the Board always goes in
     if (!found) return;
     store.set(WEEK_KEY, JSON.stringify({...withPatch(mine, groupPatch(found.use)), fromBoard: found.taken}));
     window.dispatchEvent(new Event("pks-week-arrived")); // the Dream Team, if it's open
     window.dispatchEvent(new Event("pks-week-saved")); // and their other devices
-  }, [info, week]);
-  const fill = chosen => { if (on) C.fillWeekInfo(week, chosen).catch(warn); };
+  }, [meta, week]);
+  // An area bonus typed on this device, on any screen, shows on the Board too. One that arrives from their other
+  // devices was already sent by them.
+  const bonuses = useRef(null);
+  useEffect(() => {
+    const now = () => openWeek().areaBonus || {}, arrived = () => { bonuses.current = now(); };
+    const saved = () => {
+      const before = bonuses.current, next = bonuses.current = now();
+      if (place && next[place.island] !== before[place.island]) C.setPlace(shared.user, week, placeOn(shared.name, place.island), warn);
+    };
+    arrived();
+    window.addEventListener("pks-week-arrived", arrived); window.addEventListener("pks-week-saved", saved);
+    return () => { window.removeEventListener("pks-week-arrived", arrived); window.removeEventListener("pks-week-saved", saved); };
+  }, [place?.island, week, shared]);
+  const fill = ({island, dishType}) => { if (on) C.fillWeekInfo(shared.user, week, {dishType}, placeOn(shared.name, island)).catch(warn); };
   return {info, fill};
 }
 
@@ -2757,7 +2772,7 @@ function HomeRow({icon, onClick, children}) {
     </button>
   );
 }
-// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, left, right}
+// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, left, right, fair (Sync.fairScores)}
 function Race({rows, me}) {
   return (
     <ol className="race">
@@ -2765,16 +2780,20 @@ function Race({rows, me}) {
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined}>
           <span className="race-top">
             <span className="medal" data-place={r.place || undefined}>{r.place || "–"}</span>
-            <span className="race-name">{r.name}{r.gap && <small>{r.gap}</small>}</span>
+            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.gap && <small>{r.gap}</small>}</span>
             <span className="race-value">{r.value}{r.rank}</span>
           </span>
           {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
           {(r.left || r.right) && <span className="race-note"><span>{r.left}</span><span>{r.right}</span></span>}
+          {r.fair && <span className="race-note"><span><b>Fair score {powerText(r.fair.score)}</b>{r.fair.first && " · the highest"}</span></span>}
         </li>
       ))}
     </ol>
   );
 }
+// "Taupe Hollow +55%": the island someone plays on and their area bonus there
+const placeText = p => p && p.island + (p.bonus !== null ? ` +${p.bonus}%` : "");
+const FairNote = ({fair}) => Object.keys(fair).length > 0 && <p className="hint" style={{fontSize:13,marginTop:8}}>Fair score is the number without the area bonus, to compare different islands. It's only for reference: the highest Drowsy Power wins.</p>;
 const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size={20}/><span>{children}</span></p>;
 // The competition, first on Home: how everyone stands this week (the Board), live
 function HomeBoard({shared, onGo}) {
@@ -2794,7 +2813,7 @@ function HomeBoard({shared, onGo}) {
     <section className="card home-board" style={{marginTop:14}}>
       <h2 style={{fontSize:19,fontWeight:800,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week's Board</h2>
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
-      {ranked.length > 0 && <Race me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: ahead(s.power), rank: <Rank island={meta.island} power={s.power} short/>}))}/>}
+      {ranked.length > 0 && <Race me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: ahead(s.power), where: placeText(S.placeOf(meta, s.name)), rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
       {pace && <PaceNote>{pace}</PaceNote>}
       <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.BOARD)}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
     </section>
@@ -3680,7 +3699,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
   const keep = list => change({dish: option.dish || "", team: list.length ? "yours" : "best", kept: {...week.kept, [option.dish || ""]: list}});
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
   const mealLabel = dishTypeOf(week.meal);
-  // The Board's island and dish, when they aren't these
+  // Their island and the dish on the Board, when they aren't these
   const theirs = group.info || {}, other = {
     ...(GAME.islands[theirs.island] && theirs.island !== week.island ? {island: theirs.island} : {}),
     ...(DISH_TYPE_TO_KEY[theirs.dishType] && theirs.dishType !== mealLabel ? {dishType: theirs.dishType} : {})};
@@ -3727,7 +3746,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
             </div>
             {(other.island || other.dishType) && (
               <div role="status" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--surface-alt)",border:"1px solid var(--border)",fontSize:14}}>
-                <span style={{flex:"1 1 160px"}}>The Board has <b>{[other.island, other.dishType].filter(Boolean).join(" · ")}</b> this week.</span>
+                <span style={{flex:"1 1 160px"}}>On the Board this week: <b>{[other.island, other.dishType].filter(Boolean).join(" · ")}</b></span>
                 <button className="btn quiet" style={{minHeight:44,padding:"8px 14px",fontSize:14}} onClick={()=>change(groupPatch(other))}>Use {other.island && other.dishType ? "them" : "it"}</button>
               </div>
             )}
@@ -4368,7 +4387,7 @@ function AreaBonus({island, week, onSave}) {
     onSave={n => n >= 0 && onSave({areaBonus: {...week.areaBonus, [island]: Math.min(MOST_AREA_BONUS, n)}})}/>;
 }
 function WeekGoal({roster, score, island, week}) {
-  const S = window.Sync, [mine, save] = useWeek();
+  const S = window.Sync, [mine] = useWeek();
   const same = mine.island === island, bonus = mine.areaBonus?.[island], known = bonus >= 0;
   const boost = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
   const raises = useRaises(roster, mine, !same || !known, boost?.on ? boostPlan(boost.kind) : undefined); // the same list as Home, so it's worked out once
@@ -4388,9 +4407,8 @@ function WeekGoal({roster, score, island, week}) {
       </ul>
       {same && known && raises === null && <p role="status" className="hint" style={{fontSize:14}}>Working out your strongest team…</p>}
       {same && known && raises === false && roster.length >= 5 && <p className="hint" style={{fontSize:14}}>Finish this week's choices in Dream Team to see your strongest team's.</p>}
-      {same && roster.length >= 5 && <AreaBonus island={island} week={mine} onSave={save}/>}
       <p className="hint" style={{fontSize:13,marginTop:6}}>{!same ? `Your Dream Team is on ${mine.island || "no island"}, so only your pace is counted.`
-        : !known ? "Type it once to see how far your strongest team would take you. The game shows it on the island's map."
+        : !known ? "Type your area bonus above to see how far your strongest team would take you."
         : end.goal && end.pace > end.goal ? "You're adding more than your team's estimate, which doesn't count Sunday's bigger pot or your bag. Check your recipe levels in Dream Team and your area bonus."
         : "An estimate. It doesn't count Sunday's bigger pot or ingredients already in your bag. Change the bonus when it goes up."}</p>
     </section>
@@ -4429,11 +4447,12 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
     setDraft("");
     notify("Saved. Everyone in your group can see it now.");
   }
-  const setWeekInfo = (k, v) => C.setBoardWeek(week, {[k]: v}, warn);
+  const [myWeek, saveWeek] = useWeek(), here = S.placeOf(meta, shared.name);
+  const chooseIsland = island => C.setPlace(shared.user, week, placeOn(shared.name, island), warn);
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
-  const myRank = rankOn(meta.island, mine);
-  const pace = chaseText(scores, shared.name);
+  const myRank = rankOn(here?.island, mine);
+  const pace = chaseText(scores, shared.name), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -4449,11 +4468,12 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           <span className="tag">{S.weekLabel(week)}</span>
         </div>
         <Race me={shared.name} rows={players.map(name => {
-          const p = postedBy(name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
+          const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
-            value: power != null ? powerText(power) : "–", rank: <Rank island={meta.island} power={power}/>,
-            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`};
+            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: placeText(place) || "Island not chosen yet",
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`, fair: fair[name]};
         })}/>
+        <FairNote fair={fair}/>
         <div className="field" style={{marginTop:16,marginBottom:6}}>
           <label htmlFor="my-power">Your Drowsy Power</label>
           <div style={{display:"flex",gap:8}}>
@@ -4465,27 +4485,29 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         <p className="hint" style={{fontSize:13}}>
           Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
         </p>
-        {myRank ? <p className="rank-now"><Rank island={meta.island} power={mine}/>
-            <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
-          : mine > 0 && !meta.island && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose the island to see everyone's rank.</p>}
-        {pace && <PaceNote>{pace}</PaceNote>}
-        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={meta.island} week={week}/>
-        <div style={{display:"flex",gap:10,marginTop:16}}>
-          <div className="field" style={{flex:1}}>
-            <label>Island</label>
-            <select value={meta.island || ""} onChange={e=>setWeekInfo("island", e.target.value)}>
-              <option value="">Choose</option>
+        <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:16}}>
+          <div className="field" style={{flex:"1 1 200px",minWidth:0,marginBottom:0}}>
+            <label htmlFor="my-island">Your island</label>
+            <select id="my-island" value={here?.island || ""} onChange={e=>chooseIsland(e.target.value)}>
+              {!here && <option value="">Choose</option>}
               {Object.keys(GAME.islands).map(i => <option key={i} value={i}>{i}</option>)}
             </select>
           </div>
-          <div className="field" style={{flex:1}}>
-            <label>Dish</label>
-            <select value={meta.dishType || ""} onChange={e=>setWeekInfo("dishType", e.target.value)}>
+          <div className="field" style={{flex:"1 1 200px",minWidth:0,marginBottom:0}}>
+            <label htmlFor="week-dish">Dish</label>
+            <select id="week-dish" value={meta.dishType || ""} onChange={e=>C.setBoardWeek(week, {dishType: e.target.value}, warn)}>
               <option value="">Choose</option>
               {Object.keys(DISH_TYPE_TO_KEY).map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
         </div>
+        {here && <AreaBonus island={here.island} week={myWeek} onSave={saveWeek}/>}
+        {here && here.bonus === null && <p className="hint" style={{fontSize:13}}>The game shows it on the island's map. Everyone in your group sees it.</p>}
+        {myRank ? <p className="rank-now"><Rank island={here.island} power={mine}/>
+            <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
+          : mine > 0 && !here && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose your island to see your rank.</p>}
+        {pace && <PaceNote>{pace}</PaceNote>}
+        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={here?.island} week={week}/>
         <DayByDay scores={scores} week={week}/>
         <BoardReminder shared={shared} notify={notify}/>
       </section>
@@ -4498,9 +4520,9 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
           <Race me={shared.name} rows={sorted.map(s => ({name: s.name, place: sorted.filter(x => x.power > s.power).length + 1,
-            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), rank: <Rank island={prevMeta.island} power={s.power}/>}))}/>
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: placeText(S.placeOf(prevMeta, s.name)), rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
         )}
-        {prevMeta.island && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}{prevMeta.dishType ? " · " + prevMeta.dishType : ""}</p>}
+        {(prevMeta.dishType || prevMeta.island && !prevMeta.places) && <p className="hint" style={{fontSize:13,marginTop:8}}>{[!prevMeta.places && prevMeta.island, prevMeta.dishType].filter(Boolean).join(" · ")}</p>}
       </section>
     </React.Fragment>
   );

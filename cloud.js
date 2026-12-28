@@ -154,21 +154,23 @@
     return name;
   }
   // Takes this person off the shared Board before their account goes: their reminder address, the
-  // numbers they posted each week, and their name and results in the Board itself. Returns the name.
+  // numbers and islands they posted each week, and their name and results in the Board itself. Returns the name.
   async function forgetOnBoard(user) {
     const name = await playerName(user), S = root.Sync;
     await F.deleteDoc(pushDoc(user));
     keepToken(null);
     if (!name) return null; // without a name they were never on the Board, and can't read it
     // Weeks nobody chose an island for weren't listed before v89, so the last ones go in by date too
-    const weeks = new Set((await F.getDocs(F.collection(db, "boards", "main", "weeks"))).docs.map(d => d.id));
+    const listed = (await F.getDocs(F.collection(db, "boards", "main", "weeks"))).docs, weeks = new Set(listed.map(d => d.id));
+    const placed = new Set(listed.filter(d => d.data().places?.[user.uid]).map(d => d.id));
     for (let i = 0; i < 26; i++) weeks.add(S.addDays(S.postingWeek(), -7 * i));
     const ids = [...weeks];
-    for (let i = 0; i < ids.length; i += 200) {
+    for (let i = 0; i < ids.length; i += 150) {
       const batch = F.writeBatch(db);
-      ids.slice(i, i + 200).forEach(w => {
+      ids.slice(i, i + 150).forEach(w => {
         batch.delete(F.doc(boardWeek(w), "posted", user.uid));
         batch.delete(F.doc(boardWeek(w), "scores", user.uid));
+        if (placed.has(w)) batch.set(boardWeek(w), { places: { [user.uid]: F.deleteField() } }, { merge: true });
       });
       await batch.commit();
     }
@@ -233,18 +235,23 @@
     return F.onSnapshot(boardWeek(week), { includeMetadataChanges: true },
       d => { if (!d.metadata.fromCache && !d.metadata.hasPendingWrites) onInfo(d.exists() ? d.data() : {}); }, onError);
   }
-  // Fills in only what nobody has chosen yet. Needs internet, so it can't change what someone chose meanwhile.
-  // Returns what it filled in.
-  function fillWeekInfo(week, info) {
+  // Fills in only what hasn't been chosen yet: the dish, and this person's island. Needs internet, so it can't
+  // change what was chosen meanwhile. place: {name, island, bonus}. Returns what it filled in.
+  function fillWeekInfo(user, week, info, place) {
     return F.runTransaction(db, async t => {
       const d = await t.get(boardWeek(week)), has = d.exists() ? d.data() : {};
       const add = Object.fromEntries(Object.entries(info).filter(([k, v]) => v && !has[k]));
+      if (place.island && !has.places?.[user.uid]?.island) add.places = { [user.uid]: place };
       if (Object.keys(add).length) t.set(boardWeek(week), add, { merge: true });
       return add;
     });
   }
   function setBoardWeek(week, meta, onError) {
     F.setDoc(boardWeek(week), meta, { merge: true }).catch(onError);
+  }
+  // Where this person plays that week, for everyone to see: {name, island, bonus}
+  function setPlace(user, week, place, onError) {
+    F.setDoc(boardWeek(week), { places: { [user.uid]: place } }, { merge: true }).catch(onError);
   }
   const currentUser = () => (auth && auth.currentUser) || null;
 
@@ -311,6 +318,6 @@
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillWeekInfo, setBoardWeek,
+    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillWeekInfo, setBoardWeek, setPlace,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v110 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v111 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -783,3 +783,10 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-28 (v110): One legendary per team is always on (Luis): with the switch off, Where to go put Darkrai with Latias and Latios, a team the
   game doesn't allow. It's the game's rule (official news of Latias: one Special Pokémon per team, and only Latias and Latios may go
   together), so the switch is gone and a saved `oneLegendary` is ignored. Of kept Pokémon that can't go together, the last one chosen stays.
+- 2026-12-28 (v111): Each player's island and area bonus on the Board (Luis): the group isn't always on the same island, and the highest
+  number wins wherever it was made. They live in the week's own document, `places.{uid}` = {name, island, bonus}, so nobody has to have
+  posted first and firestore.rules didn't change. Ranks use each one's island (`Sync.placeOf`); without one there's no rank.
+  - The week's shared `island` isn't written any more, nor put into everyone's Dream Team: each takes their own. The dish is still shared.
+  - A finished week goes into History with the winner's island (none if a tie was on different ones). Weeks from before keep theirs.
+  - Fair score (Luis): the number divided by 1 + the area bonus (`Sync.fairScores`), beside the real one, which still decides the week. The
+    bonus multiplies everything a team adds (see v101), but it can grow during the week, so it's an estimate.

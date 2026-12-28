@@ -276,6 +276,33 @@
     const now = day ? score.power : 0;
     return { left, pace: day ? now + paceOf(score, week) * left : null, goal: perDay > 0 ? now + perDay * left : null };
   }
+  // ── Where each one plays ──
+  // Everyone chooses their own island, so a week's `places` hold {uid: {name, island, bonus}}: bonus is their area
+  // bonus there in %, null until they type it. Returns {island, bonus}, or null if they haven't chosen.
+  function placeOf(meta, name) {
+    const p = Object.values((meta && meta.places) || {}).find(x => x && x.name === name && x.island);
+    return p ? { island: p.island, bonus: p.bonus >= 0 && p.bonus !== null ? p.bonus : null } : null;
+  }
+  // ── Fair score ──
+  // Each number without its area bonus, to compare players on different islands. The bonus multiplies berries, dishes
+  // and strength skills alike, so it divides the whole number. Only for reference: the week goes to the highest number.
+  // Returns {name: {score, first}} for who has a number and a bonus; first needs someone to compare with.
+  function fairScores(meta, scores) {
+    const list = scores.map(s => ({ name: s.name, power: s.power, bonus: placeOf(meta, s.name)?.bonus ?? null }))
+      .filter(s => s.power > 0 && s.bonus !== null).map(s => ({ name: s.name, score: Math.round(s.power / (1 + s.bonus / 100)) }));
+    const top = Math.max(0, ...list.map(s => s.score));
+    return Object.fromEntries(list.map(s => [s.name, { score: s.score, first: list.length > 1 && s.score === top }]));
+  }
+  // The island of someone's number in a finished week. Before v111 the whole group shared the week's `island`.
+  function islandIn(meta, name) {
+    const mine = placeOf(meta, name), anyone = Object.values((meta && meta.places) || {}).some(p => p && p.island);
+    return mine ? mine.island : !anyone && (meta && meta.island) || "";
+  }
+  // The island a finished week was won on; none if winners who tied were on different ones
+  function wonOn(meta, winners) {
+    const all = [...new Set(winners.map(n => islandIn(meta, n)))];
+    return all.length === 1 ? all[0] : "";
+  }
   // The Board with a finished week written in (or rewritten when a late number came in).
   // Returns the same Board when nothing changes, so it isn't saved again; also when that week was
   // logged by hand (what the person wrote stays) or removed.
@@ -284,7 +311,7 @@
     if (!winners.length) return board;
     const id = "week_" + week, old = board.weeks.find(w => w.id === id);
     if (!old && hasWeek(board, week)) return board;
-    const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: meta.island || old?.island || "",
+    const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: wonOn(meta, winners) || (meta.places ? "" : old?.island) || "",
       dishType: meta.dishType || old?.dishType || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
     if (old && canon(old) === canon(entry)) return board;
     const players = [...board.players, ...scores.map(s => s.name).filter(n => !board.players.includes(n))];
@@ -359,7 +386,7 @@
       removed: (local.removed || []).filter(r => !seen.has("removed:" + r)) });
   }
 
-  // The Board's island and dish for this week go into someone's Dream Team too, each once: what they choose
+  // Someone's island and the dish on the Board for this week go into their Dream Team too, each once: what they choose
   // for themselves afterwards stays until the Board changes. info: {island, dishType} on the Board now;
   // mine: {island, dishType} in their Dream Team; taken: {week, island, dishType} already looked at (none
   // before v97, when a week already filled in is left as it is). Returns {use, taken}, or null if nothing is new.
@@ -417,6 +444,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);
