@@ -354,3 +354,25 @@ test("each member says what they find and what their main skill does, as in thei
   }
   assert.ok(members.some(m => m.finds.length) && kinds.has("strength"));
 });
+
+test("Dishes: every dish of a kind comes with a team, the same one Dream Team gives it, and how often that team makes it", () => {
+  const rules = [{ types: ["Water"], ingredients: 1, skill: 1.5 }];
+  for (const event of [null, { rules }]) {
+    const week = { ...WEEK, pot: 40, goal: "dish", event }, seen = [];
+    const { of, dishes } = globalThis.DreamTeam.dishTeams(game, everyone, week, f => seen.push(f.dishes.length));
+    assert.deepStrictEqual(dishes.map(d => d.dish).sort(), game.recipes.filter(r => r.type === "curry" && r.ingredients.length).map(r => r.name).sort());
+    assert.ok(of === dishes.length && seen.length === of && seen.every((n, i) => n === i + 1));
+    const ctx = makeContext(game, week);
+    for (const d of dishes) {
+      assert.equal(d.members.length, 5, d.dish);
+      const team = d.members.map(m => prepare(everyone.find(p => p.id === m.id), ctx));
+      assert.ok(Math.abs(evaluate(team, { ...ctx, dish: ctx.recipes.find(r => r.name === d.dish) }, true).times - d.times) < 1e-9, d.dish);
+    }
+    assert.ok(dishes.some(d => d.size > 40)); // the ones the pot can't hold are there too
+    for (const o of plan(game, everyone, week).options) {
+      const best = o.teams.find(t => t.kinds.includes("best")), mine = dishes.find(d => d.dish === o.dish);
+      assert.deepStrictEqual(mine.members.map(m => m.id).sort(), best.members.map(m => m.id).sort(), o.dish);
+      assert.equal(mine.times, best.times);
+    }
+  }
+});

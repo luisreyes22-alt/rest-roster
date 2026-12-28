@@ -10,7 +10,7 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 ## Home
 
 What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
-the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events** and the results
+the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events**, **Dishes** and the results
 **Board**), how this week's **Board** stands (if you play in it), this week's island with the last Dream Team you looked at, what to do this week, and your strongest Pokemon (tap "in your Box"
 to open it). On a computer the week and your strongest are on the left, what to do this week on the right.
 The phone's Back button goes back one screen. On a phone, **Open Pokémon Sleep** under the Dream Team button
@@ -181,6 +181,11 @@ gives on each island, and who is worth evolving and raising to Lv. 60, with the 
 island to see its team, only the ones that help there, and the rank you'd reach in a week once you type its area bonus. Numbers are
 the average of curries, salads and desserts. Greengrass Isle and Expert Mode aren't there because their favorite berries change every week.
 
+**Dishes** (a shortcut on Home, a row of this week's card, or the menu on a computer) has every dish in the game with the best team
+for it from your Box. Choose curries, salads or desserts; they're sorted into what you can cook every day, now and then, what's
+missing an ingredient and what's too big for your pot. Tap a dish to see how much of each ingredient the team finds a day and
+what each Pokémon brings. It uses the island, pot, ticket and events from Dream Team, and doesn't change your team.
+
 **Good Camp Ticket**: turn it on in Dream Team the week you use one. The pot is 1.5 times as big
 (Sunday's too), helpers are 20% faster and carry 20% more. It turns itself off after 7 days, and Home
 shows it while it's on. Type your pot without the ticket; if you type one that already has it, the app
@@ -318,6 +323,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (dishes)**: A new **Dishes** screen shows every dish with the best team for it from your Box, and what's missing for the ones you can't cook yet.
 - **2026-12-28 (more pictures)**: Every island has its own picture. Dream Team and Events show drawings with their number instead of sentences, the Box shows each one's specialty and berry, and on Mondays the winner of the week gets a cup.
 - **2026-12-28 (filters with pictures)**: The Box and Who to raise have a new **Filters** button: tap the types, berries and ingredients by their picture, or choose Main Skills and Sub Skills, like in the game. Choose as many as you want.
 - **2026-12-28 (Board news)**: With the Board notifications on, you also hear when someone passes you and, on Monday, who won the week.

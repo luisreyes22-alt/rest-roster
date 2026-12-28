@@ -53,6 +53,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.home-page.with-board`, `.home-board`, `.home-ranks` | Home of someone who plays in the Board: it goes first, with everyone's place |
 | `.camp` | Good Camp Ticket switch, and one per event in Dream Team |
 | `.dish-teams`, `.team-row`, `.faces`, `.face-event` | Dream Team: a dish's teams, five faces to a row; `data-event` is the event's team (dashed `--event-line`), `aria-pressed` the one shown |
+| `.dish-list`, `.dish-row` | Dishes: a dish, how often its team makes it, what it takes and its five faces; open, what they find and bring |
 | `.menu-dish` | Dream Team: a dish the team cooks, how often, and a small box for its recipe level |
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |
 | `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the best one across both |

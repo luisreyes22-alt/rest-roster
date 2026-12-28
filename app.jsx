@@ -18,9 +18,9 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", MISSING:"missing", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events", PLAN:"plan", GO:"go" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", MISSING:"missing", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events", PLAN:"plan", GO:"go", DISHES:"dishes" };
 // What the browser tab says on each screen (Home keeps the full name)
-const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", missing:"What you're missing", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board", plan:"Island plan", go:"Who can go" };
+const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", missing:"What you're missing", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board", plan:"Island plan", go:"Who can go", dishes:"Dishes" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -3158,6 +3158,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
         {shortcut("plant", "Seeds", VIEWS.SEEDS)}
         {shortcut("island", "Nap", VIEWS.NAP)}
         {shortcut("moon-stars", "Events", VIEWS.EVENTS)}
+        {shortcut("cooking-pot", "Dishes", VIEWS.DISHES)}
         {hasBoard && shortcut("poke-trophy", "Board", VIEWS.BOARD)}
       </nav>
 
@@ -3960,7 +3961,7 @@ function TeamStrength({team, sunday}) {
 // The last team they looked at, for Home. Only on this device: it can always be worked out again.
 const TEAM_KEY = "pks_team_v1";
 
-function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onDone, group}) {
+function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, group}) {
   const [week, setWeek] = useState(openWeek);
   useEffect(() => {
     const text = JSON.stringify(week);
@@ -4106,7 +4107,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onDone, group}) {
               );
             })}
             {away.map(e => <p key={e.id} className="hint" style={{fontSize:14,marginTop:10}}>{e.name}'s bonus only counts on {window.SleepEvents.listed(e.bonus.islands)}.</p>)}
-            <div style={{borderTop:"1px solid var(--border)",marginTop:14}}><HomeRow icon="map-trifold" onClick={onGoPlan}>Island plan: who to build for every island</HomeRow></div>
+            <div style={{borderTop:"1px solid var(--border)",marginTop:14}}><HomeRow icon="cooking-pot" onClick={onGoDishes}>Dishes: the best team for each one</HomeRow><HomeRow icon="map-trifold" onClick={onGoPlan}>Island plan: who to build for every island</HomeRow></div>
           </React.Fragment>
         )}
       </section>
@@ -4246,6 +4247,123 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onDone, group}) {
       )}
       </div>
     </div>
+  );
+}
+
+// ── Dishes ───────────────────────────────────────────────────────────────────
+// Every dish in the game with the best team for it from their Box (DreamTeam.dishTeams), for the week set in Dream Team.
+// {of, dishes, partial}, null until something is known, or false when it can't be worked out.
+const dishTeamsKnown = new Map(); // while the app is open: going to a Pokémon and back doesn't work them out again
+function useDishTeams(roster, week, meal) {
+  const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
+  // Without an island yet, no berry is a favorite
+  const ask = JSON.stringify({island: GAME.islands[week.island] ? week.island : "Greengrass Isle", meal, berries: GAME.islands[week.island] ? week.berries : [], bonus: week.bonus, pot: week.pot || EMPTY_WEEK.pot,
+    excluded: week.excluded, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event});
+  const key = React.useMemo(() => roster.length ? window.Sync.hash(ask + JSON.stringify(roster)) : "", [ask, roster]);
+  const [answer, setAnswer] = useState(null);
+  const now = dishTeamsKnown.get(key) || (answer?.key === key ? answer : null);
+  useEffect(() => {
+    if (!key || dishTeamsKnown.has(key)) return;
+    const worker = new Worker("./dreamteam-worker.js");
+    worker.onmessage = ({data}) => {
+      const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
+      if (!data.partial) { worker.terminate(); if (!data.error) dishTeamsKnown.set(key, next); }
+      setAnswer(next);
+    };
+    worker.onerror = () => setAnswer({key, error: true});
+    worker.postMessage({game: GAME});
+    worker.postMessage({dishTeams: true, roster, week: JSON.parse(ask)});
+    return () => worker.terminate();
+  }, [key]);
+  return now?.error ? false : now;
+}
+
+const DISH_GROUPS = [["daily", "Every day"], ["sometimes", "Now and then"], ["short", "Missing ingredients"], ["big", "Too big for your pot"]];
+const dishGroup = (d, room) => d.times >= 0.95 ? "daily" : d.times >= 0.1 ? "sometimes" : d.size > room ? "big" : "short";
+const dishMemory = {meal: "", open: ""}; // kept while going to a Pokémon and back
+
+function DishesView({roster, onBack, onGoAdd, onOpen}) {
+  const [week] = useWeek(), [meal, setMeal] = useState(dishMemory.meal || week.meal || "curry"), [open, setOpen] = useState(dishMemory.open);
+  const found = useDishTeams(roster, week, meal), byId = new Map(roster.map(p => [p.id, p])), room = potToday({...week, pot: week.pot || EMPTY_WEEK.pot}, false);
+  const toggle = dish => { dishMemory.open = dish === open ? "" : dish; setOpen(dishMemory.open); };
+  if (roster.length === 0) return (
+    <div className="narrow">
+      <PageHead title="Dishes" onBack={onBack}/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="cooking-pot" size={52} style={{color:"var(--accent-strong)"}}/>
+        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here the best team for each dish.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
+      </div>
+    </div>
+  );
+  const dishes = found ? found.dishes : [];
+  const events = weekEvents(week.island).here.filter(e => !eventOff(week, e.id)).map(e => e.name);
+  return (
+    <div className="narrow dishes-page">
+      <PageHead title="Dishes" onBack={onBack}>The best team from your Box for each dish</PageHead>
+      <div className="chips seg" role="group" aria-label="Kind of dish">
+        {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => <button key={key} className="chip" aria-pressed={meal===key} onClick={()=>{ dishMemory.meal = key; setMeal(key); }}>{label}</button>)}
+      </div>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 12px"}}>{[week.island || "No island chosen", `pot: ${room}${campOn(week) ? ", with the ticket" : ""}`, `recipes: Lv. ${week.recipeLevel || window.DreamTeam.USUAL_LEVEL}`, ...events].join(" · ")}. Change them in Dream Team.</p>
+      {found === false && <div className="card" role="alert">The teams couldn't be worked out. Reload the app and try again.</div>}
+      {found !== false && (!found || found.partial) && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>Finding the team for each dish{found ? `: ${dishes.length} of ${found.of}` : ""}…</p>}
+      {DISH_GROUPS.map(([group, title]) => {
+        const list = dishes.filter(d => dishGroup(d, room) === group);
+        return list.length > 0 && (
+          <section key={group} aria-label={title}>
+            <h2 className="bar">{title}</h2>
+            <ul className="dish-list">{list.map(d => <DishRow key={d.dish} dish={d} group={group} room={room} byId={byId} on={open === d.dish} onToggle={()=>toggle(d.dish)} onOpen={onOpen}/>)}</ul>
+          </section>
+        );
+      })}
+      {dishes.length > 0 && <p className="hint" style={{margin:"18px 2px 0",fontSize:14,lineHeight:1.5}}>Estimates for Monday to Saturday with a full night's sleep, if the team cooks only that dish. Ingredients already in your bag aren't counted.</p>}
+    </div>
+  );
+}
+
+function DishRow({dish: d, group, room, byId, on, onToggle, onOpen}) {
+  const members = d.members.filter(m => byId.has(m.id)), missing = d.needs.filter(n => n.found < 0.5).map(n => n.name);
+  const least = Math.min(...d.needs.map(n => n.found / n.need));
+  const often = group === "big" ? `Needs a pot of ${d.size}` : group === "short" ? (missing.length ? `Nobody finds ${window.SleepEvents.listed(missing)}` : "Less than one a week")
+    : howOften(d.times).replace(/^./, c => c.toUpperCase());
+  return (
+    <li className="island-row dish-row" data-on={on || undefined}>
+      <button aria-expanded={on} onClick={onToggle}>
+        <span className="dish-row-top">
+          <DishPicture name={d.dish} size={56}/>
+          <span style={{flex:1,minWidth:0}}>
+            <b style={{display:"block",lineHeight:1.25}}>{d.dish}</b>
+            <span className="dish-often" data-group={group}>{often}</span>
+            <span className="dish-needs">{d.needs.map(n => <span key={n.name}><IngredientIcon name={n.name} size={20}/><span className="sr-only">{n.name} </span>{n.need}</span>)}</span>
+          </span>
+          <Icon name={on ? "caret-up" : "caret-down"} size={14}/>
+        </span>
+        <TeamFaces members={members} byId={byId} size={46}/>
+      </button>
+      {on && (
+        <div className="island-more">
+          <p style={{fontSize:14}}><b>{shortNumber(d.strong)}</b> strength at Lv. {d.level} · {d.size} ingredients{d.needsPotSkill ? `. Your pot holds ${room}, so it only fits when a skill makes it bigger.` : ""}</p>
+          <div>
+            <div className="dish-found dish-found-head"><span>Recipe</span><span>This team finds</span></div>
+            {d.needs.map(n => (
+              <div key={n.name} className="dish-found">
+                <IngredientIcon name={n.name} size={26}/>
+                <span style={{flex:1,minWidth:0}}><b>{n.need}</b> {n.name}{least < 2.95 && n.found / n.need === least && n.found >= 0.5 && <span className="hint" style={{fontSize:14}}> · runs out first</span>}</span>
+                <span className="hint" style={{fontSize:14,whiteSpace:"nowrap"}}>{shortNumber(n.found)} a day</span>
+              </div>
+            ))}
+          </div>
+          <ul className="dish-members">
+            {members.map(m => { const p = byId.get(m.id); return (
+              <li key={m.id}>
+                <button onClick={()=>onOpen(p.id)} aria-label={`Open ${p.name}`}><PokemonSprite species={p.species} size={42} isShiny={p.isShiny}/><span style={{flex:1,minWidth:0,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></span><Icon name="caret-right" size={14}/></button>
+                <Brings member={m} pokemon={p}/>
+              </li>
+            ); })}
+          </ul>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -5666,6 +5784,7 @@ function App() {
     { id: VIEWS.COMPARE, label: "Compare",       icon: "poke-compare" },
     { id: VIEWS.SEEDS,   label: "Seeds & Mints", icon: "plant" },
     { id: VIEWS.GO,      label: "Who can go",    icon: "hand-waving" },
+    { id: VIEWS.DISHES,  label: "Dishes",        icon: "cooking-pot" },
     { id: VIEWS.PLAN,    label: "Island plan",   icon: "map-trifold" },
     { id: VIEWS.NAP,     label: "Nap Island",    icon: "island" },
     { id: VIEWS.EVENTS,  label: "Events",        icon: "moon-stars" },
@@ -5675,7 +5794,7 @@ function App() {
     { id: VIEWS.HOME,    label: "Home",       icon: "poke-home", also: [VIEWS.BOARD] },
     { id: VIEWS.ROSTER,  label: "Box",        icon: "poke-roster", also: [VIEWS.COMPARE, VIEWS.SEEDS, VIEWS.GO] },
     { id: VIEWS.ADD,     label: "Add",        icon: "poke-add", main: true },
-    { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream", also: [VIEWS.PLAN] },
+    { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream", also: [VIEWS.PLAN, VIEWS.DISHES] },
     { id: VIEWS.MISSING, label: "Missing",    icon: "poke-search" },
   ];
   // Editing starts from the Box, so that's the one lit up
@@ -5775,6 +5894,7 @@ function App() {
         {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={showToast}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.PLAN && <IslandPlanView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
+        {view === VIEWS.DISHES && <DishesView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.GO && <WhoCanGoView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onOpen={id=>go(VIEWS.ROSTER, id)} onCompare={list=>{ setCompared(list); go(VIEWS.COMPARE); }}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
@@ -5784,7 +5904,7 @@ function App() {
         )}
         {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
-          <DreamTeamView roster={roster} group={group} onDone={didIt} onOpen={id=>go(VIEWS.ROSTER, id)} onGoAdd={()=>go(VIEWS.ADD)} onGoPlan={()=>go(VIEWS.PLAN)}/>
+          <DreamTeamView roster={roster} group={group} onDone={didIt} onOpen={id=>go(VIEWS.ROSTER, id)} onGoAdd={()=>go(VIEWS.ADD)} onGoPlan={()=>go(VIEWS.PLAN)} onGoDishes={()=>go(VIEWS.DISHES)}/>
         )}
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}

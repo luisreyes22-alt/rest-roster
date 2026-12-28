@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v115 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v116 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -828,3 +828,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Box: each one's specialty as a color with its drawing, and its berry. The quick filters have the same drawings, so they explain them.
   - Mondays, Home and the Board open with who won the week (`Champion`), until the game's day ends at 4 a.m. On Tuesday only a crown is left,
     in Last week. Home listens to last week's numbers only on Mondays.
+- 2026-12-28 (v116): Dishes (Luis): every dish in the game with the best team for it from the Box, by kind and by how often it can be made. Dream
+  Team's "Biggest dish" only offers the few biggest ones of the week. `DreamTeam.dishTeams` uses the same search, so both give a dish the
+  same team, with the week set in Dream Team (island, pot, ticket, events, who was left out), Monday to Saturday. A dish that doesn't fit
+  or lacks an ingredient still shows who gets closest. Nothing new is saved: the teams are kept only while the app is open.
