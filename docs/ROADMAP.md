@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v113 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v114 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -812,3 +812,8 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   (`estimates`, 60 days), to compare it later with the numbers they posted and correct it. Nothing uses it yet.
 - 2026-12-28: Screen tests (`npm run test:screens`, Playwright): every screen in four sizes, signed out and in, and the main
   things people do, with made-up Pokémon. GitHub runs them on every pull request.
+- 2026-12-28 (v114): Filters like the game's own search (Luis, with captures of it), one window for the Box and Who to raise: types, specialty,
+  shiny, berries, ingredients, Main Skill and Sub Skills. Same order and rules as the game: any within a group, all between groups, with
+  the two switches (all of them, only unlocked) for ingredients and Sub Skills. What nobody in the Box has is faded and keeps its place.
+  - Berries, Ingredients, Skills and Shiny stay in sight as one-tap chips; "All" is gone, tapping one again turns it off.
+  - The type pictures are Phosphor's (the dragon is ours), not the game's. The phone's Back button closes the window without changes.

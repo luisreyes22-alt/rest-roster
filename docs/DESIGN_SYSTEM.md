@@ -61,6 +61,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, green for you |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
 | `TeamStrength` (`.team-sum`) | A team's total and how much comes from berries, skills and dishes |
+| `FilterSheet` (`.filters`), `.filter-pick`, `TypeIcon` | The Box's and Who to raise's filters: a window laid out like the game's search, with pictures to tap. Type colors are `--type-*`, with Phosphor drawings (the dragon is ours) |
+| `FilterButton`, `QuickFilters` | What opens it, green with a number when something is on; the ones used most, and a chip to take each one off |
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
 | `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |

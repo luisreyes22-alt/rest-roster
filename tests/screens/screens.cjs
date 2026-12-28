@@ -114,6 +114,40 @@ test("Box: I used candies updates the Pokémon and what they have, and Undo give
   });
 });
 
+test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK does", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const tiles = page.locator(".tile"), sheet = page.getByRole("dialog", { name: "Filters" }), is = n => page.waitForFunction(n => document.querySelectorAll(".tile").length === n, n);
+    const species = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).species, type = p => species[p.species].type;
+    const wet = BOX.filter(p => ["Water", "Fire"].includes(type(p)));
+    const start = async () => { await page.getByRole("button", { name: /^Filters/ }).click(); await sheet.waitFor(); };
+    const tap = name => sheet.getByRole("button", { name, exact: true }).click();
+    assert.ok(wet.length > 1 && wet.length < BOX.length);
+    // Two types: either one
+    await start(); await tap("Water"); await tap("Fire");
+    await sheet.getByRole("status").getByText(`${wet.length} of ${BOX.length}`, { exact: true }).waitFor();
+    await tap("Cancel"); await sheet.waitFor({ state: "detached" });
+    assert.strictEqual(await tiles.count(), BOX.length);
+    await start(); await tap("Water"); await page.goBack(); await sheet.waitFor({ state: "detached" });
+    assert.ok(page.url().endsWith("#roster") && await tiles.count() === BOX.length);
+    await start(); await tap("Water"); await tap("Fire");
+    await sheet.getByRole("button", { name: "OK", exact: true }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
+    await is(wet.length); assert.ok(page.url().endsWith("#roster"));
+    await looksRight(page);
+    // Each one on has its way out
+    await page.getByRole("button", { name: "Remove Fire" }).click(); await is(BOX.filter(p => type(p) === "Water").length);
+    await page.getByRole("button", { name: "Clear all" }).click(); await is(BOX.length);
+    // Sub skills: any, all of them, and only the unlocked ones
+    const names = p => Object.entries(p.subskills || {}).filter(([, s]) => s?.name), has = (p, n, open) => names(p).some(([lv, s]) => s.name === n && (!open || p.level >= +lv));
+    const [one, two] = BOX.map(p => names(p).map(([, s]) => s.name)).find(l => l.length > 1);
+    await start(); await tap(one); await tap(two);
+    const subs = sheet.getByRole("region", { name: "Sub Skills" }), hits = f => sheet.getByRole("status").getByText(`${BOX.filter(f).length} of ${BOX.length}`, { exact: true }).waitFor();
+    await hits(p => has(p, one) || has(p, two));
+    await subs.getByRole("switch", { name: "Must have all of these" }).click(); await hits(p => has(p, one) && has(p, two));
+    await subs.getByRole("switch", { name: "Only if already unlocked" }).click(); await hits(p => has(p, one, true) && has(p, two, true));
+    await tap("Reset"); await hits(() => true);
+  });
+});
+
 test("Add: a Pokémon typed in gets a verdict and goes into the Box", async t => {
   await open(t, { at: "#add" }, async page => {
     await page.getByRole("button", { name: "Type it in" }).click();
