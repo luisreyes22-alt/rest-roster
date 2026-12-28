@@ -70,6 +70,11 @@ ones to the address in both `index.html` and `sw.js`.
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
 | `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
+| `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
+| `Ask` (`.ask`) | A question over the screen, instead of the browser's own window |
+| `.sheet-foot[data-sure]` | The bottom bar while it asks before removing |
+| `.berry-fields`, `.berry-list` | Expert Mode's favorite berries, and the list that opens across them |
+| `.bulk` | Edit many at once: cards under 1360 px, a table above |
 | `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |

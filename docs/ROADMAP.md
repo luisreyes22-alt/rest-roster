@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v104 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v105 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -747,3 +747,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     seeing who's ahead is why people open it; the number to post still shows without scrolling on a phone with three players.
   - Choices of two to four use one switch (`.chips.seg`), so filters and tabs no longer look like buttons.
   - Dream Team shows where a team's strength comes from as a bar (`TeamStrength`) instead of a sentence.
+- 2026-12-27 (v105): First stage of a review of every screen, pop-up and color: what got in the way.
+  - Removing a Pokémon asks across the whole bottom bar, with Cancel; before, "Sure?" was cut off on narrow phones.
+  - Edit many at once is a card for each Pokémon under 1360 px, and a table above. The table hid the second digit of the level.
+  - Expert Mode's berries open as wide as the form. Compare says each Pokémon's level, and its RP if that's the same too.
+  - Messages show above the tab bar instead of over the title, red when something failed. Tick boxes are our own, so they aren't
+    white squares at night. Bringing in a copy asks in the app's own window (`Ask`), and can now be canceled.

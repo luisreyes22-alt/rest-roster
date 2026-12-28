@@ -57,7 +57,7 @@ then **scan them again** fills them in from a new recording once you approve it,
 was saved wrong. **Compare**, **Seeds & Mints** and **Who can go** are the buttons under the title.
 
 Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
-next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
+next one. From there you can **Edit** or remove it (tap the trash, then **Remove**), or tap the Lv. 30 and Lv. 60
 ingredients to correct them. Each ingredient has its name under it.
 
 **Level up** (at the bottom of the page) says the Power at the level you pick and how much more that is,
@@ -68,7 +68,7 @@ then the candies, Dream Shards and Nap Island days to get there.
 - **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
 - **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
   and leaves out those with data the game doesn't recognize, telling you why.
-- **Edit many at once**: a table to fill in what's missing.
+- **Edit many at once**: every Pokemon with its fields ready to change, to fill in what's missing.
 - **Connect the PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
   here for you to approve, and backs your Box up to your private GitHub repo.
 
@@ -293,6 +293,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.
+- **2026-12-27 (easier to use)**: Editing many Pokémon at once works well on a phone, Compare tells apart two with the same name, and removing one asks clearly first.
 - **2026-12-27 (island plan)**: See how strong you are on every island and who to evolve and raise next, show only what your candies and Dream Shards can pay, and find who can go.
 - **2026-12-27 (by Sunday)**: The Board says about what number and rank you'd reach by Sunday, at your pace and with your strongest team.
 - **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.

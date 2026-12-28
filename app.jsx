@@ -366,7 +366,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     if (allowed === false || (allowed === null && saved?.uid !== user.uid)) {
       await C.signOut(); store.remove(CLOUD_KEY);
       patch({status: "off", user: null, refused: allowed === false ? (user.email || "This account") : null});
-      if (allowed !== false) notify("Sync needs internet the first time");
+      if (allowed !== false) notify("Sync needs internet the first time", null, true);
       return;
     }
     const remote = await C.readAll(user);
@@ -454,7 +454,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     try { await begin(await C.signIn()); }
     catch (e) {
       patch({status: "off"});
-      if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") notify("Couldn't sign in. Try again in a moment.");
+      if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") notify("Couldn't sign in. Try again in a moment.", null, true);
     }
   }
   async function signOut() {
@@ -467,7 +467,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   async function deleteAccount() {
     // Asked first in the Box's Options menu
     const user = live.current?.user;
-    if (!user) return notify("Couldn't delete it. Try again with internet.");
+    if (!user) return notify("Couldn't delete it. Try again with internet.", null, true);
     let started = false;
     try {
       // From the first thing deleted, this device forgets it was synced: whatever happens next, the Box stays
@@ -479,9 +479,9 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     }
     catch (e) {
       console.warn("Sync:", e);
-      if (!started) return notify(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? "Nothing was deleted." : e?.code === "auth/popup-blocked" ? "Nothing was deleted: your browser blocked Google's window. Allow it and try again." : "Nothing was deleted. Try again with internet.");
+      if (!started) return notify(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? "Nothing was deleted." : e?.code === "auth/popup-blocked" ? "Nothing was deleted: your browser blocked Google's window. Allow it and try again." : "Nothing was deleted. Try again with internet.", null, true);
       patch({status: "off", user: null});
-      notify("Some of it couldn't be deleted. Sign in and delete it again. Your Box stays on this device.");
+      notify("Some of it couldn't be deleted. Sign in and delete it again. Your Box stays on this device.", null, true);
     }
   }
   const dismissRefused = () => patch({refused: null});
@@ -664,14 +664,13 @@ class ErrorGuard extends React.Component {
   }
 }
 
-function Toast({msg, onUndo}) {
+// Says what just happened, above the tab bar. bad: something went wrong.
+function Toast({msg, onUndo, bad}) {
   return (
-    <div role="status" style={{position:"fixed",top:70,left:"50%",transform:"translateX(-50%)",
-      background:"var(--success)",color:"var(--on-danger)",padding:"10px 20px",
-      borderRadius:20,fontSize:14,fontWeight:600,zIndex:100,
-      boxShadow:"0 4px 16px rgba(43,36,23,0.2)",width:"max-content",maxWidth:"calc(100vw - 32px)",display:"flex",alignItems:"center",gap:12}}>
-      <span style={{flex:1}}>{msg}</span>
-      {onUndo && <button onClick={onUndo} style={{padding:"8px 16px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--surface)",color:"var(--text-primary)",fontSize:14,fontWeight:700}}>Undo</button>}
+    <div className="toast" role={bad ? "alert" : "status"} data-bad={bad || undefined}>
+      <Icon name={bad ? "warning" : "check-circle"} size={20}/>
+      <span>{msg}</span>
+      {onUndo && <button onClick={onUndo}>Undo</button>}
     </div>
   );
 }
@@ -821,6 +820,35 @@ function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFrom
             {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
+// onClose: Escape or a tap outside.
+function Ask({title, children, actions, onClose}) {
+  const frame = useRef();
+  useEffect(() => {
+    const before = document.activeElement, scroll = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    frame.current?.focus();
+    return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
+  }, []);
+  const onKey = e => {
+    if (e.key === "Escape") onClose();
+    if (e.key !== "Tab") return;
+    // Keep the focus inside
+    const all = [...frame.current.querySelectorAll("button")], first = all[0], last = all[all.length - 1], on = document.activeElement;
+    if (e.shiftKey && (on === first || on === frame.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); }
+  };
+  return (
+    <div className="ask" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKey}>
+        <h2 className="card-title">{title}</h2>
+        <p>{children}</p>
+        {actions.map(([label, onClick], i) => <button key={label} className={i ? "btn quiet wide" : "btn wide"} onClick={onClick}>{label}</button>)}
       </div>
     </div>
   );
@@ -1223,7 +1251,9 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
   const power = powerOf(pokemon, atLevel || "now");
   const at = list.findIndex(p => p.id === pokemon.id);
   const step = by => { const next = list[at + by]; if (next) onShow(next.id); };
-  useEffect(() => { body.current?.scrollTo(0, 0); }, [pokemon.id]);
+  const [removing, setRemoving] = useState(false), trash = useRef();
+  const keepIt = () => { setRemoving(false); setTimeout(() => trash.current?.focus()); };
+  useEffect(() => { body.current?.scrollTo(0, 0); setRemoving(false); }, [pokemon.id]);
   useEffect(() => {
     const before = document.activeElement, scroll = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -1231,8 +1261,8 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
     return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
   }, []);
   const onKey = e => {
-    if (e.key === "Escape") onClose();
-    if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "Escape") removing ? keepIt() : onClose();
+    if (removing || /^(INPUT|SELECT)$/.test(e.target.tagName)) { if (e.key !== "Tab") return; }
     if (e.key === "ArrowLeft") step(-1);
     if (e.key === "ArrowRight") step(1);
     if (e.key === "Tab") {
@@ -1252,6 +1282,13 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
             <LevelUp pokemon={pokemon}/>
           </div>
         </div>
+        {removing ? (
+          <div className="sheet-foot" data-sure role="group" aria-label={`Remove ${pokemon.name}?`}>
+            <b>Remove {pokemon.name}?</b>
+            <button className="btn quiet" autoFocus onClick={keepIt}>Cancel</button>
+            <button className="btn danger solid" onClick={()=>onRemove(pokemon.id)}><Icon name="trash" size={18}/> Remove</button>
+          </div>
+        ) : (
         <div className="sheet-foot">
           <button className="back" onClick={onClose}>Back</button>
           <span style={{flex:1,display:"flex",justifyContent:"center",gap:8}}>
@@ -1259,8 +1296,9 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
             <button aria-label="Next Pokémon" disabled={at < 0 || at >= list.length - 1} onClick={()=>step(1)} style={{padding:"8px 12px",opacity:at >= list.length - 1 ? 0.5 : 1}}><Icon name="caret-right" size={18}/></button>
           </span>
           <button onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>
-          <RemoveButton short key={pokemon.id} onRemove={()=>onRemove(pokemon.id)}/>
+          <button ref={trash} aria-label="Remove" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/></button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -1668,8 +1706,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     const logged = onSave(p);
     setLastSavedId(p.id);
     setSessionCount(c => c + 1);
-    if (isEdit) { onDoneEdit(); showToast("✓ Pokémon updated"); }
-    else { setForm(EMPTY_FORM); showToast(logged ? "✓ Saved to your Box and the Shiny Log" : "✓ Saved to your Box"); }
+    if (isEdit) { onDoneEdit(); showToast("Pokémon updated"); }
+    else { setForm(EMPTY_FORM); showToast(logged ? "Saved to your Box and the Shiny Log" : "Saved to your Box"); }
   }
 
   function handleUndo() {
@@ -1677,14 +1715,14 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     onUndo(lastSavedId);
     setLastSavedId(null);
     setSessionCount(c => Math.max(0, c - 1));
-    showToast("↩ Last save undone");
+    showToast("Last save undone");
   }
 
   function handleAddCompare() {
     if (!valid) return;
     onCompareAdd(buildPokemon());
     setForm(EMPTY_FORM);
-    showToast("✓ Added to comparison");
+    showToast("Added to comparison");
   }
 
   const subChoices = [["gold", "Gold"], ["blue", "Blue"], ["white", "White"]].map(([kind, label]) =>
@@ -1965,14 +2003,21 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
   );
 }
 
+// How to tell apart Pokémon with the same name: by level and, if that's the same too, by RP
+function tellApart(p, list) {
+  const twins = list.filter(o => o.id !== p.id && o.name === p.name && o.level === p.level);
+  return `Lv.\u00a0${p.level}${twins.length ? ` · RP\u00a0${(p.rp || 0).toLocaleString()}` : ""}`;
+}
+
 // The ones chosen, each removable, as chips
 function ComparePicked({compared, onChange, children}) {
   return (
     <div className="chips compare-picked" role="group" aria-label="Being compared">
       {compared.map(p => (
         <button key={p.id} className="chip" onClick={()=>onChange(compared.filter(c => c.id !== p.id))}
-          aria-label={`Remove ${p.name} from the comparison`}>
-          {p.name} <Icon name="x-circle" size={16}/>
+          aria-label={`Remove ${p.name}, ${tellApart(p, compared)}, from the comparison`}>
+          <PokemonSprite species={p.species} size={26} isShiny={p.isShiny}/>
+          <span>{p.name} <span className="lv">{tellApart(p, compared)}</span></span> <Icon name="x-circle" size={16}/>
         </button>
       ))}
       {children}
@@ -2026,6 +2071,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
 
   const ranked = window.Formulas.rankProduction(compared, target);
   const [first, second] = ranked;
+  const nameOf = r => `${r.pokemon.name} ${tellApart(r.pokemon, compared)}`;
   const lead = second && second.power.total > 0 ? first.power.total / second.power.total - 1 : null;
   // Within half a percent is a tie: no winner to pick
   const tiedWithFirst = r => first.power.total > 0 && Math.round((first.power.total / Math.max(1, r.power.total) - 1) * 100) === 0;
@@ -2058,17 +2104,17 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
       </div>
       <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
         <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
-        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${first.pokemon.name} and ${second.pokemon.name}` : first.pokemon.name}</div>
+        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${nameOf(first)} and ${nameOf(second)}` : nameOf(first)}</div>
         {lead !== null && (
           <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
-            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
+            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${nameOf(second)} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${nameOf(second)}`}
           </div>
         )}
         {mintGain >= 3 && (
           <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
             <Icon name="leaf" size={13}/> {bestMinted === first
               ? `A mint would add ${mintGain}% more`
-              : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
+              : `With a mint, ${nameOf(bestMinted)} would be ${mintGain}% better`}
           </div>
         )}
       </div>
@@ -2078,7 +2124,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
           <tbody>
             {ranked.map(r => (
               <tr key={r.pokemon.id}>
-                <th scope="row"><button onClick={()=>document.getElementById(`cmp-${r.pokemon.id}`)?.scrollIntoView({behavior:"smooth",block:"start"})}>{r.pokemon.name}</button></th>
+                <th scope="row"><button onClick={()=>document.getElementById(`cmp-${r.pokemon.id}`)?.scrollIntoView({behavior:"smooth",block:"start"})}><span>{r.pokemon.name}</span><small>{tellApart(r.pokemon, compared)}</small></button></th>
                 {COLS.map(([k]) => <td key={k} data-top={ranked.length > 1 && Math.round(r.power[k]) === top[k]}>{Math.round(r.power[k]).toLocaleString()}</td>)}
               </tr>
             ))}
@@ -2212,73 +2258,44 @@ function pokemonMissingFields(p) {
   return missing;
 }
 
-const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 skill","Lv. 25 skill","Lv. 30 ingredient","Lv. 60 ingredient"];
+const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 Sub Skill","Lv. 25 Sub Skill","Lv. 30 ingredient","Lv. 60 ingredient"];
 
 function BulkEditRow({pokemon, onUpdateField}) {
   const speciesData = GAME?.species?.[pokemon.species];
   const missing = pokemonMissingFields(pokemon);
   const level = parseInt(pokemon.level) || 0;
   const subskillNames = GAME ? Object.keys(GAME.subskills) : [];
-  const cell = field => ({padding:"6px 10px",borderBottom:"1px solid var(--border)",
-    background: field && missing.includes(field) ? "var(--danger-bg)" : "transparent"});
-  const selectStyle = {fontSize:14,padding:"6px 8px"};
+  // Its label shows on a phone, where each Pokémon is a card and there are no column titles
+  const cell = (field, column, children) => (
+    <td data-missing={missing.includes(field) || undefined}><span className="bulk-label" aria-hidden="true">{BULK_EDIT_COLUMNS[column]}</span>{children}</td>
+  );
+  const select = (field, column, value, names) => (
+    <select value={value || ""} aria-label={`${pokemon.name}: ${BULK_EDIT_COLUMNS[column]}`} onChange={e=>onUpdateField(pokemon.id, field, e.target.value)}>
+      <option value="">Choose</option>
+      {names.map(n => <option key={n} value={n}>{n}</option>)}
+    </select>
+  );
+  const ingredient = (slot, column) => cell("ing" + slot, column, speciesData && level >= slot ? (
+    <span className="bulk-ingredient">
+      <IngredientIcon name={pokemon.ingredients?.[slot]} size={20}/>
+      {select("ing" + slot, column, pokemon.ingredients?.[slot], [...new Set(speciesData["ingredient" + slot].map(i=>i.ingredient))])}
+    </span>
+  ) : <span className="bulk-locked"><Icon name="lock" size={14}/> Lv. {slot}</span>);
 
   return (
     <tr>
-      <td style={{...cell(), minWidth:170}}>
-        <div style={{display:"flex",alignItems:"center",gap:8}}>
-          <PokemonSprite species={pokemon.species} size={26} isShiny={pokemon.isShiny}/>
-          <div style={{minWidth:0}}>
-            <div style={{fontSize:14,fontWeight:700,color:"var(--text-primary)",whiteSpace:"nowrap",
-              overflow:"hidden",textOverflow:"ellipsis",maxWidth:130}}>{pokemon.name}</div>
-            <div style={{fontSize:13,color:"var(--text-muted)"}}>{pokemon.species}</div>
-          </div>
-        </div>
-      </td>
-      <td style={{...cell("level"),width:64}}>
-        <input type="number" inputMode="numeric" value={pokemon.level||""} style={{...selectStyle,width:"100%"}}
-          onChange={e=>onUpdateField(pokemon.id,"level",e.target.value)}/>
-      </td>
-      <td style={{...cell("nature"),width:112}}>
-        <select value={pokemon.nature||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"nature",e.target.value)}>
-          <option value="">Choose</option>
-          {GAME && Object.keys(GAME.natures).map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("sub10"),width:150}}>
-        <select value={pokemon.subskills?.[10]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub10",e.target.value)}>
-          <option value="">Choose</option>
-          {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("sub25"),width:150}}>
-        <select value={pokemon.subskills?.[25]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub25",e.target.value)}>
-          <option value="">Choose</option>
-          {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("ing30"),width:150}}>
-        {speciesData && level >= 30 ? (
-          <div style={{display:"flex",alignItems:"center",gap:5}}>
-            <IngredientIcon name={pokemon.ingredients?.["30"]} size={14}/>
-            <select value={pokemon.ingredients?.["30"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing30",e.target.value)}>
-              <option value="">Choose</option>
-              {[...new Set(speciesData.ingredient30.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
-            </select>
-          </div>
-        ) : <Icon name="lock" size={12} style={{color:"var(--text-muted)"}}/>}
-      </td>
-      <td style={{...cell("ing60"),width:150}}>
-        {speciesData && level >= 60 ? (
-          <div style={{display:"flex",alignItems:"center",gap:5}}>
-            <IngredientIcon name={pokemon.ingredients?.["60"]} size={14}/>
-            <select value={pokemon.ingredients?.["60"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing60",e.target.value)}>
-              <option value="">Choose</option>
-              {[...new Set(speciesData.ingredient60.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
-            </select>
-          </div>
-        ) : <Icon name="lock" size={12} style={{color:"var(--text-muted)"}}/>}
-      </td>
+      <th scope="row">
+        <span className="bulk-name">
+          <PokemonSprite species={pokemon.species} size={36} isShiny={pokemon.isShiny}/>
+          <span>{pokemon.name}{pokemon.name !== pokemon.species && <small>{pokemon.species}</small>}</span>
+        </span>
+      </th>
+      {cell("level", 1, <input type="number" inputMode="numeric" value={pokemon.level||""} aria-label={`${pokemon.name}: Level`} onChange={e=>onUpdateField(pokemon.id,"level",e.target.value)}/>)}
+      {cell("nature", 2, select("nature", 2, pokemon.nature, GAME ? Object.keys(GAME.natures) : []))}
+      {cell("sub10", 3, select("sub10", 3, pokemon.subskills?.[10]?.name, subskillNames))}
+      {cell("sub25", 4, select("sub25", 4, pokemon.subskills?.[25]?.name, subskillNames))}
+      {ingredient(30, 5)}
+      {ingredient(60, 6)}
     </tr>
   );
 }
@@ -2300,14 +2317,12 @@ function BulkEditTable({roster, onUpdateField}) {
     <div>
       <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap",alignItems:"center"}}>
         <div style={{flex:"1 1 200px",position:"relative"}}>
-          <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:11,top:12,color:"var(--text-muted)"}}/>
-          <input value={search} onChange={e=>setSearch(e.target.value)}
-            placeholder="Search by name or species" style={{paddingLeft:32}}/>
+          <Icon name="magnifying-glass" size={18} style={{position:"absolute",left:14,top:14,color:"var(--text-muted)"}}/>
+          <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search by name or species"
+            placeholder="Search by name or species" style={{paddingLeft:40}}/>
         </div>
-        <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,color:"var(--text-secondary)",
-          cursor:"pointer",whiteSpace:"nowrap",textTransform:"none",fontWeight:400}}>
-          <input type="checkbox" checked={missingOnly} onChange={e=>setMissingOnly(e.target.checked)}
-            style={{width:16,height:16,flexShrink:0}}/>
+        <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,margin:0,color:"var(--text-primary)",cursor:"pointer"}}>
+          <input type="checkbox" checked={missingOnly} onChange={e=>setMissingOnly(e.target.checked)}/>
           Only those with something missing
         </label>
       </div>
@@ -2323,16 +2338,9 @@ function BulkEditTable({roster, onUpdateField}) {
             : `No Pokémon match "${search}"`}
         </div>
       ) : (
-        <div style={{overflowX:"auto",border:"1px solid var(--border)",borderRadius:"var(--radius-card)"}}>
-          <table style={{borderCollapse:"collapse",width:"100%",minWidth:840}}>
-            <thead>
-              <tr style={{background:"var(--surface-alt)"}}>
-                {BULK_EDIT_COLUMNS.map(h => (
-                  <th key={h} style={{position:"sticky",top:0,background:"var(--surface-alt)",textAlign:"left",
-                    padding:"10px 10px",fontSize:13,color:"var(--text-secondary)",fontWeight:700,textTransform:"uppercase",borderBottom:"1px solid var(--border)"}}>{h}</th>
-                ))}
-              </tr>
-            </thead>
+        <div className="card bulk">
+          <table>
+            <thead><tr>{BULK_EDIT_COLUMNS.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>
               {rows.map(p => <BulkEditRow key={p.id} pokemon={p} onUpdateField={onUpdateField}/>)}
             </tbody>
@@ -2926,12 +2934,13 @@ function BerryIcon({name, size}) {
 
 // Sprite-based picker for Expert Mode's 3 favorite-berry fields - a native <select> can't
 // show berry art, and users know berries by look more than by name.
-function BerryPicker({label, value, onChange, disabledNames}) {
-  const [open, setOpen] = useState(false);
+// The berries open under the row of fields, as wide as it is.
+function BerryPicker({label, value, onChange, disabledNames, open, setOpen}) {
   return (
+    <React.Fragment>
     <div className="field">
       <div style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",marginBottom:5}}>{label}</div>
-      <button type="button" aria-label={`${label}: ${value || "choose"}`} aria-expanded={open} onClick={()=>setOpen(o=>!o)}
+      <button type="button" aria-label={`${label}: ${value || "choose"}`} aria-expanded={open} onClick={()=>setOpen(!open)}
         style={{width:"100%",minHeight:46,display:"flex",alignItems:"center",gap:8,padding:"9px 12px",cursor:"pointer",
           background:"var(--surface)",border:`1px solid ${open?"var(--accent)":"var(--border)"}`,
           borderRadius:"var(--radius-control)"}}>
@@ -2939,9 +2948,9 @@ function BerryPicker({label, value, onChange, disabledNames}) {
         <span style={{fontSize:14,color:value?"var(--text-primary)":"var(--text-muted)"}}>{value || "Choose"}</span>
         <Icon name={open?"caret-up":"caret-down"} size={14} style={{marginLeft:"auto",color:"var(--accent-strong)"}}/>
       </button>
+    </div>
       {open && (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:6,marginTop:8,
-          padding:10,background:"var(--surface-alt)",borderRadius:10,border:"1px solid var(--border)"}}>
+        <div className="berry-list" role="group" aria-label={label}>
           {GAME.berries.map(b => {
             const disabled = disabledNames.includes(b.name) && b.name !== value;
             const selected = value === b.name;
@@ -2958,7 +2967,7 @@ function BerryPicker({label, value, onChange, disabledNames}) {
           })}
         </div>
       )}
-    </div>
+    </React.Fragment>
   );
 }
 
@@ -3292,7 +3301,7 @@ function LevelInput({value, onSave, ...rest}) {
 }
 
 function WeekForm({week, onChange}) {
-
+  const [berryOpen, setBerryOpen] = useState(null);
   const island = GAME.islands[week.island];
   const pickBerries = island && (island.expert || island.weeklyBerries);
   const setBerry = (i, v) => onChange({berries: week.berries.map((b, j) => j === i ? v : b)});
@@ -3307,8 +3316,8 @@ function WeekForm({week, onChange}) {
         </select>
       </div>
       {pickBerries && (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:"0 10px"}}>
-          {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={[...week.berries.filter((_, j) => j !== i), ...(i === 0 && island.mainBerries ? GAME.berries.map(b => b.name).filter(n => !island.mainBerries.includes(n)) : [])]}/>)}
+        <div className="berry-fields">
+          {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} open={berryOpen === i} setOpen={on=>setBerryOpen(on ? i : null)} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={[...week.berries.filter((_, j) => j !== i), ...(i === 0 && island.mainBerries ? GAME.berries.map(b => b.name).filter(n => !island.mainBerries.includes(n)) : [])]}/>)}
         </div>
       )}
       {pickBerries && eventFavorites(week.island).filter(e => !week.berries.includes(e.bonus.favorite)).map(e => (
@@ -4201,7 +4210,7 @@ function BoardReminder({shared, notify}) {
     setBusy(true);
     try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminders on: every night at 9 p.m." : "Reminders off."); }
     catch (e) { console.warn("Reminder:", e); const s = e.message === "blocked" ? "blocked" : e.message === "unsupported" ? "unsupported" : null;
-      if (s) setState(s); else notify("Couldn't turn it on. Try again with internet."); }
+      if (s) setState(s); else notify("Couldn't turn it on. Try again with internet.", null, true); }
     setBusy(false);
   }
   const why = state === "unsupported" ? (isIPhone ? "On iPhone, add DrowsyCraft to your Home Screen first (Share, then Add to Home Screen) and open it from there."
@@ -4286,7 +4295,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const reveal = S.revealAt(week), typed = parseInt(draft.replace(/\D/g, ""), 10) || 0;
   function post() {
     if (!typed) return;
-    C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again."); });
+    C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again.", null, true); });
     setDraft("");
     notify("Saved. Everyone in your group can see it now.");
   }
@@ -4673,7 +4682,7 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
-  const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo), name => setBoard(b => window.Sync.removePlayer(b, name)));
+  const cloud = useCloud(roster, setRoster, (...args) => showToast(...args), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
   const group = useGroupWeek(gameLoaded ? shared : null);
 
@@ -4828,10 +4837,10 @@ function App() {
   }, [theme]);
 
   const toastTimer = useRef();
-  function showToast(msg, undo) {
+  function showToast(msg, undo, bad) {
     clearTimeout(toastTimer.current);
-    setToast({msg, undo: undo && (() => { undo(); showToast("↩ Undone"); })});
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(2200, msg.length * 70));
+    setToast({msg, bad, undo: undo && (() => { undo(); showToast("Undone"); })});
+    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(bad ? 5000 : 2200, msg.length * 70));
   }
 
   // Puts an item back where it was, unless it's there again
@@ -4870,7 +4879,7 @@ function App() {
   function logFromBox(list, skip) {
     const old = board;
     setBoard(prev => window.Sync.logShinies(prev, shared.name, list, "", skip));
-    showToast(list.length ? `✓ ${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
+    showToast(list.length ? `${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
   }
   function dateShiny(id, date) {
     setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => s.id === id ? {...s, date} : s)}));
@@ -4895,7 +4904,7 @@ function App() {
     const was = roster.find(p => p.id === pokemon.id);
     if (was?.isShiny && !pokemon.isShiny) setBoard(prev => window.Sync.removeShiny(prev, window.Sync.shinyId(pokemon.id)));
     const logged = pokemon.isShiny && !was?.isShiny && logNew([pokemon]);
-    if (logged && was) showToast(`✓ ${pokemon.species} is in the Shiny Log`);
+    if (logged && was) showToast(`${pokemon.species} is in the Shiny Log`);
     return !!logged;
   }
 
@@ -4972,7 +4981,7 @@ function App() {
   function finishDelivery(plan, accepted) {
     const { id } = delivery;
     handledRef.current = id;
-    if (accepted) applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
+    if (accepted) applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated`, true);
     setDelivery(null);
     askScanner("done", {id, accepted, news: plan.news.length, updated: plan.changed.length}).catch(() => {});
   }
@@ -4986,7 +4995,7 @@ function App() {
 
   function applyScan(entries) {
     const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
-    applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
+    applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated`, true);
   }
 
   function scannerPanel() {
@@ -4996,6 +5005,10 @@ function App() {
       onAccept={()=>finishDelivery(plan, true)} onDiscard={()=>finishDelivery(plan, false)}/>;
   }
 
+  const [importing, setImporting] = useState(null); // a file waiting for an answer about the Pokémon that differ
+  useEffect(() => setImporting(null), [view]);
+  const answerImport = update => { setImporting(null); update === null ? showToast("Nothing was brought in") : importing.finish(update); };
+
   function importRoster(text) {
     try {
       const arr = JSON.parse(text);
@@ -5004,25 +5017,26 @@ function App() {
       // Entries already in the roster update it only with an explicit OK.
       const plan = window.Formulas.planImport(roster, valid);
       const { news, changed } = plan;
-      const applyChanges = changed.length > 0 && window.confirm(
-        `${changed.length} Pokémon in this file differ from the ones in your Box. Update them with the file's values?\n\nCancel keeps them as they are in your Box.`);
-      const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
-      const rejected = arr.length - valid.length;
-      let msg = `✓ ${news.length} imported`;
-      if (applyChanges) msg += ` · ${changed.length} updated`;
-      if (dupes > 0) msg += ` · ${dupes} already owned`;
-      if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => c > 1 ? `${r} ×${c}` : r).join(", ")})`;
-      applyPlan(plan, applyChanges, msg);
+      const finish = applyChanges => {
+        const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
+        const rejected = arr.length - valid.length;
+        let msg = `${news.length} imported`;
+        if (applyChanges) msg += ` · ${changed.length} updated`;
+        if (dupes > 0) msg += ` · ${dupes} already owned`;
+        if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => c > 1 ? `${r} ×${c}` : r).join(", ")})`;
+        applyPlan(plan, applyChanges, msg);
+      };
+      if (changed.length) setImporting({count: changed.length, news: news.length, finish}); else finish(false);
     } catch {
-      showToast("⚠ That isn't a DrowsyCraft file");
+      showToast("That isn't a DrowsyCraft file", null, true);
     }
   }
 
   function addWeek(week) {
     const S = window.Sync, monday = S.mondayOfWeek(week);
-    if (monday && board.weeks.some(w => S.mondayOfWeek(w) === monday)) { showToast("That week is already in History"); return false; }
+    if (monday && board.weeks.some(w => S.mondayOfWeek(w) === monday)) { showToast("That week is already in History", null, true); return false; }
     setBoard(prev => ({...prev, weeks: S.insertWeek(prev.weeks, week)}));
-    showToast("✓ Week logged");
+    showToast("Week logged");
     return true;
   }
 
@@ -5035,7 +5049,7 @@ function App() {
 
   function addShiny(entry) {
     setBoard(prev => ({...prev, shinyLog: [...prev.shinyLog, entry]}));
-    showToast("✓ Shiny logged");
+    showToast("Shiny logged");
   }
 
   function exportBoard() {
@@ -5044,9 +5058,9 @@ function App() {
 
   function importBoard(text) {
     const data = readBoard(text), before = board;
-    if (!data) return showToast("⚠ That isn't a DrowsyCraft board file");
+    if (!data) return showToast("That isn't a DrowsyCraft board file", null, true);
     setBoard(data);
-    showToast(`✓ Board imported · ${data.weeks.length} ${data.weeks.length === 1 ? "week" : "weeks"}`, () => setBoard(before));
+    showToast(`Board imported · ${data.weeks.length} ${data.weeks.length === 1 ? "week" : "weeks"}`, () => setBoard(before));
   }
 
   // ── Saved data that couldn't be read ──
@@ -5062,7 +5076,7 @@ function App() {
     setRoster(prev => plan.apply(prev, false));
     store.remove(DAMAGED[ROSTER_KEY]);
     setDamaged(keys => keys.filter(k => k !== ROSTER_KEY));
-    showToast(`✓ ${plan.news.length} Pokémon are back`);
+    showToast(`${plan.news.length} Pokémon are back`);
   }
 
   function dataNotices() {
@@ -5106,7 +5120,7 @@ function App() {
         )}
         {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
           <Notice tone="info" compact title="Keep a copy of your Box"
-            actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
+            actions={[["Save a copy", () => { exportRoster(); showToast("Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
             Your {roster.length} Pokémon are only on this device.
           </Notice>
         )}
@@ -5170,7 +5184,13 @@ function App() {
     <div style={{minHeight:"100vh"}}>
       <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); document.getElementById("content")?.focus(); }}>Skip to content</a>
 
-      {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
+      {importing && (
+        <Ask title={importing.count === 1 ? "1 Pokémon is different in this file" : `${importing.count} Pokémon are different in this file`} onClose={()=>answerImport(null)}
+          actions={[["Keep mine", ()=>answerImport(false)], ["Use the file's", ()=>answerImport(true)], ["Cancel", ()=>answerImport(null)]]}>
+          They're already in your Box with other details, like their level.{importing.news > 0 && ` ${importing.news === 1 ? "The new one goes" : `The ${importing.news} new ones go`} in either way.`}
+        </Ask>
+      )}
+      {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
 
       <div style={{position:"sticky",top:0,zIndex:20}}>
       <header style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
@@ -5219,7 +5239,7 @@ function App() {
           <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
             borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
             <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
-            <button onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.") : window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
+            <button onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.", null, true) : window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
           </div>
         )}
         {dataNotices()}
@@ -5242,7 +5262,7 @@ function App() {
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
             openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)} onGoSeeds={()=>go(VIEWS.SEEDS)} onGoWho={()=>go(VIEWS.GO)}
-            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
+            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
         {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
@@ -5252,7 +5272,7 @@ function App() {
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
             shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster} onExport={exportBoard} onImport={importBoard}
-            shared={shared} cloud={cloud} setBoard={setBoard} notify={m => showToast(m)}/>
+            shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
         </ErrorGuard>
         {(addOpened || view === VIEWS.ADD) && (
