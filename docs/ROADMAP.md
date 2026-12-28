@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v107 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v108 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -772,3 +772,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   shut before the last number of the night. `Sync.boardDay` moves a number posted before 4 a.m. to the day before, all week;
   `groupDay` is still the calendar day (the Shiny Log's dates). firestore.rules didn't change: it takes a week's numbers until
   Tuesday at 0:00. A device still on v106 writes the week at midnight, and it's rewritten when the last numbers come in.
+- 2026-12-28 (v108): Where to go, on each event's card (Luis): the island for the event, for the Board and for variety (`SleepEvents.whereToGo`).
+  - events.json has a new optional field, `appear`: who shows up more on each island, from the official news. It has to be typed with
+    each new event; without it only the Board's island is named. New Year 2027's lists were checked against Pokémon GO Hub's.
+  - `DreamTeam.eventIslands` is Island plan's strength with the event's bonus. "For the event" is the most event Pokémon among the islands
+    within 10% of the strongest (`NEAR`), our own limit: under that, going there costs too much on the Board.
+  - Area bonuses count only once every island has one typed: with some missing, those islands would look weaker than they are.

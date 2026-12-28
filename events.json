@@ -22,6 +22,16 @@
       "end": "2027-01-04",
       "link": "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
       "bonus": { "rules": [{ "skill": 1.25, "skillLevels": 1 }] },
+      "appear": {
+        "Greengrass Isle": ["Sandshrew", "Sandslash", "Shuckle", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Tyrunt", "Tyrantrum", "Noibat", "Noivern", "Cutiefly", "Ribombee", "Drampa"],
+        "Cyan Beach": ["Shuckle", "Piplup", "Prinplup", "Empoleon", "Cutiefly", "Ribombee"],
+        "Taupe Hollow": ["Sandshrew", "Sandslash", "Shuckle", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Tyrunt", "Tyrantrum", "Noibat", "Noivern"],
+        "Snowdrop Tundra": ["Piplup", "Prinplup", "Empoleon"],
+        "Lapis Lakeside": ["Turtwig", "Grotle", "Torterra", "Drampa"],
+        "Amber Canyon": ["Sandshrew", "Sandslash", "Chimchar", "Monferno", "Infernape", "Tyrunt", "Tyrantrum", "Noibat", "Noivern", "Drampa"],
+        "Greengrass Isle (Expert Mode)": ["Sandshrew", "Sandslash", "Shuckle", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Tyrunt", "Tyrantrum", "Noibat", "Noivern", "Cutiefly", "Ribombee", "Drampa"],
+        "Cyan Beach (Expert Mode)": ["Shuckle", "Piplup", "Prinplup", "Empoleon", "Cutiefly", "Ribombee", "Drampa"]
+      },
       "notes": [
         "Candies from the first sleep research of the day x1.5.",
         "Jan 1: Drowsy Power x3 and sleep EXP x2. Jan 2 and 3: both x1.5."
@@ -34,6 +44,17 @@
       "end": "2027-01-11",
       "link": "https://www.pokemonsleep.net/en/news/343732313738363533353437393836393438/",
       "bonus": { "dish": 1.25 },
+      "appear": {
+        "Greengrass Isle": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Misdreavus", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Mismagius", "Cottonee", "Whimsicott", "Foongus", "Amoonguss", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"],
+        "Cyan Beach": ["Piplup", "Prinplup", "Empoleon", "Cottonee", "Whimsicott", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"],
+        "Taupe Hollow": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape"],
+        "Snowdrop Tundra": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Misdreavus", "Piplup", "Prinplup", "Empoleon", "Mismagius"],
+        "Lapis Lakeside": ["Turtwig", "Grotle", "Torterra", "Foongus", "Amoonguss", "Hawlucha"],
+        "Old Gold Power Plant": ["Misdreavus", "Mismagius", "Tinkatink", "Tinkatuff", "Tinkaton"],
+        "Amber Canyon": ["Chimchar", "Monferno", "Infernape", "Cottonee", "Whimsicott", "Foongus", "Amoonguss"],
+        "Greengrass Isle (Expert Mode)": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Misdreavus", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Mismagius", "Cottonee", "Whimsicott", "Foongus", "Amoonguss", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"],
+        "Cyan Beach (Expert Mode)": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Piplup", "Prinplup", "Empoleon", "Cottonee", "Whimsicott", "Foongus", "Amoonguss", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"]
+      },
       "notes": [
         "Dream Shards from sleep research x1.5.",
         "The Candy Cram-o-matic is open."

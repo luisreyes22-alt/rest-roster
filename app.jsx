@@ -997,7 +997,92 @@ function addMoonsToCalendar() {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-function EventCard({e, today}) {
+// How strong their best team is on each island during an event (DreamTeam.eventIslands), kept on this device until the
+// Box, the pot, the recipe levels or the bonus change. {islands, of, partial}, null until something is known, or false.
+const EVENT_ISLANDS_KEY = "pks_event_islands_v1", EVENT_ISLANDS_KEPT = 4;
+const keptEventIslands = () => { const list = store.json(EVENT_ISLANDS_KEY); return Array.isArray(list) ? list : []; };
+function useEventIslands(e, today, roster, week) {
+  const E = window.SleepEvents, ready = roster.length >= 5;
+  const events = E.weekEvents(today > e.start ? today : e.start);
+  const bonuses = Object.fromEntries(Object.keys(GAME.islands).map(i => [i, E.joinBonus(events.filter(x => E.counts(x, i)))]));
+  const ask = JSON.stringify({pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, bonuses});
+  const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
+  const [answer, setAnswer] = useState(null);
+  const kept = React.useMemo(() => keptEventIslands().find(a => a.key === key), [key]);
+  const now = answer && answer.key === key ? answer : kept, known = !!now && !now.partial;
+  useEffect(() => {
+    if (!key || known) return;
+    const worker = new Worker("./dreamteam-worker.js"), {bonuses, ...week} = JSON.parse(ask);
+    worker.onmessage = ({data}) => {
+      const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
+      if (!data.partial) { worker.terminate(); if (!data.error) store.set(EVENT_ISLANDS_KEY, JSON.stringify([next, ...keptEventIslands().filter(a => a.key !== key)].slice(0, EVENT_ISLANDS_KEPT))); }
+      setAnswer(next);
+    };
+    worker.onerror = () => setAnswer({key, error: true});
+    worker.postMessage({game: GAME});
+    worker.postMessage({eventIslands: bonuses, roster, week});
+    return () => worker.terminate();
+  }, [key, known]);
+  return !ready || now?.error ? false : now || null;
+}
+const PICK_NAMES = {event: "the event", board: "the Board", variety: "variety"};
+// Which island to choose for an event: the best for it, for the Board and for variety, then the rest (SleepEvents.whereToGo)
+function WhereToGo({e, today, roster, onPlan}) {
+  const E = window.SleepEvents, F = window.Formulas, [week] = useWeek();
+  const found = useEventIslands(e, today, roster, week), working = found === null || !!found && found.partial;
+  // Counted only when they typed it for every island: with some missing, those would look weaker than they are
+  const names = Object.keys(GAME.islands).filter(i => !GAME.islands[i].expert && !GAME.islands[i].weeklyBerries);
+  const area = names.every(i => week.areaBonus?.[i] >= 0);
+  const strong = !found || working ? [] : found.islands.map(i => ({...i, total: i.total * (1 + (area ? week.areaBonus[i.island] : 0) / 100)}));
+  const list = E.whereToGo(e, strong), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
+  const board = list.find(i => i.picks.includes("board"));
+  const byId = new Map(roster.map(p => [p.id, p])), lines = new Set(roster.map(p => F.candyOf(p.species)));
+  const row = i => {
+    const less = i.total && board !== i ? Math.round((1 - i.total / board.total) * 100) : 0;
+    const missing = [...new Set(i.appear.map(F.candyOf))].filter(s => !lines.has(s));
+    return (
+      <li key={i.island} className="go-to" data-pick={i.picks.length > 0 || undefined}>
+        <details>
+          <summary>
+            <span style={{flex:1,minWidth:0}}>
+              {i.picks.length > 0 && <span className="tag">For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>}
+              <b>{i.island}</b>
+              <span className="hint">{[e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon"), i.total && `${roughly(i.total)} a day${less ? `, ${less}% less than ${board.island}` : ""}`].filter(Boolean).join(" · ")}</span>
+            </span>
+            <Icon name="caret-down" size={14}/>
+          </summary>
+          <div className="go-to-more">
+            {i.appear.length > 0 && <React.Fragment>
+              <h5>Appear more here</h5>
+              <ul className="go-to-mons">{i.appear.map(s => <li key={s}><PokemonSprite species={s} size={40}/><span>{s}</span></li>)}</ul>
+              {roster.length > 0 && missing.length > 0 && <p><b>Not in your Box yet:</b> {E.listed(missing)}{missing.length > 1 ? " and their evolutions" : " or its evolutions"}.</p>}
+            </React.Fragment>}
+            {i.team && <React.Fragment><h5>Your strongest team here</h5><TeamFaces members={i.team.map(id => ({id}))} byId={byId} size={42}/></React.Fragment>}
+            {!i.total && !working && roster.length >= 5 && <p>Its favorite berries change every week, so its strength can't be compared before you see them in the game.</p>}
+          </div>
+        </details>
+      </li>
+    );
+  };
+  if (!list.length && !working) return null;
+  return (
+    <div style={{marginTop:14}}>
+      <h4 className="card-title">Where to go</h4>
+      {found === false && <p className="hint">{roster.length < 5 ? "Add at least five Pokémon to see where your team is strongest too." : "Your strength on each island couldn't be worked out. Reload the app and try again."}</p>}
+      {working ? <p role="status" className="hint">Working out your team on each island{found ? ` (${found.islands.length} of ${found.of})` : ""}…</p> : <React.Fragment>
+        <ul style={{...listStyle, marginTop:8}}>{picks.map(row)}</ul>
+        {rest.length > 0 && <details style={{marginTop:10}}><summary>Other islands</summary><ul style={{...listStyle, marginTop:8}}>{rest.map(row)}</ul></details>}
+      </React.Fragment>}
+      {strong.length > 0 && <p className="hint" style={{fontSize:13,marginTop:10}}>
+        {e.appear ? "For the event: the most event Pokémon without losing over 10% of your strength. " : ""}Strength is an estimate with this event's bonus, the average of curries, salads and desserts{area ? ", and your area bonuses" : ""}.
+        {!area && ` Your area bonuses aren't counted until you type all ${names.length} in Island plan.`}
+      </p>}
+      {strong.length > 0 && !area && <button className="btn quiet wide" style={{marginTop:8,fontSize:14}} onClick={onPlan}>Type my area bonuses</button>}
+    </div>
+  );
+}
+
+function EventCard({e, today, roster, onGo}) {
   const last = new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10);
   return (
     <section className="card" style={{marginBottom:12}}>
@@ -1009,6 +1094,7 @@ function EventCard({e, today}) {
         <Icon name="calendar-star" size={16}/> {dayLabel(e.start)} – {dayLabel(last)}</p>
       {e.bonus && <p style={{marginTop:8,fontWeight:700}}>{window.SleepEvents.bonusText(e.bonus)}. Your Dream Team counts it that week{e.bonus.islands ? ` on ${window.SleepEvents.listed(e.bonus.islands)}` : ""}.</p>}
       <ul style={{margin:"8px 0 0 18px",display:"grid",gap:4}}>{e.notes.map(n => <li key={n}>{n}</li>)}</ul>
+      {(e.appear || e.bonus) && <WhereToGo e={e} today={today} roster={roster} onPlan={()=>onGo(VIEWS.PLAN)}/>}
       {e.link && <a className="btn quiet wide" href={e.link} target="_blank" rel="noopener" style={{marginTop:12,textDecoration:"none",fontSize:14}}>Read the official news</a>}
     </section>
   );
@@ -1036,7 +1122,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
     <div className="narrow">
       <PageHead title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
 
-      {early.map(e => <EventCard key={e.id} e={e} today={today}/>)}
+      {early.map(e => <EventCard key={e.id} e={e} today={today} roster={roster} onGo={onGo}/>)}
 
       <section className="card">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
@@ -1094,7 +1180,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
 
       {(later.length > 0 || events.length === 0) && <h2 className="bar" style={{marginTop:20}}>{events.length ? "Later events" : "Events"}</h2>}
       {events.length === 0 && <div className="card">No events announced yet.</div>}
-      {later.map(e => <EventCard key={e.id} e={e} today={today}/>)}
+      {later.map(e => <EventCard key={e.id} e={e} today={today} roster={roster} onGo={onGo}/>)}
       <p className="hint" style={{textAlign:"center",marginTop:12}}>
         For everything else, see the <a href="https://www.pokemonsleep.net/en/news/" target="_blank" rel="noopener" style={{color:"var(--accent-strong)",fontWeight:700}}>official Pokémon Sleep news</a>.
       </p>

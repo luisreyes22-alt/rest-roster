@@ -19,6 +19,13 @@ onmessage = ({ data }) => {
     } catch (e) { console.error(e); postMessage({ error: true }); }
     return;
   }
+  if (data.eventIslands) { // how strong their team is on each island during an event
+    try {
+      const found = DreamTeam.eventIslands(game, data.roster, data.week, data.eventIslands, found => postMessage({ found, partial: true }));
+      postMessage({ found });
+    } catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   try { postMessage({ id: data.id, plan: DreamTeam.plan(game, data.roster, data.week, plan => postMessage({ id: data.id, plan, partial: true })) }); }
   catch (e) { console.error(e); postMessage({ id: data.id, error: true }); }
 };
