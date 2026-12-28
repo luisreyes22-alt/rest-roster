@@ -975,11 +975,12 @@ const whenLabel = (start, end, today) => {
   return today >= start && today <= end ? "Now" : n === 1 ? "Tomorrow" : `In ${n} days`;
 };
 // What to tell on Home: a Good Sleep Day or an event within a week
-function eventNews(today = window.SleepEvents.gameDay()) {
+// except: the id of an event Home already shows
+function eventNews(today = window.SleepEvents.gameDay(), except) {
   const E = window.SleepEvents, [g] = E.goodSleepDays(today, 1);
   const out = [];
   if (daysUntil(g.start, today) <= 7) out.push({icon: "moon", text: `Good Sleep Day ${dayLabel(g.start)} – ${dayLabel(g.end)} · full moon x${g.nights[1].power}`});
-  for (const e of E.comingFrom(today)) if (daysUntil(e.start, today) <= 7) out.push({icon: "calendar-star", text: e.start <= today ? `${e.name} is on now` : `${e.name} starts ${dayLabel(e.start)}`});
+  for (const e of E.comingFrom(today)) if (e.id !== except && daysUntil(e.start, today) <= 7) out.push({icon: "calendar-star", text: e.start <= today ? `${e.name} is on now` : `${e.name} starts ${dayLabel(e.start)}`});
   return out;
 }
 
@@ -1026,15 +1027,20 @@ function useEventIslands(e, today, roster, week) {
   return !ready || now?.error ? false : now || null;
 }
 const PICK_NAMES = {event: "the event", board: "the Board", variety: "variety"};
-// Which island to choose for an event: the best for it, for the Board and for variety, then the rest (SleepEvents.whereToGo)
-function WhereToGo({e, today, roster, onPlan}) {
-  const E = window.SleepEvents, F = window.Formulas, [week] = useWeek();
+// Which island to choose for an event: the best for it, for the Board and for variety, then the rest (SleepEvents.whereToGo).
+// found: what useEventIslands says; working: not known yet; strong: the islands with a strength; area: whether area bonuses count
+function useWhereToGo(e, today, roster) {
+  const [week] = useWeek();
   const found = useEventIslands(e, today, roster, week), working = found === null || !!found && found.partial;
   // Counted only when they typed it for every island: with some missing, those would look weaker than they are
   const names = Object.keys(GAME.islands).filter(i => !GAME.islands[i].expert && !GAME.islands[i].weeklyBerries);
   const area = names.every(i => week.areaBonus?.[i] >= 0);
   const strong = !found || working ? [] : found.islands.map(i => ({...i, total: i.total * (1 + (area ? week.areaBonus[i.island] : 0) / 100)}));
-  const list = E.whereToGo(e, strong), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
+  return {found, working, names, area, strong, list: window.SleepEvents.whereToGo(e, strong)};
+}
+function WhereToGo({e, today, roster, onPlan}) {
+  const E = window.SleepEvents, F = window.Formulas;
+  const {found, working, names, area, strong, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
   const board = list.find(i => i.picks.includes("board"));
   const byId = new Map(roster.map(p => [p.id, p])), lines = new Set(roster.map(p => F.candyOf(p.species)));
   const row = i => {
@@ -1079,6 +1085,28 @@ function WhereToGo({e, today, roster, onPlan}) {
       </p>}
       {strong.length > 0 && !area && <button className="btn quiet wide" style={{marginTop:8,fontSize:14}} onClick={onPlan}>Type my area bonuses</button>}
     </div>
+  );
+}
+
+// The same three islands in short, for Home
+function HomeWhereToGo({e, today, roster, onGo}) {
+  const E = window.SleepEvents, {working, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
+  if (!picks.length && !working) return null;
+  return (
+    <section className="card home-go">
+      <h2 className="card-title" style={{marginBottom:0}}>Where to go</h2>
+      <p style={{fontSize:14,color:"var(--text-secondary)"}}>{e.name}, {e.start <= today ? "on now" : `from ${dayLabel(e.start)}`}</p>
+      {working ? <p role="status" className="hint" style={{margin:"8px 0"}}>Working out your team on each island…</p> : <ul>
+        {picks.map(i => (
+          <li key={i.island}>
+            <span className="tag">For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>
+            <b>{i.island}</b>
+            <span className="hint">{[e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon"), i.total && `${roughly(i.total)} a day`].filter(Boolean).join(" · ")}</span>
+          </li>
+        ))}
+      </ul>}
+      <HomeRow icon="calendar-star" onClick={()=>onGo(VIEWS.EVENTS)}>See every island</HomeRow>
+    </section>
   );
 }
 
@@ -2789,6 +2817,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
   const week = openWeek();
   const meal = Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === week.meal);
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
+  const today = window.SleepEvents.gameDay(), planned = window.SleepEvents.eventToPlan(today);
   // Add, Box, Dream Team and Missing are in the tab bar, so Home lists only the screens that aren't
   const shortcut = (icon, title, view) => (
     <ScreenLink className="home-shortcut" to={view} onGo={onGo}>
@@ -2857,7 +2886,9 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
 
       {onBoard && <HomeBoard shared={shared} onGo={onGo}/>}
 
-      <section className="card home-week" style={{marginTop:14}}>
+      <div className="home-week">
+      {planned && <HomeWhereToGo key={planned.id} e={planned} today={today} roster={roster} onGo={onGo}/>}
+      <section className="card">
         <div style={{display:"flex",alignItems:"center",gap:12}}>
           <div style={{flex:1,minWidth:0}}>
             <h2 style={{fontSize:19,fontWeight:800}}>This week's Dream Team</h2>
@@ -2871,9 +2902,10 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
         {GAME_LINK && <a className="btn quiet wide" href={GAME_LINK.href} style={{marginTop:8,textDecoration:"none"}}>
           <Icon name="game-controller" size={18}/> {GAME_LINK.label}</a>}
         <div style={{marginTop:8}}>
-          {eventNews().map(n => <HomeRow key={n.text} icon={n.icon} onClick={()=>onGo(VIEWS.EVENTS)}>{n.text}</HomeRow>)}
+          {eventNews(today, planned?.id).map(n => <HomeRow key={n.text} icon={n.icon} onClick={()=>onGo(VIEWS.EVENTS)}>{n.text}</HomeRow>)}
         </div>
       </section>
+      </div>
 
       <div className="home-todo"><WeekTodo roster={roster} onGo={onGo}/></div>
 
