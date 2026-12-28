@@ -33,3 +33,25 @@ test("every island has its own scene, Expert Mode has a mark, and a new one stil
   assert.equal(new Set(all).size, all.length);
   for (const svg of [...all, Art.trophy()]) assert.ok(svg.startsWith("<svg") && !/NaN|undefined|null/.test(svg));
 });
+
+test("every dish of the game has its own look, made of pieces that exist", () => {
+  const drawings = new Set();
+  for (const r of game.recipes) {
+    const look = Art.lookOf(r);
+    for (const piece of look.pieces) assert.ok(Art.PIECES[piece], `${r.name}: ${piece}`);
+    drawings.add(Art.dish(r));
+  }
+  assert.equal(drawings.size, game.recipes.length);
+});
+
+test("a new dish is drawn from its main ingredients", () => {
+  const look = Art.lookOf({ name: "Something New", type: "curry", ingredients: [{ ingredient: "Fancy Egg", amount: 3 }, { ingredient: "Snoozy Tomato", amount: 9 }] });
+  assert.deepEqual([...look.pieces], ["tomato", "egg"]);
+});
+
+test("every dish has the address of its picture in the game, and no two share it", () => {
+  const urls = game.recipes.map(r => Art.pictureUrl(r.name));
+  for (const url of urls) assert.match(url, /^https:\/\/raw\.githubusercontent\.com\/nerolis-lab\/nerolis-lab\/[0-9a-f]{40}\/frontend\/public\/images\/recipe\/[a-z]+\.png$/);
+  assert.equal(new Set(urls).size, urls.length);
+  assert.match(Art.pictureUrl("Clodsire Éclair"), /clodsireeclair\.png$/);
+});
