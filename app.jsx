@@ -1148,6 +1148,10 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
       {found === false && <p className="hint">{roster.length < 5 ? "Add at least five Pokémon to see where your team is strongest too." : "Your strength on each island couldn't be worked out. Reload the app and try again."}</p>}
       {working ? <p role="status" className="hint">Working out your team on each island{found ? ` (${found.islands.length} of ${found.of})` : ""}…</p> : <React.Fragment>
         <ul style={{...listStyle, marginTop:8}}>{picks.map(row)}</ul>
+        {strong.length > 0 && !area && <React.Fragment>
+          <p className="hint" style={{fontSize:14,marginTop:8}}>Your area bonuses aren't counted here, and they can change which island is best for the Board. Type all {names.length} to count them.</p>
+          <button className="btn quiet wide" style={{marginTop:8,fontSize:14}} onClick={onPlan}>Type my area bonuses</button>
+        </React.Fragment>}
       </React.Fragment>}
       {!working && (rest.length > 0 || strong.length > 0) && (
         <details style={{marginTop:6}}>
@@ -1155,9 +1159,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
           {rest.length > 0 && <ul style={listStyle}>{rest.map(row)}</ul>}
           {strong.length > 0 && <p className="hint" style={{fontSize:14,marginTop:10}}>
             {e.appear ? "For the event: the most event Pokémon without losing over 10% of your strength. " : ""}Strength is an estimate with this event's bonus, the average of curries, salads and desserts{area ? ", and your area bonuses" : ""}.
-            {!area && ` Your area bonuses aren't counted until you type all ${names.length} in Island plan.`}
           </p>}
-          {strong.length > 0 && !area && <button className="btn quiet wide" style={{marginTop:8,fontSize:14}} onClick={onPlan}>Type my area bonuses</button>}
         </details>
       )}
     </React.Fragment>
@@ -1172,7 +1174,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
 
 // The same three islands in short, for Home
 function HomeWhereToGo({e, today, roster, onGo}) {
-  const E = window.SleepEvents, {working, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
+  const E = window.SleepEvents, {working, list, strong, area} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
   if (!picks.length && !working) return null;
   return (
     <section className="card home-go">
@@ -1188,6 +1190,7 @@ function HomeWhereToGo({e, today, roster, onGo}) {
           </li>
         ))}
       </ul>}
+      {!working && strong.length > 0 && !area && <p className="hint" style={{fontSize:13,margin:"0 0 8px"}}>Without your area bonuses</p>}
       <HomeRow icon="calendar-star" onClick={()=>onGo(VIEWS.EVENTS)}>See every island</HomeRow>
     </section>
   );
@@ -1223,7 +1226,8 @@ function EventCard({e, today, roster, onGo}) {
       <p style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:600,color:"var(--text-secondary)",marginTop:2}}>
         <Icon name="calendar-star" size={16}/> {dayLabel(e.start)} – {dayLabel(last)}</p>
       {e.bonus && <EventBonus bonus={e.bonus}/>}
-      {extras.length > 0 && <React.Fragment><h4 className="event-also">{e.bonus ? "Also" : "What it gives"}</h4><Gives list={extras}/></React.Fragment>}
+      {extras.length > 0 && <React.Fragment><h4 className="event-also">{e.bonus ? "Also" : "What it gives"}</h4><Gives list={extras}/>
+        {extras.some(x => x.kind === "power") && <p className="hint" style={{fontSize:14,marginTop:6}}>The Drowsy Power here is the game's, from each night's sleep. Your number on the Board is Snorlax's strength, so it doesn't go up with this.</p>}</React.Fragment>}
       {(e.appear || e.bonus) && <WhereToGo e={e} today={today} roster={roster} onPlan={()=>onGo(VIEWS.PLAN)} folded={daysUntil(e.start, today) > 1}/>}
       {/* Everything it says, folded: what matters most is already above. Without that, it's all there is to show */}
       {e.notes.length === 0 ? news : e.bonus || extras.length ? (
@@ -2831,7 +2835,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           )}
           {importInput}
         </div>
-      )}><span style={{whiteSpace:"nowrap"}}>{roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
+      )}><span style={{whiteSpace:"nowrap"}}>{mode !== "bulk" && sorted.length < roster.length ? `${sorted.length} of ${roster.length}` : roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
           style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
@@ -3239,7 +3243,8 @@ function CoverRow({row, berries, copies, onOpen}) {
   const share = Math.min(100, Math.round(row.share * 100)), island = berries && islandsOf(name)[0];
   const evolves = raise && raise.into !== raise.pokemon.species;
   const level = window.Formulas.COVER_LEVEL;
-  const advice = raise ? `Raise ${raise.pokemon.name}${raise.pokemon.level < level ? ` to Lv. ${level}` : ""}${evolves ? `${raise.pokemon.level < level ? " as" : " into"} ${raise.into}` : ""}`
+  const step = raise && `raise ${raise.pokemon.name}${raise.pokemon.level < level ? ` to Lv. ${level}` : ""}${evolves ? `${raise.pokemon.level < level ? " as" : " into"} ${raise.into}` : ""}`;
+  const advice = raise ? state === "good" ? `${have[0].pokemon.name} has it covered. To do even better, ${step}` : `R${step.slice(1)}`
     : state !== "good" ? `Look for ${look[0]}` : `${have[0].pokemon.name} has it covered`;
   return (
     <li>
@@ -4392,7 +4397,8 @@ function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
     </div>
   );
   const bonusOf = i => week.areaBonus?.[i], daily = i => i.total * (1 + (bonusOf(i.island) || 0) / 100);
-  const islands = plan ? [...plan.islands].sort((a, b) => b.total - a.total) : [];
+  const islands = plan ? [...plan.islands].sort((a, b) => daily(b) - daily(a)) : []; // by the number each row shows
+  const typed = islands.filter(i => bonusOf(i.island) >= 0).length;
   const share = (b, i) => b.gains[i.island] / i.total;
   const here = islands.find(i => i.island === open);
   const builds = !plan || !plan.builds ? [] : plan.builds.filter(b => byId.has(b.id) && (!here || share(b, here) >= 0.01)).sort((a, b) => here ? share(b, here) - share(a, here) : b.share - a.share);
@@ -4429,6 +4435,7 @@ function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
           );
         })}
       </ul>
+      {typed > 0 && typed < islands.length && <p className="hint" style={{fontSize:14,margin:"8px 2px 0"}}>Only the islands with a bonus typed count it. Type the others to compare them fairly.</p>}
       {plan && plan.islands.length === plan.of && (
         <React.Fragment>
           <h2 className="bar" style={{marginTop:18}}>Who to build{here ? ` for ${here.island}` : ""}</h2>
@@ -4866,11 +4873,11 @@ function WeekGoal({roster, score, island, week}) {
       <h3 style={{fontSize:15}}>By Sunday you'd reach about</h3>
       <ul style={{listStyle:"none"}}>
         {end.pace && row("At your pace", end.pace)}
-        {end.goal && row(end.pace ? "With your strongest team from now on" : "With your strongest team all week", end.goal)}
+        {end.goal && row(end.left < 7 ? "With your strongest team from now on" : "With your strongest team all week", end.goal)}
       </ul>
       {same && known && raises === null && <p role="status" className="hint" style={{fontSize:14}}>Working out your strongest team…</p>}
       {same && known && raises === false && roster.length >= 5 && <p className="hint" style={{fontSize:14}}>Finish this week's choices in Dream Team to see your strongest team's.</p>}
-      <p className="hint" style={{fontSize:13,marginTop:6}}>{!same ? `Your Dream Team is on ${mine.island || "no island"}, so only your pace is counted.`
+      <p className="hint" style={{fontSize:13,marginTop:6}}>{end.left === 6 && "Your pace shows from Tuesday's number on: Monday alone says too little. "}{!same ? `Your Dream Team is on ${mine.island || "no island"}, so only your pace is counted.`
         : !known ? "Type your area bonus above to see how far your strongest team would take you."
         : end.goal && end.pace > end.goal ? "You're adding more than your team's estimate, which doesn't count Sunday's bigger pot or your bag. Check your recipe levels in Dream Team and your area bonus."
         : "An estimate. It doesn't count Sunday's bigger pot or ingredients already in your bag. Change the bonus when it goes up."}</p>
@@ -4935,7 +4942,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
             value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet",
-            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && `About ${roughly(S.paceOf(score, week))} a day`, fair: fair[name]};
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && `About ${roughly(S.paceOf(score, week))} a day`, fair: fair[name]};
         })}/>
         <FairNote fair={fair}/>
         <div className="field" style={{marginTop:16,marginBottom:6}}>
@@ -4947,7 +4954,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           </div>
         </div>
         <p className="hint" style={{fontSize:13}}>
-          Update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
+          Type Snorlax's strength right now, and update it as the week goes. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.
         </p>
         <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:16}}>
           <div className="field" style={{flex:"1 1 200px",minWidth:0,marginBottom:0}}>
@@ -5065,8 +5072,10 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
   const [tab, setTab] = useState("standings");
   // Each year is a season that starts from zero; "all" is every week ever
   const S = window.Sync, current = S.seasonNow();
-  const [season, setSeason] = useState(current);
+  const [picked, setSeason] = useState(null);
   const seasons = [...new Set([current, ...fullBoard.weeks.map(S.seasonOf).filter(Boolean)])].sort((a, b) => b - a);
+  // Until the new season has its first week, the Board opens on the last one that has any
+  const season = picked ?? (seasons.find(y => fullBoard.weeks.some(w => S.seasonOf(w) === y)) || current);
   const inSeason = y => ({...fullBoard, weeks: fullBoard.weeks.filter(w => S.seasonOf(w) === y)});
   const board = season === "all" ? fullBoard : inSeason(season);
   const champions = seasons.filter(y => y < current).map(y => {

@@ -257,13 +257,15 @@
     return day < all[0] ? 1 : Math.min(7, all.filter(d => d <= day).length);
   }
   const paceOf = (score, week) => score.power / dayNumber(score, week);
+  // Monday's number says too little about the week: the day isn't over and the first meals are small
+  const hasPace = (score, week) => dayNumber(score, week) > 1;
   // What someone needs to add a day, from their last number to Sunday, to end ahead of whoever would
-  // finish highest among the rest at their own pace. null without a number, a rival or days left.
+  // finish highest among the rest at their own pace. null without a number, a rival or days left, or with only Monday's number.
   function chase(scores, name, week) {
     const real = scores.filter(s => s.power > 0), me = real.find(s => s.name === name), others = real.filter(s => s !== me);
     if (!me || !others.length) return null;
     const day = dayNumber(me, week), left = 7 - day;
-    if (!left) return null;
+    if (!left || !hasPace(me, week)) return null;
     const end = s => s.power + paceOf(s, week) * (7 - dayNumber(s, week));
     const rival = others.reduce((a, b) => end(b) > end(a) ? b : a);
     return { rival: rival.name, need: Math.max(0, (end(rival) - me.power) / left), pace: paceOf(me, week), left, from: weekDays(week)[day - 1], ahead: me.power >= Math.max(...others.map(s => s.power)) };
@@ -274,7 +276,7 @@
     const day = score && score.power > 0 ? dayNumber(score, week) : 0, left = 7 - day;
     if (!left) return null;
     const now = day ? score.power : 0;
-    return { left, pace: day ? now + paceOf(score, week) * left : null, goal: perDay > 0 ? now + perDay * left : null };
+    return { left, pace: day > 1 ? now + paceOf(score, week) * left : null, goal: perDay > 0 ? now + perDay * left : null };
   }
   // ── Where each one plays ──
   // Everyone chooses their own island, so a week's `places` hold {uid: {name, island, bonus}}: bonus is their area
@@ -444,6 +446,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

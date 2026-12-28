@@ -131,7 +131,7 @@ test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK do
     assert.ok(page.url().endsWith("#roster") && await tiles.count() === BOX.length);
     await start(); await tap("Water"); await tap("Fire");
     await sheet.getByRole("button", { name: "OK", exact: true }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
-    await is(wet.length); assert.ok(page.url().endsWith("#roster"));
+    await is(wet.length); await page.getByText(`${wet.length} of ${BOX.length} Pokémon`, { exact: true }).waitFor(); assert.ok(page.url().endsWith("#roster"));
     await looksRight(page);
     // Each one on has its way out
     await page.getByRole("button", { name: "Remove Fire" }).click(); await is(BOX.filter(p => type(p) === "Water").length);
@@ -208,6 +208,28 @@ test("Board: post a number, turn notifications on, and the day's estimate is kep
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
     assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["bell", true], ["power", "2026-12-28", "Ana", 9500000]]);
+  });
+});
+
+test("Board: on Monday it gives no pace, and it opens on the last season with weeks", async t => {
+  await open(t, { signedIn: true, time: "2026-12-28T19:45:00-04:00" }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByText("With your strongest team from now on").waitFor();
+    await page.getByText(/Your pace shows from Tuesday/).waitFor();
+    assert.strictEqual(await page.getByText("At your pace").count(), 0);
+    assert.strictEqual(await page.getByText(/^About .* a day$/).count(), 0);
+    assert.strictEqual(await page.getByRole("button", { name: "2026", exact: true }).getAttribute("aria-pressed"), "true");
+    await looksRight(page);
+  });
+});
+
+test("Island plan: the islands go in the order of the numbers they show", async t => {
+  await open(t, { at: "#plan" }, async page => {
+    const rows = page.locator(".island-row");
+    await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
+    const shown = (await rows.allInnerTexts()).map(x => +/([\d,]+)\s*a day/.exec(x)[1].replace(/,/g, ""));
+    assert.deepStrictEqual(shown, [...shown].sort((a, b) => b - a));
+    await page.getByText(/Only the islands with a bonus typed/).waitFor();
   });
 });
 
