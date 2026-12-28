@@ -373,3 +373,17 @@ test("a number becomes the rank it reaches on that island", () => {
   assert.strictEqual(at("Cyan Beach", 0), null);
   assert.strictEqual(S.rankOf(undefined, 5), null);
 });
+
+test("everyone's own island and area bonus, and the winner's goes into History", () => {
+  const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55 }, u2: { name: "Ben", island: "Amber Canyon", bonus: null }, u3: { name: "Cai", island: "", bonus: 0 } };
+  assert.deepStrictEqual(S.placeOf({ places }, "Ana"), { island: "Taupe Hollow", bonus: 55 });
+  assert.deepStrictEqual(S.placeOf({ places }, "Ben"), { island: "Amber Canyon", bonus: null });
+  assert.strictEqual(S.placeOf({ places }, "Cai"), null);
+  assert.strictEqual(S.placeOf({ island: "Cyan Beach" }, "Ana"), null); // the group's old island isn't known to be theirs
+  const board = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+  const won = (meta, ...powers) => S.closeWeek(board, "2026-12-28", meta, powers.map((power, i) => ({ name: ["Ana", "Ben", "Cai"][i], power }))).weeks[0].island;
+  assert.strictEqual(won({ island: "Cyan Beach", places }, 5, 9), "Amber Canyon");
+  assert.strictEqual(won({ island: "Cyan Beach", places }, 9, 9), "");      // a tie on two islands
+  assert.strictEqual(won({ island: "Cyan Beach", places }, 1, 2, 3), "");   // the winner never chose
+  assert.strictEqual(won({ island: "Cyan Beach" }, 5, 9), "Cyan Beach");    // before v111
+});

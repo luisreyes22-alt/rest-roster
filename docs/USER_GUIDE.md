@@ -248,18 +248,19 @@ any island are never listed. Tap **Keep** on a favorite and it won't come up aga
 
 ## Board
 
-The weekly competition with your group: everyone goes to the same island, and whoever ends the week with the
+The weekly competition with your group: each of you plays on the island you like, and whoever ends the week with the
 most Drowsy Power wins. Signed in with Google (see Sync between devices), the Board is shared by the whole group:
 
-- **This week**: pick the island and dish (everyone sees the same, and your Dream Team takes them too), and post **Your Drowsy Power**. Update it as
+- **This week**: pick **your island** and the dish (your Dream Team takes them too), and post **Your Drowsy Power**. Update it as
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
   pace. Sunday's double pot can change it. **Day by day** shows everyone's last number of each day.
 - **By Sunday** says about where you'd end, with its rank: at your pace, and with this week's strongest team from Dream Team. For
   the team, type your **area bonus** on that island once (the game shows it on the island's map) and change it when it goes up.
+  Your island and bonus show under your name, for everyone in the group.
   Sunday's bigger pot and what's already in your bag aren't counted.
-- **Rank**: next to each number, the ball and rank it reaches on this week's island (Master 7, for example), and under yours
+- **Rank**: next to each number, the ball and rank it reaches on that person's island (Master 7, for example), and under yours
   how much is left for the next one. It comes from the number and the island, so there's nothing to choose.
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
   had show up there to add with one button. Tap a shiny to change its date or remove it. **Log a shiny by hand** is for
@@ -301,6 +302,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week.
 - **2026-12-28 (where to go on Home)**: Home shows the islands to choose for the event, without opening Events.
 - **2026-12-28 (where to go)**: Each event says which island to choose: for the event, for the Board, or for the most Pokémon.
 - **2026-12-28 (Board closes at 4 a.m.)**: The Board week now closes Monday at 4 a.m. instead of Sunday at midnight, so Sunday night's last number still counts.
