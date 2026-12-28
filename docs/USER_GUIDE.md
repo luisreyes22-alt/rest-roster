@@ -149,17 +149,17 @@ change what you're looking at (the strongest team or one dish), as **Your team**
 four so they don't move. Leaving someone out counts for every team; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
-**Who to raise**, under your strongest teams, says what one more step on each Pokémon would add to this week's team, in strength
+**Who to raise**, after the team on a phone and under your strongest teams on a computer, says what one more step on each Pokémon would add to this week's team, in strength
 a day: candies up to its next unlock (the most for each candy first), a Main or Sub Skill Seed, or a mint. It also says on how
 many other islands it helps, because most only shine on one and candies can't be taken back. Steps that add less than 1% aren't
-shown, and evolving isn't counted there (Island plan does). **To do this week** on Home uses the same list.
+shown, and evolving isn't counted there (Island plan does). Tap one to see the rest, and to open that Pokémon. **To do this week** on Home uses the same list.
 
 Under those, **More from your Box** has everyone else who can take candies, the strongest at Lv. 60 first, with the Power their next
 step adds. Search by name or species, or filter by type, specialty, Main Skill or ingredient, to find who to raise for something else.
 
 Choose **Mini Boost** (the Mini Candy Boost) or **Candy Boost** there to see who to use one on. It counts how far its candies go in the days it's
 on (50 a day with the mini, 500 with the full one, for all your Pokémon together) and puts the most strength for each Dream Shard
-first, because shards run out before candies do. Each one also shows what it would cost without the boost. When an event has a boost, or one starts
+first, because shards run out before candies do. Tapped open, each one also shows what it would cost without the boost. When an event has a boost, or one starts
 within a week, it's chosen by itself with that event's numbers; the rest of the time it plans for a full week.
 
 **What I can pay** shows only what your candies and Dream Shards reach. Type your Dream Shards once, and your candies under each

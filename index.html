@@ -227,6 +227,14 @@ button:disabled { cursor: not-allowed; }
 .pace { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--info-bg); font-size: 14px; font-weight: 700; line-height: 1.4; }
 .pace > i { flex-shrink: 0; color: var(--info); }
 /* What to do with a member: four quiet buttons under a line, icon over name */
+/* Who to raise: a row that opens, and under it what they have, when choosing what they can pay */
+.raise { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); font-size: 14px; }
+.raise summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; list-style: none; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.raise summary::-webkit-details-marker { display: none; } .raise summary b, .raise summary b ~ span { display: block; }
+.raise summary:focus-visible { outline-offset: -3px; border-radius: var(--radius-card); }
+.raise details[open] > summary > i { transform: rotate(180deg); }
+.raise-more { display: grid; gap: 4px; justify-items: start; padding: 6px 14px 14px 72px; color: var(--text-secondary); } .raise-more .btn { min-height: 44px; margin-top: 6px; padding: 8px 18px; font-size: 14px; }
+.raise-pay { margin: 0 14px; padding: 6px 0 12px; border-top: 1px solid var(--border); } .raise-pay > p { margin-top: 4px; font-weight: 700; }
 .dt-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--border); }
 .dt-tools .chip { flex-direction: column; gap: 3px; min-width: 0; min-height: 50px; padding: 5px 2px; border: none; border-radius: var(--radius-control); background: none; font-size: 13px; line-height: 1.2; }
 .dt-tools .chip[aria-pressed=true] { background: var(--accent-soft); }
@@ -406,7 +414,7 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .camp { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-primary); border: 2px solid var(--border); border-radius: var(--radius-control); text-transform: none; }
 .camp[aria-checked=true] { background: var(--accent-soft); border-color: var(--accent); }
 .camp > i { color: var(--text-secondary); } .camp[aria-checked=true] > i { color: var(--accent-strong); }
-.camp b { display: block; font-size: 15px; font-weight: 800; } .camp small { display: block; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
+.camp b { display: block; font-size: 15px; font-weight: 800; } .camp small { display: block; text-wrap: balance; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
 .camp .knob { width: 46px; height: 28px; border-radius: 99px; background: var(--border-strong); flex-shrink: 0; position: relative; transition: background .15s; }
 .camp .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
 .camp[aria-checked=true] .knob { background: var(--accent); } .camp[aria-checked=true] .knob::after { transform: translateX(18px); }
@@ -545,7 +553,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .add-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
   .add-cols .add-stats { margin-top: 0 !important; }
   .dt-page { max-width: 1200px; }
-  .dt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .dt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 20px; align-items: start; }
+  .dt-cols > .dt-team { grid-column: 2; grid-row: 1 / 3; } .dt-cols > .dt-raise { grid-column: 1; grid-row: 2; }
   .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 }
 @media (min-width: 1400px) {

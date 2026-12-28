@@ -757,3 +757,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     (`--behind-mon`), and the pills and coral are calmer at night. The magnifier is a line, since a small filled one looked like a dot.
   - Every notice uses `.btn`. Of the ones that aren't a problem only the most important shows, so they don't push the screen down.
   - The splash shows the sleeping drawing, as its words say. `splash.jpg` stays in the repo but the app no longer loads it (300 KB less).
+  - Third stage, Dream Team: on a phone the team comes right after the list of teams, before Who to raise, which was several screens long.
+    Who to raise shows the cost and the gain (`.raise`); the rest opens with a tap. The species shows only next to a nickname.

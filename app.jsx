@@ -169,8 +169,8 @@ function PokemonSprite({species, size, isShiny}) {
       {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-primary)"}}>{species?.[0]}</span>}
       <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)} onLoad={e=>{ const img = e.currentTarget; (img.decode ? img.decode() : Promise.resolve()).catch(()=>{}).then(()=>setLoaded(true)); }}
         style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
-      {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-icon)",
-        filter:"drop-shadow(0 0 2px var(--surface))"}}/>}
+      {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-line)",
+        filter:"drop-shadow(0 0 1px var(--on-gold))"}}/>}
     </div>
   );
 }
@@ -1936,7 +1936,7 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
         <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:"block",fontSize:14,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
-          <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
+          <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.name !== p.species && `${p.species} · `}Lv.{"\u00a0"}{p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
         </span>
         <Icon name={on?"check-circle":"plus-circle"} size={20} style={{color:on?"var(--accent-strong)":"var(--text-muted)"}}/>
       </button>
@@ -3116,24 +3116,30 @@ function boostPlan(kind, today = window.SleepEvents.gameDay()) {
   return {exp, shards, perDay, days};
 }
 // "860 candies to Lv. 60", "Main Skill Seed: level 3 to 4"
-const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
+const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv.\u00a0${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
 const stepGain = s => `+${roughly(s.gain)} strength a day`;
 const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
 // One Pokémon and what to do with it. gain: what that brings, in bold; more: the small print
+// One Pokémon worth raising: what it takes and what it gives; the rest opens with a tap
 function RaiseRow({step, pokemon: p, gain, more, onOpen, children}) {
   return (
-    <li>
-      <button className="seed" onClick={()=>onOpen(p.id)}>
-        <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
-        <span style={{flex:1,minWidth:0}}>
-          <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
-          <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(step)}</span>
-          <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
-          {step.plain && <span style={{display:"block",fontSize:13}}>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)}</span>}
-          <span className="hint" style={{display:"block",fontSize:13}}>{more.filter(Boolean).join(" · ")}</span>
-        </span>
-        <Icon name="caret-right" size={14}/>
-      </button>
+    <li className="raise">
+      <details>
+        <summary>
+          <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
+          <span style={{flex:1,minWidth:0}}>
+            <b style={{fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv.{"\u00a0"}{p.level}</span></b>
+            <span>{stepTitle(step)}</span>
+            <span style={{fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
+          </span>
+          <Icon name="caret-down" size={14}/>
+        </summary>
+        <div className="raise-more">
+          {step.plain && <p>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)} Dream Shards.</p>}
+          {more.filter(Boolean).map(t => <p key={t}>{t}</p>)}
+          <button className="btn quiet" onClick={()=>onOpen(p.id)}>See {p.name}</button>
+        </div>
+      </details>
       {children}
     </li>
   );
@@ -3165,11 +3171,11 @@ function PayList({rows, have, onHave, boost, count, onMore}) {
     <section aria-label={title}>
       <h3 style={{fontSize:15,margin:"14px 2px 4px"}}>{title} ({groups[key].length})</h3>
       <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{text}</p>
-      <ul style={{...listStyle, gap:16}}>
+      <ul style={listStyle}>
         {groups[key].slice(0, all ? undefined : count).map(({line, candy, note, ...r}) => (
           <RaiseRow key={r.pokemon.id} {...r}>
-            <div style={{padding:"2px 6px 6px 14px"}}>
-              {note && <p style={{fontSize:14,fontWeight:700,marginTop:4}}>{note}</p>}
+            <div className="raise-pay">
+              {note && <p>{note}</p>}
               <NumberRow id={"candy-" + r.pokemon.id} label={`Your ${line} candies`} value={candy} placeholder="?" onSave={n => { const {[line]: _, ...others} = have.candy || {}; onHave({...have, candy: n === undefined ? others : {...others, [line]: n}}); }}/>
             </div>
           </RaiseRow>
@@ -3386,7 +3392,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
         <div style={{flex:"1 1 180px",minWidth:0}}>
           <div className="display" style={{fontSize:17,fontWeight:700,lineHeight:1.2}}>{pokemon.name}</div>
           <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:6,display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
-            {pokemon.species} · Lv. {pokemon.level}
+            <span>{pokemon.name !== pokemon.species && `${pokemon.species} · `}Lv.{"\u00a0"}{pokemon.level}</span>
             {member.boosted && <span style={{display:"inline-flex",alignItems:"center",gap:4,color:"var(--event-line)",fontWeight:700}}><Icon name="calendar-star" size={16}/> {member.skillLevel > (pokemon.mainSkillLevel || 1) ? `Main skill Lv. ${member.skillLevel} with the event` : "Event bonus"}</span>}
             {member.favorite && <span style={{display:"inline-flex",alignItems:"center",gap:3,color:"var(--specialty-berries)",fontWeight:700}}><BerryIcon name={pokemon.berry} size={16}/> Favorite berry</span>}
           </div>
@@ -3410,7 +3416,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
                 style={{width:"100%",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"7px 10px",marginBottom:6,textAlign:"left",
                   background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
                 <PokemonSprite species={p.species} size={30} isShiny={p.isShiny}/>
-                <span style={{flex:"1 1 130px",minWidth:0,fontSize:14,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
+                <span style={{flex:"1 1 130px",minWidth:0,fontSize:14,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.name !== p.species && `${p.species} · `}Lv.{"\u00a0"}{p.level}</span></span>
                 <span style={{fontSize:14,color:"var(--text-secondary)"}}>{swapText(o, sunday)}</span>
               </button>
             );
@@ -3532,11 +3538,14 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
   }, [team, busy]);
 
   if (roster.length === 0) return (
-    <div style={{textAlign:"center",padding:"60px 20px"}}>
-      <Icon name="poke-dream" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
-      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Dream Team starts with your Box</div>
-      <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:24}}>Add the Pokémon you have in the game first</div>
-      <button className="btn" onClick={onGoAdd}>Add Pokémon</button>
+    <div className="narrow">
+      <PageHead title="Dream Team"/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="poke-dream" size={52} style={{color:"var(--accent-strong)"}}/>
+        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>It starts with your Box</div>
+        <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here the team that gives Snorlax the most strength.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
+      </div>
     </div>
   );
 
@@ -3545,7 +3554,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
   const kept = (option && week.kept[option.dish || ""] || []).filter(id => byId.has(id));
   const pick = (o, t) => {
     change({dish: o.dish || "", team: t.kinds[0]});
-    // On a phone the team is far below the list
+    // On a phone the team is below the list
     if (window.innerWidth < 1100) setTimeout(() => teamTop.current?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}), 60);
   };
   const keep = list => change({dish: option.dish || "", team: list.length ? "yours" : "best", kept: {...week.kept, [option.dish || ""]: list}});
@@ -3567,10 +3576,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
 
   return (
     <div className="dt-page">
-      <div style={{marginBottom:16}}>
-        <h1 className="display" style={{fontSize:24,fontWeight:800,lineHeight:1.2}}>Dream Team</h1>
-        <div className="hint" style={{fontSize:14}}>{forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</div>
-      </div>
+      <PageHead title="Dream Team">{forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</PageHead>
 
       <div className={showing ? "dt-cols" : undefined}>
       <div>
@@ -3653,7 +3659,6 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
               </div>
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
               {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
-              {(raises || raises === null && !more && !busy) && <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})}/>}
             </React.Fragment>
           ) : option.dish ? (
             <React.Fragment>
@@ -3688,7 +3693,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
       </div>
 
       {showing && (
-        <div aria-busy={!!busy} style={busyStyle}>
+        <div className="dt-team" aria-busy={!!busy} style={busyStyle}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
               <h2 ref={teamTop} style={{fontSize:19,fontWeight:800,scrollMarginTop:80}}>{teamName(team, eventNames, forStrength)}</h2>
@@ -3762,6 +3767,12 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
           <p className="hint" style={{fontSize:14,lineHeight:1.5,margin:"16px 0"}}>
             Estimates assume a full night's sleep{sunday ? " and count what the team saves during the week" : ""}. Not counted: {listNames(notCounted)}.
           </p>
+        </div>
+      )}
+      {/* After the team on a phone; under the list of teams on a computer */}
+      {showing && forStrength && (raises || raises === null && !more && !busy) && (
+        <div className="dt-raise" aria-busy={!!busy} style={busyStyle}>
+          <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})}/>
         </div>
       )}
       </div>
