@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v105 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v106 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -764,3 +764,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     `.chips.seg`, and on a computer every screen starts at the same left edge. The sheet keeps the game's order, level first.
   - Fifth stage, polish: one ring on a field in use, 44 px in the sidebar and the sheet's arrows, dates written the same way,
     and Events no longer says Dream Team counts a bonus on an island where it doesn't.
+- 2026-12-27 (v106): Christmas and New Year drawings, sent by the owner: awake (`holiday-day.jpg`) and asleep (`holiday-night.jpg`) at the
+  top of Home, and the workshop (`holiday-splash.jpg`) on the splash, whole so its New Year sign can be read. The splash's words changed,
+  since nobody sleeps in it. The usual drawings stay in the repo: to go back, use `bg-day.jpg` and `bg-night.jpg` again in index.html,
+  app.jsx and sw.js, and the `.hero` positions they had in v105 (moved so Snorlax's hat isn't cut).

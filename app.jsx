@@ -5200,11 +5200,11 @@ function App() {
       style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",
         justifyContent:"center",gap:18,padding:"40px 24px",background:"var(--bg)",textAlign:"center",
         cursor:gameLoaded?"pointer":"default"}}>
-      <img src="./bg-night.jpg" alt="" style={{width:"min(300px, 76vw)",aspectRatio:"1",objectFit:"cover",objectPosition:"50% 62%",borderRadius:"var(--radius-card)",
+      <img src="./holiday-splash.jpg" alt="" style={{width:"min(300px, 76vw, 34vh)",aspectRatio:"756 / 1344",borderRadius:"var(--radius-card)",
         boxShadow:"var(--shadow-card-hover)"}}/>
       <div className="display" style={{fontSize:26,fontWeight:700,color:"var(--text-primary)"}}>DrowsyCraft</div>
       <div style={{display:"flex",alignItems:"center",gap:8,fontSize:15,color:"var(--text-secondary)",maxWidth:300}}>
-        <Icon name="moon-stars" size={20} style={{color:"var(--accent-strong)"}}/> Shhh&hellip; the whole crew's out cold.
+        <Icon name="moon-stars" size={20} style={{color:"var(--accent-strong)"}}/> Putting your week together&hellip;
       </div>
     </div>
   );

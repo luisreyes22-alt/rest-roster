@@ -121,16 +121,16 @@
 body { background: var(--bg); color: var(--text-primary); font: 500 15px/1.45 'M PLUS Rounded 1c', 'Nunito', -apple-system, 'Segoe UI', sans-serif; -webkit-text-size-adjust: 100%; }
 /* A clean page that starts a little greener (or bluer, at night) under the header */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(var(--sky), var(--bg) 420px); }
-/* Our drawings, at the top of Home: awake by day, asleep at night. The left side fades into the room's wall, where the text goes */
+/* Our drawings, at the top of Home: awake by day, asleep at night. These are the holiday ones; bg-day.jpg and bg-night.jpg are the usual. The left side fades into the room's wall, where the text goes */
 .hero { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 176px; margin-bottom: 14px; padding: 16px 18px;
   border-radius: var(--radius-card); box-shadow: var(--shadow-card); background: var(--hero); color: var(--on-hero); }
-.hero::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 236px; background: url(./bg-day.jpg) 0 -110px / 100% auto no-repeat;
+.hero::before { content: ""; position: absolute; inset: 0 0 0 auto; width: 236px; background: url(./holiday-day.jpg) 0 -100px / 100% auto no-repeat;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 60%); mask-image: linear-gradient(to right, transparent, #000 60%); }
-[data-theme="dark"] .hero::before { background-image: url(./bg-night.jpg); background-position-y: -130px; }
-@media (min-width: 900px) { .hero { min-height: 210px; padding: 20px 24px; } .hero h1 { font-size: 30px; } .hero::before { width: 380px; background-position-y: -205px; } [data-theme="dark"] .hero::before { background-position-y: -186px; } }
+[data-theme="dark"] .hero::before { background-image: url(./holiday-night.jpg); background-position-y: -100px; }
+@media (min-width: 900px) { .hero { min-height: 210px; padding: 20px 24px; } .hero h1 { font-size: 30px; } .hero::before { width: 380px; background-position-y: -168px; } [data-theme="dark"] .hero::before { background-position-y: -168px; } }
 .hero > * { position: relative; max-width: 56%; }
 .hero h1, .hero p { text-shadow: 0 1px 6px var(--hero); }
-@media (max-width: 359px) { .hero::before { width: 196px; background-position-y: -80px; } [data-theme="dark"] .hero::before { background-position-y: -90px; } }
+@media (max-width: 359px) { .hero::before { width: 196px; background-position-y: -80px; } [data-theme="dark"] .hero::before { background-position-y: -82px; } }
 .hero h1 { font-size: 24px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .hero p { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--on-hero-soft); }
 .hero > .tag { align-self: flex-start; margin-bottom: auto; }
