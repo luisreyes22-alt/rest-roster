@@ -10,7 +10,7 @@ const { plan, makeContext, prepare, evaluate, bestFor } = globalThis.DreamTeam;
 const game = require("../gameData.json");
 globalThis.Formulas.setGame(game);
 
-const WEEK = { island: "Cyan Beach", meal: "curry", pot: 60, oneLegendary: true };
+const WEEK = { island: "Cyan Beach", meal: "curry", pot: 60 };
 const mon = (id, species, over = {}) => ({ id, name: id, species, specialty: game.species[species].specialty, berry: game.species[species].berry, mainSkill: game.species[species].mainSkill,
   mainSkillLevel: 3, level: 50, frequency: "40 mins 0 secs", carryLimit: 25, nature: "Serious", subskills: {}, ingredients: {}, ...over });
 const day = (list, week = WEEK) => { const ctx = makeContext(game, week); return evaluate(list.map(p => prepare(p, ctx)), ctx, true); };
@@ -69,6 +69,25 @@ test("dishes they can count on come first, biggest first", () => {
 const legends = o => o.members.map(m => m.id).filter(i => ["darkrai", "mewtwo", "latias", "latios"].includes(i));
 test("one legendary per team, except Latias with Latios", () => {
   for (const o of plan(game, everyone, WEEK).options) { const l = legends(o).sort(); assert.ok(l.length <= 1 || l.join() === "latias,latios", l.join()); }
+});
+
+test("the one-legendary rule can't be turned off, not even by a week saved when it could", () => {
+  const { LEGENDARY } = globalThis.Formulas, off = { ...WEEK, oneLegendary: false };
+  const strong = roster.map(p => LEGENDARY.has(p.species) ? { ...p, level: 65, frequency: "20 mins 0 secs" } : p);
+  const allowed = ids => { const l = ids.filter(i => LEGENDARY.has(strong.find(p => p.id === i).species)).sort(); return l.length <= 1 || l.join() === "latias,latios"; };
+  const { islands } = globalThis.DreamTeam.eventIslands(game, strong, off, {});
+  assert.ok(islands.length > 0);
+  for (const i of islands) assert.ok(allowed(i.team), `${i.island}: ${i.team}`);
+  for (const goal of ["strength", "dish"]) for (const o of plan(game, strong, { ...off, goal }).options) for (const t of o.teams) assert.ok(allowed(t.members.map(m => m.id)), t.kinds.join());
+});
+
+test("of the ones they kept that can't go together, the last one chosen stays and the team is still five", () => {
+  const yours = kept => plan(game, everyone, { ...WEEK, goal: "strength", kept: { "": kept } }).options[0].teams.find(t => t.kinds.includes("yours"));
+  const t = yours(["latias", "raichu", "darkrai"]);
+  assert.deepStrictEqual(t.members.filter(m => m.locked).map(m => m.id).sort(), ["darkrai", "raichu"]);
+  assert.equal(t.members.length, 5);
+  assert.deepStrictEqual(legends(t), ["darkrai"]);
+  assert.deepStrictEqual(legends(yours(["latias", "latios"])).sort(), ["latias", "latios"]);
 });
 
 test("a legendary with a favorite berry is preferred unless it's much worse", () => {

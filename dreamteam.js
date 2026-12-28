@@ -372,11 +372,15 @@
   }
 
   // ── Search ─────────────────────────────────────────────────────────────────
-  function legal(team, week) {
-    if (!week.oneLegendary) return true;
+  // The game's rule: one legendary (it calls them Special Pokemon) per team, except Latias with Latios
+  function legal(team) {
     const l = team.filter(m => m.legendary).map(m => m.species);
     return l.length < 2 || (l.length === 2 && l.includes("Latias") && l.includes("Latios"));
   }
+
+  // Who they chose for a dish ("" for the strongest team). Of two that can't go together, the one chosen last stays.
+  const keptFor = (week, dish, byId) => ((week.kept || {})[dish] || []).map(id => byId.get(id)).filter(Boolean)
+    .reduceRight((team, m) => legal([m, ...team]) ? [m, ...team] : team, []).slice(0, TEAM_SIZE);
 
   function makeContext(game, week) {
     const island = game.islands[week.island];
@@ -471,7 +475,7 @@
       }
       // week.kept = {dish name: ids they chose for it}. It adds their own team to that dish, and never
       // changes which dishes are offered or who cooks the others.
-      const locked = ((week.kept || {})[o.dish ? o.dish.name : ""] || []).map(id => byId.get(id)).filter(Boolean).slice(0, TEAM_SIZE);
+      const locked = keptFor(week, o.dish ? o.dish.name : "", byId);
       if (locked.length) teams.push({ kinds: ["yours"], found: bestFor(ctx, all.filter(m => !locked.includes(m)), locked, solo) });
       // Kept apart from "yours" even with the same members, so there is always a way back
       const yours = teams.splice(0);
@@ -526,7 +530,7 @@
     };
     add("best", best);
     for (const [kind, t] of others) add(kind, t);
-    const locked = ((week.kept || {})[""] || []).map(id => byId.get(id)).filter(Boolean).slice(0, TEAM_SIZE);
+    const locked = keptFor(week, "", byId);
     if (locked.length) teams.unshift({ kinds: ["yours"], found: bestFor(base, all.filter(m => !locked.includes(m)), locked, solo) });
     const list = teams.map(({ kinds, found, biggest }) => {
       // The biggest dish's team cooks that one first, whatever else would add more
@@ -642,7 +646,7 @@
     return { islands, of: names.length, builds };
   }
   // A usual week on an island, with an event's bonus (SleepEvents.joinBonus) if there is one
-  const islandWeek = (week, island, meal, event = null) => ({ pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels,
+  const islandWeek = (week, island, meal, event = null) => ({ pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels,
     island, meal, berries: [], bonus: "", event, excluded: [], goal: "strength", sunday: false });
 
   // How strong their best team is during an event on each of islandPlan's islands, the average of the three kinds of dish too.
@@ -663,7 +667,7 @@
   }
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
-    const total = t => legal(t, ctx.week) ? evaluate(t, ctx).total : -1;
+    const total = t => legal(t) ? evaluate(t, ctx).total : -1;
     return {
       improve(start, pool) {
         let team = [...start], high = total(team);
@@ -714,7 +718,7 @@
 
     function search(fixed, allowed) {
       const pool = bench.filter(m => !fixed.includes(m) && allowed(m));
-      const score = team => legal(team, week) ? evaluate(team, ctx).score + (want ? Math.min(want, team.filter(m => m.boosted).length) * WANTED : 0) : -1;
+      const score = team => legal(team) ? evaluate(team, ctx).score + (want ? Math.min(want, team.filter(m => m.boosted).length) * WANTED : 0) : -1;
       const fill = team => {
         team = [...team];
         while (team.length < TEAM_SIZE) {
@@ -744,7 +748,7 @@
         const cooks = [...fixed];
         for (const [x] of [...needs].sort((a, b) => b[1] - a[1])) {
           if (cooks.length >= TEAM_SIZE) break;
-          const m = [...pool].sort((a, b) => made(b, x) - made(a, x)).find(m => !cooks.includes(m) && legal([...cooks, m], week));
+          const m = [...pool].sort((a, b) => made(b, x) - made(a, x)).find(m => !cooks.includes(m) && legal([...cooks, m]));
           if (m) cooks.push(m);
         }
         return cooks;
@@ -779,7 +783,7 @@
     if (outsider && !forStrength) { // for strength, the strongest is the strongest
       // Prefer a legendary with a favorite berry; failing that, none
       const choices = locked.length < TEAM_SIZE
-        ? bench.filter(m => m.legendary && m.favorite && !locked.includes(m) && legal([...locked, m], week)).sort((a, b) => solo.get(b).worth - solo.get(a).worth).slice(0, 4)
+        ? bench.filter(m => m.legendary && m.favorite && !locked.includes(m) && legal([...locked, m])).sort((a, b) => solo.get(b).worth - solo.get(a).worth).slice(0, 4)
             .map(m => search([...locked, m], x => !x.legendary || x.favorite)) : [];
       const preferred = choices.length ? choices.reduce((a, b) => b.score > a.score ? b : a) : null;
       const goal = evaluate(any.team, ctx), least = Math.min(goal.times, week.sunday ? MEALS : 1) * 0.95;
@@ -809,7 +813,7 @@
       passed: passed && { id: passed.id, berry: ctx.game.species[passed.species].berry },
       members: team.map((m, i) => ({
         id: m.id, locked: locked.includes(m), favorite: m.favorite, boosted: m.boosted, skillLevel: m.skillLevel, berries: full.parts[i].berries, skill: full.parts[i].skill, reasons: reasons(m, full.parts[i], ctx, used), counted: !NOT_COUNTED.has(m.p.mainSkill),
-        swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team, ctx.week))
+        swaps: bench.filter(x => !team.includes(x)).map(x => ({ x, team: team.map(y => y === m ? x : y) })).filter(o => legal(o.team))
           .map(o => ({ id: o.x.id, r: evaluate(o.team, ctx) })).sort((a, b) => b.r.score - a.r.score).slice(0, 5)
           .map(o => ({ id: o.id, times: o.r.times - full.times, strength: forStrength ? o.r.total - full.total : o.r.berries + o.r.skills - full.berries - full.skills })),
       })),

@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v109 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v110 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -780,3 +780,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - Area bonuses count only once every island has one typed: with some missing, those islands would look weaker than they are.
 - 2026-12-28 (v109): Where to go on Home too (Luis), in short and before Dream Team; the whole list stays in Events. `SleepEvents.eventToPlan`
   picks the event: the one that is on, the next one from the day before it starts, or with none on, the next within a week.
+- 2026-12-28 (v110): One legendary per team is always on (Luis): with the switch off, Where to go put Darkrai with Latias and Latios, a team the
+  game doesn't allow. It's the game's rule (official news of Latias: one Special Pokémon per team, and only Latias and Latios may go
+  together), so the switch is gone and a saved `oneLegendary` is ignored. Of kept Pokémon that can't go together, the last one chosen stays.

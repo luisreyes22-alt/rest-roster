@@ -142,6 +142,8 @@ a dish's own next to it in What it cooks. Until you set one, recipes count as Lv
 which ingredient runs out first. Those teams are picked to cook the dish daily first; then for favorite berries, skills and
 energy. There, a legendary whose berry isn't a favorite only gets in if the alternative is much worse.
 
+No team has more than one legendary, as in the game. Only Latias and Latios can go together.
+
 The strength shown doesn't count your area bonus, which is the same for every team, nor ingredients already in your bag.
 
 Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only

@@ -1006,7 +1006,7 @@ function useEventIslands(e, today, roster, week) {
   const E = window.SleepEvents, ready = roster.length >= 5;
   const events = E.weekEvents(today > e.start ? today : e.start);
   const bonuses = Object.fromEntries(Object.keys(GAME.islands).map(i => [i, E.joinBonus(events.filter(x => E.counts(x, i)))]));
-  const ask = JSON.stringify({pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, bonuses});
+  const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, bonuses});
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(null);
   const kept = React.useMemo(() => keptEventIslands().find(a => a.key === key), [key]);
@@ -3107,7 +3107,7 @@ function DishPicture({name, size}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, oneLegendary: true, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [] }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [] }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go
 const dishTypeOf = meal => Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === meal) || "";
 // The team they kept for strength was for that week: another island, dish type or berries starts over
 const withPatch = (week, patch) => ({...week, ...patch,
@@ -3184,7 +3184,7 @@ function useRaises(roster, week, wait, boost) {
   const island = GAME.islands[week.island], berries = (week.berries || []).filter(Boolean);
   const ready = roster.length >= 5 && !!island && !!week.meal && week.pot > 0 && (!(island.expert || island.weeklyBerries) || berries.length === 3);
   const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
-  const ask = JSON.stringify({island: week.island, meal: week.meal, berries: week.berries, bonus: week.bonus, pot: week.pot, oneLegendary: week.oneLegendary, excluded: week.excluded,
+  const ask = JSON.stringify({island: week.island, meal: week.meal, berries: week.berries, bonus: week.bonus, pot: week.pot, excluded: week.excluded,
     recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event, boost});
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(null);
@@ -3214,7 +3214,7 @@ function useRaises(roster, week, wait, boost) {
 const PLAN_KEY = "pks_plan_v1";
 function useIslandPlan(roster) {
   const week = openWeek(), ready = roster.length >= 5;
-  const ask = JSON.stringify({pot: week.pot, oneLegendary: week.oneLegendary, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels});
+  const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels});
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(() => store.json(PLAN_KEY));
   const now = answer && answer.key === key ? answer : null, known = !!now && !now.partial;
@@ -3489,11 +3489,6 @@ function WeekForm({week, onChange}) {
         <div className="hint" style={{fontSize:14,marginTop:5}}>About what most of them are. You can set each dish's own level in your team's menu.</div>
       </div>
       <div className="field"><CampSwitch week={week} onChange={onChange}/></div>
-      <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,margin:0,textTransform:"none",fontSize:15,fontWeight:700,color:"var(--text-primary)",letterSpacing:0,cursor:"pointer"}}>
-        <input type="checkbox" checked={week.oneLegendary} onChange={e=>onChange({oneLegendary: e.target.checked})} style={{width:22,height:22,minHeight:0,flexShrink:0}}/>
-        One legendary per team
-      </label>
-      <div className="hint" style={{fontSize:14,marginLeft:32}}>Latias and Latios may still go together.</div>
     </div>
   );
 }

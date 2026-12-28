@@ -92,7 +92,7 @@ test("who can go: of two alike one stays, and the better one named always stays"
 
 test("an event's islands: the same strength as the plan without a bonus, and as Dream Team with it", () => {
   const box = [mon("a", "Raichu", 50), mon("b", "Blastoise", 48), mon("c", "Feraligatr", 45), mon("d", "Pinsir", 50), mon("e", "Gengar", 40), mon("f", "Bagon", 12), mon("h", "Clefable", 60)];
-  const week = { pot: 60, oneLegendary: true }, island = "Cyan Beach", steps = [];
+  const week = { pot: 60 }, island = "Cyan Beach", steps = [];
   const bonus = { rules: [{ skill: 1.25, skillLevels: 1 }], pot: 1, dish: 1.25, mealEnergy: 0 };
   const plain = D.islandPlan(game, box, week).islands, r = D.eventIslands(game, box, week, { [island]: bonus }, x => steps.push(x.islands.length));
   assert.deepStrictEqual(steps, plain.map((_, i) => i + 1));
@@ -106,7 +106,7 @@ test("an event's islands: the same strength as the plan without a bonus, and as 
 
 test("the plan covers every island whose berries don't change, and builds only what helps", () => {
   const box = [mon("a", "Raichu", 50), mon("b", "Blastoise", 48), mon("c", "Feraligatr", 45), mon("d", "Pinsir", 50), mon("e", "Gengar", 40), mon("f", "Bagon", 12), mon("g", "Eevee", 10), mon("h", "Clefable", 60)];
-  const before = JSON.stringify(box), week = { pot: 60, oneLegendary: true }, steps = [], r = D.islandPlan(game, box, week, a => steps.push(a));
+  const before = JSON.stringify(box), week = { pot: 60 }, steps = [], r = D.islandPlan(game, box, week, a => steps.push(a));
   assert.strictEqual(JSON.stringify(box), before);
   const fixed = Object.keys(game.islands).filter(i => !game.islands[i].expert && !game.islands[i].weeklyBerries);
   assert.deepStrictEqual(r.islands.map(i => i.island), fixed);
