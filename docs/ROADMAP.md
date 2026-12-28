@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v118 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v119 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -839,3 +839,8 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   Pokémon and berries do from PokéAPI, so no game art is in this repo. A new recipe needs that commit moved forward. If one can't load, our
   drawing stands in, and those were all done again (`LOOKS` and `PIECES` in dishart.js): outlined, with the food as it's served. A bit
   bigger in Dishes and Dream Team. Ingredients stay ours.
+- 2026-12-28 (v119): Seven things that confused with a real Box. Island plan sorts by the number it shows, area bonus included. Where to go
+  says in sight that the area bonuses aren't counted until all are typed. No pace from Monday's number alone (`Sync.hasPace`): it made the
+  week look lost. The Board opens on the last season with weeks until the new one has its first. The Box counts what the filters leave.
+  What you're missing says who has it covered before who could do better. An event's Drowsy Power is told apart from the Board's number,
+  which is Snorlax's strength.

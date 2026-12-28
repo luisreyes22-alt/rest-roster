@@ -124,7 +124,7 @@ The **Missing** tab: for each ingredient and berry, how good your best Pokemon f
 Box as it is now, so there is nothing to keep up to date.
 
 - **Nobody brings it**, **Could be better** and **You're covered** are the three groups, weakest first.
-- The line under each name says what to do: who to raise from your Box, or which species to look for.
+- The line under each name says who has it covered, who to raise from your Box, or which species to look for.
 - The bar compares your best one with a really good one: the best species for it at Lv. 60, with a Nature
   and Sub Skill that help. Over 50% counts as covered.
 - Tap a row to see who brings the most today, who is worth raising, and the three best species for it.
@@ -272,7 +272,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
-  pace. Sunday's double pot can change it. **Day by day** shows everyone's last number of each day.
+  pace, so it shows from Tuesday's number on. Sunday's double pot can change it. **Day by day** shows everyone's last number of each day.
 - **By Sunday** says about where you'd end, with its rank: at your pace, and with this week's strongest team from Dream Team. For
   the team, type your **area bonus** on that island once (the game shows it on the island's map) and change it when it goes up.
   Your island and bonus show under your name, for everyone in the group.
@@ -287,7 +287,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   whoever doesn't keep their Box here.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
-- **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
+- **Seasons**: each year starts from zero. Standings and History show this year's season, or the last one until the new one has its first week; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
   **Champions** lists the winner of each finished year.
 - **Season recap**: when a season ends, the Board shows who won it, by how much and since when they led, and each player's best
@@ -323,6 +323,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (clearer numbers)**: Island plan goes in the order of the numbers it shows, the Board gives your pace from Tuesday on and opens on the last season with results, and the Box says how many your filters leave.
 - **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.
 - **2026-12-28 (dish pictures)**: Dishes show their picture from the game, a bit bigger.
 - **2026-12-28 (dishes)**: A new **Dishes** screen shows every dish with the best team for it from your Box, and what's missing for the ones you can't cook yet.
