@@ -191,7 +191,7 @@ what each Pokémon brings. It uses the island, pot, ticket and events from Dream
 shows it while it's on. Type your pot without the ticket; if you type one that already has it, the app
 notices and offers to fix it.
 
-The pictures of dishes and ingredients are our own drawings, not the game's.
+Dishes show their picture from the game (our own drawing if it can't load). The ingredients are our own drawings.
 
 ## Events
 
@@ -324,6 +324,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.
+- **2026-12-28 (dish pictures)**: Dishes show their picture from the game, a bit bigger.
 - **2026-12-28 (dishes)**: A new **Dishes** screen shows every dish with the best team for it from your Box, and what's missing for the ones you can't cook yet.
 - **2026-12-28 (more pictures)**: Every island has its own picture. Dream Team and Events show drawings with their number instead of sentences, the Box shows each one's specialty and berry, and on Mondays the winner of the week gets a cup.
 - **2026-12-28 (filters with pictures)**: The Box and Who to raise have a new **Filters** button: tap the types, berries and ingredients by their picture, or choose Main Skills and Sub Skills, like in the game. Choose as many as you want.

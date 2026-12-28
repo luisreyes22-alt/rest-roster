@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v117 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v118 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -834,3 +834,8 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   or lacks an ingredient still shows who gets closest. Nothing new is saved: the teams are kept only while the app is open.
 - 2026-12-28 (v117): The Shiny Log folds each player's list (Luis: it got too long). Everyone's starts closed, one's own too; the name,
   the latest three and the count stay in sight.
+- 2026-12-28 (v118): Dishes show the game's own pictures (Luis chose them over our drawings, knowing there's no license for them and that
+  the owners could ask to take them down). They load from Neroli's Lab's public files at a fixed commit (`DishArt.pictureUrl`), like the
+  Pokémon and berries do from PokéAPI, so no game art is in this repo. A new recipe needs that commit moved forward. If one can't load, our
+  drawing stands in, and those were all done again (`LOOKS` and `PIECES` in dishart.js): outlined, with the food as it's served. A bit
+  bigger in Dishes and Dream Team. Ingredients stay ours.

@@ -3381,9 +3381,14 @@ const IslandPicture = ({name, size = 40, named}) => <span className="island-pic"
 // What a specialty looks like everywhere: its color and its drawing
 const SPECIALTY_ICON = {Berries: "cherries", Ingredients: "carrot", Skills: "lightning", All: "star"};
 const SpecialtyDot = ({specialty, size = 20}) => <span className="type-dot" aria-hidden="true" style={{width:size,height:size,color:"var(--surface)",background:SPECIALTY_COLOR[specialty]}}><Icon name={SPECIALTY_ICON[specialty]} size={Math.round(size * .65)}/></span>;
+// The game's own picture of a dish (window.DishArt.pictureUrl). If it can't load, our drawing stands in.
+// crossOrigin lets the service worker keep it for when there's no internet.
 function DishPicture({name, size}) {
-  const recipe = GAME.recipes.find(r => r.name === name);
-  return recipe ? <Drawing svg={window.DishArt.dish(recipe)} size={size}/> : null;
+  const [broken, setBroken] = useState(""), recipe = GAME.recipes.find(r => r.name === name);
+  if (!recipe) return null;
+  if (broken === name) return <Drawing svg={window.DishArt.dish(recipe)} size={size}/>;
+  return <img key={name} src={window.DishArt.pictureUrl(name)} alt="" width={size} height={size} crossOrigin="anonymous" loading="lazy" decoding="async" onError={()=>setBroken(name)}
+    style={{width:size,height:size,objectFit:"contain",flexShrink:0,verticalAlign:"middle"}}/>;
 }
 
 // ── Dream Team ───────────────────────────────────────────────────────────────
@@ -4136,7 +4141,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
               {options.map(o => (
                 <section key={o.dish} className="card dish-teams" aria-label={o.dish}>
                   <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:8}}>
-                    <DishPicture name={o.dish} size={56}/>
+                    <DishPicture name={o.dish} size={64}/>
                     <div style={{flex:1,minWidth:0}}>
                       <h3 className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</h3>
                       <div style={{fontSize:14,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
@@ -4204,7 +4209,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
               {team.menu.length === 0 && <p className="hint" style={{fontSize:14}}>Not enough ingredients for a full recipe. Its strength is all from berries and skills.</p>}
               {team.menu.map(d => (
                 <div key={d.name} className="menu-dish">
-                  <DishPicture name={d.name} size={44}/>
+                  <DishPicture name={d.name} size={48}/>
                   <span style={{flex:1,minWidth:0}}>
                     <b style={{display:"block",lineHeight:1.25}}>{d.name}</b>
                     <span style={{color:"var(--text-secondary)"}}>{howOften(d.times, sunday).replace(/^./, c => c.toUpperCase())}{d.needsPotSkill ? ", when a skill makes the pot bigger" : ""}</span>
@@ -4330,7 +4335,7 @@ function DishRow({dish: d, group, room, byId, on, onToggle, onOpen}) {
     <li className="island-row dish-row" data-on={on || undefined}>
       <button aria-expanded={on} onClick={onToggle}>
         <span className="dish-row-top">
-          <DishPicture name={d.dish} size={56}/>
+          <DishPicture name={d.dish} size={72}/>
           <span style={{flex:1,minWidth:0}}>
             <b style={{display:"block",lineHeight:1.25}}>{d.dish}</b>
             <span className="dish-often" data-group={group}>{often}</span>

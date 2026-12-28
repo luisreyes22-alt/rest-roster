@@ -1,9 +1,9 @@
 # DrowsyCraft Design System
 
 People come here from Pokémon Sleep, so DrowsyCraft should feel like the next screen of the game:
-same words, same order, same color meanings. Nothing is copied from it: icons are ours or Phosphor's,
-dishes, ingredients, islands and the Board's cup are our drawings (`dishart.js`: `IngredientIcon`, `DishPicture`, `IslandPicture`),
-the type is open source, and sprites come from PokéAPI.
+same words, same order, same color meanings. Icons are ours or Phosphor's, ingredients, islands and the Board's cup are our
+drawings (`dishart.js`: `IngredientIcon`, `IslandPicture`), the type is open source, sprites come from PokéAPI, and dishes
+(`DishPicture`) show the game's picture from Neroli's Lab, with our drawing when it can't load.
 
 Colors, sizes and component classes live in the `<style>` block of `index.html`. This file explains
 how to use them; it doesn't repeat their values.

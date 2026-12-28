@@ -1,5 +1,6 @@
 // Our own drawings of the ingredients, dishes, islands and the Board's cup, as SVG text. They follow the colors and features
-// people know from the game, but none of its art is copied.
+// people know from the game, but none of its art is copied. Dishes show the game's picture (pictureUrl); ours
+// stands in when it can't load.
 //
 // An ingredient is drawn once, in a 24x24 box. A dish is a shape (plate, bowl, glass, cake...)
 // picked from its name, colored by what it's made of and topped with its ingredients, so a new
@@ -86,53 +87,114 @@
   };
 
   // ── Dishes, in a 100x100 box ───────────────────────────────────────────────
-  const shadow = e(50, 88, 40, 5, "#000", `opacity=".10"`);
-  // Ingredients of the dish placed at [x, y, size, turn]
-  const put = (names, spots) => spots.map(([x, y, size, turn = 0], i) => {
-    const art = INGREDIENTS[names[i % names.length]] || UNKNOWN;
-    return `<g transform="translate(${x - size / 2} ${y - size / 2}) rotate(${turn} ${size / 2} ${size / 2}) scale(${size / 24})">${art}</g>`;
-  }).join("");
-  const plate = e(50, 66, 46, 22, "#fff", `stroke="#CBD6DD" stroke-width="2"`) + e(50, 64, 37, 16, "#EDF2F4");
-  const bowl = (color, rim, fill) => p("M8 48h84c0 22-14 38-30 38H38C22 86 8 70 8 48z", color) + e(50, 48, 42, 14, rim) + e(50, 48.500, 37, 11, fill);
-  const steam = l("M36 22c-4-5 4-8 0-14M50 18c-4-5 4-8 0-14M64 22c-4-5 4-8 0-14", "#B9C4C9", 2.500, `opacity=".7"`);
-  const leaves = p("M14 46c-2-10 8-14 14-10 2-9 14-10 18-4 5-8 17-6 19 2 8-5 20 0 20 12-10 12-60 12-71 0z", "#7CC35A") + p("M24 46c2-8 10-9 14-5 4-7 14-6 16 0 5-5 15-3 17 5-10 7-38 7-47 0z", "#A5DB7B");
-  const glass = (fill, top) => p("M28 18h44l-6 64a5 5 0 0 1-5 4.500H39a5 5 0 0 1-5-4.500z", "#EAF4F8", `stroke="#B9CFDA" stroke-width="2"`) + p("M31 32h38l-4.800 48a4 4 0 0 1-4 3.500H39.800a4 4 0 0 1-4-3.500z", fill) + e(50, 32, 19, 4.500, top || fill) + l("M58 34 66 6l8-2", "#F07E9B", 4);
-  const mug = fill => l("M72 46c14-4 18 22 0 24", "#F7F3EA", 7) + l("M72 46c14-4 18 22 0 24", "#D8CDB8", 1.200) + p("M22 36h52v36a14 14 0 0 1-14 14H36a14 14 0 0 1-14-14z", "#FFFDF7", `stroke="#D8CDB8" stroke-width="2"`) + e(48, 36, 26, 8, "#F3EBDB") + e(48, 37, 22, 6, fill) + steam;
-  const dish = e(50, 80, 44, 9, "#fff", `stroke="#CBD6DD" stroke-width="2"`);
+  // Outlined like the ingredients. What goes on a dish is drawn as it's served (sliced, halved, melted),
+  // never as the jar or bottle it comes in, and big enough to tell at 44 px.
+  const K = `stroke="${INK}" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"`;
+  const k = `stroke="${INK}" stroke-width="1.600" stroke-linejoin="round" stroke-linecap="round"`;
+  const shadow = e(50, 91, 40, 5, "#000", `opacity=".12"`);
+  const at = (x, y, size, turn, body) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${body}</g>`;
+  const many = (spots, body) => spots.map(([x, y, turn = 0, size = 1]) => at(x, y, size, turn, body)).join("");
+  // An ellipse with a wavy edge: lettuce, cream, a fried egg
+  const wavy = (x, y, rx, ry, n, out) => {
+    const f = v => v.toFixed(1), pt = (i, m) => { const a = (i / n) * Math.PI * 2; return `${f(x + rx * m * Math.cos(a))} ${f(y + ry * m * Math.sin(a))}`; };
+    let d = `M${pt(0, 1)}`;
+    for (let i = 0; i < n; i++) d += `Q${pt(i + .5, 1 + out)} ${pt(i + 1, 1)}`;
+    return d + "z";
+  };
+  // Each piece is centered on 0,0 and about 24 wide
+  const own = name => `<g transform="translate(-12 -12)">${INGREDIENTS[name]}</g>`;
+  const PIECES = {
+    apple: p("M-12-4C-12 11 12 11 12-4z", "#E0332F", k) + p("M-12-4C-8 5.500 8 5.500 12-4 5-7-5-7-12-4z", "#FFF3C9", k) + e(-2.600, -2.200, 1, 1.700, "#8A4A22") + e(2.600, -2.200, 1, 1.700, "#8A4A22"),
+    egg: e(0, 0, 9.500, 11.500, "#FFFEFA", k) + c(0, 1.500, 5.600, "#FFB22E") + e(-1.800, -.3, 1.700, 1.200, "#FFE08A"),
+    friedEgg: p(wavy(0, 0, 14, 10.500, 7, .28), "#FFFEFA", k) + e(1, -1, 6.200, 5.200, "#FFB22E") + e(-1, -2.800, 2, 1.200, "#FFE9A8"),
+    coin: e(0, 1.500, 9.500, 8.500, "#C2552F", k) + e(0, -.8, 9.500, 8, "#F0936A", k) + l("M-4.500-2.500 3 3M0-5 6 0", "#C75C35", 1.500),
+    link: p("M-12-5C-6-8 6-8 12-5 15-2 15 3 12 5 6 8-6 8-12 5-15 3-15-2-12-5z", "#E9804F", k) + l("M-6-4.500-4 4M0-5 2 4.500M6-4.500 8 4", "#A8431F", 1.800) + l("M-10-3.500C-8-4.500-7-4.600-6-4.800", "#FFC7A6", 1.500),
+    patty: e(0, 2, 13, 9, "#7A3F22", k) + e(0, -.8, 13, 8.500, "#A25B33", k) + l("M-6-3h3M2-5h3M4 1h3M-3 2h2", "#7A3F22", 1.600),
+    cheese: p("M-13-3 0-10 13-3 10 1c-1 4-3 4-4 1L1 4.500C0 9-3 9-3.500 4z", "#FFCF3F", k) + l("M-7-3.500 0-7", "#FFEFA6", 1.800),
+    cheeseCube: p("M-9-4 1-9 10-5V4L0 9-9 5z", "#FFD450", k) + p("M-9-4 0-.5 10-5 1-9z", "#FFEB9C") + l("M-9-4 0-.5 10-5M0-.5V9", INK, 1.200) + c(-4.500, 2.500, 1.500, "#EBAA25"),
+    potato: p("M-10-4C-6-10 6-10 10-4 12 3 7 9-1 9-9 9-12 3-10-4z", "#EDB850", k) + p("M-8-4C-4-8.500 4-8.500 8-4 6 0-5 1-8-4z", "#FFE9A6"),
+    tomato: c(0, 0, 10.500, "#E0332F", k) + c(0, 0, 7.800, "#F98270") + l("M0-7V7M-7 0H7", "#E0332F", 2.400) + many([[-3.500, -3.500], [3.500, -3.500], [-3.500, 3.500], [3.500, 3.500]], c(0, 0, 1.200, "#FFE7A8")),
+    cherry: c(0, 0, 8.500, "#E8392F", k) + e(-3, -3.500, 2.200, 1.500, "#FFB3A6") + l("M-3-8.500 0-6.500 3-8.500", "#3E9A45", 2),
+    mushroom: p("M-12 0C-12-12 12-12 12 0 11 3.500 6 3 4 2.500L4.500 8C3.500 11-3.500 11-4.500 8L-4 2.500C-6 3-11 3.500-12 0z", "#A5623B", k) + p("M-8.500-.3C-7-7 7-7 8.500-.3 5-.8 3 .2 2.200.5L2.600 7.500c-1.500 1-3.700 1-5.200 0L-2.200.5C-3 .2-5-.8-8.500-.3z", "#FBE9CF"),
+    corn: many([[-6, -3, -10], [1, -5.500, 8], [7.500, -1.500, 20], [-2.500, 2.500, 5], [4.500, 5, -8]], r(-3.600, -3.400, 7.200, 6.800, 2.600, "#FFD22E", `stroke="${INK}" stroke-width="1.300"`) + e(-.8, -1.300, 1.300, .8, "#FFF2A8")),
+    cornCoin: p(ring(0, 0, 9, 10, 2.600, false), "#FFC928", k) + p(ring(0, 0, 6.500, 10, 1.300, false), "#FFE36B") + c(0, 0, 4, "#FFF6D2"),
+    leek: many([[-5, 3], [5, -2.500, 0, 1.050]], e(0, 0, 6.800, 6.200, "#6FBE3F", k) + e(0, 0, 4.200, 3.700, "#EDF8CC") + e(0, 0, 1.700, 1.400, "#A5D96B")),
+    leekStalk: p("M-13-4.500H4V4.500h-17z", "#FFFEF2", k) + p("M2-4.500h11v9H2z", "#7CC64A", k) + l("M-10-1.200H0M5-1h6", "#C9DDA0", 1.400),
+    herb: many([[0, 4, -58, .95], [0, 4, 0, 1.100], [0, 4, 58, .95]], p("M0 0C-5-4-5-10 0-14 5-10 5-4 0 0z", "#DE2B45", k) + l("M0-2.500V-9", "#FF8C98", 1.200)),
+    ginger: p("M-10-2C-9-9-1-6 1-9 6-11 11-6 9-1 12 5 5 10 0 7-6 10-12 5-10-2z", "#F7C95C", k) + p("M-6-1C-5-5 0-3 2-5 5-5 7-3 5 0 6 4 2 5 0 4-4 5-7 3-6-1z", "#FFEDB0"),
+    soy: [[-5.500, -1.500, -30, "#CFE06A"], [5, -3.500, 25, "#F8E2A0"], [1.500, 5, 0, "#CFE06A"]].map(([x, y, turn, fill]) => at(x, y, 1, turn, e(0, 0, 6.500, 4.800, fill, k) + e(-1.500, -1.600, 2.400, 1, "#FFFBE0") + l("M3 1.500c-.8.600-1.600.8-2.400.8", "#A98A3A", 1.200))).join(""),
+    tofu: p("M-10-4 1-9 11-4V5L0 10-10 5z", "#F1E6CF", k) + p("M-10-4 0 .8 11-4 1-9z", "#FFFEF8") + l("M-10-4 0 .8 11-4M0 .8V10", INK, 1.200),
+    chocolate: at(0, 0, 1, -18, r(-9.500, -8, 19, 16, 2, "#6E3C22", k) + r(-7.300, -5.800, 6.300, 5, 1, "#95583A") + r(1, -5.800, 6.300, 5, 1, "#95583A") + r(-7.300, 1, 6.300, 5, 1, "#95583A") + r(1, 1, 6.300, 5, 1, "#95583A")),
+    coffee: bean(-4.500, -2.500, -25) + bean(4.500, 3.500, 30),
+    avocado: p("M0-12.500C4-12.500 5-7 7.500-3 11 4 7 11 0 11S-11 4-7.500-3C-5-7-4-12.500 0-12.500z", "#4F9A34", k) + p("M0-9.500C2.500-9.500 3.500-5 5.300-1.500 8 4 5 8.500 0 8.500S-8 4-5.300-1.500C-3.500-5-2.500-9.500 0-9.500z", "#E4F08A") + c(0, 3, 4, "#9A5A30", `stroke="${INK}" stroke-width="1.100"`) + c(-1.200, 1.800, 1.100, "#D6996A"),
+    avocadoSlices: many([[-6, 0, -12], [0, 0, 0], [6, 0, 12]], p("M-1-10C5-6 5 6-1 10-4 8-1 4-1 0s-3-8 0-10z", "#C6E060", k) + l("M1-7C4-3 4 3 1 7", "#5FA53A", 1.800)),
+    pumpkin: p("M-12-5C-11 10 11 10 12-5z", "#3F8A46", k) + p("M-12-5C-8 6 8 6 12-5 7-7 5-2 0-2S-7-7-12-5z", "#FFA62E", k) + l("M-5 0C-2 2 2 2 5 0", "#FFD58A", 1.500),
+    nut: many([[-4, -3, -20], [4.500, 4, 150]], p("M-7 0C-7-7 6-8 7-1 7 3 3 3 2 1-1-1-2 3-4 4-6 4-7 2-7 0z", "#EDC27E", k) + l("M-4-2.500C-2-4.500 1-4.600 3-3.500", "#FFEBC2", 1.300)),
+    tail: at(0, 0, 1.050, 0, own("Slowpoke Tail")),
+    mozzarella: e(0, 1.500, 10.500, 8.500, "#E3DAC6", k) + e(0, -.8, 10.500, 7.800, "#FFFEF8", k) + e(-3, -3.500, 3, 1.500, "#fff"),
+    crouton: p("M-7-4 1-7 8-3V4L0 8-7 4z", "#D9954A", k) + p("M-7-4 0 0 8-3 1-7z", "#FBD78F"),
+    chili: l("M-7 0C-3-5 4-5 8 1", INK, 6.500) + l("M-7 0C-3-5 4-5 8 1", "#E5352F", 3.800) + l("M-8 0-11-2", "#3E9A45", 2.500),
+    basil: many([[0, 2, -50], [0, 2, 50]], p("M0 1C-5-2-5-8 0-12 5-8 5-2 0 1z", "#55B043", k) + l("M0-1V-8", "#A9DE7A", 1.200)),
+    cream: p(wavy(0, 2, 11, 7, 7, .2), "#FFFAEE", k) + p("M-6 1C-7-5-1-5 0-11 5-6 7-3 6 1z", "#FFFAEE", k) + l("M-3.500 0C0 1 3-1 4-3", "#E8D9BC", 1.400),
+    drizzle: l("M-11-3C-7-8-6 6-1 1S3-7 6-1 9 5 11 0", INK, 4.600) + l("M-11-3C-7-8-6 6-1 1S3-7 6-1 9 5 11 0", "#FFB32B", 2.600),
+    katsu: many([[-15, 3], [-5.500, 1], [4, -1], [13.500, -3]], p("M-5-9C-3-12 4-12 5-9L6 8C4 11-4 11-5 8z", "#D98A34", k) + p("M-2.500-7H2.500L3 6.500H-2.500z", "#FBE3C2") + l("M-3.500 9.500h1M2 9.500h1", "#F7C36B", 1.500)),
+    omelette: p("M-21 4C-21-13 17-18 22-3 25 8 12 15 0 14S-20 13-21 4z", "#FFCF3F", k) + p("M-16 0C-13-9 9-12 16-6 6-8-8-4-16 0z", "#FFEB9C") + l("M-13 6C-9-1-7 9-2 3S4 7 8 0 13 3 16-1", "#DE2B2B", 3),
+  };
+  const piece = name => PIECES[name] || (INGREDIENTS[name] ? own(name) : `<g transform="translate(-12 -12)">${UNKNOWN}</g>`);
+  // Where 1, 2, 3... pieces go, from the back to the front: [x, y, size, turn]
+  const SLOTS = {
+    curry: [[[64, 60, 1.500]], [[59, 54, 1.300, -8], [73, 67, 1.250, 8]], [[58, 50, 1.150, -10], [77, 58, 1.100, 12], [60, 71, 1.150]], [[56, 48, 1, -10], [75, 52, 1, 10], [52, 68, 1, -5], [71, 71, 1.050, 8]]],
+    bowl: [[[50, 41, 1.700]], [[37, 39, 1.350, -8], [64, 43, 1.350, 8]], [[31, 40, 1.150, -10], [66, 36, 1.150, 10], [52, 48, 1.200]], [[33, 34, 1, -10], [63, 32, 1, 8], [40, 49, 1.050, -5], [68, 47, 1.050, 8]]],
+    salad: [[[50, 34, 1.700]], [[36, 34, 1.450, -8], [64, 38, 1.450, 8]], [[50, 25, 1.250, 4], [32, 40, 1.250, -10], [66, 42, 1.250, 10]], [[39, 25, 1.150, -12], [64, 27, 1.150, 12], [31, 44, 1.150, -6], [59, 45, 1.200, 6]], [[50, 20, 1.100], [29, 32, 1.100, -14], [71, 32, 1.100, 14], [39, 47, 1.100, -5], [62, 47, 1.100, 5]]],
+  };
+  const lay = (names, slots) => { const spots = slots[Math.min(names.length, slots.length) - 1] || []; return spots.map(([x, y, size, turn = 0], i) => at(x, y, size, turn, piece(names[i]))).join(""); };
 
+  const plate = (rim = "#8FC1DE") => e(50, 65, 47, 26, "#D9E2E4", K) + e(50, 61, 47, 26, "#fff", K) + e(50, 61, 41.500, 21.500, "none", `stroke="${rim}" stroke-width="2.500"`);
+  const dish = e(50, 80, 46, 12, "#D9E2E4", K) + e(50, 77, 46, 12, "#fff", K) + e(50, 76, 37, 7.500, "#EDF1F0");
+  const bowl = (color, dark, fill) => p("M5 42h90c0 28-14 48-34 48H39C19 90 5 70 5 42z", color, K) + p("M8 58c6 20 17 27 31 27h22c14 0 25-7 31-27-2 18-12 30.500-31 30.500H39C20 88.500 10 76 8 58z", dark) + e(50, 42, 45, 20, color, K) + e(50, 43, 38.500, 15.500, fill, k);
+  const gloss = (x, y, w) => l(`M${x} ${y}c${w * .3}-3 ${w * .7}-3 ${w}-1`, "#fff", 2.200, `opacity=".45"`);
+  const steam = (x, y) => l(`M${x - 9} ${y}c-4-5 4-8 0-13M${x + 9} ${y}c-4-5 4-8 0-13`, "#B9C4C9", 3, `opacity=".8"`);
+  const cup = (fill, foam) => l("M73 46c22-6 24 28-1 28", INK, 10) + l("M73 46c22-6 24 28-1 28", "#FFFDF7", 5.800) + p("M14 34h62v36c0 12-8 20-19 20H33c-11 0-19-8-19-20z", "#FFFDF7", K) + p("M16.500 62c3 14 9 17 17 17h23c8 0 14-3 17-17v8c0 11-7 18-17 18H33c-10 0-16.500-7-16.500-18z", "#EADFC9") + e(45, 34, 31, 12, "#FFFDF7", K) + e(45, 35, 25, 8.500, fill, k) + (foam || "");
+  // A tall glass; `on` goes on the rim, `inside` over the drink
+  const tall = (fill, dark, { inside = "", on = "", straw = "#F07E9B" } = {}) => l("M59 40 68 5l13-2", INK, 6.500) + l("M59 40 68 5l13-2", straw, 3.500)
+    + p("M23 20h54l-7 66c-.4 3-2 5-5 5H35c-3 0-4.600-2-5-5z", "#EFF8FB", K) + p("M26.500 33h47l-5.600 52c-.2 2-1.300 3-3 3H35c-1.700 0-2.800-1-3-3z", fill) + p("M61 33h12.500l-5.600 52c-.2 2-1.300 3-3 3H56z", dark, `opacity=".55"`) + inside + l("M33 40l3.500 34", "#fff", 3.500, `opacity=".6"`) + p("M23 20h54l-7 66c-.4 3-2 5-5 5H35c-3 0-4.600-2-5-5z", "none", K) + on;
+  const bubbles = [[42, 48, 2.500], [55, 58, 3.200], [46, 70, 2.200], [60, 44, 2], [52, 80, 2.500]].map(([x, y, s]) => c(x, y, s, "#fff", `opacity=".75"`)).join("");
+  const ice = at(44, 41, 1, 14, r(-8, -8, 16, 16, 3, "#fff", `opacity=".65"`)) + at(60, 47, 1, -12, r(-7, -7, 14, 14, 3, "#fff", `opacity=".5"`));
+  const greens = (a = "#6DBB45", b = "#A4DB6C") => p(wavy(50, 38, 41, 25, 13, .2), a, K) + p(wavy(50, 34, 32, 18, 11, .2), b) + l("M22 40l8 3M78 40l-8 3M50 14v6M32 22l5 4M68 22l-5 4", "#5AA436", 1.800);
+
+  // A shape gets `n` (the pieces on top), `t` (its color) and `o` (the dish's own touches)
   const SHAPES = {
-    plateCurry: (n, t) => plate + p("M14 60c0-16 14-24 26-22 10 2 14 10 12 22-2 10-38 10-38 0z", "#fff", `stroke="#E3E3DC" stroke-width="1.500"`) + l("M22 52l3 2M30 46l3 2M38 50l3 2M27 59l3 1M39 60l3 1", "#D9D9D0", 1.500)
-      + p("M42 58c-2-10 10-13 20-12 14 1 26 6 26 15S74 78 58 77c-12-1-15-9-16-19z", t) + e(64, 53, 14, 3, "#fff", `opacity=".22"`) + put(n, [[56, 60, 22], [75, 60, 20, 15], [65, 69, 18, -15]]),
-    stew: (n, t) => steam + bowl("#D8694B", "#EE8E72", t) + put(n, [[34, 46, 21], [53, 43, 22, 12], [69, 49, 19, -12]]),
-    gratin: (n, t) => p("M6 50h88l-7 28a8 8 0 0 1-8 6H21a8 8 0 0 1-8-6z", "#4F86B5") + e(50, 50, 44, 15, "#7FB0D8") + e(50, 49, 39, 12, t) + e(34, 46, 9, 3, "#C98532", `opacity=".6"`) + e(64, 53, 11, 3, "#C98532", `opacity=".6"`) + put(n, [[33, 46, 19], [52, 42, 21], [70, 47, 18]]) + steam,
-    noodles: (n, t) => steam + bowl("#3E5E8C", "#6788B5", t) + l("M20 50c8-8 14 6 24-1s14 7 24 0 8 2 12-2M24 55c8-6 14 4 24-1s16 4 26-1M28 44c8-5 14 4 22 0s14 3 22 0", "#FFF3D2", 4) + put(n, [[36, 44, 18], [54, 41, 20], [70, 47, 17]]) + l("M60 30 94 8M66 34 97 14", "#B4753C", 3),
-    naan: (n, t) => dish + p("M46 70C44 46 58 18 78 14c12-2 16 10 12 24-5 18-18 34-30 38-6 2-14 0-14-6z", "#EBC588", `stroke="#C9995A" stroke-width="2"`) + e(72, 34, 6, 4, "#C9995A", `opacity=".6"`) + e(62, 54, 6, 4, "#C9995A", `opacity=".6"`) + p("M8 50h46c0 18-9 28-23 28S8 68 8 50z", "#B9C4C9") + e(31, 50, 23, 8, "#DCE4E8") + e(31, 50, 19, 6, t) + put(n, [[24, 47, 15], [39, 48, 15]]),
-    bun: (n, t) => dish + e(50, 56, 36, 25, "#D98C3A") + e(50, 52, 33, 20, "#EDA957") + l("M30 44c6-4 12-5 18-5M58 40c5 1 9 3 13 7", "#FFD9A0", 3) + p("M34 68c8-9 24-9 32 0-6 7-26 7-32 0z", t) + put(n, [[44, 67, 11], [57, 67, 11]]),
-    salad: (n) => bowl("#F3EDE1", "#fff", "#8BCB66") + leaves + put(n, [[33, 42, 22], [54, 36, 23, 10], [70, 45, 20, -12], [47, 52, 17]]),
-    wrap: (n) => dish + p("M22 76 34 30c2-8 30-8 32 0l12 46c-12 8-44 8-56 0z", "#F0D3A0", `stroke="#CFA768" stroke-width="2"`) + `<g transform="translate(15 2) scale(.7 .62)">${leaves}</g>` + put(n, [[38, 28, 18], [52, 23, 19], [64, 30, 17]]) + p("M24 70 33 40c12 6 24 6 34 0l9 30c-12 9-40 9-52 0z", "#F7E2BB") + l("M38 60l4 2M56 54l4 2M50 68l4 1", "#CFA768", 2),
-    chips: (n, t) => dish + p("M8 70 24 34l18 30zM58 64 78 32l14 38zM26 74 48 40l20 34z", "#F2BC4A", `stroke="#D3932A" stroke-width="2" stroke-linejoin="round"`) + p("M30 58h40c0 14-8 22-20 22s-20-8-20-22z", "#6B4B3A") + e(50, 58, 20, 7, "#8A6450") + e(50, 57.500, 17, 5, t) + put(n, [[43, 54, 13], [57, 54, 13]]),
-    glass: (n, t) => glass(t) + put(n, [[33, 24, 20, -12], [51, 21, 18]]),
-    soda: (n, t) => glass(t) + c(42, 50, 2.500, "#fff", `opacity=".7"`) + c(55, 60, 3, "#fff", `opacity=".7"`) + c(47, 70, 2, "#fff", `opacity=".7"`) + c(58, 45, 2, "#fff", `opacity=".7"`) + r(38, 36, 11, 11, 2, "#fff", `opacity=".55" transform="rotate(15 43 41)"`) + put(n, [[30, 24, 20, -10]]),
-    mug: (n, t) => mug(t) + put(n, [[22, 78, 21, -8], [78, 80, 19, 10]]),
-    cake: (n, t) => dish + p("M14 44 76 34v36L14 78z", "#F6DDB0") + p("M14 54 76 46v8l-62 7z", t) + p("M14 44C30 28 62 22 76 34l-62 10z", "#FFF8EA") + p("M14 40 76 30v7L14 48z", t) + p("M76 30c8 4 12 10 12 16v26l-12-2z", "#E5C48B") + put(n, [[36, 27, 19], [57, 23, 19]]),
-    pie: (n, t) => dish + e(50, 62, 40, 19, "#C98437") + e(50, 56, 38, 16, "#EDB264") + e(50, 55, 31, 12, t) + l("M24 50l46 14M36 44l42 12M30 64l46-16M21 57l38-14M42 67l34-11", "#EDB264", 4.500) + put(n, [[50, 40, 22]]),
-    tart: (n, t) => dish + p("M12 54h76l-8 22a6 6 0 0 1-6 4H26a6 6 0 0 1-6-4z", "#D9994B") + e(50, 54, 38, 13, "#EDB264") + e(50, 53, 32, 9.500, t) + put(n, [[34, 48, 18], [52, 44, 20], [68, 49, 17]]),
-    sweetPotato: (n, t) => dish + p("M12 62c4-18 30-26 46-20 14 5 32 8 30 20-3 14-70 18-76 0z", "#A8567A") + p("M20 60c6-12 26-17 38-13 10 4 24 7 22 13-4 8-54 11-60 0z", "#FFC84E") + l("M28 58c10-6 22-6 30-2", "#FFE7A3", 3) + put(n.slice(1).length ? n.slice(1) : n, [[78, 40, 22]]) + steam,
-    softCake: (n, t) => dish + p("M16 48c0-14 68-14 68 0v22c0 13-68 13-68 0z", "#F9E2A6") + e(50, 46, 34, 11, "#E6B257") + e(42, 43, 12, 3, "#fff", `opacity=".3"`) + put(n, [[40, 36, 18], [59, 37, 18]]),
-    malasada: (n) => dish + e(36, 62, 25, 17, "#C77F32") + e(36, 58, 24, 14, "#E5A24F") + e(66, 60, 24, 17, "#C77F32") + e(66, 56, 23, 14, "#EDB264") + [[28, 54], [38, 50], [44, 58], [60, 50], [70, 54], [76, 48], [64, 60]].map(([x, y]) => c(x, y, 1.600, "#fff")).join("") + put(n, [[50, 36, 22]]),
-    donuts: (n, t) => dish + [[34, 60], [64, 56]].map(([x, y]) => e(x, y + 3, 24, 16, "#D9994B") + e(x, y - 1, 23, 13.500, t) + e(x, y - 1, 8, 4.500, "#FFF7EA") + l(`M${x - 14} ${y - 4}l3 1M${x + 12} ${y - 6}l2 2M${x - 2} ${y - 10}l3 0M${x + 13} ${y + 4}l3-1`, "#FFD766", 2)).join("") + put(n, [[49, 32, 21]]),
-    chocoCake: (n, t) => dish + r(18, 42, 64, 36, 8, t) + p("M18 50c0-12 64-12 64 0 0 8-6 3-8 9s-7 2-10-3-7 8-12 3-6-5-10 1-8 4-10-2-14 2-14-8z", "#FFF3E0") + put(n, [[36, 34, 20], [60, 33, 20]]),
-    cookies: (n, t) => dish + [[32, 62, 20], [66, 64, 20], [50, 46, 20]].map(([x, y, s]) => e(x, y, s, s * .72, "#C98437") + e(x, y - 2, s, s * .7, "#E9B266") + c(x - 7, y - 5, 2.400, "#6E3C22") + c(x + 6, y - 2, 2.400, "#6E3C22") + c(x - 1, y + 4, 2.400, "#6E3C22")).join("") + put(n, [[78, 34, 20]]),
-    popcorn: () => p("M24 42h52l-7 42a4 4 0 0 1-4 3H35a4 4 0 0 1-4-3z", "#fff") + p("M24 42h10l3 45h-2a4 4 0 0 1-4-3zM45 42h10l-1 45h-8zM66 42h10l-7 42a4 4 0 0 1-4 3h-2z", "#E5533F") + [[28, 38], [40, 32], [52, 36], [64, 31], [73, 38], [34, 24], [47, 20], [59, 22], [50, 10], [84, 20], [16, 22]].map(([x, y], i) => c(x - 4, y, 6, i % 3 ? "#FFF3C4" : "#FFE08A") + c(x + 4, y + 1, 6, "#FFF9E3") + c(x, y - 4, 6, "#FFF3C4")).join(""),
-    jelly: (n, t) => p("M26 34h48l-5 40H31z", "#EAF4F8", `stroke="#B9CFDA" stroke-width="2"`) + p("M28 46h44l-3.500 26h-37z", t) + p("M27 38h46l-1 10c-8 4-14-3-22 0s-14 3-22 0z", "#FFF8EA") + r(46, 74, 8, 8, 0, "#D6E5EC") + e(50, 84, 18, 4.500, "#D6E5EC") + put(n, [[41, 30, 20], [59, 31, 19]]),
-    flan: (n, t) => dish + p("M28 42h44l10 32c-8 7-56 7-64 0z", "#FFD766") + p("M28 42h44l4 13c-5 5-8-2-13 2s-9 6-14 0-8 3-12 2-9-1-13-4z", "#A8592A") + e(50, 42, 22, 6, "#C97A3A") + put(n, [[50, 30, 22], [86, 66, 18]]),
-    layers: (n, t) => dish + r(18, 36, 64, 42, 5, "#F8E3B5") + r(18, 47, 64, 8, 0, t) + r(18, 63, 64, 8, 0, t) + r(18, 32, 64, 9, 4, "#6E3C22") + put(n, [[36, 26, 19], [60, 25, 19]]),
-    scones: (n, t) => dish + p("M10 74c-2-20 10-30 23-30s25 10 23 30z", "#E3A552") + p("M14 58c4-12 32-14 38 0-10 5-28 5-38 0z", "#F3C883") + p("M48 76c-2-20 8-28 21-28s23 10 21 28z", "#D9984A") + p("M52 61c4-11 28-12 34 0-9 5-25 5-34 0z", "#EDB96E") + put(n, [[49, 33, 21], [75, 36, 18]]),
-    macarons: (n) => dish + [[32, 62, "#8A5A3C"], [66, 64, "#F3A6BC"], [49, 40, "#F7D774"]].map(([x, y, k]) => r(x - 19, y - 14, 38, 14, 8, k) + r(x - 18, y - 2, 36, 6, 2, "#FFF6E6") + r(x - 19, y + 2, 38, 13, 7, k) + e(x - 6, y - 10, 8, 1.800, "#fff", `opacity=".5"`)).join("") + put(n, [[84, 36, 18]]),
-    eclair: (n, t) => dish + `<g transform="rotate(-12 50 56)">` + r(10, 48, 80, 26, 13, "#D9994B") + r(14, 57, 72, 7, 3, "#FFF3DC") + r(11, 42, 78, 17, 9, t) + l("M22 46c12 6 18-3 28 2s18-2 28 2", "#FFF3DC", 2.500) + `</g>` + put(n, [[30, 28, 20], [72, 24, 19]]),
-    waffles: (n, t) => dish + r(18, 38, 64, 40, 8, "#C98437") + r(18, 33, 64, 40, 8, "#EDB264") + [0, 1, 2].map(i => [0, 1, 2, 3].map(j => r(23 + j * 14.500, 37 + i * 11.500, 11, 8.500, 2, "#D2903F")).join("")).join("") + p("M30 34c10-6 34-6 42 1 4 5-3 7-4 14s-6 5-7-1-7-2-10 2-6 10-9 1-18-9-12-17z", t) + put(n, [[38, 28, 18], [58, 26, 19]]),
-    pancakes: (n, t) => dish + [70, 60, 50].map(y => e(50, y + 4, 34, 11, "#C98437") + e(50, y, 34, 11, "#F0C078")).join("") + p("M24 48c6-9 46-9 52 0 3 6-5 5-6 13s-7 7-8-1-9-4-13 0-7 12-11 2-18-7-14-14z", t) + put(n, [[40, 36, 20], [59, 34, 21]]),
-    roll: (n, t) => dish + r(28, 36, 58, 42, 20, "#E5B063") + e(34, 57, 22, 21, "#F8E3B5", `stroke="#D9994B" stroke-width="2.500"`) + l("M34 57c0-5 7-4 7 1s-8 9-14 4-3-17 8-17 17 8 14 18", t, 4) + put(n, [[60, 28, 20], [77, 33, 18]]),
+    plateCurry: (n, t, o) => plate(o.rim) + p("M39 47C46 36 74 36 85 49c8 10 1 26-14 30-16 4-36 1-41-9-3-8 3-14 9-23z", t, K) + gloss(66, 44, 12)
+      + p("M9 60C8 38 22 25 35 27c13 1 19 11 16 22-2 7-9 8-11 14-2 7-6 11-14 11C16 74 9 69 9 60z", "#FFFEF8", K) + p("M12 63c4 6 12 6 17 3s6-9 12-13c-2 5-1 8-3 12-2 5-6 7-12 7-7 0-12-3-14-9z", "#E9E6D8") + l("M20 44l3-2M29 36l3 1M38 40l2 2M27 50l3-1M18 54l2 1M37 48l2-1", "#D5D0BD", 2) + lay(n, SLOTS.curry),
+    stew: (n, t, o) => `<g transform="translate(5 8) scale(.9)">` + p("M8 47C-3 46-2 62 10 60M92 47c11-1 10 15-2 13", "none", `stroke="${INK}" stroke-width="8" stroke-linecap="round"`) + l("M8 47C-3 46-2 62 10 60M92 47c11-1 10 15-2 13", o.pot || "#E2714F", 4) + bowl(o.pot || "#E2714F", o.potDark || "#BC5233", t) + gloss(56, 33, 14) + lay(n, SLOTS.bowl) + `</g>`,
+    gratin: (n, t) => p("M3 45h94l-8 35c-1 6-5 9-10 9H21c-5 0-9-3-10-9z", "#4F8FC4", K) + p("M9 66h82l-3 14c-1 5-4 7-9 7H21c-5 0-8-2-9-7z", "#3A72A2") + e(50, 45, 47, 20, "#7FB7E0", K) + e(50, 45, 40, 15.500, t, k) + p(wavy(33, 46, 15, 7, 7, .3), "#E79A35", `opacity=".75"`) + p(wavy(68, 43, 14, 7, 7, .3), "#E79A35", `opacity=".75"`) + lay(n, SLOTS.bowl),
+    noodles: (n, t) => bowl("#3F67A0", "#2D4C7B", t) + l("M17 45c8-10 14 6 24-2s14 8 24 0 12 2 18-3M22 51c8-8 14 5 26-1s18 4 28-2M26 38c8-6 14 4 24 0s16 3 24-1", INK, 6) + l("M17 45c8-10 14 6 24-2s14 8 24 0 12 2 18-3M22 51c8-8 14 5 26-1s18 4 28-2M26 38c8-6 14 4 24 0s16 3 24-1", "#FFF0C4", 3.400) + lay(n, SLOTS.bowl) + l("M70 34 95 5M78 37 99 12", INK, 5.500) + l("M70 34 95 5M78 37 99 12", "#D08A4A", 3) + l("M12 66c6-5 10 5 16 0s10 5 16 0 10 5 16 0 10 5 16 0 8 3 11 0", "#A9C8EA", 2),
+    naan: (n, t) => dish + p("M41 66C39 36 56 7 78 7c17 0 21 18 14 38-7 19-22 33-36 36-9 1-15-6-15-15z", "#F4D08E", K) + [[70, 22, 7, 4.500], [82, 38, 5, 4], [64, 42, 6, 4.500], [74, 56, 5, 3.500]].map(([x, y, a, b]) => e(x, y, a, b, "#D08E45", `opacity=".75"`)).join("") + p("M3 52h54c0 22-9 34-20 34H23C12 86 3 74 3 52z", "#C3CED4", K) + p("M6 65c4 11 9 16 17 16h14c8 0 13-5 17-16-2 13-8 19.500-17 19.500H23C14 84.500 8 78 6 65z", "#98A8B1") + e(30, 52, 27, 12, "#E6EDF0", K) + e(30, 53, 21.500, 8.500, t, k) + lay(n, [[[30, 50, 1]], [[21, 50, .85], [39, 52, .85]], [[18, 51, .75], [32, 47, .75], [41, 54, .75]]]),
+    bun: (n, t) => dish + p("M8 66C8 38 26 18 50 18s42 20 42 48c0 10-14 16-42 16S8 76 8 66z", "#DE8E3C", K) + p("M12 58c1-20 16-36 37-36s37 15 39 35C76 40 25 40 12 58z", "#F3B262") + l("M28 34l5 3M44 27l5 2M62 29l5 3M74 41l4 3M37 41l4 2M56 38l5 2", "#FFE7BA", 2.600) + p("M25 72C25 56 38 49 50 49s26 7 26 23c-8 7-43 7-51 0z", "#FBE0AE", K) + p("M31 71c0-11 9-16 19-16s20 5 20 16c-7 5-32 5-39 0z", t) + lay(n, [[[50, 66, 1]], [[42, 66, .85], [59, 66, .85]], [[40, 67, .7], [50, 61, .7], [60, 67, .7]]]),
+    salad: (n, t, o) => greens(...(o.greens || [])) + lay(n, SLOTS.salad) + (o.over || "") + p("M5 50c14 12 76 12 90 0 0 24-14 40-32 40H37C19 90 5 74 5 50z", o.pot || "#FFFDF6", K) + p("M8.500 65c7 10 16 12 28.500 12h26c12.500 0 21.500-2 28.500-12-4 15-14 23.500-28.500 23.500H37C22.500 88.500 12.500 80 8.500 65z", o.potDark || "#E8DDC6") + l("M16 64c1 4 3 8 6 11", "#fff", 3, `opacity=".7"`),
+    wrap: (n) => dish + many([[33, 82, -14], [68, 82, 14]], `<g transform="translate(-23 -66) scale(.46)">${greens()}</g>` + p("M-19-44C-14-34 14-34 19-44L14-3C8 3-8 3-14-3z", "#F8DDA6", K) + p("M4-37c6-1 11-3 15-7L14-3C11 0 7 1 2 1.500z", "#E5BE7C") + l("M-10-26l4 1M-4-14l4-1M7-24l3 1M-9-6l3 1", "#BF8443", 2.400)) + lay(n, [[[50, 30, 1.200]], [[25, 34, 1.050], [72, 34, 1.050]], [[20, 36, .9, -10], [33, 27, .9], [72, 33, 1.050]], [[18, 37, .85, -12], [32, 28, .85, 5], [65, 28, .85, -5], [81, 37, .85, 12]]]),
+    chips: (n, t) => dish + many([[20, 46, -14], [50, 26, 4], [80, 46, 16]], p("M-20 20C-10 23 10 23 20 20 14 6 7-8 0-22-7-8-14 6-20 20z", "#FFC64A", K) + l("M-6 6l3 1M4-4l2 2M3 12l4 0M-10 14l3 0", "#D8902A", 2.200)) + p("M18 56h64c0 22-12 31-24 31H42C30 87 18 78 18 56z", "#7A7F86", K) + p("M22 68c4 11 12 15 20 15h16c8 0 16-4 20-15-3 12-11 17-20 17H42c-9 0-17-5-20-17z", "#565B62") + e(50, 56, 32, 13, "#9BA1A8", K) + p(wavy(50, 55, 25, 9.500, 9, .14), t, k) + lay(n, [[[50, 52, 1.100]], [[40, 53, .9], [60, 53, .9]], [[36, 55, .8], [50, 49, .8], [64, 55, .8]]]),
+    glass: (n, t, o) => tall(t, o.dark || "#0002", { straw: o.straw, inside: o.inside || "", on: lay(n, [[[27, 21, 1.350, -20]], [[25, 21, 1.200, -20], [47, 20, 1.100, 8]]]) }),
+    soda: (n, t, o) => tall(t, o.dark || "#0002", { straw: o.straw, inside: ice + bubbles, on: lay(n, [[[27, 21, 1.250, -20]], [[25, 21, 1.200, -20], [47, 20, 1, 8]]]) }),
+    mug: (n, t, o) => (o.steam === false ? "" : steam(45, 20)) + cup(t, o.foam) + lay(n, [[[45, 63, 1.150]], [[34, 63, 1], [56, 63, 1]]]),
+    pie: (n, t) => dish + p("M6 54h88l-10 24c-2 5-6 7-10 7H26c-4 0-8-2-10-7z", "#D58A3B", K) + l("M22 62l4 18M38 65l2 18M62 65l-2 18M78 62l-4 18", "#A8602180", 2) + e(50, 52, 45, 23, "#EFB05A", K) + e(50, 51, 36, 17, t, k) + l("M20 42l50 25M36 35l46 22M16 54l32 14M80 42 30 67M64 35 18 57M84 54 52 68", INK, 7.500) + l("M20 42l50 25M36 35l46 22M16 54l32 14M80 42 30 67M64 35 18 57M84 54 52 68", "#FBCB7B", 4.500) + p(wavy(50, 52, 45, 23, 18, .06) + "M50 35.500a35 16 0 1 0 .1 0z", "#EFB05A", `fill-rule="evenodd" ${K}`) + lay(n, [[[50, 46, 1.450]]]),
+    tart: (n, t) => dish + p("M6 50h88l-9 27c-1 4-4 6-8 6H23c-4 0-7-2-8-6z", "#DE9A48", K) + l("M18 60l5 20M32 64l3 18M50 66v17M68 64l-3 18M82 60l-5 20", "#A86021", 2) + e(50, 49, 45, 19, "#F3BB69", K) + e(50, 49, 37, 14, t, k) + gloss(58, 40, 14) + lay(n, [[[50, 42, 1.500]], [[37, 43, 1.250, -8], [64, 45, 1.250, 8]], [[30, 44, 1.050, -10], [51, 37, 1.050], [70, 45, 1.050, 10]]]),
+    sweetPotato: (n) => dish + many([[37, 66, -10, 1], [63, 60, 12, 1]], p("M-33 4C-30-16 22-22 32-4 36 10 18 18-4 18S-34 14-33 4z", "#A64D78", K) + p("M-26 1C-22-13 18-16 26-4 27 6 10 9-4 9S-26 8-26 1z", "#FFC84A", k) + l("M-16-2C-8-8 4-9 13-7", "#FFEEA8", 3)) + lay(n, [[[52, 46, 1.300]]]),
+    softCake: (n) => dish + p("M12 40v30c0 16 76 16 76 0V40z", "#FCE7A9", K) + p("M14 60c10 11 62 11 72 0v10c0 13-72 13-72 0z", "#F0CE7D") + e(50, 40, 38, 16, "#E8A948", K) + e(46, 37, 27, 9, "#F6C772") + lay(n, [[[50, 32, 1.350]], [[38, 34, 1.150], [62, 36, 1.150]]]),
+    malasada: (n) => dish + many([[29, 64, -6], [70, 63, 8], [50, 41, 0]], e(0, 3, 26, 19, "#C97A2E", K) + e(0, -2, 25, 15.500, "#EFAA50") + l("M-23 5C-12 11 12 11 23 5", "#FFE3AE", 3) + [[-13, -6], [-4, -10], [6, -7], [14, -3], [-7, 0], [3, 0], [-17, 0], [11, 3]].map(([x, y]) => r(x, y, 3, 3, .8, "#fff")).join("")) + lay(n, [[[50, 32, 1.200]]]),
+    donuts: (n, t) => dish + many([[31, 62, -8], [68, 60, 8], [50, 38, 0]], e(0, 5, 27, 18, "#E3A24F", K) + p(wavy(0, 0, 25, 15, 9, .1), t, k) + e(0, -1, 8, 4.500, "#FFF7EA", k) + l("M-17-3l4 2M-9-10l4 0M10-9l3 3M16-1l3-2M-13 6l3-2M9 8l4-1M-1 10l4 0", "#FFD766", 2.600)) + lay(n, [[[50, 22, 1]]]),
+    chocoCake: (n, t) => dish + p("M12 38v32c0 16 76 16 76 0V38z", t, K) + p("M14 60c10 10 62 10 72 0v10c0 13-72 13-72 0z", "#4A2412") + p("M12 38c0-22 76-22 76 0v8c0 7-7 6-8 1s-8-2-9 5-9 7-10 0-9-3-10 6-10 8-11-1-8-4-9 2-9 4-10-3-9 3-9-8z", "#FFF6E4", K) + e(50, 35, 28, 8, "#fff") + lay(n, [[[50, 27, 1.500]], [[36, 28, 1.250, -8], [64, 29, 1.250, 8]]]),
+    cookies: () => dish + many([[29, 62, -8], [70, 62, 10], [50, 38, 0]], e(0, 4, 25, 18, "#C27A30", K) + e(0, 0, 25, 17, "#F2B661", K) + [[-11, -4], [4, -8], [12, 2], [-3, 5], [-15, 5]].map(([x, y]) => c(x, y, 3.400, "#6E3C22")).join("") + l("M-3-2l3 1M8 8l3-1M-9-11l3-1", "#FFE2A8", 2.400)),
+    popcorn: () => `<g transform="translate(6 10) scale(.88)">` + many([[24, 32], [40, 24], [58, 22], [76, 31], [32, 40], [50, 38], [68, 40], [48, 10], [66, 9, 40, .8], [15, 14, 20, .75]], p(wavy(0, 0, 10, 9.500, 5, .45), "#FFF6D6", K) + c(-2, -1, 3, "#FFD766") + c(3, 3, 2, "#FFE9A8")) + p("M17 44h66l-9 42c-.6 3-2 5-5 5H31c-3 0-4.400-2-5-5z", "#fff", K) + p("M17 44h14l6 47h-6c-3 0-4.400-2-5-5zM43 44h14l-2 47H45zM69 44h14l-9 42c-.6 3-2 5-5 5h-6z", "#E8503C") + p("M17 44h66l-9 42c-.6 3-2 5-5 5H31c-3 0-4.400-2-5-5z", "none", K) + `</g>`,
+    jelly: (n, t) => r(44, 70, 12, 14, 0, "#DDEBF0", K) + e(50, 86, 24, 6, "#EAF4F8", K) + p("M12 26h76c0 30-12 48-32 48H44C24 74 12 56 12 26z", "#EFF8FB", K) + p("M16 38h68c-3 21-13 32-28 32H44C29 70 19 59 16 38z", t) + many([[34, 50, 12], [52, 58, -10], [66, 48, 20]], r(-7, -6, 14, 12, 2.500, "#8A583C", `opacity=".9"`)) + p(wavy(50, 30, 36, 13, 10, .14), "#FFFAEE", K) + lay(n, [[[50, 24, 1.500]], [[37, 25, 1.200], [63, 26, 1.200]]]),
+    flan: (n) => dish + p("M29 34h42c4 0 6 2 7 6l9 34c-10 12-64 12-74 0l9-34c1-4 3-6 7-6z", "#FFD45E", K) + p("M70 34c5 0 7 2 8 6l9 34c-4 5-12 7-22 8 6-14 8-32 5-48z", "#F2B53C") + p("M22 42c2-14 54-14 56 0l3 11c-4 6-8 3-10-1s-8 0-9 5-9 4-10-1-8-2-10 4-10 4-11-2-9 3-12-4z", "#9C4C1E", K) + e(48, 38, 20, 5, "#C9732F") + lay(n, [[[50, 28, 1.250]], [[38, 29, 1.150, -10], [62, 28, 1.150, 10]]]),
+    layers: (n, t) => dish + p("M10 36 62 24 90 38v36L38 84 10 72z", "#FBE6B0", K) + p("M10 47l28 13 52-11v8L38 68 10 55zM10 63l28 13 52-11v7L38 83 10 71z", t) + p("M10 34 62 22 90 36v6L38 53 10 41z", "#7A452A", K) + p("M10 34 62 22 90 36 38 47z", "#9A5F3C", k) + lay(n, [[[50, 32, 1.300]], [[37, 32, 1.100], [62, 32, 1.100]]]),
+    scones: (n) => dish + many([[30, 60, -4], [69, 60, 5], [50, 38, 0]], p("M-24 6C-24-6-16-16 0-16S24-6 24 6C24 17 14 20 0 20S-24 17-24 6z", "#DE9540", K) + p("M-19-1C-15-12 14-13 19-1 10 3-10 3-19-1z", "#FAD28A") + l("M-21 8C-8 13 8 13 21 8", "#A86021", 2)) + many([[24, 57, 0, .55], [66, 56, 20, .55], [52, 33, 0, .6]], PIECES.corn) + lay(n, [[[84, 80, .9]], [[16, 80, .9, -8], [84, 80, .9, 8]]]),
+    macarons: () => dish + [[29, 66, "#9A6240", "#C48C66"], [71, 66, "#F08FB0", "#FFC3D4"], [50, 37, "#FFD25A", "#FFECA6"]].map(([x, y, a, b]) => at(x, y, 1, x === 50 ? -5 : 0, p("M-24 2h48c1 10-4 14-11 14h-26c-7 0-12-4-11-14z", a, K) + r(-22, -4, 44, 8, 4, "#FFF9EA", k) + p("M-24-3c-1-13 9-18 24-18s25 5 24 18c-8 4-40 4-48 0z", a, K) + p("M-17-9c2-7 14-9 23-7-8 0-15 3-18 9z", b) + l("M-20-2.500h40", b, 2))).join(""),
+    eclair: (n, t) => dish + at(50, 54, 1, -12, p("M-44 8C-46-8-34-14 0-14S46-8 44 8 32 24 0 24-42 22-44 8z", "#E3A24F", K) + p("M-43 5C-30 12 30 12 43 5l1 4C32 18-32 18-44 9z", "#FFF9EA", k) + p("M-42 2C-44-14-30-19 0-19S44-14 42 2C36 8 33 1 27 4s-10 5-15 0-10 5-16 2-10-4-15 0-17 3-23-4z", t, K) + l("M-28-8C-18-14-14 0-4-8S10-2 16-9 26-4 30-8", "#FFF3DC", 3)) + lay(n, [[[50, 32, 1.100]], [[34, 34, 1.100, -10], [66, 28, 1.100, 8]]]),
+    waffles: (n, t) => dish + p("M50 20 95 47 50 76 5 47z", "#D58A3B", K) + p("M5 47 50 76 95 47v8L50 84 5 55z", "#B96F28", K) + p("M50 24 89 47 50 72 11 47z", "#F6BD66") + l("M37 32l39 24M24 39l39 25M63 32 24 56M76 39 37 64", "#C97E32", 3.200) + p("M27 42c3-13 38-17 46-3 6 8-1 11-3 16s-7 5-8 0-7-3-9 6-9 7-10-1-6-3-9 0-10-8-7-18z", t, K) + gloss(36, 38, 14) + lay(n, [[[50, 34, 1.450]], [[39, 37, 1.150], [60, 36, 1.150]]]),
+    pancakes: (n, t) => dish + [72, 60, 48].map(y => p(`M8 ${y}c0-14 84-14 84 0v5c0 13-84 13-84 0z`, "#D08335", K) + e(50, y - 1, 41, 11, "#FBD08A")).join("") + p("M18 44c4-13 60-13 64 0 2 7-5 6-6 14s-8 7-9 0-8-5-10 3-10 7-11-2-8-5-11 2-9 3-9-4-10-5-8-13z", t, K) + gloss(28, 40, 14) + lay(n, [[[50, 34, 1.500]], [[38, 35, 1.250, -6], [63, 35, 1.250, 6]]]),
+    roll: (n, t) => dish + p("M32 26h36c17 0 25 12 25 27s-8 27-25 27H32z", "#E8AC55", K) + p("M40 72h50c-4 5-12 8-22 8H32z", "#C98437") + l("M56 32h14M64 38h10", "#FBD58F", 3) + e(33, 53, 25, 27, "#FCEBBB", K) + l("M33 53c0-6 9-5 9 2s-10 11-17 5-4-21 9-21 21 10 17 24-18 14-25 9", INK, 6.500) + l("M33 53c0-6 9-5 9 2s-10 11-17 5-4-21 9-21 21 10 17 24-18 14-25 9", t, 4) + lay(n, [[[72, 24, 1.250]], [[62, 25, 1.050], [81, 29, 1.050]]]),
   };
 
   // First match wins; the rest go by type
@@ -143,29 +205,58 @@
     [/Malasada/, "malasada"], [/Donuts/, "donuts"], [/Chocolate Cake/, "chocoCake"], [/Tart/, "tart"], [/Cookies/, "cookies"], [/Popcorn/, "popcorn"], [/Jelly$/, "jelly"], [/Flan/, "flan"],
     [/Tiramisu/, "layers"], [/Scones/, "scones"], [/Macarons/, "macarons"], [/clair/, "eclair"], [/Waffles/, "waffles"], [/Pancakes/, "pancakes"], [/Roll Cake/, "roll"],
   ];
-  // Dishes whose color isn't their main ingredient's
-  const COLORS = [[/Coffee Jelly|Tiramisu/, "#5A3523"], [/Chocolate|Donuts|clair/, "#6E3C22"], [/Protein Smoothie/, "#B98A6A"], [/Lovely Kiss/, "#F4B6C4"], [/Leaf Tornado/, "#A9C95C"], [/Soda/, "#8FD3EE"], [/Cola/, "#7A3F22"],
-    [/Pancakes|Honey Curry/, "#E8961E"], [/Udon/, "#C98032"], [/Gratin/, "#F7DFA0"], [/Guacamole/, "#A9C95C"], [/Perk-Up/, "#B5532C"], [/Ginger Tea|Restorative Tea/, "#D98B2E"], [/Curry Bun|Keema|Naan/, "#B5602A"], [/Roll Cake/, "#F3A0B8"]];
+  // What each dish is served with: its pieces, its color and its own touches. A dish that isn't here
+  // gets the pieces of its main ingredients (SERVED).
+  const WOOD = { pot: "#C98A4E", potDark: "#A4682F" }, BLUE = { pot: "#6FA8D6", potDark: "#4C82B0" }, GREEN = { pot: "#7DBE8A", potDark: "#579A66" }, RED = { pot: "#E5735C", potDark: "#C0503B" }, YELLOW = { pot: "#F5C750", potDark: "#D79F2B" }, DARK = { pot: "#5B6470", potDark: "#414954" };
+  const dressing = color => l("M20 38c6-10 10 6 18-6s10 14 20 2 10 8 22-2", color, 3.200);
+  const LOOKS = [
+    [/Fancy Apple Curry/, "apple apple", "#C27A33", { rim: "#E58B7D" }], [/Honey Curry/, "drizzle potato drizzle", "#E9A02B", { rim: "#F5C750" }], [/Beanburger Curry/, "patty patty", "#A9622B"],
+    [/Cheeseburger/, "patty cheese", "#A9622B", { rim: "#F5C750" }], [/Katsu/, "katsu", "#9A5426", { rim: "#D99B5A" }], [/Tomato Curry/, "tomato herb tomato", "#DB5033", { rim: "#E58B7D" }],
+    [/Omelette/, "omelette", "#B5602A", { rim: "#F5C750" }], [/Bean Curry/, "soy coin soy egg", "#B9702F", { rim: "#A9CF7A" }], [/Mushroom Curry/, "mushroom potato mushroom", "#A9673A", { rim: "#C9A27C" }],
+    [/Egg Bomb/, "egg apple egg", "#C98032", { rim: "#F0A03C" }], [/Dizzy Punch/, "herb coffee drizzle", "#6B3A24", { rim: "#D4574A" }], [/Leek Curry/, "leekStalk chili leek", "#C96A2C", { rim: "#A9CF7A" }],
+    [/Ninja Curry/, "tofu leek coin mushroom", "#6E4A34", { rim: "#6B7480" }], [/Grilled Tail Curry/, "tail herb", "#CF452C", { rim: "#F3A0B8" }], [/Butter Curry/, "potato tomato chocolate cream", "#D9823C", { rim: "#B79AD6" }],
+    [/Keema/, "herb corn coin corn", "#A8502A", { rim: "#D4574A" }], [/Sukiyaki/, "leekStalk egg coin", "#7A4526", { rim: "#6B7480" }],
+    [/Simple Chowder/, "cream basil", "#FFF3D6", BLUE], [/Potato Chowder/, "potato mushroom potato", "#FBE8BE", YELLOW], [/Corn Stew/, "cornCoin potato corn", "#FFD766", GREEN],
+    [/Perk-Up/, "tofu tomato mushroom soy", "#B5532C", DARK], [/Pumpkaboo/, "pumpkin coin potato mushroom", "#E58A35", { pot: "#8A6BB0", potDark: "#664A8A" }], [/Avocado Gratin/, "avocado potato avocadoSlices", "#FCE3A0"],
+    [/Udon/, "mushroom chili link", "#C98032"], [/Naan/, "pumpkin nut corn", "#C9682C"], [/Curry Bun/, "soy herb", "#A9562A"],
+    [/Apple Salad/, "apple apple apple", 0, RED], [/Bean Ham/, "coin coin coin coin", 0, WOOD], [/Snoozy Tomato Salad/, "tomato cherry cherry tomato", 0, {}], [/Caesar/, "crouton coin mozzarella crouton", 0, { ...BLUE, over: dressing("#FFFDF2") }],
+    [/Water Veil/, "tofu tomato tofu", 0, BLUE], [/Heat Wave/, "tofu herb tofu", 0, RED], [/Corn Salad/, "cornCoin corn corn cornCoin", 0, YELLOW], [/Apple Cheese/, "apple cheeseCube cheeseCube apple", 0, WOOD],
+    [/Caprese/, "mozzarella tomato basil tomato mozzarella", 0, {}], [/Leek Salad/, "leekStalk ginger leek", 0, GREEN], [/Extreme/, "egg ginger link coin potato", 0, DARK], [/Chocolate Meat/, "chocolate link coin", 0, { ...WOOD, over: dressing("#6E3C22") }],
+    [/Potato Salad/, "potato egg apple potato coin", 0, YELLOW], [/Ginger Salad/, "herb ginger tomato", 0, RED], [/Mushroom Salad/, "mushroom cherry mushroom mushroom", 0, WOOD], [/Fruit Salad/, "apple corn drizzle apple", 0, { pot: "#F3A0B8", potDark: "#D27A95" }],
+    [/Pepper Salad/, "tail herb chili", 0, {}], [/Cross Chop/, "coin egg cherry corn egg", 0, BLUE], [/Greengrass Salad/, "cornCoin tomato potato corn", 0, GREEN], [/Ninja Salad/, "leekStalk tofu mushroom ginger", 0, DARK],
+    [/Petal Blizzard/, "egg coin potato egg coin", 0, { pot: "#F7B9CC", potDark: "#D98FA8" }], [/Yogurt/, "apple egg tomato egg", 0, { ...RED, over: dressing("#FFFDF2") }], [/Coffee-Dressed/, "link potato coffee coin", 0, { ...DARK, over: dressing("#5A3523") }],
+    [/Avocado Salad/, "avocado soy avocadoSlices", 0, WOOD], [/Chunky/, "mushroom pumpkin potato cornCoin", 0, YELLOW], [/Wrap/, "ginger avocadoSlices tomato nut", 0], [/Guacamole/, "corn herb", "#A9C95C"],
+    [/Warm Moomoo/, "", "#FFFBEF"], [/Apple Juice/, "apple", "#FFC24A", { dark: "#E8962B" }], [/Soda Pop/, "", "#8FD8F2", { dark: "#4FB0DA", straw: "#FFD45E" }], [/Apple Pie/, "apple", "#E08A3A"], [/Sweet Potatoes/, "cream", 0],
+    [/Ginger Tea/, "ginger apple", "#D98B2E"], [/Soy Cake/, "soy", 0], [/Vegetable Juice/, "tomato basil", "#E8503A", { dark: "#C2331F", straw: "#7CC64A" }], [/Malasada/, "", 0], [/Protein/, "chocolate", "#B98A6A", { dark: "#8E6247", straw: "#7FB7E0" }],
+    [/Donuts/, "", "#6E3C22"], [/Chocolate Cake/, "chocolate", "#6E3C22"], [/Chocolate Tart/, "apple chocolate apple", "#6E3C22"], [/Lovely Kiss/, "apple cream", "#F7B3C6", { dark: "#E587A2", straw: "#E0332F" }],
+    [/Restorative/, "mushroom", "#C97F3A"], [/Coffee Jelly/, "coffee", "#5A3523"], [/Tiramisu/, "coffee corn", "#5A3523"], [/Flan/, "apple cream", 0], [/Scones/, "apple", 0], [/Cola/, "leek", "#7A3F22", { dark: "#542611", straw: "#E0332F" }],
+    [/clair/, "coffee", "#6E3C22"], [/Waffles/, "corn", "#6E3C22"], [/Pancakes/, "cream", "#F09A28"], [/Leaf Tornado/, "avocadoSlices cherry", "#B5D65E", { dark: "#86B038", straw: "#4F9A34", inside: l("M36 52c10 8 22-6 32 2M37 66c9 7 20-5 29 2", "#E9F5B0", 3.200) }],
+    [/Roll Cake/, "tail nut", "#F08FB0"],
+  ];
+  const SERVED = { "Fancy Apple": "apple", "Moomoo Milk": "cream", "Greengrass Soybeans": "soy", "Honey": "drizzle", "Bean Sausage": "coin", "Warming Ginger": "ginger", "Snoozy Tomato": "tomato", "Fancy Egg": "egg", "Pure Oil": "", "Soft Potato": "potato", "Fiery Herb": "herb",
+    "Greengrass Corn": "corn", "Soothing Cacao": "chocolate", "Rousing Coffee": "coffee", "Glossy Avocado": "avocado", "Tasty Mushroom": "mushroom", "Large Leek": "leek", "Plump Pumpkin": "pumpkin", "Slowpoke Tail": "tail", "Snackable Nuts": "nut" };
 
   function shapeOf(recipe) {
     const hit = BY_NAME.find(([re]) => re.test(recipe.name));
     return hit ? hit[1] : recipe.type === "salad" ? "salad" : recipe.type === "dessert" ? "tart" : "plateCurry";
   }
-  function colorOf(recipe) {
-    const hit = COLORS.find(([re]) => re.test(recipe.name));
-    if (hit) return hit[1];
-    const main = [...recipe.ingredients].sort((a, b) => b.amount - a.amount)[0];
-    const tint = (main && TINT[main.ingredient]) || "#B5703A";
-    // Plain curries stay curry-colored unless what they're made of is strong
-    return recipe.type === "curry" && /Apple|Honey|Egg|Leek|Soybeans|Potato|Sausage|Mushroom/.test(main?.ingredient || "") && !/Chowder/.test(recipe.name) ? "#B9702F" : tint;
+  function lookOf(recipe) {
+    const hit = LOOKS.find(([re]) => re.test(recipe.name)), byAmount = [...recipe.ingredients].sort((a, b) => b.amount - a.amount).map(i => i.ingredient);
+    const pieces = hit ? hit[1].split(" ").filter(Boolean) : byAmount.map(i => SERVED[i] ?? i).filter(Boolean).slice(0, 3);
+    return { pieces, color: (hit && hit[2]) || TINT[byAmount[0]] || "#B9702F", own: (hit && hit[3]) || {} };
   }
 
   const wrap = (box, body) => `<svg viewBox="0 0 ${box} ${box}" width="100%" height="100%" aria-hidden="true" focusable="false">${body}</svg>`;
   const ingredient = name => wrap(24, INGREDIENTS[name] || UNKNOWN);
   const berry = name => wrap(24, BERRIES[name] || UNKNOWN);
+  // The game's picture of each dish, from Neroli's Lab's public files, always the same version of them.
+  // They belong to the game's owners: to stop using them, have DishPicture (app.jsx) draw `dish` instead.
+  const PICTURES = "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/ab14a7058ffe75ede8cb71e387e971d01146d70c/frontend/public/images/recipe/";
+  const pictureFile = name => (/Naan and Curry/.test(name) ? "seedbombnaancurry" : name.normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()) + ".png";
+  const pictureUrl = name => PICTURES + pictureFile(name);
   function dishSvg(recipe) {
-    const names = [...recipe.ingredients].sort((a, b) => b.amount - a.amount).map(i => i.ingredient);
-    return wrap(100, shadow + SHAPES[shapeOf(recipe)](names.length ? names : [""], colorOf(recipe)));
+    const { pieces, color, own: touches } = lookOf(recipe);
+    return wrap(100, shadow + SHAPES[shapeOf(recipe)](pieces, color, touches));
   }
 
   // ── Islands, in a 48x48 box that the page rounds: one scene each, so they're known at a glance ─────
@@ -193,5 +284,5 @@
     + c(50, 49, 9.500, "#fff") + p("M40.500 49a9.500 9.500 0 0 1 19 0z", "#E4483B") + l("M40.500 49h19", "#2B2E33", 2) + c(50, 49, 9.500, "none", `stroke="#2B2E33" stroke-width="1.600"`) + c(50, 49, 3, "#fff", `stroke="#2B2E33" stroke-width="1.800"`)
     + p("M33 30 30 12l11 8 9-13 9 13 11-8-3 18z", "#FFE27A", `stroke="#E39A16" stroke-width="2" stroke-linejoin="round"`) + c(50, 23, 2.600, "#E4483B") + c(40, 25, 2, "#3C93EA") + c(60, 25, 2, "#3C93EA"));
 
-  root.DishArt = { ingredient, berry, dish: dishSvg, island, trophy, shapeOf, INGREDIENTS, BERRIES, ISLANDS };
+  root.DishArt = { ingredient, berry, dish: dishSvg, pictureUrl, island, trophy, shapeOf, lookOf, PIECES, INGREDIENTS, BERRIES, ISLANDS };
 })(typeof self !== "undefined" ? self : globalThis);
