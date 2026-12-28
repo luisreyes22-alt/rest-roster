@@ -186,7 +186,7 @@ DrowsyCraft works the dates out itself, so they never run out. For Drowsy Power 
 for EXP, it lists who gains the most Power from those nights, with or without Growth Incense. When the EXP alone
 is less than a level for most of your Pokemon, it says so and starts with Growth Incense. **How it works** explains
 the bonuses and the calendar reminder.
-**Add a year to my calendar** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
+**Add full year** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
 calendar adds them, with a reminder at 6 p.m. on each first night. Adding it again updates them instead of doubling
 them. **This one in Google Calendar** adds just the next one there.
 

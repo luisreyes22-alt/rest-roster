@@ -759,3 +759,8 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - The splash shows the sleeping drawing, as its words say. `splash.jpg` stays in the repo but the app no longer loads it (300 KB less).
   - Third stage, Dream Team: on a phone the team comes right after the list of teams, before Who to raise, which was several screens long.
     Who to raise shows the cost and the gain (`.raise`); the rest opens with a tap. The species shows only next to a nickname.
+  - Fourth stage, every other screen: names are never split in the middle (Home, Box forms on their own line), Who can go makes the one
+    leaving the big one and has its buttons inside, lists always say the name and then the level (`NameLv`), choices of one use
+    `.chips.seg`, and on a computer every screen starts at the same left edge. The sheet keeps the game's order, level first.
+  - Fifth stage, polish: one ring on a field in use, 44 px in the sidebar and the sheet's arrows, dates written the same way,
+    and Events no longer says Dream Team counts a bonus on an island where it doesn't.

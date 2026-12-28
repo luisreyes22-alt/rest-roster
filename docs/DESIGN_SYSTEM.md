@@ -64,6 +64,9 @@ ones to the address in both `index.html` and `sw.js`.
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
 | `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |
+| `.go` | Who can go: the one leaving, big, the better one small beside its name, and its two buttons inside the card |
+| `NameLv` | A Pokémon in a list: its name and then its level, never split |
+| `.card.fold` | A card that is only a `details`, closed at the height of one row |
 | `.dt-tools`, `.box-tools` | Small actions with the icon over the name |
 | `.chips.fit` | A chip row where every choice must show: under 375 px the chips get smaller instead of scrolling |
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
