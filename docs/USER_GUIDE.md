@@ -292,6 +292,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-27 (holidays)**: The drawings are dressed for Christmas and New Year.
 - **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.
 - **2026-12-27 (easier to use)**: Editing many Pokémon at once works well on a phone, Compare tells apart two with the same name, and removing one asks clearly first.
 - **2026-12-27 (island plan)**: See how strong you are on every island and who to evolve and raise next, show only what your candies and Dream Shards can pay, and find who can go.
