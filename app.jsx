@@ -3184,7 +3184,7 @@ function DishPicture({name, size}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [] }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [] }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go; estimates: {day: {island, strength, bonus}}, what the strongest team was expected to add that day, before the bonus
 const dishTypeOf = meal => Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === meal) || "";
 // The team they kept for strength was for that week: another island, dish type or berries starts over
 const withPatch = (week, patch) => ({...week, ...patch,
@@ -3770,7 +3770,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onDone, group}) {
   const [editing, setEditing] = useState(!ready);
   const chose = useRef(false); // they chose this week's island or dish here, so the Board can have them too
   // Choosing which dish to look at doesn't need a new search
-  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, areaBonus, have, keep: keptForever, ...asked} = week;
+  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, areaBonus, have, keep: keptForever, estimates, ...asked} = week;
   const goal = savedGoal === "dish" ? "dish" : "strength", forStrength = goal === "strength";
   const camp = campOn(week);
   // Events count by themselves where they apply, unless they're turned off
@@ -4462,7 +4462,8 @@ function DayByDay({scores, week}) {
 const revealWords = d => {
   return `${d.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}).replace(/\s?AM/, " a.m.").replace(/\s?PM/, " p.m.")}`; };
 
-// The Board reminders: every night at 9 p.m., who's winning and your place
+// The Board's notifications: every night at 9 p.m., who's winning and your place (scripts/board-reminder.cjs), and its
+// news, someone passing you and Monday's result (scripts/board-news.cjs)
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function BoardReminder({shared, notify}) {
   const C = window.Cloud;
@@ -4476,7 +4477,7 @@ function BoardReminder({shared, notify}) {
   if (!state || state === "no-key") return null;
   async function turn(on) {
     setBusy(true);
-    try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminders on: every night at 9 p.m." : "Reminders off."); }
+    try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Notifications on." : "Notifications off."); }
     catch (e) { console.warn("Reminder:", e); const s = e.message === "blocked" ? "blocked" : e.message === "unsupported" ? "unsupported" : null;
       if (s) setState(s); else notify("Couldn't turn it on. Try again with internet.", null, true); }
     setBusy(false);
@@ -4485,13 +4486,13 @@ function BoardReminder({shared, notify}) {
       : "This browser can't show notifications.")
     : state === "blocked" ? "Notifications are blocked for DrowsyCraft. Allow them in your phone or browser settings, then come back." : null;
   return (
-    <div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)"}}>
+    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)"}}>
       <Icon name={state === "on" ? "bell-ringing" : "bell"} size={20} style={{color:state === "on" ? "var(--accent-strong)" : "var(--text-muted)"}}/>
-      <span style={{flex:1,minWidth:0}}>
-        <span style={{display:"block",fontWeight:700}}>Remind me to update</span>
-        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Every night at 9 p.m.: who's winning and my place."}</span>
+      <span style={{flex:"1 1 180px",minWidth:0}}>
+        <span style={{display:"block",fontWeight:700}}>Board notifications</span>
+        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Who's winning every night at 9 p.m., when someone passes you, and who won on Monday."}</span>
       </span>
-      {!why && <button className={state === "on" ? "btn quiet" : "btn"} style={{padding:"8px 14px",fontSize:14}} disabled={busy}
+      {!why && <button className={state === "on" ? "btn quiet" : "btn"} style={{padding:"8px 14px",fontSize:14,marginLeft:"auto"}} disabled={busy}
         onClick={()=>turn(state !== "on")}>{state === "on" ? "Turn off" : "Turn on"}</button>}
     </div>
   );
@@ -4499,17 +4500,25 @@ function BoardReminder({shared, notify}) {
 
 // Where they'd end on Sunday: at their pace, and with this week's strongest team. The team's strength needs their
 // area bonus, which the game doesn't let us work out: it's typed once for each island and kept with their week.
-const MOST_AREA_BONUS = 250;
+const MOST_AREA_BONUS = 250, ESTIMATES_KEPT = 60;
 // Typed once for each island and kept with the week. Emptying the box leaves it as it was.
 function AreaBonus({island, week, onSave}) {
   return <NumberRow id="area-bonus" label={`Your area bonus on ${island}, in %`} value={week.areaBonus?.[island]} placeholder="e.g. 55"
     onSave={n => n >= 0 && onSave({areaBonus: {...week.areaBonus, [island]: Math.min(MOST_AREA_BONUS, n)}})}/>;
 }
 function WeekGoal({roster, score, island, week}) {
-  const S = window.Sync, [mine] = useWeek();
+  const S = window.Sync, [mine, save] = useWeek();
   const same = mine.island === island, bonus = mine.areaBonus?.[island], known = bonus >= 0;
   const boost = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
   const raises = useRaises(roster, mine, !same || !known, boost?.on ? boostPlan(boost.kind) : undefined); // the same list as Home, so it's worked out once
+  // Each day's estimate is kept, to compare it later with what they really added
+  const strength = same && known && raises && !raises.partial ? raises.total : 0;
+  useEffect(() => {
+    const kept = openWeek().estimates || {}, today = S.boardDay(new Date());
+    if (!(strength > 0) || kept[today]) return;
+    const days = Object.keys(kept).sort().slice(1 - ESTIMATES_KEPT);
+    save({estimates: {...Object.fromEntries(days.map(d => [d, kept[d]])), [today]: {island, strength: Math.round(strength), bonus}}});
+  }, [strength]);
   const end = S.weekEnd(score, week, same && known && raises ? raises.total * (1 + bonus / 100) : 0);
   if (!end || !island || !same && !end.pace) return null;
   const row = (label, power) => (
