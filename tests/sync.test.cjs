@@ -69,15 +69,18 @@ test("edited in both places: the account's wins; removed elsewhere stays removed
   assert.deepStrictEqual([r.set.length, r.remove.length], [0, 0]);
 });
 
-test("Board weeks: Monday to Sunday 11:59 p.m.", () => {
+test("Board weeks: from Monday to the next one at 4 a.m.", () => {
   const at = (d, h) => new Date(Date.UTC(2026, 11, d, h + 4)); // December 2026 in the group's time (UTC-4)
-  const late = new Date(Date.UTC(2026, 11, 28, 3, 59, 59));
-  assert.strictEqual(S.postingWeek(at(21, 0)), "2026-12-21");  // Monday at midnight: the new week
+  const late = new Date(Date.UTC(2026, 11, 28, 7, 59, 59));
+  assert.strictEqual(S.postingWeek(at(21, 0)), "2026-12-14");  // Monday at midnight: still last week
+  assert.strictEqual(S.postingWeek(at(21, 4)), "2026-12-21");  // Monday 4 a.m.: the new week
   assert.strictEqual(S.postingWeek(at(21, 9)), "2026-12-21");  // Monday morning
   assert.strictEqual(S.postingWeek(at(20, 23)), "2026-12-14"); // the Sunday before: still last week
-  assert.strictEqual(S.postingWeek(late), "2026-12-21");       // Sunday 11:59 p.m.: last moment to post
-  assert.strictEqual(S.postingWeek(at(28, 0)), "2026-12-28");  // Monday 0:00: closed
-  assert.strictEqual(+S.revealAt("2026-12-21"), +at(28, 0));
+  assert.strictEqual(S.postingWeek(late), "2026-12-21");       // Monday 3:59 a.m.: last moment to post
+  assert.strictEqual(S.postingWeek(at(28, 4)), "2026-12-28");  // Monday 4 a.m.: closed
+  assert.strictEqual(+S.revealAt("2026-12-21"), +at(28, 4));
+  assert.strictEqual(S.boardDay(late), "2026-12-27");          // and it counts as Sunday's number
+  assert.strictEqual(S.groupDay(late), "2026-12-28");          // while the calendar says Monday
   assert.strictEqual(S.weekLabel("2026-12-21"), "Dec 21 – 27");
   assert.strictEqual(S.weekLabel("2026-12-28"), "Dec 28 – Jan 3");
 });
@@ -134,8 +137,8 @@ test("Board seasons: a week counts for the year it ends in", () => {
   assert.strictEqual(S.seasonOf({ week: "2026-12-28" }), 2027);   // Dec 28 – Jan 3
   assert.strictEqual(S.seasonOf({ dateLabel: "Dic 29 - Ene 05", year: 2025 }), 2025);
   assert.strictEqual(S.seasonOf({ dateLabel: "Jun 01-07" }), null);
-  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 3, 59))), 2026); // Sunday night: last week of 2026
-  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 4))), 2027);
+  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 7, 59))), 2026); // Sunday night, until 4 a.m.: last week of 2026
+  assert.strictEqual(S.seasonNow(new Date(Date.UTC(2026, 11, 28, 8))), 2027);
   const board = { players: ["Ana"], weeks: [], shinyLog: [], shinyBaseCounts: {} };
   assert.strictEqual(S.closeWeek(board, "2026-12-28", {}, [{ name: "Ana", power: 5 }]).weeks[0].year, 2027);
 });
@@ -180,13 +183,13 @@ test("an account that goes from several Pokémon to none was deleted; one remove
 const boardWith = (weeks, more) => ({ players: ["Ana", "Ben"], weeks, shinyLog: [], shinyBaseCounts: {}, ...more });
 const anaWins = [{ name: "Ana", power: 5 }, { name: "Ben", power: 3 }];
 
-test("the week closes at the group's midnight on any device's clock", () => {
+test("the week closes at the group's 4 a.m. on any device's clock", () => {
   const { execFileSync } = require("node:child_process");
-  const code = 'require("node:vm").runInThisContext(require("fs").readFileSync("sync.js","utf8"));const S=globalThis.Sync,t=new Date("2026-12-27T23:30:00Z");' +
+  const code = 'require("node:vm").runInThisContext(require("fs").readFileSync("sync.js","utf8"));const S=globalThis.Sync,t=new Date("2026-12-28T07:30:00Z");' +
     'console.log(S.postingWeek(t),S.revealAt("2026-12-21").toISOString(),S.weekLabel("2026-12-21"),S.seasonNow(t))';
   for (const TZ of ["Europe/Madrid", "Asia/Tokyo", "America/Los_Angeles", "Etc/GMT+4"])
     assert.strictEqual(execFileSync(process.execPath, ["-e", code], { cwd: require("node:path").join(__dirname, ".."), env: { ...process.env, TZ } }).toString().trim(),
-      "2026-12-21 2026-12-28T04:00:00.000Z Dec 21 – 27 2026", TZ);
+      "2026-12-21 2026-12-28T08:00:00.000Z Dec 21 – 27 2026", TZ);
 });
 test("the Monday of a week typed by hand", () => {
   const monday = (dateLabel, year) => S.mondayOfWeek({ dateLabel, year });

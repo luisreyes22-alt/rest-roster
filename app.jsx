@@ -4168,8 +4168,8 @@ function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {
 }
 
 // ── This week on the shared Board ──
-// Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes Sunday at
-// 11:59 p.m., when it's written into the Board with its winner.
+// Everyone posts their Drowsy Power and sees everyone's as it comes in. The week closes Monday at
+// 4 a.m., when it's written into the Board with its winner.
 const powerText = n => Number(n).toLocaleString("en-US");
 // "120,000 behind Ana": the distance to the next player up, nothing for who's first
 function gapText(scores, name) {
@@ -4182,7 +4182,7 @@ const dayName = id => new Date(id + "T12:00:00Z").toLocaleDateString("en-US", {w
 function chaseText(scores, name) {
   const S = window.Sync, now = new Date(), c = S.chase(scores, name, S.postingWeek(now));
   if (!c) return null;
-  const since = c.from < S.groupDay(now) ? ` Counted from your last update, on ${dayName(c.from)}.` : "";
+  const since = c.from < S.boardDay(now) ? ` Counted from your last update, on ${dayName(c.from)}.` : "";
   const text = c.ahead
     ? c.need > 0 ? `To stay ahead of ${c.rival}, add about ${roughly(c.need)} a day until Sunday. You're adding ${roughly(c.pace)}.` : "At this pace, nobody catches you."
     : c.need <= c.pace ? `At your pace, about ${roughly(c.pace)} a day, you'd pass ${c.rival} by Sunday.`
@@ -4207,8 +4207,8 @@ function DayByDay({scores, week}) {
     </details>
   );
 }
-// The last minute to post, on this device's clock: 11:59 p.m. on Sunday where the group plays
-const revealWords = date => { const d = new Date(date - 60000);
+// When the week closes, on this device's clock: Monday at 4 a.m. where the group plays
+const revealWords = d => {
   return `${d.toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric"})} at ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}).replace(/\s?AM/, " a.m.").replace(/\s?PM/, " p.m.")}`; };
 
 // The Board reminders: every night at 9 p.m., who's winning and your place
@@ -4401,7 +4401,7 @@ function BoardJoin({cloud}) {
     <section className="card" style={{marginBottom:16}}>
       <h2 className="card-title" style={{marginBottom:0}}>Play with your group</h2>
       <p style={{margin:"4px 0 10px"}}>
-        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and when the week ends on Sunday night DrowsyCraft writes down the winner."}
+        {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and when the week closes, Monday at 4 a.m., DrowsyCraft writes down the winner."}
       </p>
       {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sign in with Google</button>}
     </section>

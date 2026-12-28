@@ -114,19 +114,22 @@
   }
 
   // ── The shared Board ──
-  // A Board week runs Monday to Sunday. Everyone can post their Drowsy Power until Sunday at 11:59 p.m.:
-  // at midnight the week is written with its winner and the next one starts. That's the group's midnight
-  // (UTC-4), wherever each device is; the reminder and firestore.rules use the same. Weeks are named by
+  // A Board week runs Monday to Sunday and closes the Monday after at 4 a.m., when the game's own day ends, so
+  // the last number of Sunday night still counts: then the week is written with its winner and the next one
+  // starts. That's 4 a.m. where the group plays (UTC-4), wherever each device is. firestore.rules takes numbers
+  // for longer than that, so it doesn't change with this. Weeks are named by
   // their Monday, "YYYY-MM-DD", and dates here are kept in UTC so the device's clock can't move them.
-  const GROUP_OFFSET = 4 * 36e5, pad = n => String(n).padStart(2, "0");
+  const GROUP_OFFSET = 4 * 36e5, DAY_ENDS = 4 * 36e5, pad = n => String(n).padStart(2, "0");
   const dayId = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   const dayOf = id => { const [y, m, d] = id.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
   const addDays = (id, n) => { const d = dayOf(id); d.setUTCDate(d.getUTCDate() + n); return dayId(d); };
   const mondayOf = id => addDays(id, -((dayOf(id).getUTCDay() + 6) % 7));
   const groupDay = now => dayId(new Date(now.getTime() - GROUP_OFFSET));
+  // The day a number counts for: until 4 a.m. it's still the day before
+  const boardDay = now => groupDay(new Date(now.getTime() - DAY_ENDS));
   // The week people are posting for at this moment
-  function postingWeek(now = new Date()) { return mondayOf(groupDay(now)); }
-  function revealAt(week) { return new Date(+dayOf(addDays(week, 7)) + GROUP_OFFSET); } // the Monday after, at 0:00
+  function postingWeek(now = new Date()) { return mondayOf(boardDay(now)); }
+  function revealAt(week) { return new Date(+dayOf(addDays(week, 7)) + GROUP_OFFSET + DAY_ENDS); } // the Monday after, at 4 a.m.
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function weekLabel(week) {
     const a = dayOf(week), b = dayOf(addDays(week, 6));
@@ -250,7 +253,7 @@
   // Which day of the week someone's number is from, 1 to 7. Numbers from before v94 only have the time.
   function dayNumber(score, week) {
     const all = weekDays(week), known = all.filter(d => (score.days || {})[d] > 0);
-    const day = known.length ? known[known.length - 1] : groupDay(new Date(score.at || Date.now()));
+    const day = known.length ? known[known.length - 1] : boardDay(new Date(score.at || Date.now()));
     return day < all[0] ? 1 : Math.min(7, all.filter(d => d <= day).length);
   }
   const paceOf = (score, week) => score.power / dayNumber(score, week);
@@ -414,6 +417,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, groupDay, boardDay, weekDays, paceOf, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

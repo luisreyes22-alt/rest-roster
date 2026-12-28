@@ -255,7 +255,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
   had show up there to add with one button. Tap a shiny to change its date or remove it. **Log a shiny by hand** is for
   whoever doesn't keep their Box here.
-- **Last week**: the week closes Sunday at 11:59 p.m. and goes into the Board with its winner.
+- **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
@@ -274,7 +274,7 @@ past weeks. Without signing in, the Board stays on your device and one person lo
 
 **Remind me to update** (under this week's numbers) sends a notification every night at 9 p.m.
 saying who's winning and your place, and asks if you updated today (unless you did). Sunday's is the last call
-before the week closes at 11:59 p.m. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
+before the week closes at 4 a.m. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
 Home Screen first and open it from there; iPhones only allow notifications for apps on the Home Screen.
 
 ## Common workflows
@@ -292,6 +292,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (Board closes at 4 a.m.)**: The Board week now closes Monday at 4 a.m. instead of Sunday at midnight, so Sunday night's last number still counts.
 - **2026-12-27 (holidays)**: The drawings are dressed for Christmas and New Year.
 - **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.
 - **2026-12-27 (easier to use)**: Editing many Pokémon at once works well on a phone, Compare tells apart two with the same name, and removing one asks clearly first.

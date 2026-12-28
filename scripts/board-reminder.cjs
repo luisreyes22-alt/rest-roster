@@ -12,8 +12,8 @@ require("node:vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "
 const S = globalThis.Sync;
 
 // GitHub starts scheduled runs hours late, so the workflow asks for several well before 9 p.m.: the first
-// one close enough waits for the hour and sends; the rest see it was sent. Never after midnight, when
-// the week may have closed. sentDay: the last day it went out. Returns { wait: ms } or { skip: why }.
+// one close enough waits for the hour and sends; the rest see it was sent. Never after midnight:
+// that's too late to be reminded. sentDay: the last day it went out. Returns { wait: ms } or { skip: why }.
 const HOUR = 36e5, SEND_AT = 21, LONGEST_WAIT = 5.5 * HOUR;
 const dayId = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function schedule(now, sentDay) {
@@ -24,7 +24,7 @@ function schedule(now, sentDay) {
 }
 
 // Who gets a reminder: everyone with it on, every night. It says who's winning and your place, and asks
-// whether you updated today unless you did (local day of `now`); Sunday night is the last call: the week closes at 11:59 p.m.
+// whether you updated today unless you did (local day of `now`); Sunday night is the last call: the week closes Monday at 4 a.m.
 const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 const num = n => n.toLocaleString("en-US");
 const ordinal = n => n + ([, "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
@@ -48,7 +48,7 @@ function reminders(pushes, posted, scores, now = new Date()) {
   return pushes.filter(p => p.token).map(p => ({
     uid: p.uid, token: p.token, name: p.name, ...(p.old ? { old: true } : {}),
     title: sunday ? "Last call for this week" : "This week on the Board",
-    body: standing(p.name, scores) + (sunday ? " The week closes tonight at 11:59 p.m." : fresh.has(p.name) ? "" : " Did you update your Drowsy Power today?"),
+    body: standing(p.name, scores) + (sunday ? " The week closes tonight at 4 a.m." : fresh.has(p.name) ? "" : " Did you update your Drowsy Power today?"),
   }));
 }
 

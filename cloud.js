@@ -222,7 +222,7 @@
   }
   // Each day keeps its last number, for the pace; merging leaves the other days as they were
   function postPower(user, week, name, power, revealAt) {
-    const batch = F.writeBatch(db), day = window.Sync.groupDay(new Date());
+    const batch = F.writeBatch(db), day = window.Sync.boardDay(new Date());
     batch.set(F.doc(boardWeek(week), "scores", user.uid), { name, power, revealAt: F.Timestamp.fromDate(revealAt), at: F.serverTimestamp(), days: { [day]: power } }, { merge: true });
     batch.set(F.doc(boardWeek(week), "posted", user.uid), { name, at: F.serverTimestamp() });
     batch.set(boardWeek(week), {}, { merge: true }); // so the week is listed even if nobody chose its island
