@@ -4696,31 +4696,31 @@ function ShinyLogForm({board, me, onAdd}) {
     </details>
   );
 }
-// One player's shinies, newest first and the ones without a date last. Tapping one opens its date and Remove.
+// One player's shinies, folded so the lists don't fill the screen: newest first and the ones without a date last.
+// Tapping one opens its date and Remove.
 const SHINIES_SHOWN = 12;
 function PlayerShinies({player, entries, before, onDate, onRemove}) {
   const [open, setOpen] = useState(null), [all, setAll] = useState(false);
   const sorted = entries.map((s, i) => [s, i]).sort(([a, i], [b, j]) => (b.date || "").localeCompare(a.date || "") || j - i).map(([s]) => s);
   const shown = all || sorted.length <= SHINIES_SHOWN ? sorted : sorted.slice(0, SHINIES_SHOWN);
   const one = entries.find(s => s.id === open);
+  const [Fold, Head] = entries.length ? ["details", "summary"] : ["section", "div"]; // nothing to open without shinies
   return (
-    <section className="card">
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:8}}>
-        <h2 style={{fontSize:16,fontWeight:800}}>{player}</h2>
-        <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
-          <Icon name="sparkle" size={14} style={{color:"var(--gold-icon)"}}/> {entries.length + before}
-          {before > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({before} before the log)</span>}
-        </span>
+    <Fold className="card fold player-shinies">
+      <Head>
+        <span className="who"><h2>{player}</h2>
+          {!entries.length ? <span className="hint">No shinies logged yet</span> : before > 0 && <span className="hint">{before} before the log</span>}</span>
+        <span className="latest" aria-hidden="true">{sorted.slice(0, 3).map(s => <PokemonSprite key={s.id} species={s.species} size={32} isShiny/>)}</span>
+        <span className="many"><Icon name="sparkle" size={16} style={{color:"var(--gold-icon)"}}/> {entries.length + before}<span className="sr-only"> shinies</span></span>
+        {entries.length > 0 && <Icon name="caret-down" size={16}/>}
+      </Head>
+      <div className="shiny-grid">
+        {shown.map(s => (
+          <button key={s.id} className="shiny-tile" aria-expanded={open === s.id} onClick={()=>setOpen(o => o === s.id ? null : s.id)}>
+            <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span>{s.date && <span className="hint">{shortDate(s.date)}</span>}
+          </button>
+        ))}
       </div>
-      {!entries.length ? <p className="hint">No shinies logged yet</p> : (
-        <div className="shiny-grid">
-          {shown.map(s => (
-            <button key={s.id} className="shiny-tile" aria-expanded={open === s.id} onClick={()=>setOpen(o => o === s.id ? null : s.id)}>
-              <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span>{s.date && <span className="hint">{shortDate(s.date)}</span>}
-            </button>
-          ))}
-        </div>
-      )}
       {one && (
         <div className="shiny-open">
           <label>{one.species}, found on
@@ -4729,7 +4729,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
         </div>
       )}
       {shown.length < sorted.length && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setAll(true)}>Show {sorted.length - shown.length} more</button>}
-    </section>
+    </Fold>
   );
 }
 function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {

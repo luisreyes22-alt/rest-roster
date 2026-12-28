@@ -211,6 +211,23 @@ test("Board: post a number, turn notifications on, and the day's estimate is kep
   });
 });
 
+test("Shiny Log: each player's list is folded until their name is tapped", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByText("Board notifications").waitFor();
+    await page.getByRole("button", { name: "Shiny Log" }).click();
+    const list = page.locator(".player-shinies", { hasText: "Ben" }), one = list.getByRole("button", { name: "Gastly" });
+    await list.getByText("4 shinies").waitFor();
+    assert.strictEqual(await one.isVisible(), false);
+    await list.locator("summary").click();
+    await one.click();
+    await list.getByText("Gastly, found on").waitFor();
+    await looksRight(page);
+    await list.locator("summary").click();
+    assert.strictEqual(await one.isVisible(), false);
+  });
+});
+
 test("Mondays: Home and the Board open with who won the week; on other days they don't", async t => {
   await open(t, { signedIn: true, time: "2026-12-28T09:00:00-04:00" }, async page => {
     const winner = page.getByRole("region", { name: "Last week's winner" });

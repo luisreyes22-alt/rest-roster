@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v116 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v117 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -832,3 +832,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   Team's "Biggest dish" only offers the few biggest ones of the week. `DreamTeam.dishTeams` uses the same search, so both give a dish the
   same team, with the week set in Dream Team (island, pot, ticket, events, who was left out), Monday to Saturday. A dish that doesn't fit
   or lacks an ingredient still shows who gets closest. Nothing new is saved: the teams are kept only while the app is open.
+- 2026-12-28 (v117): The Shiny Log folds each player's list (Luis: it got too long). Everyone's starts closed, one's own too; the name,
+  the latest three and the count stay in sight.

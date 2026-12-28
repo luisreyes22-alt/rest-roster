@@ -283,7 +283,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   islands. It shows once their bonus is typed, and it's only for reference: the highest Drowsy Power wins the week. It doesn't correct
   for favorite berries or for how strong each Box is.
 - **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
-  had show up there to add with one button. Tap a shiny to change its date or remove it. **Log a shiny by hand** is for
+  had show up there to add with one button. Tap a player to open their list, and a shiny to change its date or remove it. **Log a shiny by hand** is for
   whoever doesn't keep their Box here.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
@@ -323,6 +323,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.
 - **2026-12-28 (dishes)**: A new **Dishes** screen shows every dish with the best team for it from your Box, and what's missing for the ones you can't cook yet.
 - **2026-12-28 (more pictures)**: Every island has its own picture. Dream Team and Events show drawings with their number instead of sentences, the Box shows each one's specialty and berry, and on Mondays the winner of the week gets a cup.
 - **2026-12-28 (filters with pictures)**: The Box and Who to raise have a new **Filters** button: tap the types, berries and ingredients by their picture, or choose Main Skills and Sub Skills, like in the game. Choose as many as you want.
