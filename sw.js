@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v112";
+const CACHE_NAME = "sleep-optimizer-v113";
 
 const ASSETS = [
   "./",
@@ -92,7 +92,7 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Board reminders (scripts/board-reminder.cjs sends them through Firebase Cloud Messaging)
+// Board notifications (scripts/board-reminder.cjs and board-news.cjs send them through Firebase Cloud Messaging)
 self.addEventListener("push", (event) => {
   let msg = {};
   try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = {}; }

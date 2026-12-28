@@ -293,9 +293,10 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
 
-**Remind me to update** (under this week's numbers) sends a notification every night at 9 p.m.
-saying who's winning and your place, and asks if you updated today (unless you did). Sunday's is the last call
-before the week closes at 4 a.m. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
+**Board notifications** (under this week's numbers) come every night at 9 p.m.
+saying who's winning and your place, and ask if you updated today (unless you did). Sunday's is the last call
+before the week closes at 4 a.m. You also hear when someone passes you, once a day at most, and on Monday who won.
+Those two come between 7 a.m. and 9 p.m. and can take from minutes to a few hours. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
 Home Screen first and open it from there; iPhones only allow notifications for apps on the Home Screen.
 
 ## Common workflows
@@ -313,6 +314,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (Board news)**: With the Board notifications on, you also hear when someone passes you and, on Monday, who won the week.
 - **2026-12-28 (I did it, and keep it?)**: After raising, evolving or using a seed or mint, one tap updates that Pokémon and takes the candies and Dream Shards off yours. When you add or scan a new one, DrowsyCraft says if it's worth keeping.
 - **2026-12-28 (each one's island)**: The Board shows the island each player is on and their area bonus there, and counts each rank on that island. Choose yours every week. **Fair score** compares the numbers without the bonus, just for reference.
 - **2026-12-28 (where to go on Home)**: Home shows the islands to choose for the event, without opening Events.

@@ -1,0 +1,31 @@
+# The Board's news: someone passed you, and Monday's result (scripts/board-news.cjs). Needs the FIREBASE_SERVICE_ACCOUNT secret.
+name: Board news
+on:
+  schedule:
+    # GitHub starts these late and skips some, so it's asked for often; each look takes a few seconds
+    - cron: "11,31,51 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only say how many would go out"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: board-news
+jobs:
+  news:
+    if: github.repository == 'luisreyes22-alt/rest-roster'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/board-news.cjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'yes' || '' }}
+          TZ: Etc/GMT+4

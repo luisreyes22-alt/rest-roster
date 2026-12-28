@@ -21,7 +21,8 @@ Port 5173 is the usual one: `npx -y serve -l 5173 .`. Two addresses, two sets of
 ## Checks
 
 - `npm test` runs everything in `tests/` (Node's own runner, no browser or network needed).
-- GitHub runs them on every pull request (.github/workflows/tests.yml), with `node scripts/check-release.cjs`, which fails when the app's files change and `CACHE_NAME` doesn't.
+- `npm run test:screens` opens the app in a browser (Playwright; `npx playwright install chromium` once) and checks every screen and the main actions: [tests/screens/](tests/screens/). A new screen goes in its `SCREENS` list.
+- GitHub runs both on every pull request (.github/workflows/tests.yml), with `node scripts/check-release.cjs`, which fails when the app's files change and `CACHE_NAME` doesn't.
 - After a UI change, look at it in a browser at phone (375 px) and computer (1440 px) widths, in light and dark.
 - `git diff` may warn about LF/CRLF on Windows; harmless.
 
@@ -61,6 +62,7 @@ GitHub Pages serves `main`, so merging to main publishes to real users.
 - **Offline/PWA**: [sw.js](sw.js) is a hand-written cache-first service worker; bump `CACHE_NAME` (e.g. `sleep-optimizer-v90`) whenever cached asset contents change, or clients will keep serving stale files. [manifest.json](manifest.json) defines install metadata.
 
 - **Nightly reminder**: [scripts/board-reminder.cjs](scripts/board-reminder.cjs), run by [.github/workflows/board-reminder.yml](.github/workflows/board-reminder.yml), sends everyone with it on a push at 9 p.m. UTC-4. GitHub starts scheduled runs hours late, so several are scheduled from 1:17 p.m.; one waits for 9 p.m. and notes the day in `boards/main/jobs/reminder`. A manual run is a dry run unless `dry_run` is off; with it off it sends to real phones, so ask first.
+- **Board news**: [scripts/board-news.cjs](scripts/board-news.cjs) tells the same people when someone passes them and who won on Monday; it runs by itself several times an hour and while the reminder waits. A manual run is a dry run too. Both use [scripts/board-push.cjs](scripts/board-push.cjs), which never prints names: the logs are public.
 - **Scanner**: `npm run scan` reads Pokémon from the game on a PC ([scripts/scan/](scripts/scan/)); [scanreader.js](scanreader.js) does it from a recording in the browser. Both share [scanparse.js](scanparse.js).
 
 ## Docs

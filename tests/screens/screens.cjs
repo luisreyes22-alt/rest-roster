@@ -1,0 +1,160 @@
+// Opens the real app in a browser and uses it, with made-up Pokémon: npm run test:screens
+// (the first time, npx playwright install chromium). GitHub runs it on every pull request; a screen that fails leaves
+// its picture in screens-failed/. Nothing is loaded from the internet: pictures, icons and fonts are left out.
+const { describe, test, before, after } = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { chromium } = require("playwright");
+
+const ROOT = path.join(__dirname, "..", ".."), FAILED = path.join(ROOT, "screens-failed");
+execFileSync(process.execPath, [path.join(ROOT, "scripts", "make-test-roster.cjs")], { cwd: ROOT, stdio: "ignore" });
+const BOX = JSON.parse(fs.readFileSync(path.join(ROOT, "test-roster.json"), "utf8"));
+const WEEK = { island: "Cyan Beach", meal: "salad", pot: 69, berries: ["", "", ""], bonus: "", dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: 30, areaBonus: { "Cyan Beach": 20 },
+  have: { shards: 900000, candy: { Bulbasaur: 900, Squirtle: 900, Charmander: 900 } } };
+const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 640, "dark"], "computer, light": [1440, 900, "light"], "computer, dark": [1440, 900, "dark"] };
+// Each screen's address and what the tab says there
+const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "What you're missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
+  events: "Events", board: "Board", plan: "Island plan", go: "Who can go" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
+
+// Several at once, each with its own browser storage
+describe("screens", { concurrency: 4 }, () => {
+let server, browser, address;
+before(async () => {
+  server = http.createServer((q, r) => {
+    const file = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(r);
+  });
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  address = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); server?.close(); });
+
+// Opens the app as someone who already has a Box. signedIn: with the made-up group of cloud-stub.js.
+// use(page) does the test; any error the app has on the way fails it.
+async function open(t, { size = "phone, light", at = "#home", box = BOX, week = WEEK, signedIn = false, time = "2026-12-30T15:00:00-04:00" }, use) {
+  const [width, height, colorScheme] = SIZES[size], errors = [];
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, serviceWorkers: "block", timezoneId: "America/La_Paz", locale: "en-US", reducedMotion: "reduce" });
+  try {
+    await context.route("**/*", route => {
+      const url = route.request().url(), react = /\/(react(?:-dom)?)\.production\.min\.js$/.exec(url);
+      if (react) return route.fulfill({ path: path.join(ROOT, "node_modules", react[1], "umd", react[1] + ".production.min.js"), contentType: "text/javascript" });
+      if (url === address + "cloud.js") return route.fulfill(signedIn ? { path: path.join(__dirname, "cloud-stub.js"), contentType: "text/javascript" } : { body: "window.Cloud = { ready: false };", contentType: "text/javascript" });
+      return url.startsWith(address) ? route.continue() : route.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    await page.clock.install({ time: new Date(time) }); // always the same day, whenever it runs
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await page.addInitScript(([box, week, signedIn]) => {
+      if (localStorage.getItem("pks_roster_v2")) return;
+      localStorage.setItem("pks_roster_v2", box); localStorage.setItem("pks_week_v1", week);
+      if (signedIn) localStorage.setItem("pks_cloud", JSON.stringify({ uid: "u1", base: {} }));
+    }, [JSON.stringify(box), JSON.stringify(week), signedIn]);
+    await page.goto(address + at);
+    await page.locator("main h1, main h2").first().waitFor();
+    try {
+      await use(page);
+      assert.deepStrictEqual(errors, []);
+    } catch (e) {
+      fs.mkdirSync(FAILED, { recursive: true });
+      await page.screenshot({ path: path.join(FAILED, t.name.replace(/[^a-z0-9]+/gi, "-") + ".png") }).catch(() => {});
+      throw e;
+    }
+  } finally { await context.close(); }
+}
+const saved = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+// Nothing wider than the screen, and no screen that stopped working
+async function looksRight(page) {
+  assert.strictEqual(await page.getByText(/stopped working/).count(), 0, "it stopped working");
+  const [wide, screen, who] = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth, out = [...document.querySelectorAll("main *")].find(e => e.getBoundingClientRect().right > w + 1 && !e.closest("[class*=scroll], .chips, svg") && getComputedStyle(e).position !== "absolute");
+    return [document.documentElement.scrollWidth, w, out ? `${out.tagName}.${out.className} "${out.textContent.slice(0, 40)}"` : ""];
+  });
+  assert.ok(wide <= screen, `${wide - screen} px wider than the screen: ${who}`);
+}
+
+async function visitAll(page) {
+  // The Board is only for those in a group or with weeks logged; for anyone else its address goes to Home
+  const hasBoard = await page.evaluate(() => window.Cloud.ready);
+  if (hasBoard) await page.getByRole("button", { name: "Open the Board" }).waitFor();
+  for (const [screen, its] of Object.entries(SCREENS)) try {
+    const title = screen === "board" && !hasBoard ? SCREENS.home : its;
+    await page.evaluate(to => { location.hash = to; }, screen);
+    await page.waitForFunction(t => document.title.replace(/ · DrowsyCraft$/, "") === t, title, { timeout: 5000 });
+    await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 5000 });
+    await page.waitForTimeout(400);
+    await looksRight(page);
+  } catch (e) { e.message = `${screen}: ${e.message}`; throw e; }
+}
+
+for (const size of Object.keys(SIZES)) for (const signedIn of [false, true])
+  test(`every screen opens: ${size}${signedIn ? ", signed in" : ""}`, t => open(t, { size, signedIn }, visitAll));
+test("someone new, with an empty Box, can open every screen", t => open(t, { box: [], week: {} }, visitAll));
+
+test("Box: I used candies updates the Pokémon and what they have, and Undo gives it back", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const before = await saved(page, "pks_roster_v2"), one = before.find(p => p.species === "Venusaur");
+    await page.getByLabel("Search your Box").fill(one.name);
+    await page.locator(".tile").first().click();
+    await page.getByRole("dialog").getByRole("button", { name: /I used candies/ }).click();
+    await page.waitForFunction(({ id, level }) => JSON.parse(localStorage.getItem("pks_roster_v2")).find(p => p.id === id).level > level, one);
+    const have = (await saved(page, "pks_week_v1")).have;
+    assert.ok(have.candy.Bulbasaur < 900 && have.shards < 900000 && have.candy.Squirtle === 900);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(n => JSON.parse(localStorage.getItem("pks_week_v1")).have.shards === n, 900000);
+    await page.waitForFunction(text => localStorage.getItem("pks_roster_v2") === text, JSON.stringify(before));
+  });
+});
+
+test("Add: a Pokémon typed in gets a verdict and goes into the Box", async t => {
+  await open(t, { at: "#add" }, async page => {
+    await page.getByRole("button", { name: "Type it in" }).click();
+    await page.locator("#species").fill("Feraligatr");
+    await page.locator(".autocomplete-item").filter({ hasText: "Feraligatr" }).first().click();
+    await page.getByLabel("Level", { exact: true }).fill("60");
+    for (const [i, name] of ["Berry Finding S", "Helping Speed M", "Helping Bonus"].entries()) await page.locator(".sub-row select").nth(i).selectOption(name);
+    await page.getByLabel(/^Nature/).first().selectOption("Adamant");
+    await page.locator(".keep-it").getByText("Keep it", { exact: true }).waitFor();
+    await looksRight(page);
+    await page.getByRole("button", { name: "Save to my Box" }).click();
+    await page.waitForFunction(n => JSON.parse(localStorage.getItem("pks_roster_v2")).length === n, BOX.length + 1);
+    assert.ok((await saved(page, "pks_roster_v2")).some(p => p.species === "Feraligatr" && p.level === 60));
+  });
+});
+
+test("Dream Team: finds a team of five and who to raise", async t => {
+  await open(t, { at: "#team" }, async page => {
+    const raise = page.locator('section[aria-label="Who to raise"]');
+    await raise.locator("li").first().waitFor();
+    const team = await saved(page, "pks_team_v1");
+    assert.ok(JSON.stringify(team).includes(BOX[0].id.slice(0, 7)), "no team was found");
+    await looksRight(page);
+  });
+});
+
+test("Board: post a number, turn notifications on, and the day's estimate is kept once", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByText("Board notifications").waitFor();
+    await looksRight(page);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("pks_week_v1")).estimates);
+    const { estimates } = await saved(page, "pks_week_v1");
+    assert.deepStrictEqual(Object.keys(estimates), ["2026-12-30"]);
+    assert.ok(estimates["2026-12-30"].island === "Cyan Beach" && estimates["2026-12-30"].strength > 0 && estimates["2026-12-30"].bonus === 20);
+    await page.getByRole("button", { name: "Turn on" }).click();
+    await page.getByRole("button", { name: "Turn off" }).waitFor();
+    await page.locator("#my-power").fill("9500000");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["bell", true], ["power", "2026-12-28", "Ana", 9500000]]);
+  });
+});
+});

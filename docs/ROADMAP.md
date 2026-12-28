@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v112 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v113 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -12,7 +12,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
   passing in the Rules Playground.
 - **To confirm**: the first automatic 9 p.m. reminder, and posting a number from a phone under the new rules.
 - **Known debt**: the Board is one shared text, so its members can rewrite results; src/ and index.vite.html are an
-  unused Vite scaffold; no browser tests in the repo.
+  unused Vite scaffold.
 - **Undecided**: opening sync to anyone (needs new rules and abuse limits), Google sign-in from the iPhone home screen,
   Play Store.
 
@@ -800,3 +800,15 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   (that's filling in a Box). Shinies, legendaries and event forms are never told to go for being weak.
 - Candies are kept under the game's own name for them: Pichu's are Pikachu Candies, and regional forms share their species' (Bulbapedia
   and WikiDex, "Candy (Sleep)"). `openWeek` moves what was typed under the old names. Lines for Who can go still split regional forms.
+- 2026-12-28 (v113): Board news, for everyone with the notifications on: someone passed you, and on Monday who won the week
+  (`scripts/board-news.cjs`, workflow board-news.yml). No new switch: the Board's "Remind me to update" is now "Board notifications".
+  - Only 7 a.m. to 9 p.m. UTC-4, and at most one "passed you" a day each. The first run after publishing only takes note of the numbers.
+  - It isn't instant: GitHub starts scheduled runs late, up to hours. It's asked for three times an hour, and the nightly reminder looks
+    every 5 minutes while it waits for 9 p.m. Instant would need Firebase's Cloud Functions, on its paid plan.
+  - What was last seen is in `boards/main/jobs/news`, written before sending and only if nobody else wrote it, so two runs don't send
+    twice. firestore.rules is the same. What both scripts share is in `scripts/board-push.cjs`; GitHub's logs are public, so it no longer
+    prints names there.
+- 2026-12-28 (v113): Each day the Board shows "By Sunday", that day's estimate for the strongest team is kept with the person's week
+  (`estimates`, 60 days), to compare it later with the numbers they posted and correct it. Nothing uses it yet.
+- 2026-12-28: Screen tests (`npm run test:screens`, Playwright): every screen in four sizes, signed out and in, and the main
+  things people do, with made-up Pokémon. GitHub runs them on every pull request.
