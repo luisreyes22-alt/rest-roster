@@ -8,6 +8,10 @@
       "link": "https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/",
       "bonus": { "islands": ["Greengrass Isle", "Greengrass Isle (Expert Mode)"], "favorite": "Rawst", "rules": [{ "types": ["Ice"], "ingredients": 1, "skill": 1.25, "skillLevels": 3 }] },
       "candyBoost": { "exp": 2, "shards": 5, "perDay": 500 },
+      "extras": [
+        { "kind": "shards", "value": "x2", "text": "Dream Shards from research (x3 on Dec 25 and 27)" },
+        { "kind": "shards", "value": "x2", "text": "Dream Shards from skills" }
+      ],
       "notes": [
         "Dream Shards from research x2, x3 on Dec 25 and Dec 27. Shards from skills x2.",
         "Snom and Frosmoth appear from Dec 21, 3 p.m. Riolu in a red hat, and holiday Pikachu, Eevee and Spheal, appear more.",
@@ -32,6 +36,11 @@
         "Greengrass Isle (Expert Mode)": ["Sandshrew", "Sandslash", "Shuckle", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Tyrunt", "Tyrantrum", "Noibat", "Noivern", "Cutiefly", "Ribombee", "Drampa"],
         "Cyan Beach (Expert Mode)": ["Shuckle", "Piplup", "Prinplup", "Empoleon", "Cutiefly", "Ribombee", "Drampa"]
       },
+      "extras": [
+        { "kind": "candy", "value": "x1.5", "text": "candies from the day's first research" },
+        { "kind": "power", "value": "x3", "text": "Drowsy Power on Jan 1 (x1.5 on Jan 2 and 3)" },
+        { "kind": "exp", "value": "x2", "text": "sleep EXP on Jan 1 (x1.5 on Jan 2 and 3)" }
+      ],
       "notes": [
         "Candies from the first sleep research of the day x1.5.",
         "Jan 1: Drowsy Power x3 and sleep EXP x2. Jan 2 and 3: both x1.5."
@@ -55,6 +64,9 @@
         "Greengrass Isle (Expert Mode)": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Misdreavus", "Turtwig", "Grotle", "Torterra", "Chimchar", "Monferno", "Infernape", "Piplup", "Prinplup", "Empoleon", "Mismagius", "Cottonee", "Whimsicott", "Foongus", "Amoonguss", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"],
         "Cyan Beach (Expert Mode)": ["Growlithe (Hisuian Form)", "Arcanine (Hisuian Form)", "Piplup", "Prinplup", "Empoleon", "Cottonee", "Whimsicott", "Foongus", "Amoonguss", "Hawlucha", "Tinkatink", "Tinkatuff", "Tinkaton"]
       },
+      "extras": [
+        { "kind": "shards", "value": "x1.5", "text": "Dream Shards from research" }
+      ],
       "notes": [
         "Dream Shards from sleep research x1.5.",
         "The Candy Cram-o-matic is open."

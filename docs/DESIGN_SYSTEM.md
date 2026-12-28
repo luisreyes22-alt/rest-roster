@@ -2,7 +2,7 @@
 
 People come here from Pokémon Sleep, so DrowsyCraft should feel like the next screen of the game:
 same words, same order, same color meanings. Nothing is copied from it: icons are ours or Phosphor's,
-dishes and ingredients are our drawings (`dishart.js`: `IngredientIcon`, `DishPicture`),
+dishes, ingredients, islands and the Board's cup are our drawings (`dishart.js`: `IngredientIcon`, `DishPicture`, `IslandPicture`),
 the type is open source, and sprites come from PokéAPI.
 
 Colors, sizes and component classes live in the `<style>` block of `index.html`. This file explains
@@ -63,6 +63,13 @@ ones to the address in both `index.html` and `sw.js`.
 | `TeamStrength` (`.team-sum`) | A team's total and how much comes from berries, skills and dishes |
 | `FilterSheet` (`.filters`), `.filter-pick`, `TypeIcon` | The Box's and Who to raise's filters: a window laid out like the game's search, with pictures to tap. Type colors are `--type-*`, with Phosphor drawings (the dragon is ours) |
 | `FilterButton`, `QuickFilters` | What opens it, green with a number when something is on; the ones used most, and a chip to take each one off |
+| `IslandPicture` (`.island-pic`), `.place` | An island's scene, beside its name; `named` when it stands for it |
+| `SpecialtyDot`, `.tile[data-specialty]` | A specialty: its color, always with its drawing |
+| `Brings` (`.brings`) | What a Dream Team member brings a day: a drawing, the number and what it counts |
+| `Gives` (`.gives`), `EventBonus` | What an event gives, the same way |
+| `.go-fold` | Where to go for a later event, folded, with its islands' pictures on the row |
+| `Champion` (`.champion`) | Mondays: who won the week, with our cup (`DishArt.trophy`) |
+| `.sr-only` | Words only a screen reader needs, beside a drawing |
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
 | `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |

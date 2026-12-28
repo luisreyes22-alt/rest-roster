@@ -26,3 +26,10 @@ test("dishes look like what their name says", () => {
   assert.equal(shape("Teatime"), "scones");
   assert.equal(shape("Caesar Salad"), "salad");
 });
+
+test("every island has its own scene, Expert Mode has a mark, and a new one still gets one", () => {
+  for (const name of Object.keys(game.islands)) assert.ok(Art.ISLANDS[name.replace(/ \(Expert Mode\)$/, "")], name);
+  const all = [...Object.keys(game.islands), "Somewhere New"].map(Art.island);
+  assert.equal(new Set(all).size, all.length);
+  for (const svg of [...all, Art.trophy()]) assert.ok(svg.startsWith("<svg") && !/NaN|undefined|null/.test(svg));
+});

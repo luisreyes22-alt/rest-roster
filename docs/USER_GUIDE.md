@@ -201,7 +201,7 @@ calendar adds them, with a reminder at 6 p.m. on each first night. Adding it aga
 them. **This one in Google Calendar** adds just the next one there.
 
 The game's events, typed in from the official news, are in date order: one that is on now or starts before the
-full moon comes first, later ones at the bottom. If an event's bonus falls on the full moon week, the Dream Team card
+full moon comes first, later ones at the bottom. Each thing an event gives is a drawing with its number; **Everything about it** has the rest. If an event's bonus falls on the full moon week, the Dream Team card
 says so. When an event's bonus changes teams (like Ice-type
 helpers in Holiday 2026), **Dream Team** counts it that week, with a switch to turn it off, only on the islands
 where it applies, and shows teams with and without it. During a Candy Boost, a Pokemon's **Level up** shows its candies with the boost too.
@@ -318,6 +318,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-28 (more pictures)**: Every island has its own picture. Dream Team and Events show drawings with their number instead of sentences, the Box shows each one's specialty and berry, and on Mondays the winner of the week gets a cup.
 - **2026-12-28 (filters with pictures)**: The Box and Who to raise have a new **Filters** button: tap the types, berries and ingredients by their picture, or choose Main Skills and Sub Skills, like in the game. Choose as many as you want.
 - **2026-12-28 (Board news)**: With the Board notifications on, you also hear when someone passes you and, on Monday, who won the week.
 - **2026-12-28 (I did it, and keep it?)**: After raising, evolving or using a seed or mint, one tap updates that Pokémon and takes the candies and Dream Shards off yours. When you add or scan a new one, DrowsyCraft says if it's worth keeping.

@@ -345,3 +345,12 @@ test("who to raise: each step's gain is what the whole search finds with that Po
   }
   assert.ok(globalThis.DreamTeam.raisesElsewhere(game, box, { ...week, boost }, b.steps).every(s => s.also <= s.of));
 });
+
+test("each member says what they find and what their main skill does, as in their sentences", () => {
+  const members = plan(game, roster, { ...WEEK, goal: "strength" }).options[0].teams.flatMap(t => t.members), kinds = new Set();
+  for (const m of members) {
+    kinds.add(m.does.kind); assert.ok(m.does.times >= 0);
+    for (const [name, n] of m.finds) assert.ok(n > 0 && m.reasons[0].startsWith("Finds ") && m.reasons[0].includes(`${n.toLocaleString("en-US")} ${name}`));
+  }
+  assert.ok(members.some(m => m.finds.length) && kinds.has("strength"));
+});

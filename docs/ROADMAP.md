@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v114 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v115 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -817,3 +817,14 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   the two switches (all of them, only unlocked) for ingredients and Sub Skills. What nobody in the Box has is faded and keeps its place.
   - Berries, Ingredients, Skills and Shiny stay in sight as one-tap chips; "All" is gone, tapping one again turns it off.
   - The type pictures are Phosphor's (the dragon is ours), not the game's. The phone's Back button closes the window without changes.
+- 2026-12-28 (v115): Five visual changes Luis approved together, all drawings instead of words:
+  - Dream Team: each member's berries, ingredients and main skill are a drawing with its number (`Brings`; `finds` and `does` from dreamteam.js).
+    The sentences are under Details. The heart marks a favorite berry.
+  - Every island has its own scene (`DishArt.island`, `IslandPicture`), ours, wherever its name was: Home, Events, Island plan, Dream Team, Board.
+    Expert Mode is the same one with a gold star.
+  - Events: what an event gives is a drawing and a number each. What changes a team comes from its `bonus` (`SleepEvents.bonusParts`); the rest from
+    a new optional field in events.json, `extras`, typed with each new event. `notes` keeps everything in full, folded. Where to go is folded
+    for events that start later than tomorrow, with its islands' pictures in sight.
+  - Box: each one's specialty as a color with its drawing, and its berry. The quick filters have the same drawings, so they explain them.
+  - Mondays, Home and the Board open with who won the week (`Champion`), until the game's day ends at 4 a.m. On Tuesday only a crown is left,
+    in Last week. Home listens to last week's numbers only on Mondays.
