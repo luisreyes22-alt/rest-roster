@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v111 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v112 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -790,3 +790,13 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   - A finished week goes into History with the winner's island (none if a tie was on different ones). Weeks from before keep theirs.
   - Fair score (Luis): the number divided by 1 + the area bonus (`Sync.fairScores`), beside the real one, which still decides the week. The
     bonus multiplies everything a team adds (see v101), but it can grow during the week, so it's an estimate.
+- 2026-12-28 (v112): "I did it" and "Keep it?", asked for together. Changing only the level left the frequency, carry limit, skill
+  and RP as they were. `Formulas.done` works out what a level, an evolution, a seed or a mint changes, RP included (the production
+  formula gives the game's RP within 0.1% for 95% of a real Box, 2.7% off at most). The buttons are on a Pokémon's page and in Who to
+  raise; the candies and Dream Shards typed go down with them, and Undo gives both back. Growing by sleeping has its own button,
+  since it costs nothing.
+- `Formulas.newcomer` compares a new Pokémon with its line at Lv. 60 and by the rule of Who can go; `DreamTeam.newcomers` says what it
+  adds to the best team of each island, as it is and raised. Less than 1% isn't mentioned, and over 30 new ones at once get no answer
+  (that's filling in a Box). Shinies, legendaries and event forms are never told to go for being weak.
+- Candies are kept under the game's own name for them: Pichu's are Pikachu Candies, and regional forms share their species' (Bulbapedia
+  and WikiDex, "Candy (Sleep)"). `openWeek` moves what was typed under the old names. Lines for Who can go still split regional forms.

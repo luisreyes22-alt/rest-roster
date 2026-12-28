@@ -235,6 +235,8 @@ button:disabled { cursor: not-allowed; }
 .raise summary:focus-visible { outline-offset: -3px; border-radius: var(--radius-card); }
 .raise details[open] > summary > i { transform: rotate(180deg); }
 .raise-more { display: grid; gap: 4px; justify-items: start; padding: 6px 14px 14px 72px; color: var(--text-secondary); } .raise-more .btn { min-height: 44px; margin-top: 6px; padding: 8px 18px; font-size: 14px; }
+.keep-it { display: flex; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--border-strong); background: var(--surface-alt); font-size: 14px; line-height: 1.4; }
+.keep-it b { font-size: 16px; } .keep-it[data-answer="keep"] { border-color: var(--accent); background: var(--accent-soft); } .keep-it > i { color: var(--accent-strong); margin-top: 1px; }
 .raise-pay { margin: 0 14px; padding: 6px 0 12px; border-top: 1px solid var(--border); } .raise-pay > p { margin-top: 4px; font-weight: 700; }
 .dt-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--border); }
 .dt-tools .chip { flex-direction: column; gap: 3px; min-width: 0; min-height: 50px; padding: 5px 2px; border: none; border-radius: var(--radius-control); background: none; font-size: 13px; line-height: 1.2; }

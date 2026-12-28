@@ -12,6 +12,11 @@ onmessage = ({ data }) => {
     } catch (e) { console.error(e); postMessage({ error: true }); }
     return;
   }
+  if (data.newcomers) { // what each new Pokemon would bring
+    try { postMessage({ found: DreamTeam.newcomers(game, data.roster, data.week, data.newcomers) }); }
+    catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   if (data.islandPlan) { // the strongest team on each island, then who to build
     try {
       const found = DreamTeam.islandPlan(game, data.roster, data.week, found => postMessage({ found, partial: true }));

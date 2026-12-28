@@ -52,9 +52,12 @@ test("what evolving costs", () => {
 });
 
 test("a line shares its candies, event forms too", () => {
-  assert.strictEqual(F.candyOf("Raichu"), "Pichu");
-  assert.strictEqual(F.candyOf("Pikachu (Halloween)"), "Pichu");
+  assert.strictEqual(F.candyOf("Raichu"), "Pikachu");
+  assert.strictEqual(F.candyOf("Pikachu (Halloween)"), "Pikachu");
   assert.strictEqual(F.candyOf("Vaporeon"), "Eevee");
+  assert.strictEqual(F.candyOf("Clodsire"), "Wooper");
+  assert.strictEqual(F.candyOf("Gourgeist (Jumbo Variety)"), "Pumpkaboo");
+  for (const s of Object.keys(game.species)) assert.ok(game.species[F.candyOf(s)] || F.candyOf(s) === "Pumpkaboo", s);
 });
 
 test("the level their candies and shards reach", () => {
@@ -126,4 +129,41 @@ test("the plan covers every island whose berries don't change, and builds only w
   assert.ok(Math.abs(r.islands.find(i => i.island === island).total - now) < now * 0.005);
   assert.ok(Math.abs(then - now - top.gains[island]) < now * 0.01, `${top.gains[island]} vs ${then - now}`);
   assert.deepStrictEqual(D.islandPlan(game, box.slice(0, 4), week).builds, []);
+});
+
+test("done: what they did in the game changes everything that depends on it", () => {
+  const p = { ...mon("a", "Raichu", 24, { sub: ["Skill Trigger S", "Helping Speed M", "Skill Level Up S"] }), rp: 1000 }, before = JSON.stringify(p);
+  const up = F.done(p, { level: 50 });
+  assert.strictEqual(JSON.stringify(p), before);
+  assert.strictEqual(up.level, 50);
+  assert.strictEqual(up.mainSkillLevel, 2); // unlocked at Lv. 50
+  assert.ok(Math.abs(F.freqToSecs(up.frequency) - game.species.Raichu.baseFrequency * (1 - 0.002 * 49) * 0.86) <= 2);
+  assert.strictEqual(up.rp, Math.round(F.production(up, { fullRP: true }).total));
+  assert.strictEqual(F.done({ ...p, rp: 0 }, { level: 50 }).rp, 0); // one without RP stays without it
+  assert.strictEqual(F.done(p, { minted: true }).minted, true);
+  assert.strictEqual(F.done({ ...p, subskills: { 25: { name: "Helping Speed M", locked: true } } }, { level: 25 }).subskills[25].locked, false);
+  // The nickname stays; the species' own name follows it
+  assert.strictEqual(F.done(mon("x", "Eevee"), { into: "Espeon" }).name, "x");
+  assert.strictEqual(F.done(mon("x", "Eevee", 30, { name: "Eevee" }), { into: "Espeon" }).name, "Espeon");
+});
+
+test("keep it?: how a new one compares with its line", () => {
+  const old = mon("old", "Raichu", 20), good = mon("good", "Raichu", 50, { mainSkillLevel: 3 });
+  assert.deepStrictEqual(F.newcomer([mon("z", "Pinsir")], old), { place: 1, of: 1, better: null, instead: [] });
+  const worse = F.newcomer([good], old);
+  assert.deepStrictEqual([worse.place, worse.of, worse.better.better.id], [2, 2, "good"]);
+  const better = F.newcomer([old], good);
+  assert.deepStrictEqual([better.place, better.better, better.instead.map(x => x.id)], [1, null, ["old"]]);
+  assert.strictEqual(F.newcomer([mon("w", "Wooper")], mon("c", "Clodsire")).of, 1); // the same candies, but another line
+});
+
+test("keep it?: what new ones would bring to the teams is what the plan finds with them in", () => {
+  const box = [mon("a", "Raichu", 30), mon("b", "Blastoise", 28), mon("c", "Feraligatr", 25), mon("d", "Pinsir", 30), mon("e", "Gengar", 30)];
+  const star = mon("star", "Raichu", 60, { mainSkillLevel: 6, sub: ["Berry Finding S", "Helping Speed M"] }), baby = mon("baby", "Bagon", 10), week = { pot: 60 };
+  const r = D.newcomers(game, box, week, [star, baby]), sum = list => Object.fromEntries(D.islandPlan(game, list, week).islands.map(i => [i.island, i.total]));
+  const now = sum(box), then = sum([...box, star]);
+  assert.ok(r.star.now && Math.abs(then[r.star.now.island] / now[r.star.now.island] - 1 - r.star.now.share) < 0.01);
+  assert.ok(r.baby.later && r.baby.later.into === "Salamence" && !(r.baby.now && r.baby.now.share > r.baby.later.share));
+  assert.deepStrictEqual(D.newcomers(game, [...box, star], week, [star]).star.now, r.star.now); // itself in the Box doesn't count
+  assert.deepStrictEqual(D.newcomers(game, box.slice(0, 3), week, [star]), { star: { now: null, later: null } });
 });

@@ -1121,6 +1121,16 @@
       frequency: secsText(secs / ribbonSpeeds(left)[step] * ribbonSpeeds(sp.remainingEvolutions)[step] * sp.baseFrequency / from.baseFrequency),
       mainSkillLevel: Math.min(max, (up.mainSkillLevel || 1) + times), carryLimit: up.carryLimit - from.carryLimitBase + sp.carryLimitBase + 5 * times };
   }
+  // The Pokemon after something done to it in the game: {level}, {into} (evolved), {skillLevel}, {sub} or {minted}. The
+  // rest follows: frequency, Carry Limit, main skill, the sub skills it unlocks, and its RP, by the game's own formula.
+  // One without a nickname takes the new species' name.
+  function done(p, change) {
+    const next = change.into ? evolved(p, p.level, change.into) : changed(p, change), level = next.level || 1;
+    next.subskills = Object.fromEntries(Object.entries(next.subskills || {}).map(([s, x]) => [s, x && "locked" in x ? { ...x, locked: +s > level } : x]));
+    if (change.into && p.name === p.species) next.name = change.into;
+    const rp = p.rp > 0 && production(next, { fullRP: true });
+    return rp ? { ...next, rp: Math.round(rp.total) } : next;
+  }
   // What it can end up as: every last evolution of its line from here, or itself
   const lastForms = species => { const next = evolvesTo(species); return next.length ? next.flatMap(lastForms) : [species]; };
 
@@ -1152,12 +1162,16 @@
     }
     return { candy, needs };
   }
-  // Whose candies it uses: its line's first species, and event forms share them
-  function candyOf(species) {
+  // Its line's first species; event forms are in the line of their usual one
+  function firstOf(species) {
     let name = (species || "").replace(/ \((Holiday|Halloween|Captain)\)$/, "");
-    while (GAME.species[name]?.evolvesFrom) name = GAME.species[name].evolvesFrom;
+    while (GAME?.species?.[name]?.evolvesFrom) name = GAME.species[name].evolvesFrom;
     return name;
   }
+  // Whose candies it uses, by the game's name for them (Bulbapedia and WikiDex, "Candy (Sleep)"): the line's first species, not
+  // counting most babies, and regional forms and sizes share them
+  const BABY_CANDY = { Pichu: "Pikachu", Cleffa: "Clefairy", Igglybuff: "Jigglypuff", Bonsly: "Sudowoodo", "Mime Jr.": "Mr. Mime", Wynaut: "Wobbuffet", Happiny: "Chansey" };
+  const candyOf = species => { const first = firstOf(species).replace(/ \((Alolan Form|Paldean Form|Hisuian Form|\w+ Variety)\)$/, ""); return BABY_CANDY[first] || first; };
   // The highest level these candies and shards reach, the same level if none
   function levelWithin(p, candy, shards, boost) {
     let lv = p.level || 1;
@@ -1190,7 +1204,7 @@
       if (!sp) continue;
       const slots = SLOT_LEVELS.every(s => p.subskills?.[s]?.name);
       if (!(freqToSecs(p.frequency) > 0) || !p.ingredients?.[30] || !p.ingredients?.[60] || !slots || !p.nature) { unknown++; continue; }
-      const key = candyOf(p.species), ends = lastForms(p.species);
+      const key = firstOf(p.species), ends = lastForms(p.species);
       if (!lines.has(key)) lines.set(key, []);
       lines.get(key).push({ p, ends: Object.fromEntries(ends.map(e => [e, worthKeeping(p, e)])) });
     }
@@ -1218,6 +1232,15 @@
       const better = all.map(x => x.p).filter(p => !going.has(p.id)).sort((a, b) => (b.level || 0) - (a.level || 0))[0];
       return better && { pokemon, better, more: Math.min(...lastForms(pokemon.species).map(e => power(better, e) / power(pokemon, e) - 1)), power: Math.max(...lastForms(pokemon.species).map(e => power(pokemon, e))) };
     }).filter(Boolean).sort((a, b) => a.power - b.power) };
+  }
+  // How a new Pokemon compares with those of its line in the Box, once evolved and at Lv. 60 (each at its best form):
+  // {place, of, better: canGo's answer if another replaces it, instead: those it replaces}
+  function newcomer(roster, p) {
+    const line = roster.filter(x => x.id !== p.id && GAME.species[x.species] && firstOf(x.species) === firstOf(p.species));
+    const best = x => Math.max(...lastForms(x.species).map(e => production(evolved(x, COVER_LEVEL, e))?.total || 0)), mine = best(p);
+    const before = new Set(canGo(line).list.map(x => x.pokemon.id)), { list } = canGo([...line, p]);
+    return { place: 1 + line.filter(x => best(x) > mine).length, of: line.length + 1, better: list.find(x => x.pokemon.id === p.id) || null,
+      instead: list.filter(x => x.better.id === p.id && !before.has(x.pokemon.id)).map(x => x.pokemon) };
   }
   // Every change that could be made to a Pokemon now, one step each: {kind, options} where options are what may
   // come out (a Sub Skill Seed picks at random), or null for none. kind: "candy", "main", "sub" or "mint".
@@ -1311,7 +1334,7 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder, evolved, lastForms, evolveCost, candyOf, levelWithin, canGo,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder, evolved, done, newcomer, seedable, lastForms, evolveCost, candyOf, levelWithin, canGo,
     COVER_LEVEL, LEGENDARY, coverage,
   };
 });
