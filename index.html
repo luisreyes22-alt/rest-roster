@@ -321,6 +321,10 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .shiny-tile > span { max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.25; }
 .shiny-tile[aria-pressed=true], .shiny-tile[aria-expanded=true] { border-color: var(--accent); background: var(--accent-soft); }
 .shiny-tile[aria-pressed=false] { opacity: .6; }
+.player-shinies > :first-child { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 0; list-style: none; }
+.player-shinies > summary::-webkit-details-marker { display: none; } .player-shinies[open] > summary > i { transform: rotate(180deg); }
+.player-shinies .who { flex: 1; min-width: 0; } .player-shinies h2 { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; } .player-shinies .who .hint { display: block; font-weight: 500; }
+.player-shinies .latest { display: flex; gap: 6px; } .player-shinies .many { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 800; }
 .shiny-open { display: flex; align-items: flex-end; gap: 10px; margin-top: 10px; }
 .shiny-open label { flex: 1; min-width: 0; margin: 0; }
 .board-table { width: 100%; border-collapse: collapse; font-size: 14px; }

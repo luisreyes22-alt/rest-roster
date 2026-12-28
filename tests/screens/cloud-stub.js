@@ -6,7 +6,7 @@
   const now = () => S().postingWeek(new Date()), powers = [9200000, 10150000, 6100000];
   const scoresOf = week => names.map((name, i) => ({ name, power: week === now() ? powers[i] : powers[i] * 2, at: Date.now(), days: { [S().boardDay(new Date())]: powers[i] } }));
   const places = Object.fromEntries(names.map((name, i) => ["u" + (i + 1), { name, island: "Cyan Beach", bonus: 20 }]));
-  const board = () => ({ players: names, shinyLog: [], shinyBaseCounts: {}, weeks: [3, 2, 1].map(k => {
+  const board = () => ({ players: names, shinyLog: ["Eevee", "Pichu", "Ralts", "Gastly"].map((species, i) => ({ id: "s" + i, player: names[1], species, date: "2026-12-0" + (i + 1), note: "" })), shinyBaseCounts: {}, weeks: [3, 2, 1].map(k => {
     const week = S().addDays(now(), -7 * k), scores = scoresOf(week);
     return { id: "week_" + week, week, year: S().seasonOf({ week }), dateLabel: S().weekLabel(week), island: "Cyan Beach", dishType: "", winners: S().winnersOf(scores), scores: Object.fromEntries(scores.map(s => [s.name, s.power])), note: "" };
   }) });

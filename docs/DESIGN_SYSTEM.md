@@ -82,6 +82,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
 | `.board-table` | Small number table, best of each row in green and bold |
 | `.rank`, `.power-rank` | Snorlax's rank: its ball (our drawing, `--ball-*`) and number; only the number where a name doesn't fit |
+| `.player-shinies` | Shiny Log: a player's folded list, with their name, latest three and how many always in sight |
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
 | `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
