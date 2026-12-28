@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v104 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v105 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -747,3 +747,20 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
     seeing who's ahead is why people open it; the number to post still shows without scrolling on a phone with three players.
   - Choices of two to four use one switch (`.chips.seg`), so filters and tabs no longer look like buttons.
   - Dream Team shows where a team's strength comes from as a bar (`TeamStrength`) instead of a sentence.
+- 2026-12-27 (v105): First stage of a review of every screen, pop-up and color: what got in the way.
+  - Removing a Pokémon asks across the whole bottom bar, with Cancel; before, "Sure?" was cut off on narrow phones.
+  - Edit many at once is a card for each Pokémon under 1360 px, and a table above. The table hid the second digit of the level.
+  - Expert Mode's berries open as wide as the form. Compare says each Pokémon's level, and its RP if that's the same too.
+  - Messages show above the tab bar instead of over the title, red when something failed. Tick boxes are our own, so they aren't
+    white squares at night. Bringing in a copy asks in the app's own window (`Ask`), and can now be canceled.
+  - Second stage, the shared pieces: gold icons were under 3:1 by day (`--gold-icon`), dark Pokémon got lost at night
+    (`--behind-mon`), and the pills and coral are calmer at night. The magnifier is a line, since a small filled one looked like a dot.
+  - Every notice uses `.btn`. Of the ones that aren't a problem only the most important shows, so they don't push the screen down.
+  - The splash shows the sleeping drawing, as its words say. `splash.jpg` stays in the repo but the app no longer loads it (300 KB less).
+  - Third stage, Dream Team: on a phone the team comes right after the list of teams, before Who to raise, which was several screens long.
+    Who to raise shows the cost and the gain (`.raise`); the rest opens with a tap. The species shows only next to a nickname.
+  - Fourth stage, every other screen: names are never split in the middle (Home, Box forms on their own line), Who can go makes the one
+    leaving the big one and has its buttons inside, lists always say the name and then the level (`NameLv`), choices of one use
+    `.chips.seg`, and on a computer every screen starts at the same left edge. The sheet keeps the game's order, level first.
+  - Fifth stage, polish: one ring on a field in use, 44 px in the sidebar and the sheet's arrows, dates written the same way,
+    and Events no longer says Dream Team counts a bonus on an island where it doesn't.

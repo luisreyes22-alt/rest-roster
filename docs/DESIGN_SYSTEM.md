@@ -27,7 +27,8 @@ how to use them; it doesn't repeat their values.
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
 | Actions, section bars | green | bright green |
 | Where you are in a Pokémon, Back | coral | coral |
-| Behind a Pokémon or ingredient | pale yellow circle | blue circle |
+| Behind a Pokémon or ingredient | pale yellow circle | blue circle, lighter behind a Pokémon (`--behind-mon`) so the dark ones show |
+| Gold icons (sparkle, crown, lightning) | `--gold-icon`, darker than the gold borders | bright gold |
 
 Type is M PLUS Rounded 1c (500, 700, 800). Its request lists the characters we use so it stays small; add new
 ones to the address in both `index.html` and `sw.js`.
@@ -62,6 +63,10 @@ ones to the address in both `index.html` and `sw.js`.
 | `TeamStrength` (`.team-sum`) | A team's total and how much comes from berries, skills and dishes |
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
+| `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |
+| `.go` | Who can go: the one leaving, big, the better one small beside its name, and its two buttons inside the card |
+| `NameLv` | A Pokémon in a list: its name and then its level, never split |
+| `.card.fold` | A card that is only a `details`, closed at the height of one row |
 | `.dt-tools`, `.box-tools` | Small actions with the icon over the name |
 | `.chips.fit` | A chip row where every choice must show: under 375 px the chips get smaller instead of scrolling |
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
@@ -70,6 +75,12 @@ ones to the address in both `index.html` and `sw.js`.
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
 | `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
+| `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
+| `Notice`, `.notice-line` | Stays until dealt with. What went wrong always shows; the others one at a time (`dataNotices`) |
+| `Ask` (`.ask`) | A question over the screen, instead of the browser's own window |
+| `.sheet-foot[data-sure]` | The bottom bar while it asks before removing |
+| `.berry-fields`, `.berry-list` | Expert Mode's favorite berries, and the list that opens across them |
+| `.bulk` | Edit many at once: cards under 1360 px, a table above |
 | `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |

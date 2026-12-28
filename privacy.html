@@ -10,19 +10,22 @@
   // Same day or night look as the app
   try { const t = localStorage.getItem("pks_theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) {}
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&amp;text=%20!%22%23%24%25%26'()*%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%C3%81%C3%89%C3%8D%C3%93%C3%9A%C3%9C%C3%91%C3%A1%C3%A9%C3%AD%C3%B3%C3%BA%C3%BC%C3%B1%C2%A1%C2%BF%C2%B7%C3%97%E2%80%A6%E2%80%93%E2%80%94%E2%88%92%E2%80%99%E2%80%98%E2%80%9C%E2%80%9D%E2%86%A9%E2%9C%93%C2%B0&amp;display=swap" rel="stylesheet"/>
 <style>
 :root { --bg: #F3F7F1; --surface: #FFFFFF; --border: #D5DED1; --text-primary: #424542; --text-secondary: #5A615A; --accent-strong: #0A7338; --accent-soft: #DDF7E4; }
 [data-theme="dark"] { --bg: #0D2149; --surface: #17346B; --border: #35599C; --text-primary: #F1F6FF; --text-secondary: #C4D6F5; --accent-strong: #74EDA3; --accent-soft: #1B4F63; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: var(--bg); color: var(--text-primary); font: 500 16px/1.6 'Nunito', -apple-system, 'Segoe UI', sans-serif; }
+body { background: var(--bg); color: var(--text-primary); font: 500 16px/1.6 'M PLUS Rounded 1c', 'Nunito', -apple-system, 'Segoe UI', sans-serif; }
 main { max-width: 720px; margin: 0 auto; padding: 24px 18px 56px; }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-strong); font-weight: 800; text-decoration: none; }
 .back img { border-radius: 50%; }
-h1 { font-size: 30px; line-height: 1.2; margin: 14px 0 4px; letter-spacing: -0.01em; }
+h1 { font-size: 30px; font-weight: 800; line-height: 1.2; margin: 14px 0 4px; letter-spacing: -0.01em; }
 .updated { color: var(--text-secondary); font-size: 14px; }
 .short { background: var(--accent-soft); border-radius: 16px; padding: 14px 18px; margin: 20px 0 8px; }
 section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-top: 14px; }
-h2 { font-size: 19px; margin-bottom: 6px; }
+h2 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
 p + p, p + ul, ul + p { margin-top: 8px; }
 ul { padding-left: 22px; }
 li + li { margin-top: 4px; }

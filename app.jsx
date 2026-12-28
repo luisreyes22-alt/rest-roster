@@ -94,7 +94,9 @@ const POKE_ICONS = {
   // A Poké Ball under a magnifying glass
   "poke-search": <g><path fillRule="evenodd" d="M10 1a9 9 0 0 1 7.300 14.200l5 5a1.500 1.500 0 0 1-2.100 2.100l-5-5A9 9 0 1 1 10 1zm0 2.400a6.600 6.600 0 1 0 0 13.200 6.600 6.600 0 0 0 0-13.200z"/><Ball x={10} y={10} r={5}/></g>,
   // A Poké Ball asleep in the moon
-  "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z" opacity=".55"/><Ball x={17} y={8} r={5.800}/></g>,
+  "poke-dream": <g><path d="M11.500 1.500A10.700 10.700 0 1 0 22.600 14.600 8.700 8.700 0 0 1 11.500 1.500z"/><Ball x={17} y={8} r={5.800}/></g>,
+  // Drawn as a line: filled in, a small one looks like a dot
+  "search": <path d="M10.500 2a8.500 8.500 0 0 1 6.700 13.700l4.400 4.400a1.400 1.400 0 0 1-2 2l-4.400-4.400A8.500 8.500 0 1 1 10.500 2zm0 2.800a5.700 5.700 0 1 0 0 11.400 5.700 5.700 0 0 0 0-11.400z" fillRule="evenodd"/>,
   // Trophy with a Poké Ball
   "poke-trophy": <g><path fillRule="evenodd" d="M5.500 1.500h13v2H22v3a5 5 0 0 1-4.300 5 6.500 6.500 0 0 1-4.200 3.300v3.700H17a1 1 0 0 1 1 1v3H6v-3a1 1 0 0 1 1-1h3.500v-3.700a6.500 6.500 0 0 1-4.200-3.300A5 5 0 0 1 2 6.500v-3h3.500zm-1.700 3.700v1.300a3.200 3.200 0 0 0 1.700 2.800V5.200zm16.400 0h-1.700v4.100a3.200 3.200 0 0 0 1.700-2.800z"/><circle cx="12" cy="7.600" r="4.900" fill="var(--icon-bg, var(--surface))"/><Ball x={12} y={7.600} r={4.200}/></g>,
 };
@@ -156,19 +158,19 @@ function PokemonSprite({species, size, isShiny}) {
         border:"1px solid var(--border)",display:"flex",alignItems:"center",justifyContent:"center",
         flexShrink:0,fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)",position:"relative"}}>
         {species?.[0] || "?"}
-        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--gold-line)"}}/>}
+        {isShiny && <Icon name="sparkle" size={s*0.32} style={{position:"absolute",top:-2,right:-2,color:"var(--gold-icon)"}}/>}
       </div>
     );
   }
   return (
     <div className={isEventForm(species) ? "event-form" : undefined} title={isEventForm(species) ? "Event Pokémon" : undefined}
-      style={{width:s,height:s,borderRadius:"50%",background:"var(--bubble)",
+      style={{width:s,height:s,borderRadius:"50%",background:"var(--behind-mon)",
       border:isShiny?"2px solid var(--gold-line)":"none",flexShrink:0,position:"relative"}}>
-      {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-muted)"}}>{species?.[0]}</span>}
+      {!loaded && <span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:s*0.4,fontWeight:700,color:"var(--text-primary)"}}>{species?.[0]}</span>}
       <img src={url} alt="" loading="lazy" decoding="async" onError={()=>setBroken(true)} onLoad={e=>{ const img = e.currentTarget; (img.decode ? img.decode() : Promise.resolve()).catch(()=>{}).then(()=>setLoaded(true)); }}
         style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%",display:"block"}}/>
       {isShiny && <Icon name="sparkle" size={Math.max(14, s*0.32)} style={{position:"absolute",top:-5,right:-5,color:"var(--gold-line)",
-        filter:"drop-shadow(0 0 2px var(--surface))"}}/>}
+        filter:"drop-shadow(0 0 1px var(--on-gold))"}}/>}
     </div>
   );
 }
@@ -366,7 +368,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     if (allowed === false || (allowed === null && saved?.uid !== user.uid)) {
       await C.signOut(); store.remove(CLOUD_KEY);
       patch({status: "off", user: null, refused: allowed === false ? (user.email || "This account") : null});
-      if (allowed !== false) notify("Sync needs internet the first time");
+      if (allowed !== false) notify("Sync needs internet the first time", null, true);
       return;
     }
     const remote = await C.readAll(user);
@@ -454,7 +456,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     try { await begin(await C.signIn()); }
     catch (e) {
       patch({status: "off"});
-      if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") notify("Couldn't sign in. Try again in a moment.");
+      if (e?.code !== "auth/popup-closed-by-user" && e?.code !== "auth/cancelled-popup-request") notify("Couldn't sign in. Try again in a moment.", null, true);
     }
   }
   async function signOut() {
@@ -467,7 +469,7 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   async function deleteAccount() {
     // Asked first in the Box's Options menu
     const user = live.current?.user;
-    if (!user) return notify("Couldn't delete it. Try again with internet.");
+    if (!user) return notify("Couldn't delete it. Try again with internet.", null, true);
     let started = false;
     try {
       // From the first thing deleted, this device forgets it was synced: whatever happens next, the Box stays
@@ -479,9 +481,9 @@ function useCloud(roster, setRoster, notify, onForgotten) {
     }
     catch (e) {
       console.warn("Sync:", e);
-      if (!started) return notify(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? "Nothing was deleted." : e?.code === "auth/popup-blocked" ? "Nothing was deleted: your browser blocked Google's window. Allow it and try again." : "Nothing was deleted. Try again with internet.");
+      if (!started) return notify(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? "Nothing was deleted." : e?.code === "auth/popup-blocked" ? "Nothing was deleted: your browser blocked Google's window. Allow it and try again." : "Nothing was deleted. Try again with internet.", null, true);
       patch({status: "off", user: null});
-      notify("Some of it couldn't be deleted. Sign in and delete it again. Your Box stays on this device.");
+      notify("Some of it couldn't be deleted. Sign in and delete it again. Your Box stays on this device.", null, true);
     }
   }
   const dismissRefused = () => patch({refused: null});
@@ -608,7 +610,8 @@ const NOTICE_TONES = {
   warn: ["var(--danger-bg)", "var(--danger)", "warning"],
   info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
 };
-// A message that stays until it's dealt with. actions: [label, onClick], the first is the main one.
+// A message that stays until it's dealt with. actions: [label, onClick, detail], the first is
+// the main one; with details or more than two, each goes on its own row.
 function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
   const [bg, line, toneIcon] = NOTICE_TONES[tone], icon = ownIcon || toneIcon;
   // Compact: a smaller box whose buttons sit under the words, for reminders that shouldn't cover a screen
@@ -635,12 +638,11 @@ function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
           <div style={{fontSize:14,lineHeight:1.45,marginTop:2}}>{children}</div>
         </div>
       </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
-        {actions.map(([label, onClick], i) => (
-          <button key={label} onClick={onClick} style={{flex:"1 1 130px",padding:"11px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,
-            border:`1px solid ${i ? "var(--border-strong)" : "var(--accent)"}`,background:i ? "var(--surface)" : "var(--accent)",color:i ? "var(--text-primary)" : "var(--on-accent)"}}>{label}</button>
+      {actions.length > 0 && <div className={actions.length > 2 || actions.some(a => a[2]) ? "notice-actions rows" : "notice-actions"}>
+        {actions.map(([label, onClick, detail], i) => (
+          <button key={label} className={i ? "btn quiet" : "btn"} onClick={onClick}><span>{label}{detail && <small>{detail}</small>}</span></button>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -664,14 +666,13 @@ class ErrorGuard extends React.Component {
   }
 }
 
-function Toast({msg, onUndo}) {
+// Says what just happened, above the tab bar. bad: something went wrong.
+function Toast({msg, onUndo, bad}) {
   return (
-    <div role="status" style={{position:"fixed",top:70,left:"50%",transform:"translateX(-50%)",
-      background:"var(--success)",color:"var(--on-danger)",padding:"10px 20px",
-      borderRadius:20,fontSize:14,fontWeight:600,zIndex:100,
-      boxShadow:"0 4px 16px rgba(43,36,23,0.2)",width:"max-content",maxWidth:"calc(100vw - 32px)",display:"flex",alignItems:"center",gap:12}}>
-      <span style={{flex:1}}>{msg}</span>
-      {onUndo && <button onClick={onUndo} style={{padding:"8px 16px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--surface)",color:"var(--text-primary)",fontSize:14,fontWeight:700}}>Undo</button>}
+    <div className="toast" role={bad ? "alert" : "status"} data-bad={bad || undefined}>
+      <Icon name={bad ? "warning" : "check-circle"} size={20}/>
+      <span>{msg}</span>
+      {onUndo && <button onClick={onUndo}>Undo</button>}
     </div>
   );
 }
@@ -688,7 +689,7 @@ function IngredientBubbles({pokemon, speciesData, onUpdateIngredient}) {
   });
   const edited = slots.find(s => s.key === editing);
   return (
-    <div>
+    <div className="ing-parts">
       <div className="bubbles">
         {slots.map(s => {
           const inside = (
@@ -710,7 +711,7 @@ function IngredientBubbles({pokemon, speciesData, onUpdateIngredient}) {
         })}
       </div>
       {edited && (
-        <div style={{marginTop:12}}>
+        <div className="ing-edit" role="group" aria-label={`Lv. ${edited.at} ingredient`}>
           <div className="hint" style={{marginBottom:6}}>Lv. {edited.at} ingredient</div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             {[...new Set(edited.options.filter(o => o.amount > 0).map(o => o.ingredient)), ""].map(ing => (
@@ -737,6 +738,11 @@ function NatureEffects({nature, minted}) {
   );
 }
 
+// Lists say who first and then the level, which never leaves "Lv." at the end of a line
+const NameLv = ({p}) => <React.Fragment>{p.name} <span className="lv" style={{whiteSpace:"nowrap"}}>Lv. {p.level}</span></React.Fragment>;
+// "Pikachu (Halloween)": its name and its form, so a small space doesn't cut the part that tells them apart
+const nameParts = name => /^(.+?) \((.+)\)$/.exec(name)?.slice(1) || [name];
+
 // Everything about one Pokémon, in the order the game shows it. `power` is ours and goes first,
 // since it's what people open DrowsyCraft for.
 function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngredient, folded}) {
@@ -746,7 +752,7 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
     <React.Fragment>
       <div style={{height:14}}/>
       {pokemon.berry && <div className="row"><span className="tag">Berries</span><span style={{display:"flex",alignItems:"center",gap:10}}><span className="bubble"><BerryIcon name={pokemon.berry} size={38}/></span>{pokemon.berry}</span></div>}
-      {speciesData && <div className="row"><span className="tag">Ingredients</span><IngredientBubbles pokemon={pokemon} speciesData={speciesData} onUpdateIngredient={onUpdateIngredient}/></div>}
+      {speciesData && <div className="row ing"><span className="tag">Ingredients</span><IngredientBubbles pokemon={pokemon} speciesData={speciesData} onUpdateIngredient={onUpdateIngredient}/></div>}
       <div className="row"><span className="tag">Frequency</span><span>{timed ? `Every ${pokemon.frequency}` : "Not filled in"}</span></div>
       <div className="row"><span className="tag">Carry Limit</span><span>{pokemon.carryLimit || "Not filled in"}</span></div>
       <h3 className="bar">Main Skill & Sub Skills</h3>
@@ -766,7 +772,7 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
     </React.Fragment>
   );
   return (
-    <div>
+    <div className="mon-stats">
       <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,marginBottom:10}}>
         <span style={{fontSize:16,fontWeight:800}}>Power{atLevel ? ` at Lv. ${atLevel}` : ""}</span>
         <b style={{fontSize:24,color:"var(--accent-strong)"}}>{Math.round(power.total).toLocaleString()}</b>
@@ -821,6 +827,35 @@ function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFrom
             {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
+// onClose: Escape or a tap outside.
+function Ask({title, children, actions, onClose}) {
+  const frame = useRef();
+  useEffect(() => {
+    const before = document.activeElement, scroll = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    frame.current?.focus();
+    return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
+  }, []);
+  const onKey = e => {
+    if (e.key === "Escape") onClose();
+    if (e.key !== "Tab") return;
+    // Keep the focus inside
+    const all = [...frame.current.querySelectorAll("button")], first = all[0], last = all[all.length - 1], on = document.activeElement;
+    if (e.shiftKey && (on === first || on === frame.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && on === last) { e.preventDefault(); first.focus(); }
+  };
+  return (
+    <div className="ask" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKey}>
+        <h2 className="card-title">{title}</h2>
+        <p>{children}</p>
+        {actions.map(([label, onClick], i) => <button key={label} className={i ? "btn quiet wide" : "btn wide"} onClick={onClick}>{label}</button>)}
       </div>
     </div>
   );
@@ -914,7 +949,7 @@ function ExpGainList({ranked, count = 8, label, onOpen}) {
             <span style={{flex:1,minWidth:0}}>
               {best && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
               <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
-                <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
+                <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
                 <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
               </span>
               <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
@@ -971,7 +1006,7 @@ function EventCard({e, today}) {
         <span className="tag">{whenLabel(e.start, last, today)}</span>
       </div>
       <p style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:600,color:"var(--text-secondary)",marginTop:2}}>
-        <Icon name="calendar-star" size={16}/> Event · {dayLabel(e.start)} – {dayLabel(last)}</p>
+        <Icon name="calendar-star" size={16}/> {dayLabel(e.start)} – {dayLabel(last)}</p>
       {e.bonus && <p style={{marginTop:8,fontWeight:700}}>{window.SleepEvents.bonusText(e.bonus)}. Your Dream Team counts it that week{e.bonus.islands ? ` on ${window.SleepEvents.listed(e.bonus.islands)}` : ""}.</p>}
       <ul style={{margin:"8px 0 0 18px",display:"grid",gap:4}}>{e.notes.map(n => <li key={n}>{n}</li>)}</ul>
       {e.link && <a className="btn quiet wide" href={e.link} target="_blank" rel="noopener" style={{marginTop:12,textDecoration:"none",fontSize:14}}>Read the official news</a>}
@@ -1020,10 +1055,10 @@ function EventsView({roster, onBack, onGo, onOpen}) {
           ))}
         </div>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
-          <button className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14}} onClick={addMoonsToCalendar}>
-            <Icon name="calendar-plus" size={18}/> Add a year to my calendar</button>
-          <a className="btn quiet" style={{flex:"1 1 150px",padding:"10px 14px",fontSize:14,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}} href={E.googleCalendarLink(gsd)} target="_blank" rel="noopener">
-            <Icon name="google-logo" size={18}/> This one in Google Calendar</a>
+          <button className="btn quiet" style={{flex:"1 1 auto",padding:"10px 8px",fontSize:14,whiteSpace:"nowrap"}} onClick={addMoonsToCalendar} aria-label="Add a full year of full moons to my calendar">
+            <Icon name="calendar-plus" size={18}/> Add full year</button>
+          <a className="btn quiet" style={{flex:"1 1 auto",padding:"10px 8px",fontSize:14,whiteSpace:"nowrap",textDecoration:"none"}} aria-label="Add this full moon to Google Calendar" href={E.googleCalendarLink(gsd)} target="_blank" rel="noopener">
+            <Icon name="google-logo" size={18}/> Google Calendar</a>
         </div>
         <details style={{marginTop:10}}>
           <summary>How it works</summary>
@@ -1039,7 +1074,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
         {moonBonus && (
           <p style={{display:"flex",gap:8,alignItems:"flex-start",margin:"0 0 12px",padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--accent-soft)",fontWeight:600}}>
             <Icon name="calendar-star" size={18} style={{flexShrink:0,marginTop:2}}/>
-            <span>{moonBonus.name} is on that night. {window.SleepEvents.bonusText(moonBonus.bonus)}. Your Dream Team already counts it.</span>
+            <span>{moonBonus.name} is on that night. {window.SleepEvents.bonusText(moonBonus.bonus)}. Your Dream Team counts it that week{moonBonus.bonus.islands ? ` on ${E.listed(moonBonus.bonus.islands)}` : ""}.</span>
           </p>
         )}
         <button className="btn quiet wide" onClick={()=>onGo(VIEWS.TEAM)}>See my Dream Team</button>
@@ -1047,7 +1082,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
       <div className="card" style={{marginTop:12}}>
         <h3 style={{fontSize:16,fontWeight:800}}>For EXP: who to bring</h3>
         <p style={{margin:"4px 0 10px"}}>Helpers on your team get {nightsExp}x the usual sleep EXP over the three nights: about {(exp * (incense ? 2 : 1)).toLocaleString()} with a sleep score of 100{incense ? ", with Growth Incense every night" : ""}.</p>
-        <div className="chips fit" role="group" aria-label="Growth Incense">
+        <div className="chips seg" role="group" aria-label="Growth Incense">
           <button className="chip" aria-pressed={!incense} onClick={()=>setIncense(false)}>No incense</button>
           <button className="chip" aria-pressed={incense} onClick={()=>setIncense(true)}>Growth Incense</button>
         </div>
@@ -1103,7 +1138,7 @@ function NapStayCard({stay, pokemon, today, onBack, onOpen}) {
           <PokemonSprite species={pokemon.species} size={52} isShiny={pokemon.isShiny}/>
         </button>
         <span style={{flex:1,minWidth:0}}>
-          <span style={{display:"block",fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {pokemon.level}</span> {pokemon.name}</span>
+          <span style={{display:"block",fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={pokemon}/></span>
           <span style={{display:"block",fontSize:14,fontWeight:700}}>{s.ready ? "The full week is done: bring it back" : `Day ${s.days} of 7 · back ${dayLabel(s.readyOn)}`}</span>
           {second && <span className="hint" style={{display:"block"}}>{second[0].toUpperCase() + second.slice(1)}</span>}
           <span aria-hidden="true" style={{display:"block",height:6,borderRadius:3,background:"var(--surface)",marginTop:6}}>
@@ -1223,7 +1258,9 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
   const power = powerOf(pokemon, atLevel || "now");
   const at = list.findIndex(p => p.id === pokemon.id);
   const step = by => { const next = list[at + by]; if (next) onShow(next.id); };
-  useEffect(() => { body.current?.scrollTo(0, 0); }, [pokemon.id]);
+  const [removing, setRemoving] = useState(false), trash = useRef();
+  const keepIt = () => { setRemoving(false); setTimeout(() => trash.current?.focus()); };
+  useEffect(() => { body.current?.scrollTo(0, 0); setRemoving(false); }, [pokemon.id]);
   useEffect(() => {
     const before = document.activeElement, scroll = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -1231,8 +1268,8 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
     return () => { document.body.style.overflow = scroll; before?.focus?.({preventScroll: true}); };
   }, []);
   const onKey = e => {
-    if (e.key === "Escape") onClose();
-    if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "Escape") removing ? keepIt() : onClose();
+    if (removing || /^(INPUT|SELECT)$/.test(e.target.tagName)) { if (e.key !== "Tab") return; }
     if (e.key === "ArrowLeft") step(-1);
     if (e.key === "ArrowRight") step(1);
     if (e.key === "Tab") {
@@ -1252,6 +1289,13 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
             <LevelUp pokemon={pokemon}/>
           </div>
         </div>
+        {removing ? (
+          <div className="sheet-foot" data-sure role="group" aria-label={`Remove ${pokemon.name}?`}>
+            <b>Remove {pokemon.name}?</b>
+            <button className="btn quiet" autoFocus onClick={keepIt}>Cancel</button>
+            <button className="btn danger solid" onClick={()=>onRemove(pokemon.id)}><Icon name="trash" size={18}/> Remove</button>
+          </div>
+        ) : (
         <div className="sheet-foot">
           <button className="back" onClick={onClose}>Back</button>
           <span style={{flex:1,display:"flex",justifyContent:"center",gap:8}}>
@@ -1259,8 +1303,9 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
             <button aria-label="Next Pokémon" disabled={at < 0 || at >= list.length - 1} onClick={()=>step(1)} style={{padding:"8px 12px",opacity:at >= list.length - 1 ? 0.5 : 1}}><Icon name="caret-right" size={18}/></button>
           </span>
           <button onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>
-          <RemoveButton short key={pokemon.id} onRemove={()=>onRemove(pokemon.id)}/>
+          <button ref={trash} aria-label="Remove" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/></button>
         </div>
+        )}
       </div>
     </div>
   );
@@ -1272,11 +1317,11 @@ function SpeciesInput({value, onSelect, id = "species"}) {
   const [open, setOpen] = useState(false);
   useEffect(() => setText(value || ""), [value]);
 
-  // Any part of the name works; names starting with it go first
+  // Any part of the name works. The one typed goes first, then names starting with it, and event forms after the usual one
   const q = plainText(text.trim());
   const matches = q && GAME
     ? Object.keys(GAME.species).filter(s => plainText(s).includes(q))
-        .sort((a, b) => plainText(b).startsWith(q) - plainText(a).startsWith(q) || dexNumber(a) - dexNumber(b)).slice(0, 12)
+        .sort((a, b) => (plainText(b) === q) - (plainText(a) === q) || plainText(b).startsWith(q) - plainText(a).startsWith(q) || dexNumber(a) - dexNumber(b) || a.length - b.length).slice(0, 12)
     : [];
   const choose = s => { onSelect(s); setText(s); setOpen(false); };
 
@@ -1285,7 +1330,7 @@ function SpeciesInput({value, onSelect, id = "species"}) {
       <label htmlFor={id}>Pokémon</label>
       <div style={{position:"relative"}}>
         <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",display:"grid"}}>
-          {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="magnifying-glass" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
+          {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="search" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
         </span>
         <input id={id} value={text} placeholder="Type its name, e.g. Pikachu" autoComplete="off" style={{paddingLeft:48}}
           onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -1318,7 +1363,7 @@ const RECORD_STEPS = [
   "In the game, open a Pokémon and scroll until Frequency is right below its small picture. Two ingredients should show beside it.",
   "Start your phone's screen recorder.",
   "Swipe through your Pokémon, pausing a second on each one.",
-  "Stop recording and choose the video here. Screenshots work too.",
+  "Stop recording and choose the video here. Screenshots work too, several at once.",
 ];
 
 // How the scan is going, for the bar at the top. It's kept outside React's state because it changes
@@ -1419,7 +1464,7 @@ function RecordingScan({roster, onApply}) {
   const shinyCheck = (c, x) => (
     <label className="check">
       <input type="checkbox" checked={x.owned ? x.markShiny : x.isShiny} onChange={e=>set(c, {isShiny: e.target.checked})}/>
-      <Icon name="sparkle" size={17} style={{color:"var(--gold-line)"}}/>
+      <Icon name="sparkle" size={17} style={{color:"var(--gold-icon)"}}/>
       <span>{x.owned ? "Mark it shiny" : "It's shiny"}{x.looks && <span className="hint">Looks shiny from its colors</span>}</span>
     </label>
   );
@@ -1436,9 +1481,10 @@ function RecordingScan({roster, onApply}) {
       .then(v => { if (live) setLooks(s => x.lookKey in s ? s : {...s, [x.lookKey]: v}); });
     return () => { live = false; };
   }, [lookFor.map(r => r.x.lookKey).join()]);
-  const FIELD = {rp: "RP", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "mint used", isShiny: "Shiny"};
+  const FIELD = {level: "Level", rp: "RP", frequency: "Frequency", nature: "Nature", name: "Name", species: "Species", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "Mint used", isShiny: "Shiny"};
   const ingredientsSeen = (c, x) => Object.entries(P.ingredientsOf(c.p, x.species, {}, GAME));
   const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv. $1 Sub Skill");
+  const value = v => v === true ? "yes" : typeof v === "number" ? v.toLocaleString() : String(v ?? "empty");
 
   function apply() {
     const taken = new Set(), stamp = Date.now();
@@ -1491,7 +1537,7 @@ function RecordingScan({roster, onApply}) {
                 <img src={c.picture} alt={`${c.p.name} in the recording`}/>
                 {(x.owned || GAME.species[x.species]) && <PokemonSprite species={x.owned ? x.owned.species : x.species} size={56} isShiny={x.owned ? x.owned.isShiny || x.markShiny : x.isShiny}/>}
               </div>
-              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field !== "species" ? nice(h.field) : P.descendants(h.from, GAME).includes(h.to) ? "Evolved" : "Species corrected"}: <s style={{color:"var(--text-secondary)"}}>{String(h.from ?? "empty")}</s> → <b>{h.to === true ? "yes" : h.to}</b></div>)}
+              {x.owned && x.changes.map(h => <div key={h.field} style={{fontSize:14}}>{h.field !== "species" ? nice(h.field) : P.descendants(h.from, GAME).includes(h.to) ? "Evolved" : "Species corrected"}: <s style={{color:"var(--text-secondary)"}}>{value(h.from)}</s> → <b>{value(h.to)}</b></div>)}
               {x.as === "new" && x.species && !P.emptySlots(c.p, x.species) && (
                 <div style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:4}}>
                   {ingredientsSeen(c, x).map(([lv, n]) => <span key={lv} style={{display:"inline-flex",alignItems:"center",gap:4}}><IngredientIcon name={n} size={24}/>Lv. {lv} {n}</span>)}
@@ -1540,7 +1586,7 @@ function RecordingScan({roster, onApply}) {
       <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>From a screen recording</div>
       <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>{RECORD_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}</ol>
       <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
-      <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose recording or screenshots</button>
+      <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose files</button>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
       {error && <div role="alert" style={{fontSize:14,color:"var(--danger)",marginTop:8}}>{error}</div>}
     </div>
@@ -1668,8 +1714,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     const logged = onSave(p);
     setLastSavedId(p.id);
     setSessionCount(c => c + 1);
-    if (isEdit) { onDoneEdit(); showToast("✓ Pokémon updated"); }
-    else { setForm(EMPTY_FORM); showToast(logged ? "✓ Saved to your Box and the Shiny Log" : "✓ Saved to your Box"); }
+    if (isEdit) { onDoneEdit(); showToast("Pokémon updated"); }
+    else { setForm(EMPTY_FORM); showToast(logged ? "Saved to your Box and the Shiny Log" : "Saved to your Box"); }
   }
 
   function handleUndo() {
@@ -1677,14 +1723,14 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     onUndo(lastSavedId);
     setLastSavedId(null);
     setSessionCount(c => Math.max(0, c - 1));
-    showToast("↩ Last save undone");
+    showToast("Last save undone");
   }
 
   function handleAddCompare() {
     if (!valid) return;
     onCompareAdd(buildPokemon());
     setForm(EMPTY_FORM);
-    showToast("✓ Added to comparison");
+    showToast("Added to comparison");
   }
 
   const subChoices = [["gold", "Gold"], ["blue", "Blue"], ["white", "White"]].map(([kind, label]) =>
@@ -1718,7 +1764,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const check = (key, label, icon, note) => (
     <label className="check">
       <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)}/>
-      <Icon name={icon} size={17} style={{color:"var(--gold-line)"}}/>
+      <Icon name={icon} size={17} style={{color:icon === "leaf" ? "var(--success)" : "var(--gold-icon)"}}/>
       <span>{label}{note && <span className="hint">{note}</span>}</span>
     </label>
   );
@@ -1806,12 +1852,13 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
 
         </div>
         <div>
-        <h2 className="bar add-stats" style={{marginTop:8}}>Additional Stats</h2>
+        <h2 className="bar add-stats">Additional Stats</h2>
         <label className="field">Nature
           <select value={form.nature} onChange={e=>set("nature", e.target.value)}>
             <option value="">Choose</option>
             {GAME && Object.keys(GAME.natures).sort().map(n => <option key={n} value={n}>{natureText(n)}</option>)}
           </select>
+          {(form.nature || form.minted) && <span className="nature-now"><NatureEffects nature={form.nature} minted={form.minted}/></span>}
         </label>
 
         <details open={isEdit || undefined} style={{borderTop:"1px solid var(--border)"}}>
@@ -1827,7 +1874,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
               <option value="">Choose</option>
               {GAME && Object.keys(GAME.mainSkills).sort().map(s => <option key={s} value={s}>{s}</option>)}
             </select>
-            <span className="hint" style={{fontWeight:500}}>Filled in for you. Change it only if the game shows another one.</span>
+            <span className="hint" style={{display:"block",marginTop:6,fontWeight:500}}>Filled in for you. Change it only if the game shows another one.</span>
           </label>
           {check("isShiny", "It's shiny", "sparkle")}
           {check("minted", "I used a mint on it", "leaf", "Its Nature has no effect.")}
@@ -1896,7 +1943,7 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
         <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:"block",fontSize:14,fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
-          <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
+          <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{p.name !== p.species && `${p.species} · `}Lv.{"\u00a0"}{p.level} · Power {Math.round(powerOf(p).total).toLocaleString()}</span>
         </span>
         <Icon name={on?"check-circle":"plus-circle"} size={20} style={{color:on?"var(--accent-strong)":"var(--text-muted)"}}/>
       </button>
@@ -1906,7 +1953,7 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
   return (
     <div>
       <div style={{position:"relative",marginBottom:14}}>
-        <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
+        <Icon name="search" size={18} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
         <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box"
           placeholder="Search by name or species" style={{paddingLeft:32}}/>
       </div>
@@ -1929,7 +1976,7 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
       {!query && repeated.length > 0 && (
         <React.Fragment>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"6px 12px",flexWrap:"wrap",margin:"4px 0 12px"}}>
-            <div style={{fontSize:14,fontWeight:700}}>{repeated.length} you have more than one of</div>
+            <div style={{fontSize:14,fontWeight:700}}>{repeated.length} repeated</div>
             <select aria-label="Show species by" value={view} onChange={e=>chooseView(e.target.value)} style={{width:"auto",flex:"0 1 190px",padding:"9px 10px",fontSize:14}}>
               <optgroup label="Sort">{Object.entries(COMPARE_SORTS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</optgroup>
               <optgroup label="Group">{COMPARE_GROUPS.map(k => <option key={k} value={k}>By {DEX_FACETS[k].label.toLowerCase()}</option>)}</optgroup>
@@ -1965,14 +2012,21 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
   );
 }
 
+// How to tell apart Pokémon with the same name: by level and, if that's the same too, by RP
+function tellApart(p, list) {
+  const twins = list.filter(o => o.id !== p.id && o.name === p.name && o.level === p.level);
+  return `Lv.\u00a0${p.level}${twins.length ? ` · RP\u00a0${(p.rp || 0).toLocaleString()}` : ""}`;
+}
+
 // The ones chosen, each removable, as chips
 function ComparePicked({compared, onChange, children}) {
   return (
     <div className="chips compare-picked" role="group" aria-label="Being compared">
       {compared.map(p => (
         <button key={p.id} className="chip" onClick={()=>onChange(compared.filter(c => c.id !== p.id))}
-          aria-label={`Remove ${p.name} from the comparison`}>
-          {p.name} <Icon name="x-circle" size={16}/>
+          aria-label={`Remove ${p.name}, ${tellApart(p, compared)}, from the comparison`}>
+          <PokemonSprite species={p.species} size={26} isShiny={p.isShiny}/>
+          <span>{p.name} <span className="lv">{tellApart(p, compared)}</span></span> <Icon name="x-circle" size={16}/>
         </button>
       ))}
       {children}
@@ -2026,6 +2080,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
 
   const ranked = window.Formulas.rankProduction(compared, target);
   const [first, second] = ranked;
+  const nameOf = r => `${r.pokemon.name} ${tellApart(r.pokemon, compared)}`;
   const lead = second && second.power.total > 0 ? first.power.total / second.power.total - 1 : null;
   // Within half a percent is a tie: no winner to pick
   const tiedWithFirst = r => first.power.total > 0 && Math.round((first.power.total / Math.max(1, r.power.total) - 1) * 100) === 0;
@@ -2051,24 +2106,24 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
           <ComparePicker roster={roster} compared={compared} onChange={onChange} onDone={()=>setAdding(false)} search={search} setSearch={setSearch}/>
         </div>
       )}
-      <div className="chips" role="group" aria-label="Compare at">
+      <div className="chips seg" role="group" aria-label="Compare at">
         {["now", ...levels].map(t => (
           <button key={t} className="chip" onClick={()=>setTarget(t)} aria-pressed={t===target}>{t === "now" ? "Now" : `Lv. ${t}`}</button>
         ))}
       </div>
       <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
         <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
-        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${first.pokemon.name} and ${second.pokemon.name}` : first.pokemon.name}</div>
+        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${nameOf(first)} and ${nameOf(second)}` : nameOf(first)}</div>
         {lead !== null && (
           <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
-            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${second.pokemon.name} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${second.pokemon.name}`}
+            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${nameOf(second)} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${nameOf(second)}`}
           </div>
         )}
         {mintGain >= 3 && (
           <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
             <Icon name="leaf" size={13}/> {bestMinted === first
               ? `A mint would add ${mintGain}% more`
-              : `With a mint, ${bestMinted.pokemon.name} would be ${mintGain}% better`}
+              : `With a mint, ${nameOf(bestMinted)} would be ${mintGain}% better`}
           </div>
         )}
       </div>
@@ -2078,7 +2133,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
           <tbody>
             {ranked.map(r => (
               <tr key={r.pokemon.id}>
-                <th scope="row"><button onClick={()=>document.getElementById(`cmp-${r.pokemon.id}`)?.scrollIntoView({behavior:"smooth",block:"start"})}>{r.pokemon.name}</button></th>
+                <th scope="row"><button onClick={()=>document.getElementById(`cmp-${r.pokemon.id}`)?.scrollIntoView({behavior:"smooth",block:"start"})}><span>{r.pokemon.name}</span><small>{tellApart(r.pokemon, compared)}</small></button></th>
                 {COLS.map(([k]) => <td key={k} data-top={ranked.length > 1 && Math.round(r.power[k]) === top[k]}>{Math.round(r.power[k]).toLocaleString()}</td>)}
               </tr>
             ))}
@@ -2173,7 +2228,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
               <span style={{flex:1,minWidth:0}}>
                 {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
                 <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
-                  <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><span className="lv">Lv. {r.pokemon.level}</span> {r.pokemon.name}</span>
+                  <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
                   <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
                 </span>
                 <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
@@ -2212,73 +2267,44 @@ function pokemonMissingFields(p) {
   return missing;
 }
 
-const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 skill","Lv. 25 skill","Lv. 30 ingredient","Lv. 60 ingredient"];
+const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 Sub Skill","Lv. 25 Sub Skill","Lv. 30 ingredient","Lv. 60 ingredient"];
 
 function BulkEditRow({pokemon, onUpdateField}) {
   const speciesData = GAME?.species?.[pokemon.species];
   const missing = pokemonMissingFields(pokemon);
   const level = parseInt(pokemon.level) || 0;
   const subskillNames = GAME ? Object.keys(GAME.subskills) : [];
-  const cell = field => ({padding:"6px 10px",borderBottom:"1px solid var(--border)",
-    background: field && missing.includes(field) ? "var(--danger-bg)" : "transparent"});
-  const selectStyle = {fontSize:14,padding:"6px 8px"};
+  // Its label shows on a phone, where each Pokémon is a card and there are no column titles
+  const cell = (field, column, children) => (
+    <td data-missing={missing.includes(field) || undefined}><span className="bulk-label" aria-hidden="true">{BULK_EDIT_COLUMNS[column]}</span>{children}</td>
+  );
+  const select = (field, column, value, names) => (
+    <select value={value || ""} aria-label={`${pokemon.name}: ${BULK_EDIT_COLUMNS[column]}`} onChange={e=>onUpdateField(pokemon.id, field, e.target.value)}>
+      <option value="">Choose</option>
+      {names.map(n => <option key={n} value={n}>{n}</option>)}
+    </select>
+  );
+  const ingredient = (slot, column) => cell("ing" + slot, column, speciesData && level >= slot ? (
+    <span className="bulk-ingredient">
+      <IngredientIcon name={pokemon.ingredients?.[slot]} size={20}/>
+      {select("ing" + slot, column, pokemon.ingredients?.[slot], [...new Set(speciesData["ingredient" + slot].map(i=>i.ingredient))])}
+    </span>
+  ) : <span className="bulk-locked"><Icon name="lock" size={14}/> Lv. {slot}</span>);
 
   return (
     <tr>
-      <td style={{...cell(), minWidth:170}}>
-        <div style={{display:"flex",alignItems:"center",gap:8}}>
-          <PokemonSprite species={pokemon.species} size={26} isShiny={pokemon.isShiny}/>
-          <div style={{minWidth:0}}>
-            <div style={{fontSize:14,fontWeight:700,color:"var(--text-primary)",whiteSpace:"nowrap",
-              overflow:"hidden",textOverflow:"ellipsis",maxWidth:130}}>{pokemon.name}</div>
-            <div style={{fontSize:13,color:"var(--text-muted)"}}>{pokemon.species}</div>
-          </div>
-        </div>
-      </td>
-      <td style={{...cell("level"),width:64}}>
-        <input type="number" inputMode="numeric" value={pokemon.level||""} style={{...selectStyle,width:"100%"}}
-          onChange={e=>onUpdateField(pokemon.id,"level",e.target.value)}/>
-      </td>
-      <td style={{...cell("nature"),width:112}}>
-        <select value={pokemon.nature||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"nature",e.target.value)}>
-          <option value="">Choose</option>
-          {GAME && Object.keys(GAME.natures).map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("sub10"),width:150}}>
-        <select value={pokemon.subskills?.[10]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub10",e.target.value)}>
-          <option value="">Choose</option>
-          {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("sub25"),width:150}}>
-        <select value={pokemon.subskills?.[25]?.name||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"sub25",e.target.value)}>
-          <option value="">Choose</option>
-          {subskillNames.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </td>
-      <td style={{...cell("ing30"),width:150}}>
-        {speciesData && level >= 30 ? (
-          <div style={{display:"flex",alignItems:"center",gap:5}}>
-            <IngredientIcon name={pokemon.ingredients?.["30"]} size={14}/>
-            <select value={pokemon.ingredients?.["30"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing30",e.target.value)}>
-              <option value="">Choose</option>
-              {[...new Set(speciesData.ingredient30.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
-            </select>
-          </div>
-        ) : <Icon name="lock" size={12} style={{color:"var(--text-muted)"}}/>}
-      </td>
-      <td style={{...cell("ing60"),width:150}}>
-        {speciesData && level >= 60 ? (
-          <div style={{display:"flex",alignItems:"center",gap:5}}>
-            <IngredientIcon name={pokemon.ingredients?.["60"]} size={14}/>
-            <select value={pokemon.ingredients?.["60"]||""} style={selectStyle} onChange={e=>onUpdateField(pokemon.id,"ing60",e.target.value)}>
-              <option value="">Choose</option>
-              {[...new Set(speciesData.ingredient60.map(i=>i.ingredient))].map(ing => <option key={ing} value={ing}>{ing}</option>)}
-            </select>
-          </div>
-        ) : <Icon name="lock" size={12} style={{color:"var(--text-muted)"}}/>}
-      </td>
+      <th scope="row">
+        <span className="bulk-name">
+          <PokemonSprite species={pokemon.species} size={36} isShiny={pokemon.isShiny}/>
+          <span>{pokemon.name}{pokemon.name !== pokemon.species && <small>{pokemon.species}</small>}</span>
+        </span>
+      </th>
+      {cell("level", 1, <input type="number" inputMode="numeric" value={pokemon.level||""} aria-label={`${pokemon.name}: Level`} onChange={e=>onUpdateField(pokemon.id,"level",e.target.value)}/>)}
+      {cell("nature", 2, select("nature", 2, pokemon.nature, GAME ? Object.keys(GAME.natures) : []))}
+      {cell("sub10", 3, select("sub10", 3, pokemon.subskills?.[10]?.name, subskillNames))}
+      {cell("sub25", 4, select("sub25", 4, pokemon.subskills?.[25]?.name, subskillNames))}
+      {ingredient(30, 5)}
+      {ingredient(60, 6)}
     </tr>
   );
 }
@@ -2300,14 +2326,12 @@ function BulkEditTable({roster, onUpdateField}) {
     <div>
       <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap",alignItems:"center"}}>
         <div style={{flex:"1 1 200px",position:"relative"}}>
-          <Icon name="magnifying-glass" size={14} style={{position:"absolute",left:11,top:12,color:"var(--text-muted)"}}/>
-          <input value={search} onChange={e=>setSearch(e.target.value)}
-            placeholder="Search by name or species" style={{paddingLeft:32}}/>
+          <Icon name="search" size={18} style={{position:"absolute",left:14,top:14,color:"var(--text-muted)"}}/>
+          <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search by name or species"
+            placeholder="Search by name or species" style={{paddingLeft:40}}/>
         </div>
-        <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,color:"var(--text-secondary)",
-          cursor:"pointer",whiteSpace:"nowrap",textTransform:"none",fontWeight:400}}>
-          <input type="checkbox" checked={missingOnly} onChange={e=>setMissingOnly(e.target.checked)}
-            style={{width:16,height:16,flexShrink:0}}/>
+        <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,margin:0,color:"var(--text-primary)",cursor:"pointer"}}>
+          <input type="checkbox" checked={missingOnly} onChange={e=>setMissingOnly(e.target.checked)}/>
           Only those with something missing
         </label>
       </div>
@@ -2323,16 +2347,9 @@ function BulkEditTable({roster, onUpdateField}) {
             : `No Pokémon match "${search}"`}
         </div>
       ) : (
-        <div style={{overflowX:"auto",border:"1px solid var(--border)",borderRadius:"var(--radius-card)"}}>
-          <table style={{borderCollapse:"collapse",width:"100%",minWidth:840}}>
-            <thead>
-              <tr style={{background:"var(--surface-alt)"}}>
-                {BULK_EDIT_COLUMNS.map(h => (
-                  <th key={h} style={{position:"sticky",top:0,background:"var(--surface-alt)",textAlign:"left",
-                    padding:"10px 10px",fontSize:13,color:"var(--text-secondary)",fontWeight:700,textTransform:"uppercase",borderBottom:"1px solid var(--border)"}}>{h}</th>
-                ))}
-              </tr>
-            </thead>
+        <div className="card bulk">
+          <table>
+            <thead><tr>{BULK_EDIT_COLUMNS.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>
               {rows.map(p => <BulkEditRow key={p.id} pokemon={p} onUpdateField={onUpdateField}/>)}
             </tbody>
@@ -2346,14 +2363,11 @@ function BulkEditTable({roster, onUpdateField}) {
 const listNames = list => list.slice(0, 6).map(p => p.name).join(", ") + (list.length > 6 ? ` and ${list.length - 6} more` : "");
 
 function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
-  const button = (main) => ({padding:"9px 16px",borderRadius:"var(--radius-control)",fontSize:14,fontWeight:700,
-    background:main?"var(--accent)":"var(--surface)",color:main?"var(--on-accent)":"var(--text-secondary)",
-    border:`1px solid ${main?"var(--accent)":"var(--border)"}`});
   const total = plan ? plan.news.length + plan.changed.length : 0;
   return (
     <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--accent-soft)":"var(--surface-alt)",border:`1px solid ${plan?"var(--accent)":"var(--border)"}`,
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <Icon name={status === "on" ? "check-circle" : "magnifying-glass"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
+      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
       <div style={{flex:1,minWidth:200}}>
         <div style={{fontSize:15,fontWeight:700}}>
           {plan ? (total ? "The scanner sent your Pokémon" : "Your Box already has all of it")
@@ -2370,10 +2384,10 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
             : "Open DrowsyCraft Scanner from your Desktop. If the browser asks to access apps or devices on this computer, choose Allow."}
         </div>
       </div>
-      <div style={{display:"flex",gap:8}}>
-        {plan && total > 0 && <button onClick={onAccept} style={button(true)}>Add to my Box</button>}
-        {plan ? <button onClick={onDiscard} style={button(false)}>{total > 0 ? "Discard" : "OK"}</button>
-          : <button onClick={onClose} style={button(false)}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
+      <div className="notice-actions" style={{marginTop:0}}>
+        {plan && total > 0 && <button className="btn" onClick={onAccept}>Add to my Box</button>}
+        {plan ? <button className="btn quiet" onClick={onDiscard}>{total > 0 ? "Discard" : "OK"}</button>
+          : <button className="btn quiet" onClick={onClose}>{status === "on" ? "Disconnect" : "Cancel"}</button>}
       </div>
     </section>
   );
@@ -2440,7 +2454,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
             </div>
           ) : menu && (
             <div>
-              {cloud.ready && !cloud.user && option("cloud-arrow-up", "Sync with Google", cloud.signIn, "main")}
+              {cloud.ready && !cloud.user && option("google-logo", "Sign in with Google", cloud.signIn, "main")}
               <p className="menu-label">Your Box</p>
               {option("download", "Save a copy", onExport)}
               {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
@@ -2459,7 +2473,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </div>
       )}><span style={{whiteSpace:"nowrap"}}>{roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
-          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
+          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
         <React.Fragment>
@@ -2477,7 +2491,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
             <section className="card" style={{marginBottom:12,padding:"8px 8px 8px 14px"}}>
               <div style={{display:"flex",alignItems:"center",gap:10}}>
                 <span style={{flex:1,minWidth:0,fontSize:15,fontWeight:700}}>{unfilled.length === 1 ? "1 Pokémon is missing ingredients" : `${unfilled.length} Pokémon are missing ingredients`}</span>
-                <button className="chip" style={{flex:"0 0 auto"}} aria-pressed={onlyUnfilled} onClick={()=>setFillIn(v => !v)}>{onlyUnfilled ? "Show everyone" : "Show them"}</button>
+                <button className="btn quiet" style={{flex:"0 0 auto",minHeight:44,padding:"8px 16px",fontSize:14}} aria-pressed={onlyUnfilled} onClick={()=>setFillIn(v => !v)}>{onlyUnfilled ? "Show everyone" : "Show them"}</button>
               </div>
               {onlyUnfilled && (
                 <p className="hint" style={{fontSize:14,margin:"6px 6px 4px 0"}}>
@@ -2489,7 +2503,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
           <div className="box-bar">
           <div className="box-find">
             <div style={{flex:"1 1 0",minWidth:0,position:"relative"}}>
-              <Icon name="magnifying-glass" size={17} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
+              <Icon name="search" size={18} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
               <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
             </div>
             <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{flex:"1 1 0",minWidth:0}}>
@@ -2497,7 +2511,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
             </select>
           </div>
           <div className="chips" role="group" aria-label="Show">
-            {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>setKind(k)}>{k || "All"}</button>)}
+            {["", "Berries", "Ingredients", "Skills"].map(k => <button key={k} className="chip" aria-pressed={k ? kind === k : !kind && !onlyShiny} onClick={()=>{ setKind(k); if (!k) setShiny(false); }}>{k || "All"}</button>)}
             {shinies.length > 0 && <button className="chip" aria-pressed={onlyShiny} onClick={()=>setShiny(v => !v)}><Icon name="sparkle" size={15}/> Shiny</button>}
           </div>
           </div>
@@ -2513,7 +2527,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
                 <button key={p.id} className="tile" onClick={()=>onOpen(p.id)}>
                   <span className="lv">Lv. {p.level}</span>
                   <PokemonSprite species={p.species} size={60} isShiny={p.isShiny}/>
-                  <span className="nm">{p.name}</span>
+                  <span className="nm">{nameParts(p.name).map((t, i) => i ? <small key={i}>{t}</small> : t)}</span>
                   <span className="val">{showPower ? "Power" : "RP"} <b>{showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</b></span>
                 </button>
               ))}
@@ -2729,7 +2743,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
         {onSignIn && (
           <React.Fragment>
             <button className="btn quiet wide" style={{marginTop:10}} onClick={onSignIn} disabled={signingIn} aria-busy={signingIn}>
-              <Icon name="cloud-arrow-down" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
+              <Icon name="google-logo" size={18}/> {signingIn ? "Signing in…" : "Sign in with Google"}</button>
             <p className="hint" style={{textAlign:"center",marginTop:6}}>Brings your Box from another device. For invited players. <a href="./privacy.html">What sync keeps</a></p>
           </React.Fragment>
         )}
@@ -2750,7 +2764,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
       <nav className="home-shortcuts" aria-label="More screens">
         {shortcut("poke-compare", "Compare", VIEWS.COMPARE)}
         {shortcut("plant", "Seeds", VIEWS.SEEDS)}
-        {shortcut("island", "Nap Island", VIEWS.NAP)}
+        {shortcut("island", "Nap", VIEWS.NAP)}
         {shortcut("moon-stars", "Events", VIEWS.EVENTS)}
         {hasBoard && shortcut("poke-trophy", "Board", VIEWS.BOARD)}
       </nav>
@@ -2783,11 +2797,11 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
           <button onClick={()=>onGo(VIEWS.ROSTER)} style={{minHeight:44,border:"none",background:"none",color:"var(--accent-strong)",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
             {roster.length} in your Box <Icon name="caret-right" size={14}/></button>
         </div>
-        <div style={{display:"flex",justifyContent:"space-between",gap:6}}>
+        <div className="best-row">
           {best.map(p => (
-            <button key={p.id} onClick={()=>onGo(VIEWS.ROSTER, p.id)} style={{flex:"1 1 0",minWidth:0,maxWidth:110,border:"none",background:"none",color:"var(--text-primary)",display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+            <button key={p.id} onClick={()=>onGo(VIEWS.ROSTER, p.id)} aria-label={p.name}>
               <PokemonSprite species={p.species} size={54} isShiny={p.isShiny}/>
-              <span style={{width:"100%",fontSize:13,fontWeight:700,lineHeight:1.2,overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.name}</span>
+              <span>{nameParts(p.name)[0]}</span>
             </button>
           ))}
         </div>
@@ -2849,7 +2863,7 @@ function CoverRow({row, berries, copies, onOpen}) {
           {have.slice(0, 3).map(h => (
             <button key={h.pokemon.id} className="home-row" onClick={()=>onOpen(h.pokemon.id)}>
               <PokemonSprite species={h.pokemon.species} size={36} isShiny={h.pokemon.isShiny}/>
-              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><span className="lv">Lv. {h.pokemon.level}</span> {h.pokemon.name}</span>
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><NameLv p={h.pokemon}/></span>
               <span style={{color:"var(--text-secondary)"}}>{Math.round(h.share * 100)}%</span><Icon name="caret-right" size={14}/>
             </button>
           ))}
@@ -2857,7 +2871,7 @@ function CoverRow({row, berries, copies, onOpen}) {
           {raise && (
             <button className="home-row" onClick={()=>onOpen(raise.pokemon.id)}>
               <PokemonSprite species={raise.pokemon.species} size={36} isShiny={raise.pokemon.isShiny}/>
-              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><span className="lv">Lv. {raise.pokemon.level}</span> {raise.pokemon.name}
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><NameLv p={raise.pokemon}/>
                 {evolves && <span style={{display:"block",fontSize:13,fontWeight:500,color:"var(--text-secondary)"}}>Evolved into {raise.into}</span>}</span>
               <span style={{color:"var(--accent-strong)"}}>{Math.round(raise.share * 100)}%</span><Icon name="caret-right" size={14}/>
             </button>
@@ -2926,12 +2940,13 @@ function BerryIcon({name, size}) {
 
 // Sprite-based picker for Expert Mode's 3 favorite-berry fields - a native <select> can't
 // show berry art, and users know berries by look more than by name.
-function BerryPicker({label, value, onChange, disabledNames}) {
-  const [open, setOpen] = useState(false);
+// The berries open under the row of fields, as wide as it is.
+function BerryPicker({label, value, onChange, disabledNames, open, setOpen}) {
   return (
+    <React.Fragment>
     <div className="field">
       <div style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",marginBottom:5}}>{label}</div>
-      <button type="button" aria-label={`${label}: ${value || "choose"}`} aria-expanded={open} onClick={()=>setOpen(o=>!o)}
+      <button type="button" aria-label={`${label}: ${value || "choose"}`} aria-expanded={open} onClick={()=>setOpen(!open)}
         style={{width:"100%",minHeight:46,display:"flex",alignItems:"center",gap:8,padding:"9px 12px",cursor:"pointer",
           background:"var(--surface)",border:`1px solid ${open?"var(--accent)":"var(--border)"}`,
           borderRadius:"var(--radius-control)"}}>
@@ -2939,9 +2954,9 @@ function BerryPicker({label, value, onChange, disabledNames}) {
         <span style={{fontSize:14,color:value?"var(--text-primary)":"var(--text-muted)"}}>{value || "Choose"}</span>
         <Icon name={open?"caret-up":"caret-down"} size={14} style={{marginLeft:"auto",color:"var(--accent-strong)"}}/>
       </button>
+    </div>
       {open && (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:6,marginTop:8,
-          padding:10,background:"var(--surface-alt)",borderRadius:10,border:"1px solid var(--border)"}}>
+        <div className="berry-list" role="group" aria-label={label}>
           {GAME.berries.map(b => {
             const disabled = disabledNames.includes(b.name) && b.name !== value;
             const selected = value === b.name;
@@ -2958,7 +2973,7 @@ function BerryPicker({label, value, onChange, disabledNames}) {
           })}
         </div>
       )}
-    </div>
+    </React.Fragment>
   );
 }
 
@@ -3108,24 +3123,30 @@ function boostPlan(kind, today = window.SleepEvents.gameDay()) {
   return {exp, shards, perDay, days};
 }
 // "860 candies to Lv. 60", "Main Skill Seed: level 3 to 4"
-const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv. ${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
+const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv.\u00a0${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
 const stepGain = s => `+${roughly(s.gain)} strength a day`;
 const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
 // One Pokémon and what to do with it. gain: what that brings, in bold; more: the small print
+// One Pokémon worth raising: what it takes and what it gives; the rest opens with a tap
 function RaiseRow({step, pokemon: p, gain, more, onOpen, children}) {
   return (
-    <li>
-      <button className="seed" onClick={()=>onOpen(p.id)}>
-        <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
-        <span style={{flex:1,minWidth:0}}>
-          <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
-          <span style={{display:"block",fontSize:14,fontWeight:700}}>{stepTitle(step)}</span>
-          <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
-          {step.plain && <span style={{display:"block",fontSize:13}}>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)}</span>}
-          <span className="hint" style={{display:"block",fontSize:13}}>{more.filter(Boolean).join(" · ")}</span>
-        </span>
-        <Icon name="caret-right" size={14}/>
-      </button>
+    <li className="raise">
+      <details>
+        <summary>
+          <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
+          <span style={{flex:1,minWidth:0}}>
+            <b style={{fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></b>
+            <span>{stepTitle(step)}</span>
+            <span style={{fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
+          </span>
+          <Icon name="caret-down" size={14}/>
+        </summary>
+        <div className="raise-more">
+          {step.plain && <p>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)} Dream Shards.</p>}
+          {more.filter(Boolean).map(t => <p key={t}>{t}</p>)}
+          <button className="btn quiet" onClick={()=>onOpen(p.id)}>See {p.name}</button>
+        </div>
+      </details>
       {children}
     </li>
   );
@@ -3157,11 +3178,11 @@ function PayList({rows, have, onHave, boost, count, onMore}) {
     <section aria-label={title}>
       <h3 style={{fontSize:15,margin:"14px 2px 4px"}}>{title} ({groups[key].length})</h3>
       <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{text}</p>
-      <ul style={{...listStyle, gap:16}}>
+      <ul style={listStyle}>
         {groups[key].slice(0, all ? undefined : count).map(({line, candy, note, ...r}) => (
           <RaiseRow key={r.pokemon.id} {...r}>
-            <div style={{padding:"2px 6px 6px 14px"}}>
-              {note && <p style={{fontSize:14,fontWeight:700,marginTop:4}}>{note}</p>}
+            <div className="raise-pay">
+              {note && <p>{note}</p>}
               <NumberRow id={"candy-" + r.pokemon.id} label={`Your ${line} candies`} value={candy} placeholder="?" onSave={n => { const {[line]: _, ...others} = have.candy || {}; onHave({...have, candy: n === undefined ? others : {...others, [line]: n}}); }}/>
             </div>
           </RaiseRow>
@@ -3292,7 +3313,7 @@ function LevelInput({value, onSave, ...rest}) {
 }
 
 function WeekForm({week, onChange}) {
-
+  const [berryOpen, setBerryOpen] = useState(null);
   const island = GAME.islands[week.island];
   const pickBerries = island && (island.expert || island.weeklyBerries);
   const setBerry = (i, v) => onChange({berries: week.berries.map((b, j) => j === i ? v : b)});
@@ -3307,8 +3328,8 @@ function WeekForm({week, onChange}) {
         </select>
       </div>
       {pickBerries && (
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:"0 10px"}}>
-          {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={[...week.berries.filter((_, j) => j !== i), ...(i === 0 && island.mainBerries ? GAME.berries.map(b => b.name).filter(n => !island.mainBerries.includes(n)) : [])]}/>)}
+        <div className="berry-fields">
+          {labels.map((l, i) => <BerryPicker key={l} label={l + " berry"} open={berryOpen === i} setOpen={on=>setBerryOpen(on ? i : null)} value={week.berries[i]} onChange={v=>setBerry(i, v)} disabledNames={[...week.berries.filter((_, j) => j !== i), ...(i === 0 && island.mainBerries ? GAME.berries.map(b => b.name).filter(n => !island.mainBerries.includes(n)) : [])]}/>)}
         </div>
       )}
       {pickBerries && eventFavorites(week.island).filter(e => !week.berries.includes(e.bonus.favorite)).map(e => (
@@ -3317,9 +3338,9 @@ function WeekForm({week, onChange}) {
       {island?.expert && (
         <div className="field">
           <label>This week's bonus</label>
-          <div className="chips" role="group" aria-label="This week's bonus" style={{marginBottom:0}}>
+          <div className="chips seg" role="group" aria-label="This week's bonus" style={{marginBottom:0}}>
             {Object.entries(EXPERT_BONUSES).map(([key, label]) => (
-              <button key={key} className="chip" style={{flex:"1 1 0",minWidth:0}} aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}>{label}</button>
+              <button key={key} className="chip" aria-pressed={week.bonus===key} onClick={()=>onChange({bonus: week.bonus === key ? "" : key})}>{label}</button>
             ))}
           </div>
           <div className="hint" style={{fontSize:14,marginTop:5}}>Expert Mode's bonus for Pokémon with a favorite berry.</div>
@@ -3327,9 +3348,9 @@ function WeekForm({week, onChange}) {
       )}
       <div className="field">
         <label id="dt-meal">What Snorlax wants to eat</label>
-        <div className="chips" role="group" aria-labelledby="dt-meal" style={{marginBottom:0,overflow:"visible"}}>
+        <div className="chips seg" role="group" aria-labelledby="dt-meal" style={{marginBottom:0}}>
           {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => (
-            <button key={key} className="chip" style={{flex:"1 1 0",minWidth:0,padding:"6px 8px",lineHeight:1.2}} aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}>{label}</button>
+            <button key={key} className="chip" aria-pressed={week.meal===key} onClick={()=>onChange({meal: key, dish: ""})}>{label}</button>
           ))}
         </div>
       </div>
@@ -3378,7 +3399,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
         <div style={{flex:"1 1 180px",minWidth:0}}>
           <div className="display" style={{fontSize:17,fontWeight:700,lineHeight:1.2}}>{pokemon.name}</div>
           <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:6,display:"flex",alignItems:"center",gap:5,flexWrap:"wrap"}}>
-            {pokemon.species} · Lv. {pokemon.level}
+            <span>{pokemon.name !== pokemon.species && `${pokemon.species} · `}Lv.{"\u00a0"}{pokemon.level}</span>
             {member.boosted && <span style={{display:"inline-flex",alignItems:"center",gap:4,color:"var(--event-line)",fontWeight:700}}><Icon name="calendar-star" size={16}/> {member.skillLevel > (pokemon.mainSkillLevel || 1) ? `Main skill Lv. ${member.skillLevel} with the event` : "Event bonus"}</span>}
             {member.favorite && <span style={{display:"inline-flex",alignItems:"center",gap:3,color:"var(--specialty-berries)",fontWeight:700}}><BerryIcon name={pokemon.berry} size={16}/> Favorite berry</span>}
           </div>
@@ -3402,7 +3423,7 @@ function DreamMember({member, pokemon, byId, sunday, onPin, onLeaveOut, onSwap})
                 style={{width:"100%",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",padding:"7px 10px",marginBottom:6,textAlign:"left",
                   background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
                 <PokemonSprite species={p.species} size={30} isShiny={p.isShiny}/>
-                <span style={{flex:"1 1 130px",minWidth:0,fontSize:14,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.species} · Lv. {p.level}</span></span>
+                <span style={{flex:"1 1 130px",minWidth:0,fontSize:14,fontWeight:600}}>{p.name} <span style={{fontWeight:400,color:"var(--text-secondary)"}}>{p.name !== p.species && `${p.species} · `}Lv.{"\u00a0"}{p.level}</span></span>
                 <span style={{fontSize:14,color:"var(--text-secondary)"}}>{swapText(o, sunday)}</span>
               </button>
             );
@@ -3524,11 +3545,14 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
   }, [team, busy]);
 
   if (roster.length === 0) return (
-    <div style={{textAlign:"center",padding:"60px 20px"}}>
-      <Icon name="poke-dream" size={40} style={{color:"var(--text-muted)",marginBottom:16}}/>
-      <div className="display" style={{fontSize:18,fontWeight:600,marginBottom:8}}>Your Dream Team starts with your Box</div>
-      <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:24}}>Add the Pokémon you have in the game first</div>
-      <button className="btn" onClick={onGoAdd}>Add Pokémon</button>
+    <div className="narrow">
+      <PageHead title="Dream Team"/>
+      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
+        <Icon name="poke-dream" size={52} style={{color:"var(--accent-strong)"}}/>
+        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>It starts with your Box</div>
+        <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here the team that gives Snorlax the most strength.</p>
+        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
+      </div>
     </div>
   );
 
@@ -3537,7 +3561,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
   const kept = (option && week.kept[option.dish || ""] || []).filter(id => byId.has(id));
   const pick = (o, t) => {
     change({dish: o.dish || "", team: t.kinds[0]});
-    // On a phone the team is far below the list
+    // On a phone the team is below the list
     if (window.innerWidth < 1100) setTimeout(() => teamTop.current?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}), 60);
   };
   const keep = list => change({dish: option.dish || "", team: list.length ? "yours" : "best", kept: {...week.kept, [option.dish || ""]: list}});
@@ -3559,10 +3583,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
 
   return (
     <div className="dt-page">
-      <div style={{marginBottom:16}}>
-        <h1 className="display" style={{fontSize:24,fontWeight:800,lineHeight:1.2}}>Dream Team</h1>
-        <div className="hint" style={{fontSize:14}}>{forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</div>
-      </div>
+      <PageHead title="Dream Team">{forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</PageHead>
 
       <div className={showing ? "dt-cols" : undefined}>
       <div>
@@ -3645,7 +3666,6 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
               </div>
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
               {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
-              {(raises || raises === null && !more && !busy) && <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})}/>}
             </React.Fragment>
           ) : option.dish ? (
             <React.Fragment>
@@ -3680,7 +3700,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
       </div>
 
       {showing && (
-        <div aria-busy={!!busy} style={busyStyle}>
+        <div className="dt-team" aria-busy={!!busy} style={busyStyle}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
               <h2 ref={teamTop} style={{fontSize:19,fontWeight:800,scrollMarginTop:80}}>{teamName(team, eventNames, forStrength)}</h2>
@@ -3754,6 +3774,12 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, group}) {
           <p className="hint" style={{fontSize:14,lineHeight:1.5,margin:"16px 0"}}>
             Estimates assume a full night's sleep{sunday ? " and count what the team saves during the week" : ""}. Not counted: {listNames(notCounted)}.
           </p>
+        </div>
+      )}
+      {/* After the team on a phone; under the list of teams on a computer */}
+      {showing && forStrength && (raises || raises === null && !more && !busy) && (
+        <div className="dt-raise" aria-busy={!!busy} style={busyStyle}>
+          <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})}/>
         </div>
       )}
       </div>
@@ -3840,7 +3866,7 @@ function BuildRow({build: b, pokemon: p, islands, share, have, onOpen}) {
       <button className="seed" onClick={()=>onOpen(p.id)}>
         <PokemonSprite species={p.species} size={46} isShiny={p.isShiny}/>
         <span style={{flex:1,minWidth:0}}>
-          <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
+          <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></span>
           <span style={{display:"block",fontSize:14,fontWeight:700}}>{[b.into !== p.species && `Evolve into ${b.into}`, b.to > p.level && `raise to Lv. ${b.to}`].filter(Boolean).join(" and ").replace(/^./, c => c.toUpperCase())}</span>
           <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{helps.slice(0, 3).join(" · ")}{helps.length > 3 ? ` · and ${helps.length - 3} more` : ""}</span>
           <span className="hint" style={{display:"block",fontSize:13}}>{shortNumber(candies)} candies{b.evolve > 0 ? ` (${b.evolve} to evolve)` : ""} and {shortNumber(b.shards)} Dream Shards{b.needs.length ? `, plus ${b.needs.join(" and ")}` : ""}{mine >= 0 ? `. You have ${shortNumber(mine)} candies` : ""}</span>
@@ -3872,21 +3898,21 @@ function WhoCanGoView({roster, onBack, onOpen, onCompare}) {
       {!checked && plan !== false && <p role="status" className="hint" style={{textAlign:"center",fontSize:14}}>Checking your teams on every island first…</p>}
       {found && list.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone in your Box has something the others don't.</div>}
       {list.length > 0 && <h2 className="bar">{list.length} Pokémon</h2>}
-      <ul style={{...listStyle, gap:18}}>
+      <ul style={{...listStyle, gap:10}}>
         {list.slice(0, count).map(({pokemon: p, better, more}) => (
-          <li key={p.id}>
-            <button className="seed" onClick={()=>onOpen(p.id)}>
-              <PokemonSprite species={p.species} size={46}/>
+          <li key={p.id} className="go">
+            <button onClick={()=>onOpen(p.id)}>
+              <PokemonSprite species={p.species} size={60}/>
               <span style={{flex:1,minWidth:0}}>
-                <span style={{display:"block",fontWeight:800,overflowWrap:"anywhere"}}>{p.name} <span className="lv">Lv. {p.level}</span></span>
-                <span style={{display:"block",fontSize:14}}>Better: <b>{better.name}</b> <span className="lv" style={{whiteSpace:"nowrap"}}>Lv. {better.level}</span></span>
-                <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--accent-strong)"}}>{more >= 0.005 ? `${Math.round(more * 100)}% more Power at Lv. 60` : "The same Power at Lv. 60"}</span>
+                <b style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></b>
+                <span className="go-better"><PokemonSprite species={better.species} size={28} isShiny={better.isShiny}/><span>Better: <b><NameLv p={better}/></b></span></span>
+                <span style={{display:"block",fontSize:14,color:"var(--text-secondary)"}}>{more >= 0.005 ? `${Math.round(more * 100)}% more Power at Lv. 60` : "The same Power at Lv. 60"}</span>
               </span>
-              <PokemonSprite species={better.species} size={46} isShiny={better.isShiny}/>
+              <Icon name="caret-right" size={14}/>
             </button>
-            <div style={{display:"flex",gap:8,marginTop:6}}>
-              <button className="btn quiet" style={{flex:1}} aria-label={`Compare ${p.name} with ${better.name}`} onClick={()=>onCompare([p, better])}>Compare</button>
-              <button className="btn quiet" style={{flex:1}} aria-label={`Keep ${p.name}`} onClick={()=>save({keep: [...keep, p.id]})}>Keep</button>
+            <div>
+              <button className="btn quiet" aria-label={`Compare ${p.name} with ${better.name}`} onClick={()=>onCompare([p, better])}>Compare</button>
+              <button className="btn quiet" aria-label={`Keep ${p.name}`} onClick={()=>save({keep: [...keep, p.id]})}>Keep</button>
             </div>
           </li>
         ))}
@@ -4068,8 +4094,8 @@ function ShinyLogForm({board, me, onAdd}) {
     setForm({...empty(), player: form.player});
   }
   return (
-    <details className="card" style={{marginTop:16}}>
-      <summary style={{cursor:"pointer",fontWeight:800,fontSize:16,padding:"12px 0"}}>Log a shiny by hand</summary>
+    <details className="card fold" style={{marginTop:16}}>
+      <summary>Log a shiny by hand</summary>
       <div style={{paddingTop:8}}>
         <div className="field">
           <label id="shiny-who">Who found it</label>
@@ -4101,7 +4127,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:8}}>
         <h2 style={{fontSize:16,fontWeight:800}}>{player}</h2>
         <span style={{fontSize:14,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
-          <Icon name="sparkle" size={14} style={{color:"var(--gold-line)"}}/> {entries.length + before}
+          <Icon name="sparkle" size={14} style={{color:"var(--gold-icon)"}}/> {entries.length + before}
           {before > 0 && <span style={{color:"var(--text-secondary)",fontWeight:500}}>({before} before the log)</span>}
         </span>
       </div>
@@ -4170,8 +4196,8 @@ function DayByDay({scores, week}) {
   if (days.length < 2) return null;
   const short = n => n > 0 ? n.toLocaleString("en-US", {notation: "compact", maximumSignificantDigits: 3}) : "–";
   return (
-    <details style={{marginTop:12}}>
-      <summary style={{fontWeight:700,padding:"11px 0",cursor:"pointer",color:"var(--accent-strong)"}}>Day by day</summary>
+    <details style={{marginTop:-6}}>
+      <summary style={{fontWeight:700,padding:"11px 0",color:"var(--accent-strong)"}}>Day by day</summary>
       <div style={{overflowX:"auto"}}>
         <table className="board-table">
           <thead><tr><th scope="col">Day</th>{players.map(s => <th key={s.name} scope="col">{s.name}</th>)}</tr></thead>
@@ -4201,7 +4227,7 @@ function BoardReminder({shared, notify}) {
     setBusy(true);
     try { await C.setReminder(shared.user, shared.name, on); setState(on ? "on" : "off"); notify(on ? "Reminders on: every night at 9 p.m." : "Reminders off."); }
     catch (e) { console.warn("Reminder:", e); const s = e.message === "blocked" ? "blocked" : e.message === "unsupported" ? "unsupported" : null;
-      if (s) setState(s); else notify("Couldn't turn it on. Try again with internet."); }
+      if (s) setState(s); else notify("Couldn't turn it on. Try again with internet.", null, true); }
     setBusy(false);
   }
   const why = state === "unsupported" ? (isIPhone ? "On iPhone, add DrowsyCraft to your Home Screen first (Share, then Add to Home Screen) and open it from there."
@@ -4286,7 +4312,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const reveal = S.revealAt(week), typed = parseInt(draft.replace(/\D/g, ""), 10) || 0;
   function post() {
     if (!typed) return;
-    C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again."); });
+    C.postPower(shared.user, week, shared.name, typed, reveal).catch(e => { warn(e); notify("Couldn't save your number. Try again.", null, true); });
     setDraft("");
     notify("Saved. Everyone in your group can see it now.");
   }
@@ -4377,11 +4403,13 @@ function BoardJoin({cloud}) {
       <p style={{margin:"4px 0 10px"}}>
         {signedIn ? "Getting the shared Board…" : "Sign in with Google to share this Board: each of you posts your Drowsy Power, everyone sees who's ahead, and when the week ends on Sunday night DrowsyCraft writes down the winner."}
       </p>
-      {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sync with Google</button>}
+      {!signedIn && C && C.ready && <button className="btn quiet wide" onClick={cloud.signIn}><Icon name="google-logo" size={18}/> Sign in with Google</button>}
     </section>
   );
 }
 
+// "Dec 7 - Dec 13", as older weeks were typed, the way this week's says it: "Dec 7 – 13"
+const shortWeek = text => String(text).replace(/^([A-Z][a-z]{2}) (\d+) ?[-–] ?(?:([A-Z][a-z]{2}) )?(\d+)$/, (_, m, a, n, b) => `${m} ${a} – ${n && n !== m ? n + " " : ""}${b}`);
 const countText = (n, one) => `${n} ${n === 1 ? one : one + "s"}`;
 // A date picked in the Shiny Log ("2026-10-02") the way the rest of the app says it ("Oct 2")
 function shortDate(text) {
@@ -4406,13 +4434,13 @@ function SeasonRecap({board, year}) {
       : `${names(p.islands.names)}, ${countText(p.islands.wins, "win")} in ${countText(p.islands.played, "week")}${p.islands.names.length > 1 ? " each" : ""}`],
     p.months.wins > 1 && ["Best month", p.months.names.length > 2 ? `${countText(p.months.wins, "win")} ${names(p.months.names, "month")}`
       : `${names(p.months.names.map(m => MONTH_NAMES[m]))}, ${countText(p.months.wins, "win")}${p.months.names.length > 1 ? " each" : ""}`],
-    p.top && ["Best week", `${powerText(p.top.power)}${p.top.island ? ` on ${p.top.island}` : ""}, ${p.top.dateLabel}`],
+    p.top && ["Best week", `${powerText(p.top.power)}${p.top.island ? ` on ${p.top.island}` : ""}, ${shortWeek(p.top.dateLabel)}`],
     p.shinies > 0 && ["Shinies", `${p.shinies} with a date in the Shiny Log`],
   ].filter(Boolean);
   return (
     <section className="card" aria-label={`${year} season recap`} style={{marginBottom:16}}>
       <h2 className="card-title">{year} season recap</h2>
-      <p style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800}}><Icon name="crown" size={20} style={{color:"var(--gold-line)"}}/> {listed(recap.champions)} won {year}</p>
+      <p style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800}}><Icon name="crown" size={20} style={{color:"var(--gold-icon)"}}/> {listed(recap.champions)} won {year}</p>
       <p className="hint" style={{fontSize:14,margin:"4px 0 12px"}}>{[
         `${countText(recap.weeks, "week")} played`, lead > 0 && `${countText(lead, "point")} ahead of ${listed(others.filter(p => p.points === next.points).map(p => p.name))}`,
         recap.since && `in front for good since the week of ${dayLabel(recap.since).replace(/^\w+, /, "")}`,
@@ -4507,7 +4535,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                 <h2 className="card-title">Champions</h2>
                 {champions.map(c => (
                   <div key={c.year} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",borderTop:"1px solid var(--border)"}}>
-                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/>
+                    <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/>
                     <span style={{fontWeight:800,width:44}}>{c.year}</span>
                     <span style={{flex:1,fontWeight:700}}>{c.names.join(" & ")}</span>
                     <span style={{fontSize:14,color:"var(--text-secondary)"}}>{countText(c.points, "point")}</span>
@@ -4516,8 +4544,8 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
               </section>
             )}
 
-            <details className="card" style={{marginBottom:16}}>
-              <summary style={{cursor:"pointer",fontWeight:800,fontSize:16,padding:"12px 0"}}>Log a week by hand</summary>
+            <details className="card fold" style={{marginBottom:16}}>
+              <summary>Log a week by hand</summary>
               <WeekEntryForm board={board} onAdd={onAddWeek}/>
             </details>
           </div>
@@ -4563,7 +4591,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
             {Object.keys(dishCounts).length > 0 && (
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Dish types</h2>
-                {Object.entries(dishCounts).map(([dish,count]) => (
+                {Object.entries(dishCounts).sort((a, b) => b[1] - a[1]).map(([dish,count]) => (
                   <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--success)"/>
                 ))}
               </section>
@@ -4575,7 +4603,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                 {board.weeks.filter(S.weekPower).sort((a,b)=>S.weekPower(b)-S.weekPower(a)).slice(0,5).map(w => (
                   <div key={w.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:14,padding:"8px 0",
                     borderTop:"1px solid var(--border)"}}>
-                    <span><b>{w.winners.join(" & ")}</b> · {w.dateLabel}</span>
+                    <span><b>{w.winners.join(" & ")}</b> · {shortWeek(w.dateLabel)}</span>
                     <span style={{fontWeight:800}}>{powerText(S.weekPower(w))}</span>
                   </div>
                 ))}
@@ -4596,17 +4624,17 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                 <section key={w.id} className="card">
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,marginBottom:6}}>
                     <div style={{minWidth:0}}>
-                      <h2 style={{fontSize:16,fontWeight:800}}>{w.dateLabel}</h2>
+                      <h2 style={{fontSize:16,fontWeight:800}}>{shortWeek(w.dateLabel)}</h2>
                       <div className="hint">{w.island}</div>
                     </div>
-                    <RemoveButton short className="btn danger calm" style={{minHeight:44,padding:"0 12px",fontSize:14}} onRemove={()=>onRemoveWeek(w.id)}/>
+                    <RemoveButton short className="btn danger calm week-trash" onRemove={()=>onRemoveWeek(w.id)}/>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
-                    <Icon name="crown" size={16} style={{color:"var(--gold-line)"}}/> {w.winners.join(" & ")}
+                    <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/> {w.winners.join(" & ")}
                   </div>
                   <div className="hint" style={{display:"flex",gap:10,flexWrap:"wrap"}}>
                     {w.dishType && <span>{w.dishType}</span>}
-                    {w.winnerRP && <span>{powerText(w.winnerRP)}</span>}
+                    {w.winnerRP && !w.scores && <span>{powerText(w.winnerRP)}</span>}
                     {w.closenessMargin && <span>{w.closenessMargin}</span>}
                   </div>
                   {w.scores && <ul className="week-scores">
@@ -4673,7 +4701,7 @@ function App() {
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
   const rosterUnsaved = useSaved(ROSTER_KEY, roster, setRoster, text => { const r = window.SafeData.readRoster(text); return r.damaged ? null : r.list; });
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
-  const cloud = useCloud(roster, setRoster, (m, undo) => showToast(m, undo), name => setBoard(b => window.Sync.removePlayer(b, name)));
+  const cloud = useCloud(roster, setRoster, (...args) => showToast(...args), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
   const group = useGroupWeek(gameLoaded ? shared : null);
 
@@ -4828,10 +4856,10 @@ function App() {
   }, [theme]);
 
   const toastTimer = useRef();
-  function showToast(msg, undo) {
+  function showToast(msg, undo, bad) {
     clearTimeout(toastTimer.current);
-    setToast({msg, undo: undo && (() => { undo(); showToast("↩ Undone"); })});
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(2200, msg.length * 70));
+    setToast({msg, bad, undo: undo && (() => { undo(); showToast("Undone"); })});
+    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(bad ? 5000 : 2200, msg.length * 70));
   }
 
   // Puts an item back where it was, unless it's there again
@@ -4870,7 +4898,7 @@ function App() {
   function logFromBox(list, skip) {
     const old = board;
     setBoard(prev => window.Sync.logShinies(prev, shared.name, list, "", skip));
-    showToast(list.length ? `✓ ${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
+    showToast(list.length ? `${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
   }
   function dateShiny(id, date) {
     setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => s.id === id ? {...s, date} : s)}));
@@ -4895,7 +4923,7 @@ function App() {
     const was = roster.find(p => p.id === pokemon.id);
     if (was?.isShiny && !pokemon.isShiny) setBoard(prev => window.Sync.removeShiny(prev, window.Sync.shinyId(pokemon.id)));
     const logged = pokemon.isShiny && !was?.isShiny && logNew([pokemon]);
-    if (logged && was) showToast(`✓ ${pokemon.species} is in the Shiny Log`);
+    if (logged && was) showToast(`${pokemon.species} is in the Shiny Log`);
     return !!logged;
   }
 
@@ -4972,7 +5000,7 @@ function App() {
   function finishDelivery(plan, accepted) {
     const { id } = delivery;
     handledRef.current = id;
-    if (accepted) applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
+    if (accepted) applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated`, true);
     setDelivery(null);
     askScanner("done", {id, accepted, news: plan.news.length, updated: plan.changed.length}).catch(() => {});
   }
@@ -4986,7 +5014,7 @@ function App() {
 
   function applyScan(entries) {
     const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
-    applyPlan(plan, true, `✓ ${plan.news.length} added · ${plan.changed.length} updated`, true);
+    applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated`, true);
   }
 
   function scannerPanel() {
@@ -4996,6 +5024,10 @@ function App() {
       onAccept={()=>finishDelivery(plan, true)} onDiscard={()=>finishDelivery(plan, false)}/>;
   }
 
+  const [importing, setImporting] = useState(null); // a file waiting for an answer about the Pokémon that differ
+  useEffect(() => setImporting(null), [view]);
+  const answerImport = update => { setImporting(null); update === null ? showToast("Nothing was brought in") : importing.finish(update); };
+
   function importRoster(text) {
     try {
       const arr = JSON.parse(text);
@@ -5004,25 +5036,26 @@ function App() {
       // Entries already in the roster update it only with an explicit OK.
       const plan = window.Formulas.planImport(roster, valid);
       const { news, changed } = plan;
-      const applyChanges = changed.length > 0 && window.confirm(
-        `${changed.length} Pokémon in this file differ from the ones in your Box. Update them with the file's values?\n\nCancel keeps them as they are in your Box.`);
-      const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
-      const rejected = arr.length - valid.length;
-      let msg = `✓ ${news.length} imported`;
-      if (applyChanges) msg += ` · ${changed.length} updated`;
-      if (dupes > 0) msg += ` · ${dupes} already owned`;
-      if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => c > 1 ? `${r} ×${c}` : r).join(", ")})`;
-      applyPlan(plan, applyChanges, msg);
+      const finish = applyChanges => {
+        const dupes = valid.length - news.length - (applyChanges ? changed.length : 0);
+        const rejected = arr.length - valid.length;
+        let msg = `${news.length} imported`;
+        if (applyChanges) msg += ` · ${changed.length} updated`;
+        if (dupes > 0) msg += ` · ${dupes} already owned`;
+        if (rejected > 0) msg += ` · ${rejected} rejected (${Object.entries(reasons).map(([r,c]) => c > 1 ? `${r} ×${c}` : r).join(", ")})`;
+        applyPlan(plan, applyChanges, msg);
+      };
+      if (changed.length) setImporting({count: changed.length, news: news.length, finish}); else finish(false);
     } catch {
-      showToast("⚠ That isn't a DrowsyCraft file");
+      showToast("That isn't a DrowsyCraft file", null, true);
     }
   }
 
   function addWeek(week) {
     const S = window.Sync, monday = S.mondayOfWeek(week);
-    if (monday && board.weeks.some(w => S.mondayOfWeek(w) === monday)) { showToast("That week is already in History"); return false; }
+    if (monday && board.weeks.some(w => S.mondayOfWeek(w) === monday)) { showToast("That week is already in History", null, true); return false; }
     setBoard(prev => ({...prev, weeks: S.insertWeek(prev.weeks, week)}));
-    showToast("✓ Week logged");
+    showToast("Week logged");
     return true;
   }
 
@@ -5035,7 +5068,7 @@ function App() {
 
   function addShiny(entry) {
     setBoard(prev => ({...prev, shinyLog: [...prev.shinyLog, entry]}));
-    showToast("✓ Shiny logged");
+    showToast("Shiny logged");
   }
 
   function exportBoard() {
@@ -5044,9 +5077,9 @@ function App() {
 
   function importBoard(text) {
     const data = readBoard(text), before = board;
-    if (!data) return showToast("⚠ That isn't a DrowsyCraft board file");
+    if (!data) return showToast("That isn't a DrowsyCraft board file", null, true);
     setBoard(data);
-    showToast(`✓ Board imported · ${data.weeks.length} ${data.weeks.length === 1 ? "week" : "weeks"}`, () => setBoard(before));
+    showToast(`Board imported · ${data.weeks.length} ${data.weeks.length === 1 ? "week" : "weeks"}`, () => setBoard(before));
   }
 
   // ── Saved data that couldn't be read ──
@@ -5062,7 +5095,7 @@ function App() {
     setRoster(prev => plan.apply(prev, false));
     store.remove(DAMAGED[ROSTER_KEY]);
     setDamaged(keys => keys.filter(k => k !== ROSTER_KEY));
-    showToast(`✓ ${plan.news.length} Pokémon are back`);
+    showToast(`${plan.news.length} Pokémon are back`);
   }
 
   function dataNotices() {
@@ -5070,6 +5103,8 @@ function App() {
     const saved = point ? window.SafeData.readRoster(JSON.stringify(point.list)).list : [];
     const missing = saved.filter(p => !roster.some(o => o.id === p.id));
     const keepFile = key => ["Save the damaged file", () => downloadFile(`damaged-${key}-${today()}.json`, store.get(DAMAGED[key]) || store.get(key) || "")];
+    // What went wrong always shows; the rest one at a time, the most important first
+    const wrong = rosterUnsaved || boardUnsaved || damaged.length > 0 || !!cloud.refused, calm = !wrong && !cloud.ask;
     return (
       <React.Fragment>
         {(rosterUnsaved || boardUnsaved) && (
@@ -5081,7 +5116,7 @@ function App() {
         {damaged.includes(ROSTER_KEY) && (
           <Notice tone="warn" title={roster.length ? "Some of your Box couldn't be read" : "Your saved Box couldn't be read"}
             actions={[...(missing.length ? [[`Bring back ${missing.length} Pokémon`, () => bringBack(missing)]] : []), keepFile(ROSTER_KEY), ["Continue without them", () => forgetDamage(ROSTER_KEY)]]}>
-            {missing.length ? `There's a copy from ${new Date(point.at).toLocaleDateString()} on this device. Changes made after that may be missing.`
+            {missing.length ? `There's a copy from ${shortDate(window.Sync.groupDay(new Date(point.at)))} on this device. Changes made after that may be missing.`
               : "There's no copy on this device. If you saved one before, use Box > Bring in a saved copy."}
           </Notice>
         )}
@@ -5092,9 +5127,9 @@ function App() {
         )}
         {cloud.ask && (
           <Notice tone="info" icon="cloud" title="Your account already has a Box"
-            actions={[["Join them", () => cloud.choose("join")],
-              [`Use the account's ${cloud.ask.cloud}` + (cloud.ask.losses?.cloud ? ` · removes ${cloud.ask.losses.cloud} here` : ""), () => cloud.choose("cloud")],
-              [`Use this device's ${cloud.ask.local}` + (cloud.ask.losses?.local ? ` · removes ${cloud.ask.losses.local} from the account` : ""), () => cloud.choose("local")]]}>
+            actions={[["Join them", () => cloud.choose("join"), "Keeps everyone"],
+              [`Use the account's ${cloud.ask.cloud}`, () => cloud.choose("cloud"), cloud.ask.losses?.cloud > 0 && `Removes ${cloud.ask.losses.cloud} from this device`],
+              [`Use this device's ${cloud.ask.local}`, () => cloud.choose("local"), cloud.ask.losses?.local > 0 && `Removes ${cloud.ask.losses.local} from the account`]]}>
             Your account has {cloud.ask.cloud} Pokémon and this device {cloud.ask.local}. Joining keeps everyone; if the same Pokémon differs, the account's wins. Both will then match, and you can undo it for a few seconds.
           </Notice>
         )}
@@ -5104,9 +5139,15 @@ function App() {
             {cloud.refused} isn't one of DrowsyCraft's invited players. Ask whoever invited you to add it, or sign in with another Google account.
           </Notice>
         )}
-        {view === VIEWS.ROSTER && !rosterUnsaved && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
+        {calm && updateReady && (
+          <div role="status" className="notice-line">
+            <span>A new version of DrowsyCraft is ready</span>
+            <button className="btn" onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.", null, true) : window.location.reload()}>Update</button>
+          </div>
+        )}
+        {calm && !updateReady && scan === "off" && view === VIEWS.ROSTER && !cloud.user && window.SafeData.needsBackup({count: roster.length, savedAt: backup.at, changedAt: +store.get(CHANGED_KEY), snoozedUntil: backup.snoozedUntil}, Date.now()) && (
           <Notice tone="info" compact title="Keep a copy of your Box"
-            actions={[["Save a copy", () => { exportRoster(); showToast("✓ Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
+            actions={[["Save a copy", () => { exportRoster(); showToast("Copy saved to your downloads"); }], ["Later", () => noteBackup({snoozedUntil: Date.now() + 7 * 864e5})]]}>
             Your {roster.length} Pokémon are only on this device.
           </Notice>
         )}
@@ -5142,12 +5183,14 @@ function App() {
     { id: VIEWS.TEAM,    label: "Dream Team", icon: "poke-dream", also: [VIEWS.PLAN] },
     { id: VIEWS.MISSING, label: "Missing",    icon: "poke-search" },
   ];
+  // Editing starts from the Box, so that's the one lit up
+  const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view;
   if (gameError) return (
-    <div style={{padding:40,textAlign:"center"}}>
+    <div style={{minHeight:"100vh",padding:"24px 32px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
       <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
       <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
-      <button onClick={()=>window.location.reload()} style={{padding:"12px 24px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:16,fontWeight:800}}>Try again</button>
+      <button className="btn" onClick={()=>window.location.reload()}>Try again</button>
     </div>
   );
 
@@ -5157,11 +5200,11 @@ function App() {
       style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",
         justifyContent:"center",gap:18,padding:"40px 24px",background:"var(--bg)",textAlign:"center",
         cursor:gameLoaded?"pointer":"default"}}>
-      <img src="./splash.jpg" alt="" style={{width:"min(280px, 70vw)",borderRadius:"var(--radius-card)",
+      <img src="./bg-night.jpg" alt="" style={{width:"min(300px, 76vw)",aspectRatio:"1",objectFit:"cover",objectPosition:"50% 62%",borderRadius:"var(--radius-card)",
         boxShadow:"var(--shadow-card-hover)"}}/>
       <div className="display" style={{fontSize:26,fontWeight:700,color:"var(--text-primary)"}}>DrowsyCraft</div>
-      <div style={{fontSize:15,color:"var(--text-secondary)",maxWidth:280}}>
-        Shhh&hellip; the whole crew's out cold. 😴
+      <div style={{display:"flex",alignItems:"center",gap:8,fontSize:15,color:"var(--text-secondary)",maxWidth:300}}>
+        <Icon name="moon-stars" size={20} style={{color:"var(--accent-strong)"}}/> Shhh&hellip; the whole crew's out cold.
       </div>
     </div>
   );
@@ -5170,7 +5213,13 @@ function App() {
     <div style={{minHeight:"100vh"}}>
       <a className="skip-link" href="#content" onClick={e => { e.preventDefault(); document.getElementById("content")?.focus(); }}>Skip to content</a>
 
-      {toast && <Toast msg={toast.msg} onUndo={toast.undo}/>}
+      {importing && (
+        <Ask title={importing.count === 1 ? "1 Pokémon is different in this file" : `${importing.count} Pokémon are different in this file`} onClose={()=>answerImport(null)}
+          actions={[["Keep mine", ()=>answerImport(false)], ["Use the file's", ()=>answerImport(true)], ["Cancel", ()=>answerImport(null)]]}>
+          They're already in your Box with other details, like their level.{importing.news > 0 && ` ${importing.news === 1 ? "The new one goes" : `The ${importing.news} new ones go`} in either way.`}
+        </Ask>
+      )}
+      {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
 
       <div style={{position:"sticky",top:0,zIndex:20}}>
       <header style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
@@ -5197,7 +5246,7 @@ function App() {
 
       <nav className="app-nav" aria-label="Main menu">
         {NAV.map(n => (
-          <ScreenLink key={n.id} to={n.id} onGo={go} data-active={view === n.id} data-also={!!n.also?.includes(view)} data-main={!!n.main} aria-current={view === n.id ? "page" : undefined}>
+          <ScreenLink key={n.id} to={n.id} onGo={go} data-active={lit === n.id} data-also={!!n.also?.includes(view)} data-main={!!n.main} aria-current={lit === n.id ? "page" : undefined}>
             <span><Icon name={n.icon} size={n.main ? 30 : 24}/></span>
             <span>{n.label}</span>
           </ScreenLink>
@@ -5215,13 +5264,6 @@ function App() {
       </nav>
 
       <main className="app-content" id="content" tabIndex={-1}>
-        {updateReady && (
-          <div role="status" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",background:"var(--accent-soft)",border:"1px solid var(--accent)",
-            borderRadius:"var(--radius-control)",padding:"12px 16px",marginBottom:16}}>
-            <span style={{flex:1,minWidth:160,fontSize:14,fontWeight:700}}>A new version of DrowsyCraft is ready</span>
-            <button onClick={()=>scanNow.state?.busy || scanNow.state?.done ? showToast("Finish your scan first. Updating now would lose it.") : window.location.reload()} style={{padding:"9px 18px",borderRadius:"var(--radius-pill)",border:"none",background:"var(--accent)",color:"var(--on-accent)",fontSize:14,fontWeight:700}}>Update</button>
-          </div>
-        )}
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
@@ -5242,7 +5284,7 @@ function App() {
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
             openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)} onGoSeeds={()=>go(VIEWS.SEEDS)} onGoWho={()=>go(VIEWS.GO)}
-            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("✓ Copy saved to your downloads"); }} onImport={importRoster}
+            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField}/>
         )}
         {view === VIEWS.MISSING && <MissingView roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
@@ -5252,7 +5294,7 @@ function App() {
         {view === VIEWS.BOARD && (
           <BoardView onBack={()=>goBack(VIEWS.HOME)} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
             shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster} onExport={exportBoard} onImport={importBoard}
-            shared={shared} cloud={cloud} setBoard={setBoard} notify={m => showToast(m)}/>
+            shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
         </ErrorGuard>
         {(addOpened || view === VIEWS.ADD) && (

@@ -57,7 +57,7 @@ then **scan them again** fills them in from a new recording once you approve it,
 was saved wrong. **Compare**, **Seeds & Mints** and **Who can go** are the buttons under the title.
 
 Tap a Pokemon to open its page: Power first, then everything in the game's order. The arrows go to the
-next one. From there you can **Edit** or remove it (tap the trash twice), or tap the Lv. 30 and Lv. 60
+next one. From there you can **Edit** or remove it (tap the trash, then **Remove**), or tap the Lv. 30 and Lv. 60
 ingredients to correct them. Each ingredient has its name under it.
 
 **Level up** (at the bottom of the page) says the Power at the level you pick and how much more that is,
@@ -68,7 +68,7 @@ then the candies, Dream Shards and Nap Island days to get there.
 - **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
 - **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
   and leaves out those with data the game doesn't recognize, telling you why.
-- **Edit many at once**: a table to fill in what's missing.
+- **Edit many at once**: every Pokemon with its fields ready to change, to fill in what's missing.
 - **Connect the PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
   here for you to approve, and backs your Box up to your private GitHub repo.
 
@@ -99,7 +99,7 @@ Ingredients and Main Skill side by side, best of each in green; tap a name to ju
 
 ## Sync between devices
 
-In **Box → Options → Sync with Google**, sign in with Google to keep the same Box on your phone and your computer.
+In **Box → Options → Sign in with Google**, sign in to keep the same Box on your phone and your computer.
 Only accounts added to the project can sync. Changes go both ways by themselves, and while you're offline they wait
 and go up when you're back. The Box line says **Synced**, **Saving…** or **Offline**.
 
@@ -149,17 +149,17 @@ change what you're looking at (the strongest team or one dish), as **Your team**
 four so they don't move. Leaving someone out counts for every team; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
-**Who to raise**, under your strongest teams, says what one more step on each Pokémon would add to this week's team, in strength
+**Who to raise**, after the team on a phone and under your strongest teams on a computer, says what one more step on each Pokémon would add to this week's team, in strength
 a day: candies up to its next unlock (the most for each candy first), a Main or Sub Skill Seed, or a mint. It also says on how
 many other islands it helps, because most only shine on one and candies can't be taken back. Steps that add less than 1% aren't
-shown, and evolving isn't counted there (Island plan does). **To do this week** on Home uses the same list.
+shown, and evolving isn't counted there (Island plan does). Tap one to see the rest, and to open that Pokémon. **To do this week** on Home uses the same list.
 
 Under those, **More from your Box** has everyone else who can take candies, the strongest at Lv. 60 first, with the Power their next
 step adds. Search by name or species, or filter by type, specialty, Main Skill or ingredient, to find who to raise for something else.
 
 Choose **Mini Boost** (the Mini Candy Boost) or **Candy Boost** there to see who to use one on. It counts how far its candies go in the days it's
 on (50 a day with the mini, 500 with the full one, for all your Pokémon together) and puts the most strength for each Dream Shard
-first, because shards run out before candies do. Each one also shows what it would cost without the boost. When an event has a boost, or one starts
+first, because shards run out before candies do. Tapped open, each one also shows what it would cost without the boost. When an event has a boost, or one starts
 within a week, it's chosen by itself with that event's numbers; the rest of the time it plans for a full week.
 
 **What I can pay** shows only what your candies and Dream Shards reach. Type your Dream Shards once, and your candies under each
@@ -186,7 +186,7 @@ DrowsyCraft works the dates out itself, so they never run out. For Drowsy Power 
 for EXP, it lists who gains the most Power from those nights, with or without Growth Incense. When the EXP alone
 is less than a level for most of your Pokemon, it says so and starts with Growth Incense. **How it works** explains
 the bonuses and the calendar reminder.
-**Add a year to my calendar** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
+**Add full year** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
 calendar adds them, with a reminder at 6 p.m. on each first night. Adding it again updates them instead of doubling
 them. **This one in Google Calendar** adds just the next one there.
 
@@ -293,6 +293,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-27 (new look)**: Home opens with our drawing and your week, the Board shows everyone as a race, Dream Team shows where your strength comes from, and every screen is cleaner.
+- **2026-12-27 (easier to use)**: Editing many Pokémon at once works well on a phone, Compare tells apart two with the same name, and removing one asks clearly first.
 - **2026-12-27 (island plan)**: See how strong you are on every island and who to evolve and raise next, show only what your candies and Dream Shards can pay, and find who can go.
 - **2026-12-27 (by Sunday)**: The Board says about what number and rank you'd reach by Sunday, at your pace and with your strongest team.
 - **2026-12-27 (season recap)**: When a season ends, the Board shows its recap: the champion and everyone's best streak, island and month.
