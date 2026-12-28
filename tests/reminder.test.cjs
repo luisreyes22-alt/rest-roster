@@ -37,7 +37,7 @@ test("ties", () => {
 test("Sunday is the last call", () => {
   const [m] = reminders(pushes, [], [], sun);
   assert.strictEqual(m.title, "Last call for this week");
-  assert.strictEqual(m.body, "Nobody has posted yet this week. The week closes tonight at 11:59 p.m.");
+  assert.strictEqual(m.body, "Nobody has posted yet this week. The week closes tonight at 4 a.m.");
 });
 
 test("a scheduled run waits for 9 p.m., sends once a day and never after midnight", () => {
