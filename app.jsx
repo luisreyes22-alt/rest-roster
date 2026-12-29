@@ -18,9 +18,9 @@ function powerOf(p, target = "now") {
   }
   return cache.get(p);
 }
-const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", MISSING:"missing", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events", PLAN:"plan", GO:"go", DISHES:"dishes" };
+const VIEWS = { HOME:"home", ADD:"add", COMPARE:"compare", ROSTER:"roster", MISSING:"missing", TEAM:"team", BOARD:"board", SEEDS:"seeds", NAP:"nap", EVENTS:"events", PLAN:"plan", GO:"go", DISHES:"dishes", SETTINGS:"settings" };
 // What the browser tab says on each screen (Home keeps the full name)
-const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", missing:"Missing", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board", plan:"Island plan", go:"Who can go", dishes:"Dishes" };
+const SCREEN_TITLES = { roster:"Box", add:"Add Pokémon", team:"Dream Team", missing:"Missing", compare:"Compare", seeds:"Seeds & Mints", nap:"Nap Island", events:"Events", board:"Board", plan:"Island plan", go:"Who can go", dishes:"Dishes", settings:"Settings" };
 
 // Region boundaries by National Pokédex number. Regional forms (Alolan/Paldean/etc.) keep
 // their base species' dex number in gameData, so they naturally sit with their home region.
@@ -180,11 +180,10 @@ function PokemonSprite({species, size, isShiny}) {
 }
 
 // Sub skills look like the game's: gold, blue or white, with a tag while locked
-function SubskillChip({name, locked, level}) {
+function SubskillChip({name, locked}) {
   const kind = GAME?.subskills?.[name]?.rarity || "white";
   return (
     <div className={`sub ${kind}${locked ? " locked" : ""}`}>
-      {locked && <span className="locked-tag"><Icon name="lock" size={11}/> Lv. {level}</span>}
       <b>{name}</b>
     </div>
   );
@@ -780,10 +779,12 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
         <span><Icon name="lightning" size={26}/></span>
         <span>{pokemon.mainSkill}<span style={{whiteSpace:"nowrap"}}>Lv. {pokemon.mainSkillLevel || 1}</span></span>
       </div>
-      <div className="subs">
-        {SLOT_LEVELS.map(lv => pokemon.subskills?.[lv]?.name
-          ? <SubskillChip key={lv} name={pokemon.subskills[lv].name} locked={isSubskillLocked(pokemon.level, lv)} level={lv}/> : null)}
-      </div>
+      <ul className="subs">
+        {SLOT_LEVELS.filter(lv => pokemon.subskills?.[lv]?.name).map(lv => {
+          const locked = isSubskillLocked(pokemon.level, lv);
+          return <li key={lv}><span>{locked && <Icon name="lock" size={13}/>}Lv. {lv}{locked && <span className="sr-only">, still locked</span>}</span><SubskillChip name={pokemon.subskills[lv].name} locked={locked}/></li>;
+        })}
+      </ul>
       <h3 className="bar" style={{marginBottom:24}}>Additional Stats</h3>
       <div className="nature">
         <div><span className="tag">Nature</span>{pokemon.nature || "Not filled in"}</div>
@@ -921,13 +922,14 @@ function MintAsk({pokemon: p, change, onYes, onClose}) {
 }
 
 // A screen with nothing to show yet: our character, a sentence and the way on
-function Empty({title, children, action, onAction}) {
+function Empty({title, children, action, onAction, other}) {
   return (
     <div className="card empty">
       <img src="./icon-192.png" alt="" width={104} height={104}/>
       {title && <h2>{title}</h2>}
       <p>{children}</p>
       {action && <button className="btn wide" onClick={onAction}>{action}</button>}
+      {other && <button className="btn quiet wide" style={{marginTop:10}} onClick={other[1]}>{other[0]}</button>}
     </div>
   );
 }
@@ -1603,7 +1605,56 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
 }
 
 // One Pokémon over the whole screen, opened from the Box. `list` is what the arrows go through.
-function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove, onUpdateIngredient, onDone}) {
+// Whether its numbers are any good, in words: its place in the Box by Power now, and in what it's made for
+const PART_OF = {Berries: "berries", Ingredients: "ingredients", Skills: "skill"};
+function boxPlace(roster, p) {
+  const mine = powerOf(p), part = PART_OF[p.specialty], place = (list, of) => list.filter(x => x.id !== p.id && of(powerOf(x)) > of(mine)).length + 1;
+  const kind = part ? roster.filter(x => x.specialty === p.specialty) : [];
+  return {of: roster.length, place: place(roster, x => x.total), kind: kind.length, kindPlace: part && place(kind, x => x[part])};
+}
+function Verdict({pokemon: p, roster}) {
+  const x = React.useMemo(() => boxPlace(roster, p), [roster, p]);
+  if (x.of < 5) return null;
+  const top = x.place / x.of, first = x.place === 1 ? "The strongest in your Box" : x.place <= 10 || top <= 0.1 ? `Number ${x.place} of your ${x.of.toLocaleString()}`
+    : top <= 0.5 ? "In the stronger half of your Box" : "In the weaker half of your Box";
+  const sp = GAME.species[p.species], gives = p.specialty === "Berries" ? `${sp?.berry} berries` : p.specialty === "Ingredients" ? sp?.ingredient0?.[0]?.ingredient : p.specialty === "Skills" ? p.mainSkill : "";
+  return (
+    <p className="verdict" data-top={x.place <= 10 && top <= 0.5 || undefined}>
+      <Icon name={x.place <= 10 && top <= 0.5 ? "medal" : "scales"} size={24}/>
+      <span><b>{first}, by Power now</b>
+        {x.kind > 1 && gives && <small>{x.kindPlace === 1 ? "Your best" : `Number ${x.kindPlace}`} of {x.kind} {p.specialty === "Skills" ? "Skills specialists" : `for ${p.specialty}`}. It's here for its {gives}.</small>}</span>
+    </p>
+  );
+}
+// Where it's used, from what the other screens already worked out (nothing new is worked out here)
+function WhereItHelps({pokemon: p, roster, onGo}) {
+  const [week] = useWeek(), raises = useRaises(roster, week, true), plan = useIslandPlan(roster, true);
+  const dishes = useDishTeams(roster, week, week.meal, true);
+  const islands = (plan?.islands || []).filter(x => x.island !== week.island && Object.values(x.teams || {[0]: x.team}).some(t => t.includes(p.id))).map(x => x.island);
+  const cooks = (dishes?.dishes || []).filter(d => d.members?.some(m => m.id === p.id)).map(d => d.name), build = plan?.builds?.find(b => b.id === p.id);
+  const some = (list, n = 3) => list.slice(0, n).join(", ") + (list.length > n ? ` and ${list.length - n} more` : "");
+  const rows = [
+    raises?.team && [VIEWS.TEAM, "poke-dream", raises.team.includes(p.id) ? "In your strongest team this week" : "Not in your strongest team this week", week.island, raises.team.includes(p.id)],
+    plan?.islands?.length && [VIEWS.PLAN, "map-trifold", islands.length ? `In your team on ${countText(islands.length, "other island")}` : "Not in your team on any other island", some(islands), islands.length > 0],
+    build && [VIEWS.PLAN, "trend-up", `Worth building${build.into !== p.species ? ` into ${build.into}` : ""}`, `At Lv. ${build.to} it would make some teams stronger`, true],
+    cooks.length > 0 && [VIEWS.DISHES, "cooking-pot", `Helps cook ${countText(cooks.length, "dish").replace("dishs", "dishes")}`, some(cooks), true],
+  ].filter(Boolean);
+  if (roster.length < 5) return null;
+  return (
+    <section aria-label="Where it helps you">
+      <h3 className="bar">Where it helps you</h3>
+      <div className="helps">
+        {rows.map(([to, icon, title, text, yes]) => (
+          <ScreenLink key={title} to={to} onGo={onGo} data-yes={yes || undefined}><Icon name={icon} size={22}/><span><b>{title}</b>{text && <small>{text}</small>}</span><Icon name="caret-right" size={16}/></ScreenLink>
+        ))}
+        {!raises?.team && <ScreenLink to={VIEWS.TEAM} onGo={onGo}><Icon name="poke-dream" size={22}/><span><b>See your Dream Team</b><small>Open it to know if it's in this week's team</small></span><Icon name="caret-right" size={16}/></ScreenLink>}
+        {!plan?.islands?.length && <ScreenLink to={VIEWS.PLAN} onGo={onGo}><Icon name="map-trifold" size={22}/><span><b>See your Island plan</b><small>Open it to know which islands it helps on</small></span><Icon name="caret-right" size={16}/></ScreenLink>}
+      </div>
+    </section>
+  );
+}
+
+function PokemonSheet({pokemon, list, roster, onGo, atLevel, onShow, onClose, onEdit, onRemove, onUpdateIngredient, onDone}) {
   const frame = useRef(), body = useRef();
   const power = powerOf(pokemon, atLevel || "now");
   const at = list.findIndex(p => p.id === pokemon.id);
@@ -1624,7 +1675,7 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
     if (e.key === "ArrowRight") step(1);
     if (e.key === "Tab") {
       // Keep the focus inside
-      const all = [...frame.current.querySelectorAll("button:not(:disabled), summary, select")], first = all[0], last = all[all.length - 1];
+      const all = [...frame.current.querySelectorAll("a[href], button:not(:disabled), input, summary, select")], first = all[0], last = all[all.length - 1];
       if (e.shiftKey && (document.activeElement === first || document.activeElement === frame.current)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
@@ -1633,11 +1684,18 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
     <div className="sheet" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label={pokemon.name} tabIndex={-1} onKeyDown={onKey} style={{outline:"none"}}>
         <div ref={body} className="sheet-body">
-          <MonHead pokemon={pokemon} size={64}/>
-          <div key={pokemon.id} className="in" style={{marginTop:18}}>
+          <div key={pokemon.id} className="sheet-cols in">
+          <div>
+            <MonHead pokemon={pokemon} size={64}/>
+            <Verdict pokemon={pokemon} roster={roster}/>
             <PokemonStats pokemon={pokemon} power={power} atLevel={atLevel > pokemon.level ? atLevel : null} barMax={Math.max(1, power.berries, power.ingredients, power.skill)} onUpdateIngredient={onUpdateIngredient}/>
+          </div>
+          <div>
+            <WhereItHelps pokemon={pokemon} roster={roster} onGo={onGo}/>
             <LevelUp key={pokemon.species + pokemon.level} pokemon={pokemon} onDone={onDone}/>
             <WhatChanged pokemon={pokemon} onDone={onDone}/>
+            <div className="sheet-last"><button ref={trash} className="btn danger" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/> Remove from my Box</button></div>
+          </div>
           </div>
         </div>
         {removing ? (
@@ -1654,7 +1712,6 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
             <button aria-label="Next Pokémon" disabled={at < 0 || at >= list.length - 1} onClick={()=>step(1)} style={{padding:"8px 12px",opacity:at >= list.length - 1 ? 0.5 : 1}}><Icon name="caret-right" size={18}/></button>
           </span>
           <button onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>
-          <button ref={trash} className="remove" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/> Remove</button>
         </div>
         )}
       </div>
@@ -1663,7 +1720,7 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
 }
 
 // ── Species Autocomplete ──────────────────────────────────────────────────────
-function SpeciesInput({value, onSelect, id = "species"}) {
+function SpeciesInput({value, onSelect, id = "species", need}) {
   const [text, setText] = useState(value || "");
   const [open, setOpen] = useState(false);
   useEffect(() => setText(value || ""), [value]);
@@ -1678,7 +1735,7 @@ function SpeciesInput({value, onSelect, id = "species"}) {
 
   return (
     <div className="field" style={{position:"relative"}} onBlur={e=>{ if (!e.currentTarget.contains(e.relatedTarget)) { setOpen(false); if (value) setText(value); } }}>
-      <label htmlFor={id}>Pokémon</label>
+      <label htmlFor={id}>Pokémon{need}</label>
       <div style={{position:"relative"}}>
         <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",display:"grid"}}>
           {GAME?.species?.[value] && text === value ? <PokemonSprite species={value} size={32}/> : <Icon name="search" size={18} style={{color:"var(--text-muted)",margin:"0 6px"}}/>}
@@ -1711,10 +1768,9 @@ const EMPTY_FORM = {
 };
 
 const RECORD_STEPS = [
-  "In the game, open a Pokémon and scroll until Frequency is right below its small picture. Two ingredients should show beside it.",
-  "Start your phone's screen recorder.",
-  "Swipe through your Pokémon, pausing a second on each one.",
-  "Stop recording and choose the video here. Screenshots work too, several at once.",
+  ["eye", "Open a Pokémon", "Scroll until Frequency is right below its small picture. Two ingredients should show beside it"],
+  ["record", "Record the screen", "Start your phone's recorder and swipe through your Pokémon, a second on each one"],
+  ["video-camera", "Choose the video", "Stop recording and pick it here. Screenshots work too, several at once"],
 ];
 
 // How the scan is going, for the bar at the top. It's kept outside React's state because it changes
@@ -1943,7 +1999,7 @@ function RecordingScan({roster, onApply}) {
   return (
     <div className="card scan-card">
       <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>From a screen recording</div>
-      <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>{RECORD_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}</ol>
+      <Steps list={RECORD_STEPS}/>
       <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
       <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose files</button>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
@@ -1953,11 +2009,12 @@ function RecordingScan({roster, onApply}) {
 }
 
 const SCAN_STEPS = [
-  "Mirror your phone on this computer with Phone Link.",
-  "Open DrowsyCraft Scanner from your Desktop, then connect it here.",
-  "Press Start in the scanner and swipe through your Pokémon in the game.",
-  "Press Send to DrowsyCraft. You'll approve what's added here.",
+  ["device-mobile", "Mirror your phone", "On this computer, with Phone Link"],
+  ["plugs-connected", "Connect the scanner", "Open DrowsyCraft Scanner from your Desktop, then connect it here"],
+  ["paper-plane-tilt", "Scan and send", "Press Start, swipe through your Pokémon, then press Send. You approve what's added here"],
 ];
+// Steps with a drawing each: [icon, title, text]
+const Steps = ({list}) => <ol className="how">{list.map(([icon, title, text]) => <li key={title}><span><Icon name={icon} size={24}/></span><div><b>{title}</b><p>{text}</p></div></li>)}</ol>;
 
 function ScanTab({panel, scanning, onConnect, roster, onApply}) {
   // On a computer the live scanner comes first; on a wide screen both ways sit side by side
@@ -1968,9 +2025,7 @@ function ScanTab({panel, scanning, onConnect, roster, onApply}) {
         {CAN_SCAN && (
           <div className="card scan-card">
             <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>Live, with Phone Link</div>
-            <ol style={{margin:0,paddingLeft:22,fontSize:14,lineHeight:1.55}}>
-              {SCAN_STEPS.map(t => <li key={t} style={{marginBottom:6}}>{t}</li>)}
-            </ol>
+            <Steps list={SCAN_STEPS}/>
             {!scanning && (
               <button className="btn quiet wide" style={{marginTop:12}} onClick={onConnect}>
                 <Icon name="device-mobile" size={17}/> Connect scanner
@@ -2056,16 +2111,17 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     };
   }
 
-  const missing = [];
-  if (!form.species) missing.push("species");
+  const missing = []; // [the field, how to call it]
+  if (!form.species) missing.push(["species", "species"]);
   const maxLevel = window.SafeData.MAX_LEVEL;
   const levelBad = !!form.level && !(level >= 1 && level <= maxLevel);
-  if (!(level >= 1 && level <= maxLevel)) missing.push(form.level ? `a level from 1 to ${maxLevel}` : "level");
-  if (!form.nature) missing.push("nature");
+  if (!(level >= 1 && level <= maxLevel)) missing.push(["level", form.level ? `a level from 1 to ${maxLevel}` : "level"]);
+  if (!form.nature) missing.push(["nature", "Nature"]);
   const slotsCanBeEmpty = window.ScanParse.emptySlots({}, form.species);
-  if (!form.sub10 && !slotsCanBeEmpty) missing.push("Lv. 10 Sub Skill");
-  if (!form.sub25 && !slotsCanBeEmpty) missing.push("Lv. 25 Sub Skill");
+  if (!form.sub10 && !slotsCanBeEmpty) missing.push(["sub10", "Lv. 10 Sub Skill"]);
+  if (!form.sub25 && !slotsCanBeEmpty) missing.push(["sub25", "Lv. 25 Sub Skill"]);
   const valid = missing.length === 0;
+  const need = key => missing.some(([k]) => k === key) && <em className="need" aria-hidden="true">Needed</em>;
 
   // While they decide whether to keep a new one
   const fresh = !isEdit && tab === "manual" && valid ? {...buildPokemon(), id: "new"} : null;
@@ -2105,7 +2161,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     const locked = level > 0 && level < slotLevel;
     return (
       <label key={slotKey} className="field sub-row">
-        <span>Lv. {slotLevel} {locked && <Icon name="lock" size={13}/>}</span>
+        <span>Lv. {slotLevel} {locked && <Icon name="lock" size={13}/>}{need(slotKey)}</span>
         <select value={form[slotKey]} onChange={e=>set(slotKey, e.target.value)}>
           <option value="">Choose</option>
           {subChoices.map(([label, names]) => (
@@ -2118,7 +2174,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
     );
   };
   const number = (key, label, example, extra, error) => (
-    <label className="field">{label}
+    <label className="field">{label}{need(key)}
       <input type="number" inputMode="numeric" min="0" value={form[key]} placeholder={`e.g. ${example}`} onChange={e=>set(key, e.target.value)}
         aria-invalid={error ? true : undefined} aria-describedby={error ? `${key}-error` : undefined} {...extra}/>
       {error && <span id={`${key}-error`} className="field-error">{error}</span>}
@@ -2161,7 +2217,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
         {!isEdit && <p className="hint" style={{fontSize:14,marginBottom:12}}>Open the Pokémon in the game and copy what you see. It's in the same order.</p>}
         <div className="add-cols">
         <div>
-        <SpeciesInput value={form.species}
+        <SpeciesInput value={form.species} need={need("species")}
           onSelect={s => {
             const sp = GAME?.species?.[s] || {};
             // Editing usually means it evolved: keep its real numbers, and the ingredients the new species can have
@@ -2202,6 +2258,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
           </div>
         )}
 
+        </div>
+        <div>
         <h2 className="bar" style={{marginTop:8}}>Main Skill & Sub Skills</h2>
         <label className="field">{form.mainSkill ? `${form.mainSkill} level` : "Main Skill level"}
           <select value={form.mainSkillLevel} onChange={e=>set("mainSkillLevel", e.target.value)}>
@@ -2215,8 +2273,8 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
 
         </div>
         <div>
-        <h2 className="bar add-stats">Additional Stats</h2>
-        <label className="field">Nature
+        <h2 className="bar add-stats">Nature and more</h2>
+        <label className="field">Nature{need("nature")}
           <select value={form.nature} onChange={e=>set("nature", e.target.value)}>
             <option value="">Choose</option>
             {GAME && Object.keys(GAME.natures).sort().map(n => <option key={n} value={n}>{natureText(n)}</option>)}
@@ -2243,13 +2301,15 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
           {check("minted", "I used a mint on it", "leaf", "Its Nature has no effect.")}
         </details>
 
-        {!valid && <p role="status" style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",margin:"10px 0"}}>Still needed: {missing.join(", ")}</p>}
-        {fresh && roster.length > 0 && <div style={{marginBottom:12}}><KeepIt pokemon={fresh} roster={roster} teams={teams && teams.new}/></div>}
-        <button className="btn wide" onClick={handleSave} disabled={!valid} style={{marginTop:6}}>{isEdit ? "Save changes" : "Save to my Box"}</button>
-        {!isEdit && <button className="btn quiet wide" onClick={handleAddCompare} disabled={!valid} style={{marginTop:10}}>Compare it without saving</button>}
         </div>
         </div>
+        {fresh && roster.length > 0 && <div style={{margin:"12px 0"}}><KeepIt pokemon={fresh} roster={roster} teams={teams && teams.new}/></div>}
+        {!isEdit && <button className="btn quiet wide" onClick={handleAddCompare} disabled={!valid}>Compare it without saving</button>}
       </section>
+      <div className="save-bar">
+        <p role="status">{valid ? "Everything needed is in" : `${missing.length} left: ${missing.map(([, words]) => words).join(", ")}`}</p>
+        <button className="btn" onClick={handleSave} disabled={!valid}>{isEdit ? "Save changes" : "Save to my Box"}</button>
+      </div>
       </React.Fragment>
       )}
     </div>
@@ -2633,11 +2693,13 @@ function pokemonMissingFields(p) {
 
 const BULK_EDIT_COLUMNS = ["Pokémon","Level","Nature","Lv. 10 Sub Skill","Lv. 25 Sub Skill","Lv. 30 ingredient","Lv. 60 ingredient"];
 
+const BulkName = ({as: Tag = "span", ...rest}) => <Tag {...rest}/>;
 function BulkEditRow({pokemon, onUpdateField}) {
   const speciesData = GAME?.species?.[pokemon.species];
   const missing = pokemonMissingFields(pokemon);
   const level = parseInt(pokemon.level) || 0;
   const subskillNames = GAME ? Object.keys(GAME.subskills) : [];
+  const [open, setOpen] = useState(false), narrow = !useWide(1360); // where the columns don't fit, each one opens when tapped
   // Its label shows on a phone, where each Pokémon is a card and there are no column titles
   const cell = (field, column, children) => (
     <td data-missing={missing.includes(field) || undefined}><span className="bulk-label" aria-hidden="true">{BULK_EDIT_COLUMNS[column]}</span>{children}</td>
@@ -2656,12 +2718,13 @@ function BulkEditRow({pokemon, onUpdateField}) {
   ) : <span className="bulk-locked"><Icon name="lock" size={14}/> Lv. {slot}</span>);
 
   return (
-    <tr>
+    <tr data-open={open || undefined}>
       <th scope="row">
-        <span className="bulk-name">
+        <BulkName className="bulk-name" {...(narrow ? {as: "button", "aria-expanded": open, onClick: () => setOpen(v => !v)} : {})}>
           <PokemonSprite species={pokemon.species} size={36} isShiny={pokemon.isShiny}/>
-          <span>{pokemon.name}{pokemon.name !== pokemon.species && <small>{pokemon.species}</small>}</span>
-        </span>
+          <span>{pokemon.name}<small>{narrow ? [`Lv. ${pokemon.level || "?"}`, pokemon.nature || "No Nature", missing.length > 0 && countText(missing.length, "thing") + " missing"].filter(Boolean).join(" · ") : pokemon.name !== pokemon.species && pokemon.species}</small></span>
+          {narrow && <Icon name={open ? "caret-up" : "caret-down"} size={16}/>}
+        </BulkName>
       </th>
       {cell("level", 1, <input type="number" inputMode="numeric" value={pokemon.level||""} aria-label={`${pokemon.name}: Level`} onChange={e=>onUpdateField(pokemon.id,"level",e.target.value)}/>)}
       {cell("nature", 2, select("nature", 2, pokemon.nature, GAME ? Object.keys(GAME.natures) : []))}
@@ -2678,7 +2741,7 @@ function BulkEditRow({pokemon, onUpdateField}) {
 // etc.) is a straight tab-through instead of open-card -> edit -> collapse -> repeat.
 function BulkEditTable({roster, onUpdateField}) {
   const [search, setSearch] = useState("");
-  const [missingOnly, setMissingOnly] = useState(true);
+  const [missingOnly, setMissingOnly] = useState(() => roster.some(p => pokemonMissingFields(p).length > 0)); // nothing missing: everyone, instead of an empty screen
 
   const q = search.trim().toLowerCase();
   const rows = roster
@@ -2701,13 +2764,13 @@ function BulkEditTable({roster, onUpdateField}) {
       </div>
 
       <div style={{fontSize:14,color:"var(--text-secondary)",marginBottom:10}}>
-        {rows.length} {missingOnly ? "need attention" : "shown"}
+        {missingOnly ? `${rows.length} with something missing` : `${rows.length} Pokémon`}
       </div>
 
       {rows.length === 0 ? (
         <div style={{textAlign:"center",padding:"40px 20px",color:"var(--text-secondary)",fontSize:14}}>
           {missingOnly
-            ? "Nothing missing — every Pokémon has level, nature, subskills, and ingredients filled in."
+            ? "Nothing is missing: every Pokémon has its level, Nature, Sub Skills and ingredients."
             : `No Pokémon match "${search}"`}
         </div>
       ) : (
@@ -2794,21 +2857,9 @@ const specialtyName = s => s === "All" ? "All three" : s;
 const lookIcon = {type: (v, size) => <TypeIcon type={v} size={size}/>, berry: (v, size) => <BerryIcon name={v} size={size}/>, ingredient: (v, size) => <IngredientIcon name={v} size={size}/>};
 
 // The window with every filter. Nothing changes behind it until OK. `pool` is who they'd be looking among.
-function FilterSheet({look, pool, onDone, onClose}) {
-  const frame = useRef(), [draft, setDraft] = useState(look), after = useRef(null), left = useRef(false);
-  // The phone's Back button closes it, so every way out goes through the history
-  const close = useRef(); close.current = () => { if (after.current) onDone(after.current); onClose(); };
-  useEffect(() => {
-    const at = window.scrollY, state = window.history.state || {};
-    window.history.pushState({...state, deep: (state.deep || 0) + 1}, "");
-    const onPop = () => { close.current(); setTimeout(() => window.scrollTo(0, at), 0); };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  const leave = next => { if (left.current) return; left.current = true; after.current = next || null; window.history.back(); }; // once: a double tap would leave the screen too
-  const onKey = useOverScreen(frame, () => leave());
+// What can be asked for, as pictures to tap. draft: what's chosen so far; setDraft: as React's own
+function FilterPicks({draft, setDraft, pool}) {
   const owned = React.useMemo(() => Object.fromEntries(Object.entries(LOOK_FOR).map(([k, f]) => [k, new Set(pool.flatMap(p => f.of(p)))])), [pool]);
-  const hits = pool.filter(p => fitsLook(p, draft)).length;
   const flip = (k, v) => setDraft(d => ({...d, [k]: toggled(d[k], v)}));
   // One they have nobody for stays in its place, but can't be chosen
   const pick = (k, v) => ({"aria-pressed": draft[k].includes(v), disabled: !owned[k].has(v) && !draft[k].includes(v), onClick: () => flip(k, v)});
@@ -2829,27 +2880,60 @@ function FilterSheet({look, pool, onDone, onClose}) {
   const skills = inOrder("skill", new Set([...owned.skill, ...draft.skill].filter(Boolean)));
   const subs = ["gold", "blue", "white"].flatMap(r => Object.keys(GAME.subskills).filter(n => GAME.subskills[n].rarity === r).sort());
   return (
+    <React.Fragment>
+      {group("type", "filter-types", pictures("type", Object.keys(TYPE_ICONS)))}
+      {group("specialty", "filter-pills", ["Berries", "Ingredients", "Skills", ...(owned.specialty.has("All") || draft.specialty.includes("All") ? ["All"] : [])].map(v => (
+        <button key={v} data-kind={v} {...pick("specialty", v)}>{draft.specialty.includes(v) && <Icon name="check-fat" size={15}/>}{!draft.specialty.includes(v) && <Icon name={SPECIALTY_ICON[v]} size={16}/>}{specialtyName(v)}</button>)))}
+      {(draft.shiny || pool.some(p => p.isShiny)) && (
+        <section aria-label="Looks">
+          <button className="camp" role="switch" aria-checked={draft.shiny} onClick={()=>setDraft(d => ({...d, shiny: !d.shiny}))}><Icon name="sparkle" size={20} style={{color:"var(--gold-icon)"}}/><b style={{flex:1}}>Only shiny</b><span className="knob"/></button>
+        </section>
+      )}
+      {group("berry", "filter-grid", pictures("berry", Object.keys(TYPE_ICONS).map(t => GAME.berries.find(b => b.type === t).name)))}
+      {group("ingredient", "filter-grid", pictures("ingredient", inOrder("ingredient", GAME.ingredients.map(i => i.name))))}
+      {group("skill", "filter-checks", skills.map(v => <label key={v} className="check"><input type="checkbox" checked={draft.skill.includes(v)} onChange={()=>flip("skill", v)}/><span>{v}</span></label>))}
+      {group("sub", "filter-checks", subs.map(v => <button key={v} className={"sub " + GAME.subskills[v].rarity} {...pick("sub", v)}><span>{v}</span>{draft.sub.includes(v) && <Icon name="check-fat" size={20}/>}</button>))}
+    </React.Fragment>
+  );
+}
+// On a computer: at the side of the Box, which changes as they're tapped
+function FilterSide({look, pool, onChange, onClose}) {
+  return (
+    <aside className="filter-side card" aria-label="Filters">
+      <div className="filters-head">
+        <h2>Filters</h2>
+        <button disabled={!lookCount(look) && !look.unlocked.length && !look.every.length} onClick={()=>onChange({...NO_LOOK, text: look.text})}>Reset</button>
+        <button className="icon-only" aria-label="Close the filters" onClick={onClose}><Icon name="x" size={18}/></button>
+      </div>
+      <div className="filters-body"><FilterPicks draft={look} setDraft={next=>onChange(typeof next === "function" ? next(look) : next)} pool={pool}/></div>
+    </aside>
+  );
+}
+function FilterSheet({look, pool, onDone, onClose}) {
+  const frame = useRef(), [draft, setDraft] = useState(look), after = useRef(null), left = useRef(false);
+  // The phone's Back button closes it, so every way out goes through the history
+  const close = useRef(); close.current = () => { if (after.current) onDone(after.current); onClose(); };
+  useEffect(() => {
+    const at = window.scrollY, state = window.history.state || {};
+    window.history.pushState({...state, deep: (state.deep || 0) + 1}, "");
+    const onPop = () => { close.current(); setTimeout(() => window.scrollTo(0, at), 0); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const leave = next => { if (left.current) return; left.current = true; after.current = next || null; window.history.back(); }; // once: a double tap would leave the screen too
+  const onKey = useOverScreen(frame, () => leave());
+  const hits = pool.filter(p => fitsLook(p, draft)).length;
+  return (
     <div className="ask filters" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label="Filters" tabIndex={-1} onKeyDown={onKey}>
         <div className="filters-head">
-          <Icon name="search" size={20}/><h2><span role="status">{hits} of {pool.length}</span></h2>
+          <h2>Filters</h2>
           <button disabled={!lookCount(draft) && !draft.unlocked.length && !draft.every.length} onClick={()=>setDraft({...NO_LOOK, text: draft.text})}>Reset</button>
         </div>
         <div className="filters-body">
-          {group("type", "filter-types", pictures("type", Object.keys(TYPE_ICONS)))}
-          {group("specialty", "filter-pills", ["Berries", "Ingredients", "Skills", ...(owned.specialty.has("All") || draft.specialty.includes("All") ? ["All"] : [])].map(v => (
-            <button key={v} data-kind={v} {...pick("specialty", v)}>{draft.specialty.includes(v) && <Icon name="check-fat" size={15}/>}{!draft.specialty.includes(v) && <Icon name={SPECIALTY_ICON[v]} size={16}/>}{specialtyName(v)}</button>)))}
-          {(draft.shiny || pool.some(p => p.isShiny)) && (
-            <section aria-label="Looks">
-              <button className="camp" role="switch" aria-checked={draft.shiny} onClick={()=>setDraft(d => ({...d, shiny: !d.shiny}))}><Icon name="sparkle" size={20} style={{color:"var(--gold-icon)"}}/><b style={{flex:1}}>Only shiny</b><span className="knob"/></button>
-            </section>
-          )}
-          {group("berry", "filter-grid", pictures("berry", Object.keys(TYPE_ICONS).map(t => GAME.berries.find(b => b.type === t).name)))}
-          {group("ingredient", "filter-grid", pictures("ingredient", inOrder("ingredient", GAME.ingredients.map(i => i.name))))}
-          {group("skill", "filter-checks", skills.map(v => <label key={v} className="check"><input type="checkbox" checked={draft.skill.includes(v)} onChange={()=>flip("skill", v)}/><span>{v}</span></label>))}
-          {group("sub", "filter-checks", subs.map(v => <button key={v} className={"sub " + GAME.subskills[v].rarity} {...pick("sub", v)}><span>{v}</span>{draft.sub.includes(v) && <Icon name="check-fat" size={20}/>}</button>))}
+          <FilterPicks draft={draft} setDraft={setDraft} pool={pool}/>
         </div>
-        <div className="filters-foot"><button className="btn quiet" onClick={()=>leave()}>Cancel</button><button className="btn" onClick={()=>leave(draft)}>OK</button></div>
+        <div className="filters-foot"><button className="btn quiet" onClick={()=>leave()}>Cancel</button><button className="btn" onClick={()=>leave(draft)}><span aria-live="polite">{hits ? `See ${hits.toLocaleString()} Pokémon` : "Nobody matches"}</span></button></div>
       </div>
     </div>
   );
@@ -2890,21 +2974,51 @@ function QuickFilters({look, shiny, onChange}) {
 
 const boxMemory = {look: NO_LOOK, sort: "score"};
 
+// The Box in parts, by what it's sorted by, so a long one has places to stop at. [title, list]; one part without a title when it's short
+const PLACES = [[10, "Top 10"], [50, "11 to 50"], [100, "51 to 100"], [200, "101 to 200"], [Infinity, "The rest"]];
+function boxSections(list, sort) {
+  if (list.length < 40) return [["", list]];
+  const partOf = /^(score|potential)$/.test(sort) ? (p, i) => PLACES.find(([to]) => i < to)[1]
+    : /^rp/.test(sort) ? p => { const k = Math.floor((+p.rp || 0) / 1000); return k ? `RP ${k},000 to ${k},999` : "RP under 1,000"; }
+    : /^name/.test(sort) ? p => { const c = plainText(p.name.trim())[0]?.toUpperCase(); return /[A-Z]/.test(c || "") ? c : "Others"; }
+    : sort === "dex" ? p => REGIONS.find(r => dexNumber(p.species) >= r.min && dexNumber(p.species) <= r.max)?.name || "Others"
+    : sort === "levelDesc" ? p => { const k = Math.floor((p.level || 0) / 10); return k ? `Lv. ${k}0 to ${k}9` : "Under Lv. 10"; }
+    : p => specialtyName(p.specialty);
+  const parts = new Map();
+  list.forEach((p, i) => { const k = partOf(p, i); parts.has(k) ? parts.get(k).push(p) : parts.set(k, [p]); });
+  return [...parts];
+}
+// Whether something that sticks under the header is stuck there now, and so has the list passing behind it
+function useStuck(ref) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const see = () => setStuck(!!ref.current && window.scrollY > 40 && ref.current.getBoundingClientRect().top <= 62);
+    window.addEventListener("scroll", see, {passive: true}); see();
+    return () => window.removeEventListener("scroll", see);
+  }, []);
+  return stuck;
+}
+// Back to the start of a long list
+function ToTop() {
+  const [far, setFar] = useState(false);
+  useEffect(() => {
+    const see = () => setFar(window.scrollY > 1400);
+    window.addEventListener("scroll", see, {passive: true}); see();
+    return () => window.removeEventListener("scroll", see);
+  }, []);
+  return far ? <button className="to-top" aria-label="Back to the top" onClick={()=>window.scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"})}><Icon name="arrow-up" size={22}/></button> : null;
+}
+
 const SYNC_WORDS = {starting: "Connecting…", synced: "Synced", saving: "Saving…", offline: "Offline: syncs when you're back", error: "Sync paused: try again later", ask: "Choose a Box to keep"};
-function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd, onGoCompare, onGoSeeds, onGoWho, onExport, onImport, onUpdateIngredient, onUpdateField, onDone, openId, onOpen, onClose}) {
-  const fileRef = useRef(), menuRef = useRef();
+function RosterView({roster, cloud, onRemove, onEdit, onGoAdd, onGo, onImport, onUpdateIngredient, onUpdateField, onDone, openId, onOpen, onClose}) {
+  const fileRef = useRef();
   const [look, setLook] = useState(boxMemory.look);
   const [sortKey, setSortKey] = useState(boxMemory.sort);
   const [fillIn, setFillIn] = useState(boxMemory.fillIn);
-  const [menu, setMenu] = useState(false);
   const [mode, setMode] = useState("cards");
-  Object.assign(boxMemory, {look, sort: sortKey, fillIn});
-  useEffect(() => {
-    if (!menu) return;
-    const away = e => { if (e.type === "keydown" ? e.key === "Escape" : !menuRef.current?.contains(e.target)) setMenu(false); };
-    document.addEventListener("pointerdown", away); document.addEventListener("keydown", away);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
-  }, [menu]);
+  const wide = useWide(), [side, setSide] = useState(boxMemory.side);
+  Object.assign(boxMemory, {look, sort: sortKey, fillIn, side});
+  const bar = useRef(), stuck = useStuck(bar);
 
   const sort = ROSTER_SORTS[sortKey];
   const unfilled = React.useMemo(() => roster.filter(missesIngredients), [roster]);
@@ -2913,70 +3027,35 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
   const pool = onlyUnfilled ? unfilled : roster, sorted = pool.filter(p => fitsLook(p, look)).sort(sort.cmp);
   const showPower = /^(score|potential)$/.test(sortKey);
   const opened = openId && roster.find(p => p.id === openId);
-  const option = (icon, label, click, kind) => <button key={label} className={kind ? "menu-" + kind : undefined} onClick={()=>{ setMenu(false); click(); }}>
-    <Icon name={icon} size={19} style={{color:"var(--accent-strong)"}}/> {label}</button>;
   const importInput = <ImportInput inputRef={fileRef} onImport={onImport}/>;
 
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Box"/>
-      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-roster" size={52} style={{color:"var(--text-muted)"}}/>
-        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Your Box is empty</div>
-        <p style={{marginBottom:20}}>Add the Pokémon you have in the game to see which ones are your best.</p>
-        <button className="btn wide" onClick={onGoAdd}>Add my first Pokémon</button>
-        <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>fileRef.current?.click()}>Bring in a saved copy</button>
-        {importInput}
-      </div>
+      <Empty title="Your Box is empty" action="Add my first Pokémon" onAction={onGoAdd} other={["Bring in a saved copy", () => fileRef.current?.click()]}>
+        Add the Pokémon you have in the game to see which ones are your best.</Empty>
+      {importInput}
+    </div>
+  );
+
+  // Its own page inside the Box, with the same Back as the others
+  if (mode === "bulk") return (
+    <div>
+      <PageHead title="Edit many" inner onBack={()=>setMode("cards")}>Change a few details of many Pokémon at once</PageHead>
+      <BulkEditTable roster={roster} onUpdateField={onUpdateField}/>
     </div>
   );
 
   return (
     <div>
-      <PageHead title="Box" right={(
-        <div className="menu" ref={menuRef}>
-          <button className="btn quiet" aria-haspopup="true" aria-expanded={!!menu} onClick={()=>setMenu(m => !m)} style={{padding:"8px 16px",minHeight:44,fontSize:14}}><Icon name="list" size={18}/> Options</button>
-          {menu === "delete" ? (
-            <div className="menu-confirm" role="alertdialog" aria-label="Delete the cloud copy">
-              <p>Delete your Box from the cloud, your sync account, and your name and results on the Board?</p>
-              <p className="hint">The Box on this device stays. This can't be undone.</p>
-              <button className="btn danger solid wide" onClick={()=>{ setMenu(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
-              <button className="btn quiet wide" autoFocus onClick={()=>setMenu(true)}>Cancel</button>
-            </div>
-          ) : menu && (
-            <div>
-              {cloud.ready && !cloud.user && option("google-logo", "Sign in with Google", cloud.signIn, "main")}
-              <p className="menu-label">Your Box</p>
-              {option("download", "Save a copy", onExport)}
-              {option("upload", "Bring in a saved copy", ()=>fileRef.current?.click())}
-              {option(mode === "bulk" ? "squares-four" : "table", mode === "bulk" ? "Back to the Box" : "Edit many at once", ()=>setMode(m => m === "bulk" ? "cards" : "bulk"))}
-              {CAN_SCAN && <p className="menu-label">PC scanner</p>}
-              {CAN_SCAN && option("device-mobile", scanning ? "Disconnect the scanner" : "Connect the PC scanner", onScan)}
-              {cloud.user && <p className="menu-label">Google sync</p>}
-              {cloud.user?.email && <p className="menu-who" title={cloud.user.email}>Synced as {cloud.user.email}</p>}
-              {cloud.user && option("cloud-slash", "Stop syncing", cloud.signOut)}
-              {cloud.user && <button className="menu-danger" onClick={()=>setMenu("delete")}>
-                <Icon name="trash" size={19} style={{color:"var(--text-muted)"}}/> Delete the cloud copy</button>}
-              <p className="menu-foot"><a href="./privacy.html">Privacy</a> · Unofficial fan app</p>
-            </div>
-          )}
-          {importInput}
-        </div>
-      )}><span style={{whiteSpace:"nowrap"}}>{mode !== "bulk" && sorted.length < roster.length ? `${sorted.length} of ${roster.length}` : roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
+      <PageHead title="Box" right={<button className="btn quiet small" onClick={()=>setMode("bulk")}><Icon name="table" size={18}/> Edit many</button>}><span style={{whiteSpace:"nowrap"}}>{sorted.length < roster.length ? `${sorted.length} of ${roster.length}` : roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
           style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--warn)" : "var(--text-muted)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
-      {mode === "bulk" ? (
-        <React.Fragment>
-          <button className="btn quiet over-sky" style={{marginBottom:14}} onClick={()=>setMode("cards")}>Back to the Box</button>
-          <BulkEditTable roster={roster} onUpdateField={onUpdateField}/>
-        </React.Fragment>
-      ) : (
-        <React.Fragment>
           <div className="box-tools">
-            <button className="btn quiet" onClick={onGoCompare}><Icon name="poke-compare" size={20}/> Compare</button>
-            <button className="btn quiet" onClick={onGoSeeds}><Icon name="plant" size={20}/> Seeds & Mints</button>
-            <button className="btn quiet" onClick={onGoWho}><Icon name="hand-waving" size={20}/> Who can go</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.COMPARE)}><Icon name="poke-compare" size={20}/> Compare</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.SEEDS)}><Icon name="plant" size={20}/> Seeds & Mints</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.GO)}><Icon name="hand-waving" size={20}/> Who can go</button>
           </div>
           {unfilled.length > 0 && (
             <section className="card" style={{marginBottom:12,padding:"8px 8px 8px 14px"}}>
@@ -2991,42 +3070,128 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
               )}
             </section>
           )}
+          <div ref={bar} className="box-search" data-stuck={stuck || undefined}>
+            <div><Icon name="search" size={18}/>
+            <input type="search" value={look.text} onChange={e=>setLook({...look, text: e.target.value})} aria-label="Search your Box" placeholder="Name or species"/></div>
+          </div>
           <div className="box-bar">
-          <div className="box-find">
-            <div style={{flex:"1 1 30px",minWidth:0,position:"relative"}}>
-              <Icon name="search" size={18} style={{position:"absolute",left:13,top:15,color:"var(--text-muted)"}}/>
-              <input type="search" value={look.text} onChange={e=>setLook({...look, text: e.target.value})} aria-label="Search your Box" placeholder="Search" style={{paddingLeft:38}}/>
+            <div className="box-find">
+              <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)}>
+                {Object.entries(ROSTER_SORTS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+              {wide ? <button className="filter-open" aria-expanded={!!side} data-on={lookCount(look) > 0 || undefined} onClick={()=>setSide(v => !v)}><Icon name="funnel" size={20}/><span>Filters</span>{lookCount(look) > 0 && <b>{lookCount(look)}</b>}</button>
+                : <FilterButton look={look} pool={pool} onChange={setLook}/>}
             </div>
-            <select aria-label="Sort by" value={sortKey} onChange={e=>setSortKey(e.target.value)} style={{flex:"1 1 0",minWidth:0}}>
-              {Object.entries(ROSTER_SORTS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-            <FilterButton look={look} pool={pool} onChange={setLook}/>
+            <QuickFilters look={look} shiny={shinies.length > 0} onChange={setLook}/>
           </div>
-          <QuickFilters look={look} shiny={shinies.length > 0} onChange={setLook}/>
-          </div>
+          <div className={wide && side ? "box-cols" : undefined}>
+          {wide && side && <FilterSide look={look} pool={pool} onChange={setLook} onClose={()=>setSide(false)}/>}
+          <div>
           {look.shiny && shinies.length > 0 && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{shinies.length} shiny Pokémon, {new Set(shinies.map(p => p.species)).size} species</p>}
           {sorted.length === 0 ? (
             <div className="card" style={{textAlign:"center"}}>
               <p style={{marginBottom:12}}>Nobody here matches.</p>
               <button className="btn quiet" onClick={()=>{ setLook(NO_LOOK); setFillIn(false); }}>Show everyone</button>
             </div>
-          ) : (
-            <div className="tiles">
-              {sorted.map(p => (
-                <button key={p.id} className="tile" data-specialty={GAME.species[p.species]?.specialty} onClick={()=>onOpen(p.id)}>
-                  <span className="tile-top"><span className="lv">Lv. {p.level}</span>
-                    {GAME.species[p.species] && <React.Fragment><SpecialtyDot specialty={GAME.species[p.species].specialty} size={18}/><span className="sr-only">{specialtyName(GAME.species[p.species].specialty)}</span></React.Fragment>}</span>
-                  {GAME.species[p.species]?.berry && <span className="tile-berry"><BerryIcon name={GAME.species[p.species].berry} size={20}/><span className="sr-only">{GAME.species[p.species].berry} berry</span></span>}
-                  <PokemonSprite species={p.species} size={60} isShiny={p.isShiny}/>
-                  <span className="nm">{nameParts(p.name).map((t, i) => i ? <small key={i}>{t}</small> : t)}</span>
-                  <span className="val">{showPower ? "Power" : "RP"} <b>{showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</b></span>
-                </button>
-              ))}
-            </div>
+          ) : boxSections(sorted, sortKey).map(([title, list]) => (
+            <section key={title || "all"} aria-label={title || "Your Pokémon"}>
+              {title && <h2 className="box-section">{title}<span>{list.length}</span></h2>}
+              <div className="tiles">
+                {list.map(p => {
+                  const sp = GAME.species[p.species];
+                  return (
+                    <button key={p.id} className="tile" onClick={()=>onOpen(p.id)}>
+                      <span className="tile-top"><span className="lv">Lv. {p.level}</span>
+                        {sp && <span className="tile-kind"><SpecialtyDot specialty={sp.specialty} size={20}/><span className="sr-only">{specialtyName(sp.specialty)}</span>
+                          {sp.berry && <React.Fragment><BerryIcon name={sp.berry} size={20}/><span className="sr-only">{sp.berry} berry</span></React.Fragment>}</span>}</span>
+                      <PokemonSprite species={p.species} size={60} isShiny={p.isShiny}/>
+                      <span className="nm">{nameParts(p.name).map((t, i) => i ? <small key={i}>{t}</small> : t)}</span>
+                      <span className="val">{showPower ? "Power" : "RP"} <b>{showPower ? Math.round(powerOf(p, sort.target).total).toLocaleString() : (+p.rp || 0).toLocaleString()}</b></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          </div>
+          </div>
+          <ToTop/>
+      {opened && <PokemonSheet pokemon={opened} list={sorted} roster={roster} onGo={onGo} atLevel={sort.target} onShow={onOpen} onClose={onClose} onEdit={onEdit} onRemove={id=>{ onClose(); onRemove(id); }} onUpdateIngredient={onUpdateIngredient} onDone={onDone}/>}
+    </div>
+  );
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+// One line of Settings. on: it's a switch; action: the word on its button; neither: only something to read
+function Setting({icon, title, children, on, action, disabled, onClick}) {
+  const words = <span className="set-words"><b>{title}</b>{children && <small>{children}</small>}</span>, pic = <Icon name={icon} size={22}/>;
+  return on !== undefined ? <button className="set" role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>{pic}{words}<span className="knob" aria-hidden="true"/></button>
+    : <div className="set">{pic}{words}{action && <button className="btn quiet small" disabled={disabled} aria-label={`${action}: ${title}`} onClick={onClick}>{action}</button>}</div>;
+}
+// What isn't for every day: copies, sync, notifications, look and sound. What deletes goes last
+function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, showBoard, shared, notify, onExportBoard, onImportBoard, theme, onTheme, sound, onSound, onScan, scanning}) {
+  const box = useRef(), board = useRef(), [sure, setSure] = useState(false);
+  return (
+    <div className="narrow work settings">
+      <PageHead title="Settings" onBack={onBack}/>
+      <div className="work-cols">
+        <div>
+          <h2 className="bar">Your Box</h2>
+          <div className="card set-list">
+            <Setting icon="download" title="Save a copy" action="Save" disabled={!roster.length} onClick={onExport}>{roster.length.toLocaleString()} Pokémon in a file{savedAt ? `. Last saved ${shortDate(window.Sync.groupDay(new Date(savedAt)))}` : ""}</Setting>
+            <Setting icon="upload" title="Bring in a saved copy" action="Choose" onClick={()=>box.current?.click()}>It asks before changing any you already have</Setting>
+            {CAN_SCAN && <Setting icon="device-mobile" title="PC scanner" action={scanning ? "Disconnect" : "Connect"} onClick={onScan}>Reads your Pokémon through Phone Link</Setting>}
+          </div>
+          {showBoard && (
+            <React.Fragment>
+              <h2 className="bar">Board</h2>
+              <div className="card set-list">
+                {shared && shared.name && !shared.broken && <BoardReminder shared={shared} notify={notify}/>}
+                <Setting icon="download" title="Save the Board" action="Save" onClick={onExportBoard}>Weeks and shinies, in a file</Setting>
+                <Setting icon="upload" title="Bring in a saved Board" action="Choose" onClick={()=>board.current?.click()}>It takes the place of the one here</Setting>
+              </div>
+            </React.Fragment>
           )}
-        </React.Fragment>
-      )}
-      {opened && <PokemonSheet pokemon={opened} list={sorted} atLevel={sort.target} onShow={onOpen} onClose={onClose} onEdit={onEdit} onRemove={id=>{ onClose(); onRemove(id); }} onUpdateIngredient={onUpdateIngredient} onDone={onDone}/>}
+        </div>
+        <div>
+          <h2 className="bar">Look and sound</h2>
+          <div className="card set-list">
+            <Setting icon="moon-stars" title="Dark theme" on={theme === "dark"} onClick={onTheme}/>
+            <Setting icon={sound ? "speaker-high" : "speaker-slash"} title="Sounds" on={!!sound} onClick={onSound}/>
+          </div>
+          {(cloud.ready || cloud.user) && (
+            <React.Fragment>
+              <h2 className="bar">Google sync</h2>
+              <div className="card set-list">
+                {cloud.user ? <Setting icon="cloud-check" title={SYNC_WORDS[cloud.status] || "Synced"} action="Stop" onClick={cloud.signOut}>{cloud.user.email}</Setting>
+                  : <Setting icon="google-logo" title="Sign in with Google" action="Sign in" onClick={cloud.signIn}>The same Box on your phone and your computer</Setting>}
+              </div>
+            </React.Fragment>
+          )}
+          <h2 className="bar">About</h2>
+          <div className="card set-list">
+            <a className="set" href="./privacy.html"><Icon name="lock" size={22}/><span className="set-words"><b>Privacy</b><small>What's kept, and where</small></span><Icon name="caret-right" size={18}/></a>
+            <Setting icon="info" title="Unofficial fan app">Not made or approved by Nintendo or The Pokémon Company</Setting>
+          </div>
+          {cloud.user && (
+            <React.Fragment>
+              <h2 className="bar">Delete</h2>
+              <div className="card set-list">
+                {sure ? (
+                  <div className="set-sure" role="alertdialog" aria-label="Delete the cloud copy">
+                    <p><b>Delete your Box from the cloud, your sync account, and your name and results on the Board?</b></p>
+                    <p className="hint">The Box on this device stays. This can't be undone.</p>
+                    <button className="btn danger solid wide" onClick={()=>{ setSure(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
+                    <button className="btn quiet wide" autoFocus onClick={()=>setSure(false)}>Cancel</button>
+                  </div>
+                ) : <Setting icon="trash" title="Delete the cloud copy" action="Delete" onClick={()=>setSure(true)}>It asks first. The Box on this device stays</Setting>}
+              </div>
+            </React.Fragment>
+          )}
+        </div>
+      </div>
+      <ImportInput inputRef={box} onImport={onImport}/>
+      <ImportInput inputRef={board} onImport={onImportBoard}/>
     </div>
   );
 }
@@ -3652,14 +3817,14 @@ function useRaises(roster, week, wait, boost) {
 // The plan for every island (DreamTeam.islandPlan), kept on this device until the Box, the pot or the recipe levels change.
 // {islands, of, builds, partial}, null until something is known, or false when it can't be worked out.
 const PLAN_KEY = "pks_plan_v1";
-function useIslandPlan(roster) {
+function useIslandPlan(roster, wait) { // wait: only what is already known
   const week = openWeek(), ready = roster.length >= 5;
   const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels});
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(() => store.json(PLAN_KEY));
   const now = answer && answer.key === key ? answer : null, known = !!now && !now.partial;
   useEffect(() => {
-    if (!key || known) return;
+    if (!key || wait || known) return;
     const worker = new Worker("./dreamteam-worker.js");
     worker.onmessage = ({data}) => {
       const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
@@ -3670,7 +3835,7 @@ function useIslandPlan(roster) {
     worker.postMessage({game: GAME});
     worker.postMessage({islandPlan: true, roster, week: JSON.parse(ask)});
     return () => worker.terminate();
-  }, [key, known]);
+  }, [key, wait, known]);
   return !ready || now?.error ? false : now;
 }
 // ── Keep it? ─────────────────────────────────────────────────────────────────
@@ -4445,7 +4610,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
 // Every dish in the game with the best team for it from their Box (DreamTeam.dishTeams), for the week set in Dream Team.
 // {of, dishes, partial}, null until something is known, or false when it can't be worked out.
 const dishTeamsKnown = new Map(); // while the app is open: going to a Pokémon and back doesn't work them out again
-function useDishTeams(roster, week, meal) {
+function useDishTeams(roster, week, meal, wait) {
   const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
   // Without an island yet, no berry is a favorite
   const ask = JSON.stringify({island: GAME.islands[week.island] ? week.island : "Greengrass Isle", meal, berries: GAME.islands[week.island] ? week.berries : [], bonus: week.bonus, pot: week.pot || EMPTY_WEEK.pot,
@@ -4454,7 +4619,7 @@ function useDishTeams(roster, week, meal) {
   const [answer, setAnswer] = useState(null);
   const now = dishTeamsKnown.get(key) || (answer?.key === key ? answer : null);
   useEffect(() => {
-    if (!key || dishTeamsKnown.has(key)) return;
+    if (!key || wait || dishTeamsKnown.has(key)) return;
     const worker = new Worker("./dreamteam-worker.js");
     worker.onmessage = ({data}) => {
       const next = {key, partial: data.partial, ...(data.error ? {error: true} : data.found)};
@@ -5090,15 +5255,8 @@ function BoardReminder({shared, notify}) {
       : "This browser can't show notifications.")
     : state === "blocked" ? "Notifications are blocked for DrowsyCraft. Allow them in your phone or browser settings, then come back." : null;
   return (
-    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)"}}>
-      <Icon name={state === "on" ? "bell-ringing" : "bell"} size={20} style={{color:state === "on" ? "var(--accent-strong)" : "var(--text-muted)"}}/>
-      <span style={{flex:"1 1 180px",minWidth:0}}>
-        <span style={{display:"block",fontWeight:700}}>Board notifications</span>
-        <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Who's winning every night at 9 p.m., when someone passes you, and who won on Monday."}</span>
-      </span>
-      {!why && <button className="btn quiet" style={{padding:"8px 14px",fontSize:14,marginLeft:"auto"}} disabled={busy}
-        onClick={()=>turn(state !== "on")}>{state === "on" ? "Turn off" : "Turn on"}</button>}
-    </div>
+    <Setting icon={state === "on" ? "bell-ringing" : "bell"} title="Notifications" on={why ? undefined : state === "on"} disabled={busy} onClick={why ? undefined : ()=>turn(state !== "on")}>
+      {why || "Who's winning every night at 9 p.m., when someone passes you, and who won on Monday."}</Setting>
   );
 }
 
@@ -5249,7 +5407,6 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
             <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
           : mine > 0 && !here && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose your island to see your rank.</p>}
         <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={here?.island} week={week}/>
-        <BoardReminder shared={shared} notify={notify}/>
       </section>
 
       <section className="card" style={{marginBottom:16}}>
@@ -5336,8 +5493,7 @@ function SeasonRecap({board, year}) {
   );
 }
 
-function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, onExport, onImport, shared, cloud, setBoard, notify}) {
-  const fileRef = useRef();
+function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, shared, cloud, setBoard, notify}) {
   const [tab, setTab] = useState("standings");
   // Each year is a season that starts from zero; "all" is every week ever
   const S = window.Sync, current = S.seasonNow();
@@ -5526,19 +5682,6 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, on
 
       {tab === "shiny" && <ShinyLog board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} {...shiny}/>}
 
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"center",marginTop:20}}>
-        <button className="btn quiet" style={{padding:"10px 16px",fontSize:15}} onClick={onExport}><Icon name="download" size={18}/> Save a copy</button>
-        <button className="btn quiet" style={{padding:"10px 16px",fontSize:15}} onClick={()=>fileRef.current?.click()}><Icon name="upload" size={18}/> Bring in a copy</button>
-        <input ref={fileRef} type="file" accept=".json" style={{display:"none"}}
-          onChange={e => {
-            const f = e.target.files[0];
-            if (!f) return;
-            const r = new FileReader();
-            r.onload = ev => onImport(ev.target.result);
-            r.readAsText(f);
-            e.target.value = "";
-          }}/>
-      </div>
     </div>
   );
 }
@@ -6024,12 +6167,12 @@ function App() {
           <Notice tone="warn" title={roster.length ? "Some of your Box couldn't be read" : "Your saved Box couldn't be read"}
             actions={[...(missing.length ? [[`Bring back ${missing.length} Pokémon`, () => bringBack(missing)]] : []), keepFile(ROSTER_KEY), ["Continue without them", () => forgetDamage(ROSTER_KEY)]]}>
             {missing.length ? `There's a copy from ${shortDate(window.Sync.groupDay(new Date(point.at)))} on this device. Changes made after that may be missing.`
-              : "There's no copy on this device. If you saved one before, use Box > Bring in a saved copy."}
+              : "There's no copy on this device. If you saved one before, bring it in from Settings."}
           </Notice>
         )}
         {damaged.includes(BOARD_KEY) && (
           <Notice tone="warn" title="Your saved Board couldn't be read" actions={[keepFile(BOARD_KEY), ["Continue without it", () => forgetDamage(BOARD_KEY)]]}>
-            If you saved one before, use Bring in a copy in Board.
+            If you saved one before, bring it in from Settings.
           </Notice>
         )}
         {cloud.ask && (
@@ -6076,13 +6219,14 @@ function App() {
   // Every screen has one name and one place: these groups are the sidebar on a computer, and More on a phone
   const SCREENS = {
     [VIEWS.HOME]: "poke-home", [VIEWS.BOARD]: "poke-trophy", [VIEWS.TEAM]: "poke-dream", [VIEWS.EVENTS]: "moon-stars", [VIEWS.PLAN]: "map-trifold", [VIEWS.DISHES]: "cooking-pot",
-    [VIEWS.ROSTER]: "poke-roster", [VIEWS.ADD]: "poke-add", [VIEWS.MISSING]: "poke-search", [VIEWS.COMPARE]: "poke-compare", [VIEWS.SEEDS]: "plant", [VIEWS.GO]: "hand-waving", [VIEWS.NAP]: "island",
+    [VIEWS.ROSTER]: "poke-roster", [VIEWS.ADD]: "poke-add", [VIEWS.MISSING]: "poke-search", [VIEWS.COMPARE]: "poke-compare", [VIEWS.SEEDS]: "plant", [VIEWS.GO]: "hand-waving", [VIEWS.NAP]: "island", [VIEWS.SETTINGS]: "gear-six",
   };
   const screen = id => ({id, icon: SCREENS[id], label: id === VIEWS.HOME ? "Home" : SCREEN_TITLES[id]});
   const GROUPS = [
     ["This week", [...(showBoard ? [VIEWS.BOARD] : []), VIEWS.TEAM, VIEWS.EVENTS, VIEWS.PLAN, VIEWS.DISHES]],
     ["My Box", [VIEWS.ROSTER, VIEWS.ADD, VIEWS.MISSING]],
     ["Decide", [VIEWS.COMPARE, VIEWS.SEEDS, VIEWS.GO, VIEWS.NAP]],
+    ["App", [VIEWS.SETTINGS]],
   ].map(([title, ids]) => [title, ids.map(screen)]);
   // The phone's bar: the Board is what's opened most, so it has a place; for who has none, Missing does
   const TABS = [VIEWS.HOME, VIEWS.ROSTER, VIEWS.ADD, VIEWS.TEAM, showBoard ? VIEWS.BOARD : VIEWS.MISSING].map(id => ({...screen(id), main: id === VIEWS.ADD}));
@@ -6177,7 +6321,7 @@ function App() {
       <main className="app-content" id="content" tabIndex={-1}>
         {dataNotices()}
         <ErrorGuard key={view}>
-        {(view === VIEWS.ROSTER || delivery) && scannerPanel()}
+        {(view === VIEWS.SETTINGS || delivery) && scannerPanel()}
         {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared} board={board}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
@@ -6194,10 +6338,16 @@ function App() {
         {view === VIEWS.DISHES && <DishesView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onChangeWeek={()=>{ changeWeekFirst = true; go(VIEWS.TEAM); }} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.GO && <WhoCanGoView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onOpen={id=>go(VIEWS.ROSTER, id)} onCompare={list=>{ setCompared(list); go(VIEWS.COMPARE); }}/>}
         {view === VIEWS.ROSTER && (
-          <RosterView roster={roster} cloud={cloud} onScan={toggleScan} scanning={scan !== "off"} onRemove={removeWithUndo} onEdit={startEdit}
-            openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGoCompare={()=>go(VIEWS.COMPARE)} onGoSeeds={()=>go(VIEWS.SEEDS)} onGoWho={()=>go(VIEWS.GO)}
-            onGoAdd={()=>go(VIEWS.ADD)} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster}
+          <RosterView roster={roster} cloud={cloud} onRemove={removeWithUndo} onEdit={startEdit}
+            openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGo={go}
+            onGoAdd={()=>go(VIEWS.ADD)} onImport={importRoster}
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField} onDone={didIt}/>
+        )}
+        {view === VIEWS.SETTINGS && (
+          <SettingsView onBack={()=>goBack(VIEWS.HOME)} cloud={cloud} roster={roster} savedAt={backup.at} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster}
+            showBoard={showBoard} shared={shared} notify={showToast} onExportBoard={()=>{ exportBoard(); showToast("Copy saved to your downloads"); }} onImportBoard={importBoard}
+            theme={theme} onTheme={()=>setTheme(t => t === "dark" ? "light" : "dark")} sound={soundOn} onSound={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}
+            onScan={toggleScan} scanning={scan !== "off"}/>
         )}
         {view === VIEWS.MISSING && <MissingView onBack={showBoard ? ()=>goBack(VIEWS.HOME) : undefined} roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
@@ -6205,7 +6355,7 @@ function App() {
         )}
         {view === VIEWS.BOARD && (
           <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
-            shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster} onExport={exportBoard} onImport={importBoard}
+            shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster}
             shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
         </ErrorGuard>

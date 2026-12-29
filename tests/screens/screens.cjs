@@ -114,7 +114,7 @@ test("Box: I used candies updates the Pokémon and what they have, and Undo give
   });
 });
 
-test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK does", async t => {
+test("Filters: pictures to tap in the Box; Cancel and Back change nothing, See N Pokémon does", async t => {
   await open(t, { at: "#roster" }, async page => {
     const tiles = page.locator(".tile"), sheet = page.getByRole("dialog", { name: "Filters" }), is = n => page.waitForFunction(n => document.querySelectorAll(".tile").length === n, n);
     const species = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).species, type = p => species[p.species].type;
@@ -124,13 +124,13 @@ test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK do
     assert.ok(wet.length > 1 && wet.length < BOX.length);
     // Two types: either one
     await start(); await tap("Water"); await tap("Fire");
-    await sheet.getByRole("status").getByText(`${wet.length} of ${BOX.length}`, { exact: true }).waitFor();
+    await sheet.getByRole("button", { name: `See ${wet.length} Pokémon`, exact: true }).waitFor();
     await tap("Cancel"); await sheet.waitFor({ state: "detached" });
     assert.strictEqual(await tiles.count(), BOX.length);
     await start(); await tap("Water"); await page.goBack(); await sheet.waitFor({ state: "detached" });
     assert.ok(page.url().endsWith("#roster") && await tiles.count() === BOX.length);
     await start(); await tap("Water"); await tap("Fire");
-    await sheet.getByRole("button", { name: "OK", exact: true }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
+    await sheet.getByRole("button", { name: /^See \d+ Pokémon/ }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
     await is(wet.length); await page.getByText(`${wet.length} of ${BOX.length} Pokémon`, { exact: true }).waitFor(); assert.ok(page.url().endsWith("#roster"));
     await looksRight(page);
     // Each one on has its way out
@@ -140,7 +140,7 @@ test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK do
     const names = p => Object.entries(p.subskills || {}).filter(([, s]) => s?.name), has = (p, n, open) => names(p).some(([lv, s]) => s.name === n && (!open || p.level >= +lv));
     const [one, two] = BOX.map(p => names(p).map(([, s]) => s.name)).find(l => l.length > 1);
     await start(); await tap(one); await tap(two);
-    const subs = sheet.getByRole("region", { name: "Sub Skills" }), hits = f => sheet.getByRole("status").getByText(`${BOX.filter(f).length} of ${BOX.length}`, { exact: true }).waitFor();
+    const subs = sheet.getByRole("region", { name: "Sub Skills" }), hits = f => sheet.getByRole("button", { name: BOX.filter(f).length ? `See ${BOX.filter(f).length} Pokémon` : "Nobody matches", exact: true }).waitFor();
     await hits(p => has(p, one) || has(p, two));
     await subs.getByRole("switch", { name: "Must have all of these" }).click(); await hits(p => has(p, one) && has(p, two));
     await subs.getByRole("switch", { name: "Only if already unlocked" }).click(); await hits(p => has(p, one, true) && has(p, two, true));
@@ -153,7 +153,7 @@ test("Add: a Pokémon typed in gets a verdict and goes into the Box", async t =>
     await page.getByRole("button", { name: "Type it in" }).click();
     await page.locator("#species").fill("Feraligatr");
     await page.locator(".autocomplete-item").filter({ hasText: "Feraligatr" }).first().click();
-    await page.getByLabel("Level", { exact: true }).fill("60");
+    await page.getByLabel(/^Level/).fill("60");
     for (const [i, name] of ["Berry Finding S", "Helping Speed M", "Helping Bonus"].entries()) await page.locator(".sub-row select").nth(i).selectOption(name);
     await page.getByLabel(/^Nature/).first().selectOption("Adamant");
     await page.locator(".keep-it").getByText("Keep it", { exact: true }).waitFor();
@@ -221,18 +221,20 @@ test("Dishes: each dish with its five, what they find, and back to the same plac
 test("Board: post a number, turn notifications on, and the day's estimate is kept once", async t => {
   await open(t, { signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await looksRight(page);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("pks_week_v1")).estimates);
     const { estimates } = await saved(page, "pks_week_v1");
     assert.deepStrictEqual(Object.keys(estimates), ["2026-12-30"]);
     assert.ok(estimates["2026-12-30"].island === "Cyan Beach" && estimates["2026-12-30"].strength > 0 && estimates["2026-12-30"].bonus === 20);
-    await page.getByRole("button", { name: "Turn on" }).click();
-    await page.getByRole("button", { name: "Turn off" }).waitFor();
     await page.locator("#my-power").fill("9500000");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
-    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["bell", true], ["power", "2026-12-28", "Ana", 9500000]]);
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["power", "2026-12-28", "Ana", 9500000]]);
+    await page.evaluate(() => { location.hash = "#settings"; });
+    await page.getByRole("switch", { name: "Notifications" }).click();
+    await page.waitForFunction(() => window.__sent.some(s => s[0] === "bell" && s[1] === true));
+    await page.waitForFunction(() => document.querySelector('[role=switch][aria-checked=true] .ph-bell-ringing'));
   });
 });
 
@@ -333,6 +335,43 @@ test("Dream Team and the Board: the same number, with the area bonus, and Greeng
   });
 });
 
+test("A Pokémon's page: how good it is, where it helps, and Remove at the end, asked about first", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const box = () => page.evaluate(() => localStorage.getItem("pks_roster_v2")), before = await box();
+    await page.locator(".tile").first().click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByText("The strongest in your Box, by Power now").waitFor();
+    await sheet.getByRole("heading", { name: "Where it helps you" }).waitFor();
+    await sheet.getByRole("button", { name: "Remove from my Box" }).click();
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    assert.strictEqual(await box(), before);
+    await sheet.getByRole("link", { name: /Island plan/ }).click();
+    await page.waitForFunction(() => location.hash === "#plan");
+    await page.goBack();
+    await sheet.waitFor(); // back to the same Pokémon
+  });
+});
+
+test("Settings has what the Box's menu had; deleting the cloud copy is asked about", async t => {
+  await open(t, { at: "#settings" }, async page => {
+    for (const name of ["Save a copy", "Bring in a saved copy", "Dark theme", "Sounds"]) await page.getByText(name, { exact: true }).waitFor();
+    await page.getByRole("link", { name: /^Privacy What/ }).waitFor();
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme), was = await theme();
+    await page.getByRole("switch", { name: "Dark theme" }).click();
+    assert.notStrictEqual(await theme(), was);
+  });
+});
+
+test("Add: what's left to fill in shows beside Save, which stays in view", async t => {
+  await open(t, { at: "#add" }, async page => {
+    await page.getByRole("button", { name: "Type it in" }).click();
+    const bar = page.locator(".save-bar"), box = await bar.boundingBox(), high = page.viewportSize().height;
+    assert.ok(box.y + box.height <= high, "Save is out of view");
+    await bar.getByText(/^5 left: species/).waitFor();
+    assert.strictEqual(await page.locator(".need").count(), 5);
+  });
+});
+
 test("A mint is asked about first: Cancel changes nothing, yes takes the Nature's effects away", async t => {
   await open(t, { at: "#roster" }, async page => {
     const text = await page.evaluate(() => localStorage.getItem("pks_roster_v2")), one = JSON.parse(text).find(p => p.species === "Blastoise");
@@ -385,7 +424,7 @@ test("To do: a raise says its Dream Shards, and how far they get with what they 
 test("Shiny Log: each player's list is folded until their name is tapped", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await page.getByRole("button", { name: "Shiny Log" }).click();
     const list = page.locator(".player-shinies", { hasText: "Ben" }), one = list.getByRole("button", { name: "Gastly" });
     await list.getByText("4 shinies").waitFor();
@@ -405,7 +444,7 @@ test("Mondays: Home and the Board open with who won the week; on other days they
     await winner.getByText("Ben won the week!").waitFor();
     await looksRight(page);
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await winner.getByText("Ben won the week!").waitFor();
   });
   await open(t, { signedIn: true, time: "2026-12-29T09:00:00-04:00" }, async page => {
