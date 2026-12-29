@@ -853,3 +853,16 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   Island plan has a column without the bonus and one with it. A mint is asked about before it's applied (`MintAsk`). **New look**: one color, one meaning. Pink to tap, green only
   for better than before, gold for winning and shiny, red only on the button that confirms a removal (Luis's change: his palette had pink and
   red too close, so the buttons that start one are grey with an icon and a verb). Section bars, coral frames and label pills went away.
+- 2026-12-29 (v120): The rest of the design review, screen by screen; only the formulas' parts were left alone and every answer is the same as in
+  v119 (201 compared). **Moving around**: the phone's bar is Home, Box, Add, Dream Team, Board, with the rest in More; Settings is a screen
+  (copies, notifications, theme, sounds, sync; deleting goes last). **Dream Team** starts with the team; **Home** with your place and what
+  to do. **Board**: posting first, a chart of the week, points and weeks won apart, and "final" only once the year is over.
+  **Seeds & Mints** puts first who adds the most to this week's team, as Home does. **Missing** calls it covered from 70% (`COVERED_FROM`,
+  only for the screen; `coverage` is the same). **Who can go** opens Compare at "Now", the measure that put them there.
+- 2026-12-29 (v120): **Match Point** (`matchpoint.js`), a first version for the owner alone: from everyone's pace and past weeks it plays the
+  rest of the week 4,000 times and says Favorite, Even or Uphill, never a percentage, with what would help most, not spending anything
+  included. It shows only on devices that opened `#matchpoint`, and keeps each week's first answer there to see how often it's right.
+  Percentages wait until about eight weeks have closed.
+- 2026-12-29 (v120): **Spanish** (`spanish.js`, `spanish.txt`), off unless turned on in Settings. The code stays in English and what React puts
+  on the screen is looked up in the list; what isn't there shows in English. Chosen over keys in the code because it touches none of the
+  screens, so either can change without the other. Calendar files, notifications and the privacy page are still only in English.

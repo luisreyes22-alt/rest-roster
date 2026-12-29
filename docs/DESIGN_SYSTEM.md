@@ -58,7 +58,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.tiles`, `.tile` | The Box grid |
 | `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its bottom bar |
 | `.home-shortcut`, `.steps` | Home shortcuts (hidden on a computer, where the sidebar has them) and first steps |
-| `ScreenLink`, `.nav-tools`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the sidebar's "More" group; the keyboard skip link |
+| `ScreenLink`, `MoreSheet`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the phone's screens that aren't in its bar, in the sidebar's groups; the keyboard skip link |
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
 | `.home-page.with-board`, `.home-board`, `.home-ranks` | Home of someone who plays in the Board: it goes first, with everyone's place |
 | `.camp` | Good Camp Ticket switch, and one per event in Dream Team |
@@ -66,7 +66,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.dish-list`, `.dish-row` | Dishes: a dish, how often its team makes it, what it takes and its five faces; open, what they find and bring |
 | `.menu-dish` | Dream Team: a dish the team cooks, how often, and a small box for its recipe level |
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |
-| `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the best one across both |
+| `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the rest go under it |
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
 | `.hero` | Home's picture with the week, island and dish. Text stays on its left side, over the wall |
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, pink for you |
@@ -87,7 +87,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger` | Remove: grey until the first tap, red to confirm |
 | `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |
-| `.go` | Who can go: the one leaving, big, the better one small beside its name, and its two buttons inside the card |
+| `.go` | Who can go: the one leaving, big, the better one small beside its name, one button to compare them, and the rest when it's opened |
 | `NameLv` | A Pokémon in a list: its name and then its level, never split |
 | `.card.fold` | A card that is only a `details`, closed at the height of one row |
 | `.dt-tools`, `.box-tools` | Small actions with the icon over the name |
@@ -99,6 +99,13 @@ ones to the address in both `index.html` and `sw.js`.
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
 | `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better, blue when it's covered) |
+| `Empty` (`.empty`) | Nothing here yet: the character, one sentence and one button. Every empty screen and the one that couldn't load use it |
+| `Setting` (`.set`, `.set-list`) | A row in Settings: icon, name, what it does and a switch or a button |
+| `.heads-up` | Something to know before doing it, with the attention icon |
+| `WeekChart`, `YearMap` | The week's numbers as lines (`--line-1` is always you, the rest in the Board's order), with the same in a table; a square for each week of a season |
+| `EventCalendar` | Four weeks with a bar for each event |
+| `Sparks`, `ShinyMoment`, `.moved-up` | The only three things that move: winning the week, a new shiny and going up a place. Once each, under two seconds, never with reduced motion |
+| `MatchCard` | Match Point: a word, a range for each player and what to do. Only where `#matchpoint` was opened |
 | `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
 | `Notice`, `.notice-line` | Stays until dealt with. What went wrong always shows; the others one at a time (`dataNotices`) |
 | `Ask` (`.ask`) | A question over the screen, instead of the browser's own window |
@@ -112,6 +119,11 @@ ones to the address in both `index.html` and `sw.js`.
 | `.scan-card`, `.scan-pics` | A scan's cards; the recording's picture with the app's picture beside it |
 | `.menu` | A button's drop-down list: `.menu-label` group titles, `.menu-main` first highlighted row, `.menu-danger` the row that removes, grey, `.menu-confirm` asks before a removal |
 
+A card has one border. What's inside it is told apart by space or a `--surface-alt` background, never by a second border.
+
 ## When you change something
+
+New text needs its line in `spanish.txt` (`English = Spanish`, with `{}` for what changes). The app's own words stay in English in the code;
+the game's names aren't translated. `npm run test:screens` fails if a screen has English sentences left in Spanish.
 
 Check day and night, at 320, 375 and 1280 px wide, and bump `CACHE_NAME` in `sw.js`.

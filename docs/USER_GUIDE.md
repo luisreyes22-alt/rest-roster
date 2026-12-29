@@ -9,13 +9,11 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 ## Home
 
-What to do next. With an empty Box it walks you through the first steps; after that, from the top: shortcuts to
-the screens that aren't in the tab bar (**Compare**, **Seeds**, **Nap Island**, **Events**, **Dishes** and the results
-**Board**), how this week's **Board** stands (if you play in it), this week's island with the last Dream Team you looked at, what to do this week, and your strongest Pokemon (tap "in your Box"
-to open it). On a computer the week and your strongest are on the left, what to do this week on the right.
-The phone's Back button goes back one screen. On a phone, **Open Pokémon Sleep** under the Dream Team button
-opens the game on Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the
-App Store**. Computers don't show it, since the game doesn't run there.
+What to do next. With an empty Box it walks you through the first steps; after that, from the top: this week's island, how the
+**Board** stands (if you play in it), what to do this week, your last Dream Team, events, and your strongest Pokemon (tap "in your Box"
+to open it). The bar at the bottom has Home, Box, Add, Dream Team and Board; **More**, at the top, has every other screen. On a
+computer the menu on the left has them all. The phone's Back button goes back one screen. **Open Pokémon Sleep** opens the game on
+Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the App Store**. Computers don't show it.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
 bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
 
@@ -71,25 +69,18 @@ ingredients to correct them. Each ingredient has its name under it.
 **Level up** (at the bottom of the page) says the Power at the level you pick and how much more that is,
 then the candies, Dream Shards and Nap Island days to get there.
 
-**Options** has:
-
-- **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
-- **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
-  and leaves out those with data the game doesn't recognize, telling you why.
-- **Edit many at once**: every Pokemon with its fields ready to change, to fill in what's missing.
-- **Connect the PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
-  here for you to approve, and backs your Box up to your private GitHub repo.
+**Edit many** changes a few details of many Pokemon at once, to fill in what's missing. Copies and the PC scanner are in **Settings**.
 
 Removing, bringing in a copy and adding a scan show **Undo** for 8 seconds.
 
 ### Compare
 
-Open it from the Box or Home. Tap a species you own more than once to compare all its copies, or search
+Open it from the Box or More. Tap a species you own more than once and choose which copies, or search
 for any Pokemon. With no repeats, your 8 strongest are listed to pick from. The menu changes the order
 (copies, Power, A to Z, Pokedex number) or groups them. Pick at least two; your search stays while you pick.
 
 It ranks them by Power. Choose Now, or a level to see who is the better long-term investment, and whether
-a mint would change it. Two within half a percent are shown as tied. A short table lists Power, Berries,
+a mint would change it. The answer goes first, with how much better it is, as a percentage. A short table lists Power, Berries,
 Ingredients and Main Skill side by side, best of each marked; tap a name to jump to its card.
 **See its skills and stats** opens the rest. **Start over** empties the list, with Undo for 8 seconds.
 
@@ -105,9 +96,23 @@ Ingredients and Main Skill side by side, best of each marked; tap a name to jump
 - **If a screen fails**: you get a message with a way out instead of a blank page.
 - **Two tabs open**: changes in one show up in the other.
 
+## Settings
+
+In **More**, or at the end of the computer's menu:
+
+- **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
+- **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
+  and leaves out those with data the game doesn't recognize, telling you why.
+- **PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
+  here for you to approve, and backs your Box up to your private GitHub repo.
+- **Notifications**, and **Save the Board** / **Bring in a saved Board** (weeks and shinies, in a file).
+- **Dark theme**, **Sounds** and **En español**: the app in Spanish on this device, with the game's own names in English. The texts of
+  a new event stay in English until they're translated.
+- **Google sync**, privacy, and last of all **Delete the cloud copy**.
+
 ## Sync between devices
 
-In **Box → Options → Sign in with Google**, sign in to keep the same Box on your phone and your computer.
+In **Settings → Google sync**, sign in to keep the same Box on your phone and your computer.
 Only accounts added to the project can sync. Changes go both ways by themselves, and while you're offline they wait
 and go up when you're back. The Box line says **Synced**, **Saving…** or **Offline**.
 
@@ -115,7 +120,7 @@ The first time on a device that already has Pokemon, when your account has some 
 (everyone; if the same Pokemon differs, the account's wins), the account's or this device's. Each button says how many
 Pokemon it removes, and **Undo** puts both back for a few seconds after. **Stop syncing** leaves the Box on the device. **Delete the cloud copy** removes it from the cloud
 and the sync account; the Box on the device stays. On a new phone, the Home welcome has **Sign in with Google**. What sync keeps, and how to delete it, is on the
-**Privacy** page (linked under Home and in Box → Options).
+**Privacy** page (linked under Home and in Settings).
 An account that isn't invited yet gets a message saying so, with **Try another account**.
 
 ## What you're missing
@@ -124,9 +129,10 @@ The **Missing** tab: for each ingredient and berry, how good your best Pokemon f
 Box as it is now, so there is nothing to keep up to date.
 
 - **Nobody brings it**, **Could be better** and **You're covered** are the three groups, weakest first.
-- The line under each name says who has it covered, who to raise from your Box, or which species to look for.
-- The bar compares your best one with a really good one: the best species for it at Lv. 60, with a Nature
-  and Sub Skill that help. Over 50% counts as covered.
+- The line under each name has one piece of advice: who to raise from your Box, which species to look for, or who has it covered.
+  If you already have that species, it says why you need another.
+- The bar and its % compare your best one with a really good one: the best species for it at Lv. 60, with a Nature
+  and Sub Skill that help. From 70% it counts as covered.
 - Tap a row to see who brings the most today, who is worth raising, and the three best species for it.
   Legendaries and event Pokemon aren't suggested, because you can't look for them at any time.
 
@@ -206,7 +212,7 @@ is less than a level for most of your Pokemon, it says so and starts with Growth
 the bonuses and the calendar reminder.
 **Add full year** saves the next 13 Good Sleep Days as a calendar file; open it and your phone's
 calendar adds them, with a reminder at 6 p.m. on each first night. Adding it again updates them instead of doubling
-them. **This one in Google Calendar** adds just the next one there.
+them. **Google Calendar** adds just the next one there. A calendar of the next four weeks goes first: tap a bar to go to its event.
 
 The game's events, typed in from the official news, are in date order: one that is on now or starts before the
 full moon comes first, later ones at the bottom. Each thing an event gives is a drawing with its number; **Everything about it** has the rest. If an event's bonus falls on the full moon week, the Dream Team card
@@ -233,7 +239,7 @@ When you've done it in the game, tap **I used candies** or **It grew by sleeping
 unlock, and the candies and Dream Shards go down if you typed yours. **Did it change?**, below, does the same after an evolution, a
 seed or a mint. Dream Team's **Who to raise** has **I did it** on each step. **Undo** puts everything back.
 
-**Nap Island** (on Home) lists who gains the most Power from a week there. **No ticket** / **With a ticket** at the top
+**Nap Island** (in More) lists who gains the most Power from a week there. **No ticket** / **With a ticket** at the top
 is for a Relaxing Nap Ticket, and counts both for the list and for who you send.
 Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
 back after the full week: earlier it gets half.
@@ -255,16 +261,16 @@ In the Box (or Home). Choose what you have and see who gains the most Power from
 - **Mint**: removes the Nature. Only those who gain from it are shown. **I used a mint on it** shows what changes and asks before saving it.
 
 Under the choices, a line says what to check in the game first, since none of them can be undone.
-Only Pokémon that would be among the strongest quarter of their specialty appear (at least the top ten),
-so a rare item isn't spent on one you won't use. Eight show first; **Show N more** lists up to 40. Tap one to
-open its page. On a computer the list has two columns, with the best one across both.
+**For your team** is who adds the most strength a day to this week's Dream Team, the same answer as on Home. **By their own Power** has the
+rest, by how much each one's Power grows. Only Pokémon that would be among the strongest quarter of their specialty appear (at least the
+top ten), so a rare item isn't spent on one you won't use. They show ten at a time. Tap one to open its page.
 
 ## Who can go
 
 In the Box. It lists Pokémon that another of yours, from the same line, can replace: at least the same level, more or equal Power at Lv. 60,
 and nothing lost in its specialty or its team Sub Skills, whatever they evolve into. In the rest it can be up to 20% behind, so tap
-**Compare** before letting one go in the game, which can't be undone. Shinies, legendaries, event Pokémon, anyone on your teams or worth building on
-any island are never listed. Tap **Keep** on a favorite and it won't come up again. DrowsyCraft doesn't remove anyone by itself.
+**Compare the two** before letting one go in the game, which can't be undone. Shinies, legendaries, event Pokémon, anyone on your teams or worth building on
+any island are never listed. Tap one to open either of the two, or to **Keep** a favorite so it doesn't come up again (with Undo). DrowsyCraft doesn't remove anyone by itself.
 
 ## Board
 
@@ -297,15 +303,15 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   streak, island and month. It's there until the new season has its first week; after that, tap the year. The best week shows up
   for seasons where most weeks have their number.
 - **Log a week by hand** (folded under the standings) is there for corrections; give it the season it belongs to.
-  Removing a week in History takes two taps.
 - **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
   sit in a second column beside the standings.
-- **Save a copy** and **Bring in a copy**, at the bottom of the Board, keep the whole Board (weeks and shinies) in a file.
+- A copy of the whole Board (weeks and shinies) is in **Settings**.
+- **Who won each week** (in History) has a square for each week; tap one to go to it. **Edit** on a week has the button to remove it.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
 
-**Board notifications** (under this week's numbers) come every night at 9 p.m.
+**Notifications** (in Settings) come every night at 9 p.m.
 saying who's winning and your place, and ask if you updated today (unless you did). Sunday's is the last call
 before the week closes at 4 a.m. You also hear when someone passes you, once a day at most, and on Monday who won.
 Those two come between 7 a.m. and 9 p.m. and can take from minutes to a few hours. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
@@ -326,7 +332,7 @@ then set both in Dream Team.
 
 ## Session log
 
-- **2026-12-29 (clearer look)**: New colors with one meaning each: pink to tap, green when something gets better, gold for winning and shinies, red only to confirm a removal. Each island has one strength everywhere, with what it's made of, and using a mint asks first.
+- **2026-12-29 (clearer look)**: New colors with one meaning each: pink to tap, green when something gets better, gold for winning and shinies, red only to confirm a removal. Each island has one strength everywhere, with what it's made of, and using a mint asks first. Every screen was gone over one by one: the Board is one tap away with a chart of the week, Dream Team starts with the team, Settings has its own screen, and the app can be in Spanish.
 - **2026-12-28 (clearer numbers)**: Island plan goes in the order of the numbers it shows, the Board gives your pace from Tuesday on and opens on the last season with results, and the Box says how many your filters leave.
 - **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.
 - **2026-12-28 (dish pictures)**: Dishes show their picture from the game, a bit bigger.

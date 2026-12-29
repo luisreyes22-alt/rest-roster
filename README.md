@@ -32,6 +32,8 @@ A Progressive Web App (PWA) companion for sleep-tracking games — manage your h
 index.html      → Page shell
 app.jsx         → The app; app.js is built from it (npm run build:app)
 sync.js, cloud.js → Google sync and the shared Board
+matchpoint.js   → Match Point: how the week on the Board looks
+spanish.js, .txt → The app in Spanish, and its list of texts
 AGENTS.md       → How to work on this repo
 gameData.json   → Embedded game database (species, subskills, natures, islands)
 sw.js           → Service worker (offline caching)
