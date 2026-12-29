@@ -1423,7 +1423,7 @@ function EventMons({e, roster}) {
       <summary>{mons.length} Pokémon appear more{fresh > 0 ? `, ${fresh} not in your Box` : ""}</summary>
       <ul>{mons.map(([s, islands]) => (
         <li key={s} data-new={roster.length && !lines.has(F.candyOf(s)) || undefined}><PokemonSprite species={s} size={40}/><span><b>{s}</b><span className="on" role="img" aria-label={`On ${window.SleepEvents.listed(islands)}`}>{islands.map(i => <IslandPicture key={i} name={i} size={18}/>)}</span></span></li>))}</ul>
-      {fresh > 0 && <p className="hint">The ones with a pink edge aren't in your Box yet, nor their evolutions.</p>}
+      {fresh > 0 && <p className="hint">The ones with a purple edge aren't in your Box yet, nor their evolutions.</p>}
     </details>
   );
 }
@@ -5394,7 +5394,7 @@ function chaseText(scores, name) {
   return text + since;
 }
 // The week as a line for each player, and dashed where each would end on Sunday at their pace. Always the same color for the
-// same person: pink is this one, the others go in the Board's order. Day by day, under it, has the numbers.
+// same person: lavender is this one, the others go in the Board's order. Day by day, under it, has the numbers.
 const compact = n => n.toLocaleString("en-US", {notation: "compact", maximumSignificantDigits: 3});
 function WeekChart({scores, week, me, order}) {
   const S = window.Sync, box = useRef(), [w, setW] = useState(0), [on, setOn] = useState(null);

@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <style>
 /* DrowsyCraft's look - see docs/DESIGN_SYSTEM.md. It follows the layout habits people know from
-   Pokemon Sleep, with our own drawings and open-source type. One color, one meaning: pink is what you can tap or
+   Pokemon Sleep, with our own drawings and open-source type. One color, one meaning: lavender is what you can tap or
    chose, green is better than before, gold is winning, shiny or look at this, blue is information, and red only
    the button that confirms a removal. Text pairs meet 4.5:1 contrast. */
 :root {
@@ -39,10 +39,10 @@
   --text-primary: #1E2A44;
   --text-secondary: #55617A;
   --text-muted: #5F6A80;
-  --accent: #A32A62;        /* what can be tapped, and what is chosen */
-  --accent-deep: #7C1C49;   /* a button being pressed */
-  --accent-strong: #A32A62; /* the same, as text */
-  --accent-soft: #FBE7EF;
+  --accent: #6A45B8;        /* what can be tapped, and what is chosen */
+  --accent-deep: #4E2F92;   /* a button being pressed */
+  --accent-strong: #6A45B8; /* the same, as text */
+  --accent-soft: #EEE8FB;
   --on-accent: #FFFFFF;
   --on-danger: #FFFFFF;
   --behind-mon: #EFEAF6;    /* the circle behind a Pokemon; lighter than the others at night, or the dark ones get lost */
@@ -69,7 +69,7 @@
   /* Types, the same day and night, with a white drawing on top */
   --type-normal: #8C8F92; --type-fire: #F0642B; --type-water: #2F8BE6; --type-electric: #D9A400; --type-grass: #43A82A; --type-ice: #2FB3D1; --type-fighting: #E08600; --type-poison: #9A4FD0; --type-ground: #A8763A;
   --type-flying: #6FA6DF; --type-psychic: #EE5C80; --type-bug: #93A01E; --type-rock: #A39F6C; --type-ghost: #70487A; --type-dragon: #5566DC; --type-dark: #55494A; --type-steel: #5A9DC0; --type-fairy: #E083DC; --on-type: #FFFFFF;
-  --line-1: #A32A62; --line-2: #1F7FB8; --line-3: #C06A38; --line-4: #4453B8; /* the Board's chart: this person, then the others. Checked for color blindness */
+  --line-1: #6A45B8; --line-2: #1F7FB8; --line-3: #C06A38; --line-4: #B03A78; /* the Board's chart: this person, then the others. Checked for color blindness */
   --gain: #0B7A43; --gain-bg: #E4F5EA;   /* better than before, and nothing else */
   --warn: #8F5B00; --warn-bg: #FFF4D9;   /* look at this: something missing, wrong or not counted */
   --quiet: #ECE8F3;         /* a button that isn't the main one */
@@ -90,11 +90,11 @@
   --text-primary: #F3F6FD;
   --text-secondary: #B9C7E2;
   --text-muted: #A3B4D4;
-  --accent: #F59BAA;
-  --accent-deep: #C76C7D;
-  --accent-strong: #FFB3BF;
-  --accent-soft: #38325C;
-  --on-accent: #2B0F18;
+  --accent: #C3B0FF;
+  --accent-deep: #A892F0;
+  --accent-strong: #CDBDFF;
+  --accent-soft: #373A70;
+  --on-accent: #1F1540;
   --on-danger: #FFFFFF;
   --bubble: #28437A; --behind-mon: #4A6BAE;
  --gold-icon: #FFC65C;
@@ -111,7 +111,7 @@
   --race: #5F7DB5;
   --seg-on: #2E4B80;
   --from-dishes: #F0A77B;
-  --line-1: #E56A8C; --line-2: #4C8DE0; --line-3: #B98A2F; --line-4: #8E78DE;
+  --line-1: #9883F7; --line-2: #16ABB9; --line-3: #BD852B; --line-4: #D43478;
   --gain: #6FE0A0; --gain-bg: #1A4152;
   --warn: #FFC65C; --warn-bg: #373450;
   --quiet: #263F70;
