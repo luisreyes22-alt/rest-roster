@@ -6166,13 +6166,14 @@ function App() {
     return () => document.removeEventListener("visibilitychange", latest);
   }, []);
 
-  // The splash leaves by itself; a tap skips it
+  // The splash waits for a tap (or Enter), once everything has loaded
   function leaveSplash() {
     if (!gameLoaded || splashFading) return;
     setSplashFading(true);
     setTimeout(() => setSplashDismissed(true), 280);
   }
-  useEffect(() => { if (!gameLoaded) return; const t = setTimeout(leaveSplash, 900); return () => clearTimeout(t); }, [gameLoaded]);
+  const splashRef = useRef(null);
+  useEffect(() => { if (gameLoaded) splashRef.current?.focus({preventScroll: true}); }, [gameLoaded]);
 
   // Register service worker
   useEffect(() => {
@@ -6212,12 +6213,15 @@ function App() {
     if (meta) meta.setAttribute("content", theme === "dark" ? "#14264A" : "#FFFFFF");
   }, [theme]);
 
-  const toastTimer = useRef();
   function showToast(msg, undo, bad) {
-    clearTimeout(toastTimer.current);
-    setToast({msg, bad, undo: undo && (() => { undo(); showToast("Undone"); })});
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : Math.max(bad ? 5000 : 2200, msg.length * 70));
+    setToast({msg, bad, undo: undo && (() => { undo(); showToast("Undone"); }), time: undo ? 8000 : Math.max(bad ? 5000 : 2200, msg.length * 70)});
   }
+  // Its time counts once it's on the screen: one that comes during the splash waits for the tap
+  useEffect(() => {
+    if (!toast || !splashDismissed) return;
+    const t = setTimeout(() => setToast(null), toast.time);
+    return () => clearTimeout(t);
+  }, [toast, splashDismissed]);
 
   // Puts an item back where it was, unless it's there again
   const putBack = (list, item, at) => list.some(x => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)];
@@ -6570,13 +6574,13 @@ function App() {
     </main>
   );
 
-  const cover = `./holiday-${theme === "dark" ? "night" : "splash"}.jpg`;
+  const cover = "./holiday-friends.jpg";
   if (!splashDismissed) return (
-    <div className={`splash-screen${splashFading ? " splash-fade-out" : ""}`} onClick={leaveSplash} style={{cursor:gameLoaded?"pointer":"default"}}>
+    <button ref={splashRef} className={`splash-screen${splashFading ? " splash-fade-out" : ""}`} onClick={leaveSplash} aria-disabled={!gameLoaded}>
       <img src={cover} alt="" className="splash-around"/>
       <img src={cover} alt=""/>
-      <div role="status"><b className="display">DrowsyCraft</b><Icon name="moon-stars" size={18}/> Putting your week together&hellip;</div>
-    </div>
+      <span className="splash-words"><b className="display">DrowsyCraft</b>{gameLoaded ? <span className="splash-tap">Tap to continue</span> : <><Icon name="moon-stars" size={18}/> Putting your week together&hellip;</>}</span>
+    </button>
   );
 
   return (

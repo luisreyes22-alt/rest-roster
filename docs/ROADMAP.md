@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v122 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v123 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -876,3 +876,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   become (`futureOrder`). The Box's filters work on both lists; who matches without being on a team shows under them.
 - 2026-12-29 (v122): Lavender instead of pink for what you tap and what's chosen (Luis: the pink no longer pleases; chosen from three samples).
   Purple by day, lavender at night. The Board chart's other lines changed too: its violet and blue were hard to tell from the new color.
+- 2026-12-29 (v123): The splash waits for a tap instead of leaving by itself after 0.9 s (Luis), with his new drawing (`holiday-friends.jpg`)
+  by day and at night. On a phone it keeps its whole width, so nobody in it is cut. `holiday-splash.jpg` stays in the repo, no longer loaded.

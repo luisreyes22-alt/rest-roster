@@ -1381,6 +1381,7 @@ Check your internet connection. = Revisa tu conexión a internet.
 Your saved Pokémon are safe on this device. = Tus Pokémon guardados están a salvo en este dispositivo.
 DrowsyCraft couldn't load = DrowsyCraft no pudo cargar
 Putting your week together… = Preparando tu semana…
+Tap to continue = Toca para continuar
 Skip to content = Saltar al contenido
 They're already in your Box with other details, like their level. = Ya están en tu Box con otros datos, como el nivel.
 The new one goes in either way. = El nuevo entra de todos modos.

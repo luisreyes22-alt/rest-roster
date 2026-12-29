@@ -337,6 +337,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-29 (lavender)**: Buttons, what's chosen and your place on the Board are lavender instead of pink.
+- **2026-12-29 (welcome)**: A new drawing welcomes you, day and night, and stays until you tap.
 - **2026-12-29 (who to send to Nap Island)**: Nap Island and Home suggest only Pokémon your teams use, or are about to, and say on which islands. Early investments looks for babies and low levels worth raising, and you can filter by shiny, type and more.
 - **2026-12-29 (clearer look)**: New colors with one meaning each: pink to tap, green when something gets better, gold for winning and shinies, red only to confirm a removal. Each island has one strength everywhere, with what it's made of, and using a mint asks first. Every screen was gone over one by one: the Board is one tap away with a chart of the week, Dream Team starts with the team, Settings has its own screen, and the app can be in Spanish.
 - **2026-12-28 (clearer numbers)**: Island plan goes in the order of the numbers it shows, the Board gives your pace from Tuesday on and opens on the last season with results, and the Box says how many your filters leave.
