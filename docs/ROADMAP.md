@@ -846,9 +846,10 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   which is Snorlax's strength.
 - 2026-12-29 (v120): First batch of the design review of v119. **One strength per island**: how strong your best team is there on average of
   curries, salads and desserts, with this week's events, times your area bonus once typed (`useEventIslands`), the same on Home, Events and
-  Island plan. Dream Team and the Board keep this week's own dish, now times the area bonus too, and each says which one it is. Both show their
-  parts (berries, skills, dishes, the event, the area bonus). No formula changed: `eventIslands` and `describe` only also return the parts.
-  No island is called the best for the Board while an area bonus is missing (`whereToGo(..., fair)`), and Island plan has a column without the
-  bonus and one with it. A mint is asked about before it's applied (`MintAsk`). **New look**: one color, one meaning. Pink to tap, green only
+  Island plan. Dream Team and the Board keep this week's own dish, now times the area bonus too, and each says which one it is. Tapping
+  any of them shows its parts (berries, skills, dishes, the event, the area bonus), rounded so they add up. No formula changed:
+  `eventIslands`, `raises` and `describe` only also return the parts. Greengrass Isle and Expert Mode aren't in Island plan, so their area
+  bonus is typed in Dream Team. No island is called the best for the Board while an area bonus is missing (`whereToGo(..., fair)`), and
+  Island plan has a column without the bonus and one with it. A mint is asked about before it's applied (`MintAsk`). **New look**: one color, one meaning. Pink to tap, green only
   for better than before, gold for winning and shiny, red only on the button that confirms a removal (Luis's change: his palette had pink and
   red too close, so the buttons that start one are grey with an icon and a verb). Section bars, coral frames and label pills went away.

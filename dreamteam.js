@@ -560,7 +560,7 @@
   }
 
   // Who to raise: what one more step (candies to the next unlock, a seed or a mint) on each Pokemon would add to the
-  // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
+  // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, berries, skills, event, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
   // seeds and mints, the most strength first. onFound gets a first answer before the longer search.
   // week.boost: a Candy Boost (see Formulas.nextSteps). It halves the candies but takes far more Dream Shards, so
   // shards are what runs out: the most strength for each shard goes first, with one level per Pokemon.
@@ -585,7 +585,8 @@
     }).sort((a, b) => worth(b) - worth(a));
     // The ones to show get the same search as the Dream Team, since a stronger member can change who goes with them
     const again = (x, pool) => { solo.set(x, evaluate([x], base, true)); return improve(bestFor(base, pool, [], solo).team, pool); };
-    const answer = lists => ({ total: now.total, team: now.team.map(m => m.id), steps: lists.flat().filter(enough).map(({ after, ...s }) => s) });
+    const { berries, skills } = evaluate(now.team, base), parts = { berries, skills, event: fromEvent(base, now.team, now.total) }; // as in eventIslands
+    const answer = lists => ({ total: now.total, ...parts, team: now.team.map(m => m.id), steps: lists.flat().filter(enough).map(({ after, ...s }) => s) });
     const near = kind => {
       const list = steps.filter(s => s.kind === kind && s.gain > now.total * WORTH_IT / 3).sort((a, b) => worth(b) - worth(a)).slice(0, LOOK_CLOSER);
       const closer = refine(list, (x, pool) => improve(seat(x).team, pool)).filter((s, i, all) => all.findIndex(x => x.id === s.id) === i);

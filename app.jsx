@@ -996,7 +996,7 @@ function LevelUp({pokemon, onDone}) {
           </p>
           {onDone && (
             <div style={{display:"grid",gap:8,marginTop:12}}>
-              {pays.map(x => <button key={x.label} className="btn wide" onClick={()=>reached(x.price)}><span>{x.label}: it's Lv.{"\u00a0"}{goal}<small style={{display:"block",fontSize:13,fontWeight:600}}>Takes {x.takes} off yours</small></span></button>)}
+              {pays.map(x => <button key={x.label} className={pays.length > 1 ? "btn quiet wide" : "btn wide"} onClick={()=>reached(x.price)}><span>{x.label}: it's Lv.{"\u00a0"}{goal}<small style={{display:"block",fontSize:13,fontWeight:600}}>Takes {x.takes} off yours</small></span></button>)}
               <button className={pays.length ? "btn quiet wide" : "btn wide"} onClick={()=>reached()}>{pays.length ? `It grew by sleeping: it's Lv.\u00a0${goal}` : `It's Lv. ${goal} now`}</button>
             </div>
           )}
@@ -1113,25 +1113,47 @@ function useEventIslands(e, today, roster, week) {
   }, [key, known]);
   return !ready || now?.error ? false : now || null;
 }
+// The islands Island plan has: the others change their favorite berries every week
+const inPlan = island => !!GAME.islands[island] && !GAME.islands[island].expert && !GAME.islands[island].weeklyBerries;
 // Strength always counts their area bonus on that island, when they've typed it: 1.9 with a bonus of 90%
 const areaOf = (week, island) => week.areaBonus?.[island] >= 0 ? week.areaBonus[island] : null;
 const withArea = (week, island) => 1 + (areaOf(week, island) || 0) / 100;
 // "393,000 strength a day", always with the same drawing
 const StrengthADay = ({n, when = "a day", about}) => <span className="strength"><Icon name="barbell" size={16}/><span><b>{about ? "About " : ""}{roughly(n)}</b> strength {when}</span></span>;
+// Parts rounded like their total (three figures), so what's seen adds up: the ones cut the most get what's missing
+function partsOf(total, parts) {
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(total)) - 2), whole = parts.map(n => Math.floor(n / unit));
+  let left = Math.round(total / unit) - whole.reduce((a, b) => a + b, 0);
+  parts.map((n, i) => [n / unit - whole[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { whole[i]++; left--; } });
+  return whole.map((n, i) => n * unit || parts[i]);
+}
 // What a strength is made of. total, berries, skills and event come without the area bonus; every number shown has it.
 function StrengthParts({total, berries, skills, event, eventName, bonus, island, onPlan}) {
-  const by = 1 + (bonus || 0) / 100, more = n => `${n < 0 ? "−" : "+"}${roughly(Math.abs(n))}`;
+  const by = 1 + (bonus || 0) / 100, more = n => `${n < 0 ? "−" : "+"}${roughly(Math.abs(n))}`, round = n => Number(n.toPrecision(3));
   const from = [["berries", berries, "var(--specialty-berries)"], ["skills", skills, "var(--specialty-skills)"], ["dishes", total - berries - skills, "var(--from-dishes)"]].filter(([, n]) => n >= 1);
+  const shown = partsOf(total * by, from.map(([, n]) => n * by));
   return (
     <div className="strength-parts">
       <div className="from-bar" aria-hidden="true">{from.map(([name, n, color]) => <span key={name} style={{flex:`${n} 0 0`,background:color}}/>)}</div>
-      <ul className="from-list">{from.map(([name, n, color]) => <li key={name}><b>{roughly(n * by)}</b><i style={{background:color}}/>from {name}</li>)}</ul>
+      <ul className="from-list">{from.map(([name, , color], i) => <li key={name}><b>{roughly(shown[i])}</b><i style={{background:color}}/>from {name}</li>)}</ul>
       <ul className="strength-of">
         {Math.abs(event) >= total * 0.001 && <li><span>Of it, from {eventName || "this week's event"}</span><b>{more(event * by)}</b></li>}
-        {bonus > 0 && <li><span>Of it, from your area bonus of {bonus}%</span><b>{more(total * (by - 1))}</b></li>}
+        {bonus > 0 && <li><span>Of it, from your area bonus of {bonus}%</span><b>{more(round(total * by) - round(total))}</b></li>}
         {bonus === null && <li><span>Your area bonus{island ? ` on ${island}` : ""}</span>{onPlan ? <button className="link" onClick={onPlan}>Type it</button> : <span>Not typed</span>}</li>}
       </ul>
     </div>
+  );
+}
+// "142,000 strength a day" that says what it's made of when tapped. parts: as in StrengthParts; an answer kept from before v120
+// has none, so it's only the number. note: small print under it
+function StrengthTap({parts, note, ...rest}) {
+  const number = <span><StrengthADay n={parts.total * (1 + (rest.bonus || 0) / 100)}/>{note && <span className="hint">{note}</span>}</span>;
+  if (!(parts.berries >= 0)) return number;
+  return (
+    <details className="strength-tap" data-note={!!note || undefined}>
+      <summary>{number}<Icon name="caret-down" size={14}/></summary>
+      <StrengthParts total={parts.total} berries={parts.berries} skills={parts.skills} event={parts.event} {...rest}/>
+    </details>
   );
 }
 const PICK_NAMES = {event: "the event", board: "the Board", variety: "variety"};
@@ -1141,7 +1163,7 @@ function useWhereToGo(e, today, roster) {
   const [week] = useWeek();
   const found = useEventIslands(e, today, roster, week), working = found === null || !!found && found.partial;
   // Counted only when they typed it for every island: with some missing, those would look weaker than they are
-  const names = Object.keys(GAME.islands).filter(i => !GAME.islands[i].expert && !GAME.islands[i].weeklyBerries);
+  const names = Object.keys(GAME.islands).filter(inPlan);
   const area = names.every(i => week.areaBonus?.[i] >= 0);
   // plain: without the bonus, to compare; shown: the island's strength, the same number as in Island plan
   const strong = !found || working ? [] : found.islands.map(i => ({...i, plain: i.total, shown: i.total * withArea(week, i.island), bonus: areaOf(week, i.island), total: i.total * (area ? withArea(week, i.island) : 1)}));
@@ -1221,7 +1243,8 @@ const BonusesMissing = ({n, onPlan}) => (
 );
 // The same three islands in short, for Home
 function HomeWhereToGo({e, today, roster, onGo}) {
-  const E = window.SleepEvents, {working, list, strong, area, missing} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
+  const E = window.SleepEvents, {working, list, strong, area, during, missing} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
+  const note = i => [i.total && bonusWords(i.bonus), e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon")].filter(Boolean).join(" · ");
   if (!list.length && !working) return null;
   return (
     <section className="card home-go">
@@ -1233,8 +1256,7 @@ function HomeWhereToGo({e, today, roster, onGo}) {
             <IslandPicture name={i.island} size={64}/>
             <span className="tag"><Icon name="check-circle" size={14}/>For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>
             <b>{i.island}</b>
-            {i.total > 0 && <StrengthADay n={i.shown}/>}
-            <span className="hint">{[i.total && bonusWords(i.bonus), e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon")].filter(Boolean).join(" · ")}</span>
+            {i.total > 0 ? <StrengthTap parts={{...i, total: i.plain}} note={note(i)} eventName={during} bonus={i.bonus} island={i.island} onPlan={()=>onGo(VIEWS.PLAN)}/> : <span className="hint">{note(i)}</span>}
           </li>
         ))}
       </ul>}
@@ -2048,7 +2070,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const check = (key, label, icon, note) => (
     <label className="check">
       <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)}/>
-      <Icon name={icon} size={17} style={{color:icon === "leaf" ? "var(--gain)" : "var(--text-secondary)"}}/>
+      <Icon name={icon} size={17} style={{color:"var(--text-secondary)"}}/>
       <span>{label}{note && <span className="hint">{note}</span>}</span>
     </label>
   );
@@ -2072,7 +2094,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       <React.Fragment>
 
       {!isEdit && sessionCount > 0 && (
-        <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--gain-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--gain)"}}>
+        <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--info-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--info)"}}>
           <span>{sessionCount} saved to your Box</span>
           {lastSavedId && <button onClick={handleUndo} className="chip" style={{padding:"4px 14px"}}>Undo the last one</button>}
         </div>
@@ -2652,7 +2674,7 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
   return (
     <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--info-bg)":"var(--surface-alt)",border:`1px solid ${plan?"var(--info)":"var(--border)"}`,
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--gain)" : "var(--text-muted)"}}/>
+      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--info)" : "var(--text-muted)"}}/>
       <div style={{flex:1,minWidth:200}}>
         <div style={{fontSize:15,fontWeight:700}}>
           {plan ? (total ? "The scanner sent your Pokémon" : "Your Box already has all of it")
@@ -2885,11 +2907,11 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </div>
       )}><span style={{whiteSpace:"nowrap"}}>{mode !== "bulk" && sorted.length < roster.length ? `${sorted.length} of ${roster.length}` : roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
-          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--warn)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
+          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--warn)" : "var(--text-muted)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
         <React.Fragment>
-          <button className="btn quiet" style={{marginBottom:14}} onClick={()=>setMode("cards")}>Back to the Box</button>
+          <button className="btn quiet over-sky" style={{marginBottom:14}} onClick={()=>setMode("cards")}>Back to the Box</button>
           <BulkEditTable roster={roster} onUpdateField={onUpdateField}/>
         </React.Fragment>
       ) : (
@@ -3138,7 +3160,7 @@ function HomeTeam({week, roster}) {
     <div style={{marginTop:10}}>
       <TeamFaces members={last.members} byId={byId} size={46}/>
       <p style={{marginTop:4,fontSize:14,color:"var(--text-secondary)"}}>{last.name}{last.dish ? ` for ${last.dish}` : ""}</p>
-      {last.total > 0 && <StrengthADay n={last.total * withArea(week, week.island)}/>}
+      {last.total > 0 && <StrengthTap parts={last} eventName={last.events} bonus={areaOf(week, week.island)} island={week.island}/>}
     </div>
   );
 }
@@ -3530,7 +3552,7 @@ function useRaises(roster, week, wait, boost) {
   const ready = roster.length >= 5 && !!island && !!week.meal && week.pot > 0 && (!(island.expert || island.weeklyBerries) || berries.length === 3);
   const event = window.SleepEvents.joinBonus(weekEvents(week.island).here.filter(e => !eventOff(week, e.id)));
   const ask = JSON.stringify({island: week.island, meal: week.meal, berries: week.berries, bonus: week.bonus, pot: week.pot, excluded: week.excluded,
-    recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event, boost});
+    recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, camp: campOn(week), event, boost, parts: true}); // parts: since v120 the answer says what the strength is made of
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(null);
   const kept = React.useMemo(() => keptRaises().find(a => a.key === key), [key]);
@@ -3664,7 +3686,7 @@ function RaiseRow({step, pokemon: p, gain, more, onOpen, onDone, children}) {
           {step.plain && <p>{shortNumber(step.shards)} Dream Shards. Without the boost, {shortNumber(step.plain.candy)} candies and {shortNumber(step.plain.shards)} Dream Shards.</p>}
           {more.filter(Boolean).map(t => <p key={t}>{t}</p>)}
           <div style={{display:"flex",flexWrap:"wrap",gap:"0 8px"}}>
-            {dones.map(([label, change, words, price]) => <button key={label} className="btn" onClick={()=>onDone(p, change, words, price)}>{label}</button>)}
+            {dones.map(([label, change, words, price]) => <button key={label} className={dones.length > 1 ? "btn quiet" : "btn"} onClick={()=>onDone(p, change, words, price)}>{label}</button>)}
             <button className="btn quiet" onClick={()=>onOpen(p.id)}>See {p.name}</button>
           </div>
         </div>
@@ -3726,7 +3748,7 @@ function RaiseList({raises, by, byId, roster, excluded, island, onOpen, boostKin
   const rest = raises ? order.filter(s => !excluded.includes(s.id) && !steps.some(x => x.id === s.id && x.kind === "candy") && fits(s.pokemon)) : [];
   const row = (s, best) => {
     const p = byId.get(s.id);
-    return {step: s, pokemon: p, onOpen, onDone, ...(best ? {gain: `${stepGain(s, by)} (${Math.round(s.gain / raises.total * 100)}%)`,
+    return {step: s, pokemon: p, onOpen, onDone, ...(best ? {gain: <React.Fragment><Icon name="barbell" size={15} style={{verticalAlign:"-2px"}}/> {stepGain(s, by)} ({Math.round(s.gain / raises.total * 100)}%)</React.Fragment>,
       more: [s.kind === "candy" && unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
         s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")]}
       : {gain: `+${Math.max(1, Math.round(s.gain / s.before * 100))}% Power`, more: [`${shortNumber(s.at60)} Power at Lv. 60`, unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, mainSkillGroup(p.mainSkill)]})};
@@ -3990,6 +4012,8 @@ function TeamFaces({members, byId, size}) {
 function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
   const boosted = team.members.filter(m => m.boosted).length;
   const best = team.kinds.includes("best");
+  const notes = [forStrength && team.biggest && `Cooks ${team.biggest}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`),
+    boosted > 0 && `${boosted} with the event's bonus`, best && team.kinds.includes("usual") && "the same without the event"].filter(Boolean);
   return (
     <button className="team-row" aria-pressed={on} data-event={team.kinds.includes("event") || undefined} onClick={onPick}
       aria-label={`${teamName(team, events, forStrength)}: ${team.members.filter(m => byId.has(m.id)).map(m => byId.get(m.id).name).join(", ")}`}>
@@ -3999,20 +4023,25 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
       </span>
       <TeamFaces members={team.members} byId={byId} size={50}/>
       <span className="team-row-foot">
-        {[forStrength && team.biggest && `Cooks ${team.biggest}`, !forStrength && `${roughly(team.total)} strength ${sunday ? "on Sunday" : "a day"}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`), boosted > 0 && `${boosted} with the event's bonus`,
-          best && team.kinds.includes("usual") && "the same without the event"].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase()) || "The most strength for Snorlax"}
+        {!forStrength && <StrengthADay n={team.total} when={sunday ? "on Sunday" : "a day"}/>}
+        {!forStrength && notes.length > 0 && " · "}
+        {forStrength ? notes.join(" · ").replace(/^./, c => c.toUpperCase()) || "The most strength for Snorlax" : notes.join(" · ")}
       </span>
     </button>
   );
 }
 
 // A team's strength, and how much of it comes from berries, skills and dishes
-function TeamStrength({team, sunday, bonus, island, events, onPlan}) {
+// Island plan is where area bonuses are typed. An island that isn't there has its box here
+function TeamStrength({team, sunday, bonus, island, events, onPlan, week, onSave}) {
+  const planned = inPlan(island);
   return (
     <section className="card team-sum" aria-label="Strength">
       <p className="total"><Icon name="barbell" size={26}/> {roughly(team.total)} <small>strength {sunday ? "on Sunday" : "a day"}</small></p>
-      <StrengthParts {...team.plain} eventName={events} bonus={bonus} island={island} onPlan={onPlan}/>
-      {!sunday && <p className="hint">For this week's kind of dish. Island plan shows an average of all three.</p>}
+      <StrengthParts {...team.plain} eventName={events} bonus={bonus} island={island} onPlan={planned ? onPlan : undefined}/>
+      {!planned && <AreaBonus island={island} week={week} onSave={onSave}/>}
+      {!planned && bonus === null && <p className="hint">Type it once to count it. The game shows it on the island's map.</p>}
+      {planned && !sunday && <p className="hint">For this week's kind of dish. Island plan shows an average of all three.</p>}
     </section>
   );
 }
@@ -4021,8 +4050,9 @@ function TeamStrength({team, sunday, bonus, island, events, onPlan}) {
 const TEAM_KEY = "pks_team_v1"; // its total is without the area bonus, which can change
 
 // The search doesn't know the area bonus, which raises everything the same: these are its answers with it, to show
+const whole = n => Math.round(n).toLocaleString("en-US"); // as DreamTeam writes them
 const timesArea = (by, m) => ({...m, berries: m.berries * by, skill: m.skill * by, ...(m.swaps ? {swaps: m.swaps.map(o => ({...o, strength: o.strength * by}))} : {}),
-  ...(m.reasons ? {reasons: m.reasons.map(r => r.replace(/[\d,]+(?= strength a day)/, n => shortNumber(+n.replace(/,/g, "") * by)))} : {})});
+  ...(m.reasons ? {reasons: m.reasons.map(r => r.replace(/[\d,]+(?= strength a day)/, n => shortNumber(([m.berries, m.skill].find(x => whole(x) === n) ?? +n.replace(/,/g, "")) * by)))} : {})});
 const teamWithArea = (by, t) => ({...t, plain: t, total: t.total * by, berries: t.berries * by, skills: t.skills * by, members: t.members.map(m => timesArea(by, m))});
 
 function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, group}) {
@@ -4069,7 +4099,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   // Events for some helpers only, which are the ones with a team of their own
   const eventNames = counted.filter(e => (e.bonus.rules || []).some(r => r.types || r.species || r.specialties)).map(e => e.name).join(" and ");
   useEffect(() => { // for Home
-    if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), total: sunday ? 0 : team.plain.total, members: team.members.map(({id, boosted}) => ({id, boosted}))}));
+    if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), total: sunday ? 0 : team.plain.total, berries: team.plain.berries, skills: team.plain.skills, event: team.plain.event, events: counted.map(e => e.name).join(" and "), members: team.members.map(({id, boosted}) => ({id, boosted}))}));
   }, [team, busy]);
 
   if (roster.length === 0) return (
@@ -4106,7 +4136,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const showing = ready && !editing && !!team;
   const busyStyle = {opacity:busy?0.55:1,transition:"opacity .15s"};
   // What the estimate leaves out, said only when it applies
-  const notCounted = ["ingredients already in your bag", bonus === null && "your area bonus, which isn't typed yet", !camp && "a camp ticket",
+  const notCounted = ["ingredients already in your bag", bonus === null && "your area bonus (not typed yet)", !camp && "a camp ticket",
     island?.expert && !week.bonus && "this week's Expert Mode bonus (choose it in Change week)"].filter(Boolean);
 
   return (
@@ -4237,7 +4267,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
             </div>
             {kept.length > 0 && <button className="btn quiet" onClick={()=>keep([])} style={{minHeight:44,padding:"8px 14px",fontSize:14}}>Back to the best team</button>}
           </div>
-          <TeamStrength team={team} sunday={sunday} bonus={bonus} island={week.island} events={counted.map(e => e.name).join(" and ")} onPlan={onGoPlan}/>
+          <TeamStrength team={team} sunday={sunday} bonus={bonus} island={week.island} events={counted.map(e => e.name).join(" and ")} onPlan={onGoPlan} week={week} onSave={change}/>
           {team.tired && (
             <div style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
@@ -4902,7 +4932,7 @@ function BoardReminder({shared, notify}) {
         <span style={{display:"block",fontWeight:700}}>Board notifications</span>
         <span style={{display:"block",fontSize:13,color:"var(--text-secondary)"}}>{why || "Who's winning every night at 9 p.m., when someone passes you, and who won on Monday."}</span>
       </span>
-      {!why && <button className={state === "on" ? "btn quiet" : "btn"} style={{padding:"8px 14px",fontSize:14,marginLeft:"auto"}} disabled={busy}
+      {!why && <button className="btn quiet" style={{padding:"8px 14px",fontSize:14,marginLeft:"auto"}} disabled={busy}
         onClick={()=>turn(state !== "on")}>{state === "on" ? "Turn off" : "Turn on"}</button>}
     </div>
   );
@@ -4941,8 +4971,9 @@ function WeekGoal({roster, score, island, week}) {
       <h3 style={{fontSize:15}}>By Sunday you'd reach about</h3>
       <ul style={{listStyle:"none"}}>
         {end.pace && row("At your pace", end.pace)}
-        {end.goal && row(<React.Fragment>{end.left < 7 ? "With your strongest team from now on" : "With your strongest team all week"}<StrengthADay n={raises.total * (1 + bonus / 100)}/></React.Fragment>, end.goal)}
+        {end.goal && row(end.left < 7 ? "With your strongest team from now on" : "With your strongest team all week", end.goal)}
       </ul>
+      {end.goal && <StrengthTap parts={raises} eventName={weekEvents(island).here.filter(e => !eventOff(mine, e.id)).map(e => e.name).join(" and ")} bonus={bonus} island={island}/>}
       {same && known && raises === null && <p role="status" className="hint" style={{fontSize:14}}>Working out your strongest team…</p>}
       {same && known && raises === false && roster.length >= 5 && <p className="hint" style={{fontSize:14}}>Finish this week's choices in Dream Team to see your strongest team's.</p>}
       <p className="hint" style={{fontSize:13,marginTop:6}}>{end.left === 6 && "Your pace shows from Tuesday's number on: Monday alone says too little. "}{!same ? `Your Dream Team is on ${mine.island || "no island"}, so only your pace is counted.`
@@ -5010,7 +5041,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
             value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet",
-            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && `About ${roughly(S.paceOf(score, week))} strength a day`, fair: fair[name]};
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && <StrengthADay about n={S.paceOf(score, week)}/>, fair: fair[name]};
         })}/>
         <FairNote fair={fair}/>
         <div className="field" style={{marginTop:16,marginBottom:6}}>
@@ -5268,7 +5299,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Dish types</h2>
                 {Object.entries(dishCounts).sort((a, b) => b[1] - a[1]).map(([dish,count]) => (
-                  <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--gain)"/>
+                  <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--from-dishes)"/>
                 ))}
               </section>
             )}
@@ -5903,7 +5934,7 @@ function App() {
         boxShadow:"var(--shadow-card-hover)"}}/>
       <div className="display" style={{fontSize:26,fontWeight:700,color:"var(--text-primary)"}}>DrowsyCraft</div>
       <div style={{display:"flex",alignItems:"center",gap:8,fontSize:15,color:"var(--text-secondary)",maxWidth:300}}>
-        <Icon name="moon-stars" size={20} style={{color:"var(--accent-strong)"}}/> Putting your week together&hellip;
+        <Icon name="moon-stars" size={20} style={{color:"var(--text-muted)"}}/> Putting your week together&hellip;
       </div>
     </div>
   );

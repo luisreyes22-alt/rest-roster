@@ -152,7 +152,8 @@ energy. There, a legendary whose berry isn't a favorite only gets in if the alte
 
 No team has more than one legendary, as in the game. Only Latias and Latios can go together.
 
-The strength counts your area bonus on that island once you've typed it, and says so when it's missing. It doesn't count ingredients
+The strength counts your area bonus on that island once you've typed it (in Island plan, or right there on Greengrass Isle and in
+Expert Mode), and says so when it's missing. Under it is what it's made of: berries, skills, dishes, the event and your bonus. It doesn't count ingredients
 already in your bag. It's for this week's kind of dish, so it isn't the same number as in Island plan, which is an average of all three.
 
 Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
@@ -218,7 +219,7 @@ Home shows a reminder a week before.
 10% of your strength), for the Board (where your team is strongest) and for variety (the most event Pokemon). Tap an
 island to see who appears more there, which of them aren't in your Box yet, and your strongest team. The strength counts the event's
 bonus and your area bonus there. Until you've typed the area bonus of every island in Island plan, it doesn't say which is the best for the Board. Greengrass Isle and Expert Mode change their
-favorite berries every week, so they show who appears but not a strength. Home shows the three islands in short, for the event that is
+favorite berries every week, so they show who appears but not a strength. Home shows the three islands in short (tap a strength to see what it's made of), for the event that is
 on or, from the day before, the one about to start.
 
 ## Levelling up and Nap Island

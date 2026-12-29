@@ -27,18 +27,18 @@ how to use them; it doesn't repeat their values.
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
 | What you can tap, and what is chosen (`--accent`) | raspberry pink | soft pink |
 | Better than before (`--gain`), and nothing else | green | light green |
-| Winning, shiny (`--gold`) | gold | gold |
-| Look at this: missing, wrong or not counted (`--warn`) | amber | amber |
-| Information (`--info`) | blue | light blue |
+| Winning, shiny (`--gold`), and look at this: missing, wrong or not counted (`--warn`) | gold | gold |
+| Information (`--info`): what's covered, on its way or estimated | blue | light blue |
 | Removing (`--danger`) | red, only on the button that confirms it | the same |
 | Berries, ingredients, skills, all (`--specialty-*`) | teal, copper, periwinkle, slate | the same, lighter |
-| Behind a Pokémon or ingredient | pale yellow circle | blue circle, lighter behind a Pokémon (`--behind-mon`) so the dark ones show |
+| Behind a Pokémon or ingredient | lilac circle behind a Pokémon, cream behind an ingredient | blue circle, lighter behind a Pokémon (`--behind-mon`) so the dark ones show |
 | Gold icons (sparkle, crown, lightning) | `--gold-icon`, darker than the gold borders | bright gold |
 
 One color, one meaning. A button that starts a removal is grey, with the trash can and its verb (`.btn.danger`); only the one
-that confirms it is red (`.btn.danger.solid`, or `data-sure`). One main button (`.btn`) per card; the others are `.btn.quiet`.
+that confirms it is red (`.btn.danger.solid`, or `data-sure`). One filled button (`.btn`) per screen, for its main action; the others are `.btn.quiet`, without a border. Several that weigh the same are all quiet.
 
-Snorlax's strength is always "strength a day" with the barbell (`StrengthADay`), rounded, and Power is a Pokémon's own number.
+Snorlax's strength is always "strength a day" with the barbell (`StrengthADay`), in three figures, and Power is a Pokémon's own number.
+What it's made of opens by tapping it (`StrengthTap`), and those parts add up to the number shown.
 
 Type is M PLUS Rounded 1c (500, 700, 800). Its request lists the characters we use so it stays small; add new
 ones to the address in both `index.html` and `sw.js`.
@@ -71,6 +71,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.hero` | Home's picture with the week, island and dish. Text stays on its left side, over the wall |
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, pink for you |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
+| `StrengthADay` (`.strength`), `StrengthTap` (`.strength-tap`) | "142,000 strength a day"; the second one opens to show its parts |
 | `TeamStrength` (`.team-sum`), `StrengthParts` | A team's total and how much comes from berries, skills and dishes, and of it, from the event and the area bonus |
 | `BonusesMissing` (`.bonus-missing`) | Says the best island for the Board isn't known until every area bonus is typed, with the button to type them |
 | `MintAsk` (`.change-table`) | Asks before a mint is applied, with what changes, now and after |
@@ -97,7 +98,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.player-shinies` | Shiny Log: a player's folded list, with their name, latest three and how many always in sight |
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
 | `.compare-table` | `.board-table` in Compare: names are links to each card, headers can wrap, smaller under 360 px |
-| `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better) |
+| `.cover-list`, `.cover`, `.cover-bar` | What you're missing: one `details` card per ingredient or berry, with its bar (gold when it could be better, blue when it's covered) |
 | `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
 | `Notice`, `.notice-line` | Stays until dealt with. What went wrong always shows; the others one at a time (`dataNotices`) |
 | `Ask` (`.ask`) | A question over the screen, instead of the browser's own window |

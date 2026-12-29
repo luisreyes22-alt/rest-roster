@@ -236,18 +236,73 @@ test("Island plan: the islands go in the order of the numbers they show", async 
   });
 });
 
-test("One strength per island: Home, Events and Island plan say the same", async t => {
+const numbers = text => (text.match(/\d{1,3}(?:,\d{3})+/g) || []).map(n => +n.replace(/,/g, ""));
+// The parts of a strength add up to the number shown
+async function addsUp(card, total) {
+  const parts = (await card.locator(".from-list b").allInnerTexts()).flatMap(numbers);
+  assert.strictEqual(parts.length, 3);
+  assert.strictEqual(parts.reduce((a, b) => a + b, 0), total);
+}
+
+test("One strength per island: Home, Events and Island plan say the same, and what it's made of", async t => {
   const areaBonus = Object.fromEntries(["Cyan Beach", "Taupe Hollow", "Snowdrop Tundra", "Lapis Lakeside", "Old Gold Power Plant", "Amber Canyon"].map((i, n) => [i, 10 + n * 9]));
-  await open(t, { at: "#plan", week: { ...WEEK, areaBonus } }, async page => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#plan", week: { ...WEEK, areaBonus } }, async page => {
     await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
-    const plan = Object.fromEntries(await page.locator(".island-row").evaluateAll(rows => rows.map(r => [Object.keys(JSON.parse(localStorage.getItem("pks_week_v1")).areaBonus).find(i => r.innerText.includes(i)), r.innerText.match(/\d{1,3}(?:,\d{3})+/g)[1]])));
-    const order = Object.values(plan).map(n => +n.replace(/,/g, ""));
-    assert.deepStrictEqual(order, [...order].sort((a, b) => b - a));
-    for (const screen of ["home", "events"]) {
-      await page.evaluate(to => { location.hash = to; }, screen);
-      const best = page.locator(".go-pick, .go-row, .where li, li, .card div").filter({ hasText: Object.keys(plan)[0] }).filter({ hasText: plan[Object.keys(plan)[0]] });
-      await best.first().waitFor();
-    }
+    const plan = [];
+    for (const row of await page.locator(".island-row").all()) plan.push([await row.locator("b").first().innerText(), numbers(await row.innerText())[1]]);
+    assert.deepStrictEqual(plan.map(p => p[1]), plan.map(p => p[1]).sort((a, b) => b - a)); // all typed: by the one with the bonus
+    const [island, total] = plan[0], row = page.locator(".island-row").first();
+    await row.locator("button").first().click();
+    await addsUp(row, total);
+    await row.getByText(`Of it, from your area bonus of ${areaBonus[island]}%`).waitFor();
+    await looksRight(page);
+
+    await page.evaluate(() => { location.hash = "home"; });
+    const home = page.locator(".home-go li", { hasText: island }).first();
+    await home.getByText("the Board").waitFor(); // every bonus is typed, so there's a best one
+    assert.strictEqual(numbers(await home.locator("summary").innerText())[0], total);
+    await home.locator("summary").click();
+    await addsUp(home, total);
+    await looksRight(page);
+
+    await page.evaluate(() => { location.hash = "events"; });
+    const event = page.locator(".go-to", { hasText: island }).first();
+    await event.waitFor();
+    assert.strictEqual(numbers(await event.locator("summary").innerText())[0], total);
+  });
+});
+
+test("With an area bonus missing, no island is called the best for the Board", async t => {
+  await open(t, {}, async page => {
+    await page.getByText("Best for the Board: not known yet.").waitFor();
+    assert.strictEqual(await page.locator(".home-go .tag", { hasText: "the Board" }).count(), 0);
+    await page.getByRole("button", { name: "Type my area bonuses" }).click();
+    await page.locator(".island-row").first().waitFor();
+  });
+});
+
+test("Dream Team and the Board: the same number, with the area bonus, and Greengrass has its own box to type it", async t => {
+  await open(t, { signedIn: true, at: "#team" }, async page => {
+    const card = page.locator(".team-sum");
+    await card.getByText("Of it, from your area bonus of 20%").waitFor();
+    const total = numbers(await card.locator(".total").innerText())[0];
+    await addsUp(card, total);
+    await page.evaluate(() => { location.hash = "board"; });
+    const goal = page.getByRole("region", { name: "By Sunday" }).locator(".strength-tap");
+    await goal.locator("summary").click();
+    assert.strictEqual(numbers(await goal.locator("summary").innerText())[0], total);
+    await addsUp(goal, total);
+  });
+  await open(t, { at: "#team", week: { ...WEEK, island: "Greengrass Isle", berries: ["Oran", "Grepa", "Leppa"] } }, async page => {
+    const card = page.locator(".team-sum"), box = card.getByLabel("Your area bonus on Greengrass Isle, in %");
+    await box.waitFor();
+    const before = numbers(await card.locator(".total").innerText())[0];
+    await box.fill("50");
+    await box.press("Enter");
+    await card.getByText("Of it, from your area bonus of 50%").waitFor();
+    const after = numbers(await card.locator(".total").innerText())[0];
+    assert.ok(Math.abs(after / before - 1.5) < 0.01, `${before} and then ${after}`);
+    await addsUp(card, after);
   });
 });
 
