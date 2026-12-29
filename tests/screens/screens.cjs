@@ -377,7 +377,7 @@ test("Settings has what the Box's menu had; deleting the cloud copy is asked abo
     await page.getByRole("link", { name: /^Privacy What/ }).waitFor();
     const theme = () => page.evaluate(() => document.documentElement.dataset.theme), was = await theme();
     await page.getByRole("switch", { name: "Dark theme" }).click();
-    assert.notStrictEqual(await theme(), was);
+    await page.waitForFunction(was => document.documentElement.dataset.theme !== was, was); // it changes just after the tap, not in the same instant
   });
 });
 
