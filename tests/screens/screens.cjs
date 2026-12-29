@@ -521,6 +521,18 @@ test("Compare: a species opens its copies, to choose one by one", async t => {
   });
 });
 
+test("Home: going up a place on the Board is said once", async t => {
+  await open(t, { signedIn: true }, async page => {
+    const up = page.getByText("You moved up to 2nd"), first = page.locator(".home-board .race");
+    await first.waitFor();
+    assert.strictEqual(await up.count(), 0); // the first time there's nothing to compare with
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("pks_place")); localStorage.setItem("pks_place", JSON.stringify({ ...p, place: 3 })); });
+    await page.reload(); await up.waitFor();
+    await page.reload(); await first.waitFor();
+    assert.strictEqual(await up.count(), 0);
+  });
+});
+
 test("Events: four weeks with today marked, and each bar goes to its event", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#events" }, async page => {
     const calendar = page.getByRole("region", { name: "The next four weeks" });

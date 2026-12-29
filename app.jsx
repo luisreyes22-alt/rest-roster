@@ -686,6 +686,13 @@ class ErrorGuard extends React.Component {
   }
 }
 
+// Stars that fly out once, for the few moments worth it. Only decoration: with reduced motion they don't show
+const Sparks = () => <span className="sparks" aria-hidden="true">{[0,1,2,3,4,5,6,7].map(i => <Icon key={i} name="sparkle" size={i % 2 ? 16 : 24}/>)}</span>;
+// A new shiny, for a moment in the middle of the screen
+function ShinyMoment({species, onEnd}) {
+  useEffect(() => { const t = setTimeout(onEnd, 1900); return () => clearTimeout(t); }, []);
+  return <div className="shiny-moment" aria-hidden="true"><span><Sparks/><PokemonSprite species={species} size={150} isShiny/></span></div>;
+}
 // Says what just happened, above the tab bar. bad: something went wrong.
 function Toast({msg, onUndo, bad}) {
   return (
@@ -3357,9 +3364,9 @@ function HomeRow({icon, onClick, children}) {
   );
 }
 // Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, left, right, fair (Sync.fairScores)}
-function Race({rows, me}) {
+function Race({rows, me, up}) {
   return (
-    <ol className="race">
+    <ol className="race" data-up={up || undefined}>
       {rows.map(r => (
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
           <span className="race-top">
@@ -3390,7 +3397,8 @@ function Champion({week, scores, meta, me}) {
   const mine = names.includes(me), power = Math.max(...scores.map(s => s.power)), place = names.length === 1 && S.placeOf(meta, names[0]);
   const second = Math.max(0, ...scores.filter(s => s.power < power).map(s => s.power));
   return (
-    <section className="champion" aria-label="Last week's winner">
+    <section className="champion" data-mine={mine || undefined} aria-label="Last week's winner">
+      {mine && <Sparks/>}
       <span aria-hidden="true" dangerouslySetInnerHTML={{__html: window.DishArt.trophy()}}/>
       <div>
         <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(week)}</span>
@@ -3426,16 +3434,29 @@ function useBoardNow(shared) {
 }
 const placeWord = n => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
 const daysLeftText = n => n > 1 ? `${n} days left` : "Last day";
+// The place they had this week the last time they looked. Returns true once, when they've gone up since
+const PLACE_KEY = "pks_place"; // {week, place}
+function useMovedUp(week, place) {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    if (!place) return;
+    const was = store.json(PLACE_KEY);
+    if (was?.week === week && place < was.place) setUp(true);
+    if (was?.week !== week || was.place !== place) store.set(PLACE_KEY, JSON.stringify({week, place}));
+  }, [week, place]);
+  return up;
+}
 // The competition, first on Home
 function HomeBoard({shared, now, board, onGo}) {
   const S = window.Sync, {scores, meta, ranked, at, top, text, daysLeft} = now, pace = scores && chaseText(scores, shared.name);
-  const place = s => ranked.findIndex(x => x.power === s.power) + 1;
+  const place = s => ranked.findIndex(x => x.power === s.power) + 1, up = useMovedUp(S.postingWeek(new Date()), at >= 0 ? place(ranked[at]) : 0);
   const last = S.addDays(S.postingWeek(new Date()), -7), closed = S.boardDay(new Date()) !== S.addDays(last, 7) && board.weeks.find(w => w.id === "week_" + last && w.winners.length);
   return (
     <section className="card home-board">
       <h2 className="card-title" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week<span className="tag" style={{marginLeft:"auto"}}>{daysLeftText(daysLeft)}</span></h2>
+      {up && <p className="tag best moved-up" role="status"><Icon name="arrow-fat-up" size={14}/>You moved up to {placeWord(place(ranked[at]))}</p>}
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
-      {ranked.length > 0 && <Race me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: powerText(s.power), where: S.placeOf(meta, s.name) && <PlaceName short place={S.placeOf(meta, s.name)}/>, rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
+      {ranked.length > 0 && <Race up={up} me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: powerText(s.power), where: S.placeOf(meta, s.name) && <PlaceName short place={S.placeOf(meta, s.name)}/>, rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
       {pace && <PaceNote>{pace}</PaceNote>}
       <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.BOARD)}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
       {closed && <p className="last-week"><Icon name="crown" size={16}/>Last week: {closed.winners.map(n => n === shared.name ? "you" : n).join(" and ")} won{closed.scores && ` with ${powerText(Math.max(...Object.values(closed.scores)))}`}</p>}
@@ -5357,7 +5378,7 @@ function WeekGoal({roster, score, island, week, onRaises}) {
     </li>
   );
   return (
-    <section aria-label="By Sunday" style={{marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",border:"1px solid var(--border)",fontSize:15}}>
+    <section aria-label="By Sunday" style={{marginTop:12,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--surface-alt)",fontSize:15}}>
       <h3 style={{fontSize:15}}>By Sunday you'd reach about</h3>
       <ul style={{listStyle:"none"}}>
         {end.pace && row("At your pace", end.pace)}
@@ -5853,6 +5874,7 @@ function App() {
   const [compared, setCompared]     = useState([]);
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState(null); // {msg, undo}
+  const [newShiny, setNewShiny]     = useState(null); // {species, id}
   const [updateReady, setUpdateReady] = useState(false);
   const [soundOn, setSoundOn] = useState(() => window.Sound.isOn());
   // Bells on a Good Sleep Day's full moon, once that day, when sounds are on
@@ -6055,6 +6077,7 @@ function App() {
     const found = !fromScan ? [] : plan.apply(roster, update).filter(p => p.isShiny && (added.has(p.id) || (before.has(p.id) && !before.get(p.id).isShiny)));
     // More than a few at once is someone filling in their Box, not what they found today: the Board asks about those
     const unlog = found.length <= 3 ? logNew(found) : null;
+    if (unlog) setNewShiny(found[0]);
     showToast(unlog ? `${msg} · ${unlog.count} in the Shiny Log` : msg, (added.size || before.size) && (() => { unlog?.undo(); setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p)); }));
   }
 
@@ -6104,6 +6127,7 @@ function App() {
     const was = roster.find(p => p.id === pokemon.id);
     if (was?.isShiny && !pokemon.isShiny) setBoard(prev => window.Sync.removeShiny(prev, window.Sync.shinyId(pokemon.id)));
     const logged = pokemon.isShiny && !was?.isShiny && logNew([pokemon]);
+    if (pokemon.isShiny && !was?.isShiny) setNewShiny(pokemon);
     if (logged && was) showToast(`${pokemon.species} is in the Shiny Log`);
     return !!logged;
   }
@@ -6413,6 +6437,7 @@ function App() {
       )}
       {minting && <MintAsk pokemon={minting[0]} change={minting[1]} onClose={()=>setMinting(null)} onYes={()=>{ applyIt(...minting); setMinting(null); }}/>}
       {more && <MoreSheet groups={MORE} view={view} go={go} onClose={()=>window.history.back()}/>}
+      {newShiny && <ShinyMoment key={newShiny.id} species={newShiny.species} onEnd={()=>setNewShiny(null)}/>}
       {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
 
       <div style={{position:"sticky",top:0,zIndex:20}}>
