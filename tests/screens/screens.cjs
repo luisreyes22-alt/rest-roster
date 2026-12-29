@@ -98,7 +98,7 @@ async function visitAll(page) {
 for (const size of Object.keys(SIZES)) for (const signedIn of [false, true])
   test(`every screen opens: ${size}${signedIn ? ", signed in" : ""}`, t => open(t, { size, signedIn }, visitAll));
 test("in Spanish: every screen opens, with no English sentences left, and Settings turns it off", async t => {
-  await open(t, { signedIn: true }, async page => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     await page.evaluate(() => { location.hash = "settings"; });
     await page.getByRole("switch", { name: /En español/ }).click();
     await page.getByRole("heading", { name: "Ajustes" }).first().waitFor();
