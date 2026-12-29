@@ -104,6 +104,11 @@ test("an event's islands: the same strength as the plan without a bonus, and as 
     t + Math.max(...D.plan(game, box, { ...week, island, meal, event: bonus, goal: "strength" }).options[0].teams.map(x => x.total)), 0) / 3;
   assert.ok(mine.total > plain.find(x => x.island === island).total);
   assert.ok(Math.abs(mine.total - whole) < whole * 0.005, `${mine.total} vs ${whole}`);
+  // The parts it shows never add up to more than the whole, and only the island with the event has some from it
+  for (const i of r.islands) {
+    assert.ok(i.berries > 0 && i.berries + i.skills <= i.total + 1e-6, i.island);
+    if (i.island === island) assert.ok(i.event > 0 && i.event < i.total); else assert.strictEqual(i.event, 0);
+  }
   assert.deepStrictEqual(D.eventIslands(game, box.slice(0, 4), week, {}).islands, []);
 });
 

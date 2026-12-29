@@ -42,7 +42,7 @@ GitHub Pages serves `main`, so merging to main publishes to real users.
 
 ## Style
 
-- The app's text is short, plain English. Reply to the owner in Spanish.
+- The app's text is short, plain English; each new text also gets its line in `spanish.txt`. Reply to the owner in Spanish.
 - Design tokens only, no hardcoded colors and no emoji as icons (docs/DESIGN_SYSTEM.md).
 - Game numbers come from Neroli's Lab or the game itself, never guessed.
 - Prefer automatic answers over new settings.
