@@ -16,7 +16,7 @@ const WEEK = { island: "Cyan Beach", meal: "salad", pot: 69, berries: ["", "", "
   have: { shards: 900000, candy: { Bulbasaur: 900, Squirtle: 900, Charmander: 900 } } };
 const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 640, "dark"], "computer, light": [1440, 900, "light"], "computer, dark": [1440, 900, "dark"] };
 // Each screen's address and what the tab says there
-const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "What you're missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
+const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "Missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
   events: "Events", board: "Board", plan: "Island plan", go: "Who can go", dishes: "Dishes" };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
 
@@ -258,7 +258,9 @@ test("One strength per island: Home, Events and Island plan say the same, and wh
     await looksRight(page);
 
     await page.evaluate(() => { location.hash = "home"; });
-    const home = page.locator(".home-go li", { hasText: island }).first();
+    // The week is on and they've chosen their island: it's folded until Sunday
+    const home = page.locator(".home-go .go-fold > ul > li", { hasText: island }).first();
+    await page.locator(".home-go .go-fold > summary").click();
     await home.getByText("the Board").waitFor(); // every bonus is typed, so there's a best one
     assert.strictEqual(numbers(await home.locator("summary").innerText())[0], total);
     await home.locator("summary").click();
@@ -273,8 +275,8 @@ test("One strength per island: Home, Events and Island plan say the same, and wh
 });
 
 test("With an area bonus missing, no island is called the best for the Board", async t => {
-  await open(t, {}, async page => {
-    await page.getByText("Best for the Board: not known yet.").waitFor();
+  await open(t, { time: "2027-01-03T12:00:00-04:00" }, async page => {
+    await page.getByText("Best for the Board: not known yet.").waitFor(); // a Sunday, so where to go next is open
     assert.strictEqual(await page.locator(".home-go .tag", { hasText: "the Board" }).count(), 0);
     await page.getByRole("button", { name: "Type my area bonuses" }).click();
     await page.locator(".island-row").first().waitFor();
@@ -321,6 +323,37 @@ test("A mint is asked about first: Cancel changes nothing, yes takes the Nature'
     await ask.click();
     await page.getByRole("button", { name: "Yes, I used it" }).click();
     await page.waitForFunction(id => JSON.parse(localStorage.getItem("pks_roster_v2")).find(p => p.id === id).minted, one.id);
+  });
+});
+
+test("A phone's bar has the Board; More has the rest, and Back closes it", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).waitFor();
+    const sheet = page.getByRole("dialog", { name: "More screens" }), more = page.getByRole("button", { name: "More", exact: true });
+    const title = its => page.waitForFunction(t => document.title.startsWith(t), its);
+    await more.click();
+    await sheet.getByRole("link", { name: "Missing" }).waitFor();
+    assert.strictEqual(await sheet.getByRole("link", { name: "Board" }).count(), 0);
+    await page.goBack();
+    await sheet.waitFor({ state: "detached" });
+    await more.click();
+    await sheet.getByRole("link", { name: "Seeds & Mints" }).click();
+    await title("Seeds & Mints");
+    await looksRight(page);
+    await page.goBack();
+    await title("DrowsyCraft"); // one step, not two
+    await page.locator(".app-nav .tabs").getByRole("link", { name: "Board" }).click();
+    await title("Board");
+    await page.getByLabel("Your Drowsy Power today").waitFor();
+  });
+});
+
+test("To do: a raise says its Dream Shards, and how far they get with what they have", async t => {
+  await open(t, { week: { ...WEEK, have: { shards: 3000, candy: {} } } }, async page => {
+    const todo = page.locator(".home-todo li", { hasText: / candies/ });
+    await todo.getByText(/ Dream Shards$/).waitFor();
+    await todo.getByText(/^You have 3,000 Dream Shards: (enough for Lv\.|not enough for a level yet)/).waitFor();
+    await looksRight(page);
   });
 });
 
