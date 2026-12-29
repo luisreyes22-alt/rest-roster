@@ -25,7 +25,7 @@ how to use them; it doesn't repeat their values.
 |---|---|---|
 | Page | white cards on warm white, lilac at the top | midnight blue, a little lighter at the top |
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
-| What you can tap, and what is chosen (`--accent`) | raspberry pink | soft pink |
+| What you can tap, and what is chosen (`--accent`) | purple | lavender |
 | Better than before (`--gain`), and nothing else | green | light green |
 | Winning, shiny (`--gold`), and look at this: missing, wrong or not counted (`--warn`) | gold | gold |
 | Information (`--info`): what's covered, on its way or estimated | blue | light blue |
@@ -69,14 +69,14 @@ ones to the address in both `index.html` and `sw.js`.
 | `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the rest go under it |
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
 | `.hero` | Home's picture with the week, island and dish. Text stays on its left side, over the wall |
-| `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, pink for you |
+| `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, lavender for you |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
 | `StrengthADay` (`.strength`), `StrengthTap` (`.strength-tap`) | "142,000 strength a day"; the second one opens to show its parts |
 | `TeamStrength` (`.team-sum`), `StrengthParts` | A team's total and how much comes from berries, skills and dishes, and of it, from the event and the area bonus |
 | `BonusesMissing` (`.bonus-missing`) | Says the best island for the Board isn't known until every area bonus is typed, with the button to type them |
 | `MintAsk` (`.change-table`) | Asks before a mint is applied, with what changes, now and after |
 | `FilterSheet` (`.filters`), `.filter-pick`, `TypeIcon` | The Box's and Who to raise's filters: a window laid out like the game's search, with pictures to tap. Type colors are `--type-*`, with Phosphor drawings (the dragon is ours) |
-| `FilterButton`, `QuickFilters` | What opens it, pink with a number when something is on; the ones used most, and a chip to take each one off |
+| `FilterButton`, `QuickFilters` | What opens it, lavender with a number when something is on; the ones used most, and a chip to take each one off |
 | `IslandPicture` (`.island-pic`), `.place` | An island's scene, beside its name; `named` when it stands for it |
 | `SpecialtyDot`, `.tile[data-specialty]` | A specialty: its color, always with its drawing |
 | `Brings` (`.brings`) | What a Dream Team member brings a day: a drawing, the number and what it counts |
@@ -115,7 +115,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |
-| `.check` | A tick box in a 48 px row, pink border when ticked; a `.hint` inside explains it |
+| `.check` | A tick box in a 48 px row, lavender border when ticked; a `.hint` inside explains it |
 | `.scan-card`, `.scan-pics` | A scan's cards; the recording's picture with the app's picture beside it |
 | `.menu` | A button's drop-down list: `.menu-label` group titles, `.menu-main` first highlighted row, `.menu-danger` the row that removes, grey, `.menu-confirm` asks before a removal |
 
