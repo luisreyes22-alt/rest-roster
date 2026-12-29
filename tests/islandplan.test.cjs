@@ -172,3 +172,32 @@ test("keep it?: what new ones would bring to the teams is what the plan finds wi
   assert.deepStrictEqual(D.newcomers(game, [...box, star], week, [star]).star.now, r.star.now); // itself in the Box doesn't count
   assert.deepStrictEqual(D.newcomers(game, box.slice(0, 3), week, [star]), { star: { now: null, later: null } });
 });
+
+test("Nap Island: those on their teams, not whoever gains the most Power by itself", () => {
+  const strong = ["Raichu", "Charizard", "Blastoise", "Venusaur", "Ampharos", "Gengar", "Tyranitar", "Dragonite", "Lucario", "Typhlosion", "Feraligatr", "Meganium"];
+  const box = [...strong.map((s, i) => mon("s" + i, s, 48 + i % 2, { sub: ["Berry Finding S", "Helping Speed M"] })), mon("low", "Dedenne", 29), mon("lower", "Pichu", 9)];
+  const picks = D.napPicks(game, box, { pot: 69, recipeLevel: 30 }, F.napGoals), order = F.napOrder(box, picks, false);
+  assert.ok(order.length > 0);
+  assert.ok(!order.some(r => ["low", "lower"].includes(r.pokemon.id)), "one that no team uses isn't there");
+  assert.ok(order.every(r => r.uses.length || r.joins.length) && order.every(r => r.share > 0 && r.way > 0 && r.way <= 1));
+  // On this week's team: last, whatever it gains
+  const first = order[0].pokemon.id, again = F.napOrder(box, picks, false, new Set([first]));
+  assert.strictEqual(again.at(-1).pokemon.id, first);
+  assert.strictEqual(again.at(-1).busy, true);
+  assert.deepStrictEqual(D.napPicks(game, box.slice(0, 4), { pot: 69 }, F.napGoals), []);
+});
+
+test("Nap Island: the levels to look at", () => {
+  assert.deepStrictEqual(F.napGoals(mon("a", "Raichu", 48)), [50, 49, 51]); // the next unlock, then where a week leaves it, without and with a ticket
+  assert.deepStrictEqual(F.napGoals(mon("a", "Raichu", 51)), [52, 53]);  // Lv. 60 is too far
+  assert.deepStrictEqual(F.napGoals(mon("a", "Raichu", F.TOP_LEVEL)), []);
+});
+
+test("Nap Island: early investments, by what they become", () => {
+  assert.ok(F.isEarly(mon("a", "Pichu", 9)) && F.isEarly(mon("a", "Pikachu", 45)) && F.isEarly(mon("a", "Raichu", 29)));
+  assert.ok(!F.isEarly(mon("a", "Raichu", 30)));
+  const box = [mon("weak", "Pichu", 9), mon("baby", "Larvitar", 5), mon("top", "Raichu", F.TOP_LEVEL)], order = F.futureOrder(box);
+  assert.deepStrictEqual(order.map(r => [r.pokemon.id, r.into, r.at]).sort(), [["baby", "Tyranitar", 60], ["weak", "Raichu", 60]]);
+  assert.ok(order[0].power >= order[1].power);
+  assert.strictEqual(F.futureOrder([mon("a", "Raichu", 65)])[0].at, 65);
+});

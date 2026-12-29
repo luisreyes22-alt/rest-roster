@@ -713,6 +713,38 @@
     return out;
   }
 
+  // Who to send to Nap Island: those already on their strongest team on one of islandPlan's islands (the average of the kinds of
+  // dish too), or who'd get on it at a level near enough. On it means with most
+  // kinds of dish. goalsOf(p): the levels to look at, [level]. Returns [{id, uses: [islands
+  // where it's on the team today], goals: [{to, share, joins: [islands where it'd be on it by then]}]}]: share is what that level
+  // adds, as a part of each island's strength, averaged over all of them. Goals that add nothing are left out.
+  function napPicks(game, roster, week, goalsOf) {
+    F.setGame(game);
+    const names = fixedIslands(game), out = new Map();
+    if (roster.length < TEAM_SIZE) return [];
+    const later = roster.filter(p => game.species[p.species]).flatMap(p => goalsOf(p).map(to => ({ id: p.id, to, after: F.changed(p, { level: to }), share: 0, joins: new Set() })));
+    const uses = new Map(roster.map(p => [p.id, new Set()]));
+    for (const island of names) {
+      const spots = PLAN_MEALS.map(meal => {
+        const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal)), { improve, seatIn } = swapper(base);
+        return { base, seatIn, now: improve(bestFor(base, all, [], solo, { quick: true }).team, all) };
+      }), total = spots.reduce((t, s) => t + s.now.total, 0);
+      for (const p of roster) if (spots.filter(s => s.now.team.some(m => m.id === p.id)).length > PLAN_MEALS.length / 2) uses.get(p.id).add(island);
+      for (const l of later) {
+        const gain = spots.reduce((t, s) => t + Math.max(0, s.seatIn(s.now.team, prepare(l.after, s.base)).total - s.now.total), 0) / total;
+        l.share += gain / names.length;
+        if (gain > WORTH_IT) l.joins.add(island);
+      }
+    }
+    for (const { id, to, share, joins } of later) {
+      const on = [...uses.get(id)];
+      if (!(share > 0) || !on.length && !joins.size) continue;
+      if (!out.has(id)) out.set(id, { id, uses: on, goals: [] });
+      out.get(id).goals.push({ to, share, joins: [...joins] });
+    }
+    return [...out.values()];
+  }
+
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
     const total = t => legal(t) ? evaluate(t, ctx).total : -1;
@@ -904,5 +936,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers, napPicks };
 })(typeof self !== "undefined" ? self : globalThis);

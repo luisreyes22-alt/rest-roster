@@ -239,10 +239,14 @@ When you've done it in the game, tap **I used candies** or **It grew by sleeping
 unlock, and the candies and Dream Shards go down if you typed yours. **Did it change?**, below, does the same after an evolution, a
 seed or a mint. Dream Team's **Who to raise** has **I did it** on each step. **Undo** puts everything back.
 
-**Nap Island** (in More) lists who gains the most Power from a week there. **No ticket** / **With a ticket** at the top
-is for a Relaxing Nap Ticket, and counts both for the list and for who you send.
-Nap Island gives the same EXP whatever the level, so it pays most where a few levels unlock something. Bring it
-back after the full week: earlier it gets half.
+**Nap Island** (in More) lists who to send so your teams get stronger: only Pokémon on your strongest team on some island, or
+that would get on one within a few levels. Each says on which islands you'd use it and how far a week takes it. The ones that
+add the most strength over all your islands go first. Whoever is on this week's team is folded below, because a Pokémon on
+Nap Island can't be on your team. **No ticket** / **With a ticket** at the top is for a Relaxing Nap Ticket, and counts both for
+the list and for who you send. Bring it back after the full week: earlier it gets half.
+**Early investments**, beside that list, is for the long run: Pokémon that can still evolve or are under Lv. 30, by what they'd add to
+your teams once evolved and at Lv. 60. Search and **Filters** (the same as in the Box: shiny, type, specialty, berry...) work on
+both lists, and also show who matches without being on any team.
 
 **On Nap Island now** keeps who you sent: tap **I sent one**, then choose them and the day you sent them. It
 shows the day of the week they're on, when the full week is done and about what level they come back at, and To do
@@ -332,6 +336,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-29 (who to send to Nap Island)**: Nap Island and Home suggest only Pokémon your teams use, or are about to, and say on which islands. Early investments looks for babies and low levels worth raising, and you can filter by shiny, type and more.
 - **2026-12-29 (clearer look)**: New colors with one meaning each: pink to tap, green when something gets better, gold for winning and shinies, red only to confirm a removal. Each island has one strength everywhere, with what it's made of, and using a mint asks first. Every screen was gone over one by one: the Board is one tap away with a chart of the week, Dream Team starts with the team, Settings has its own screen, and the app can be in Spanish.
 - **2026-12-28 (clearer numbers)**: Island plan goes in the order of the numbers it shows, the Board gives your pace from Tuesday on and opens on the last season with results, and the Box says how many your filters leave.
 - **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.

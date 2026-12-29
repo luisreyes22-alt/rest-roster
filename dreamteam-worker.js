@@ -29,6 +29,11 @@ onmessage = ({ data }) => {
     } catch (e) { console.error(e); postMessage({ error: true }); }
     return;
   }
+  if (data.napPicks) { // who to send to Nap Island
+    try { postMessage({ found: { picks: DreamTeam.napPicks(game, data.roster, data.week, Formulas.napGoals) } }); }
+    catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   if (data.eventIslands) { // how strong their team is on each island during an event
     try {
       const found = DreamTeam.eventIslands(game, data.roster, data.week, data.eventIslands, found => postMessage({ found, partial: true }));

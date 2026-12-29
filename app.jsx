@@ -1092,6 +1092,72 @@ function ExpGainList({ranked, count = 8, most = count, label, onOpen}) {
   );
 }
 
+// "On your team on 3 of 6 islands", or where it would get on it by the level it's going for
+const napUse = r => r.uses.length ? `On your team on ${r.uses.length} of ${Object.keys(GAME.islands).filter(inPlan).length} islands` : r.busy ? "On your team only this week" : `Gets on your team at Lv. ${r.to}`;
+const napWay = r => r.way >= 1 ? `Back at Lv. ${r.level}` : `${Math.max(1, Math.floor(r.way * 100))}% of the way to Lv. ${r.to}`;
+// What the level gives their teams, as an average over the islands: under half a percent isn't worth a number
+const napGives = r => r.share >= 0.005 ? `+${(r.share * 100).toFixed(1)}% strength at Lv. ${r.to}` : "";
+const NAP_SHOWN = 5;
+// Those no team uses today: who could one day (builds, from Island plan) or, without one, how strong they'd be.
+// rows: [{pokemon, into, at, share, islands}] or [{pokemon, into, at, power}]
+function NapFutureList({rows, label, ticket, onOpen}) {
+  const [count, setCount] = useState(NAP_SHOWN), F = window.Formulas;
+  return (
+    <React.Fragment>
+      <ol aria-label={label} style={{listStyle:"none",display:"grid",gap:10}}>
+        {rows.slice(0, count).map(r => {
+          const p = r.pokemon, level = F.levelWithExp(p, F.napExpPerDay(p.nature, ticket) * NAP_WEEK), what = `${r.into !== p.species ? `as ${r.into} ` : ""}at Lv. ${r.at}`;
+          return (
+            <li key={p.id}>
+              <button className="seed" onClick={()=>onOpen(p.id)}>
+                <PokemonSprite species={p.species} size={52} isShiny={p.isShiny}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <span style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></span>
+                  {r.islands && <span className="helps">{r.islands.map(n => <span key={n}><IslandPicture name={n} size={24} named/></span>)}</span>}
+                  {r.share > 0 ? <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--gain)"}}>{`+${Math.max(0.1, r.share * 100).toFixed(1)}% strength ${what}`}</span>
+                    : <span style={{display:"block",fontSize:14,fontWeight:700}}>{`${shortNumber(r.power)} Power ${what}`}</span>}
+                  <span style={{display:"block",fontSize:14}}>{level > p.level ? `Back at Lv. ${level}` : "Less than a level in a week"}</span>
+                </span>
+                <Icon name="caret-right" size={14}/>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length > count && <button className="btn quiet wide" style={{marginTop:10,fontSize:14}} onClick={()=>setCount(c => c + 10)}>Show more ({shortNumber(rows.length - count)} left)</button>}
+    </React.Fragment>
+  );
+}
+function NapPickList({picks, onOpen}) {
+  const [all, setAll] = useState(false), shown = picks.slice(0, all ? undefined : NAP_SHOWN);
+  return (
+    <React.Fragment>
+      <ol aria-label="Best for Nap Island" style={{listStyle:"none",display:"grid",gap:10}}>
+        {shown.map((r, i) => {
+          const best = i === 0 && !r.busy, islands = r.uses.length || r.busy ? r.uses : r.joins, unlock = window.Formulas.nextUnlocks(r.pokemon)[0];
+          return (
+            <li key={r.pokemon.id}>
+              <button className="seed" data-best={best || undefined} onClick={()=>onOpen(r.pokemon.id)}>
+                <PokemonSprite species={r.pokemon.species} size={best ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+                <span style={{flex:1,minWidth:0}}>
+                  {best && <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>}
+                  <span style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
+                  <span style={{display:"block",fontSize:14,fontWeight:700}}>{napUse(r)}</span>
+                  <span className="helps">{islands.map(n => <span key={n}><IslandPicture name={n} size={24} named/></span>)}</span>
+                  <span style={{display:"block",fontSize:14,marginTop:5}}>{napWay(r)}{unlock <= r.to ? `: its ${unlockName(unlock)}` : ""}</span>
+                  {napGives(r) && <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--gain)"}}>{napGives(r)}</span>}
+                </span>
+                <Icon name="caret-right" size={14}/>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {picks.length > shown.length && <button className="btn quiet wide" style={{marginTop:10,fontSize:14}} onClick={()=>setAll(true)}>Show {picks.length - shown.length} more</button>}
+    </React.Fragment>
+  );
+}
+
 // ── Events and Good Sleep Days ───────────────────────────────────────────────
 // Dates are game days, "YYYY-MM-DD" (events.js)
 const dayLabel = (d, long) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {timeZone: "UTC", weekday: long ? "long" : "short", month: "short", day: "numeric"});
@@ -1496,9 +1562,9 @@ function EventsView({roster, onBack, onGo, onOpen}) {
   );
 }
 
-// Nap Island: who gains the most Power from a week there, and who is there now
+// Nap Island: who of those on their teams gets the most from a week there, and who is there now
 const NAP_WEEK = 7;
-let napTicket = null;
+let napTicket = null, napEarly = false, napLook = null; // kept while going to a Pokémon and back
 // Who is on Nap Island, kept with the week (pks_week_v1) so it syncs between devices like it:
 // [{id, since: game day "YYYY-MM-DD", ticket}]
 const napStays = () => (openWeek().nap || []);
@@ -1552,7 +1618,23 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   const [ticket, setTicketState] = useState(napTicket ?? !!stays[0]?.ticket); // until chosen, as the one who is there now went
   const here = stays.map(s => ({stay: s, pokemon: roster.find(p => p.id === s.id)})).filter(x => x.pokemon);
   const away = new Set(here.map(x => x.pokemon.id));
-  const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]).filter(r => !away.has(r.pokemon.id));
+  const [week] = useWeek(), boost = window.SleepEvents.candyBoost(today), raises = useRaises(roster, week, false, boost?.on ? boostPlan(boost.kind, today) : undefined); // the same as Home, so it's worked out once
+  const found = useNapPicks(roster, raises === null);
+  // Without teams to look at (under five Pokémon), who gains the most Power
+  const plain = React.useMemo(() => found === false ? expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK) : [], [roster, ticket, found]).filter(r => !away.has(r.pokemon.id));
+  const picks = React.useMemo(() => found ? F.napOrder(roster, found, ticket, thisWeeksTeam(week, raises)) : [], [roster, found, ticket, week, raises]).filter(r => !away.has(r.pokemon.id));
+  // The filters work on both lists. Early investments only looks among those with a way to go
+  const [early, setEarlyState] = useState(napEarly), [look, setLookState] = useState(napLook || NO_LOOK);
+  const setEarly = v => { napEarly = v; setEarlyState(v); }, setLook = patch => { napLook = {...look, ...patch}; setLookState(napLook); };
+  const looking = !!look.text.trim() || lookCount(look) > 0, fits = r => fitsLook(r.pokemon, look);
+  const pool = roster.filter(p => p.level < F.TOP_LEVEL && !away.has(p.id) && (!early || F.isEarly(p)));
+  const plan = useIslandPlan(roster, !early || found === null), planning = early && plan !== false && !plan?.builds;
+  const builds = early && plan && plan.builds ? plan.builds.map(b => ({pokemon: pool.find(p => p.id === b.id), into: b.into, at: b.to, share: b.share, islands: plan.islands.filter(i => b.gains[i.island] / i.total >= 0.01).map(i => i.island)}))
+    .filter(b => b.pokemon && fits(b)).sort((a, b) => b.share - a.share) : [];
+  const future = React.useMemo(() => early || looking ? F.futureOrder(pool) : [], [roster, stays, early, looking]);
+  const listed = new Set((early ? builds : picks).map(r => r.pokemon.id)), others = future.filter(r => !listed.has(r.pokemon.id) && fits(r));
+  const listKey = JSON.stringify([ticket, early, look]);
+  const free = picks.filter(r => !r.busy), busy = picks.filter(r => r.busy), freeHere = free.filter(fits), busyHere = busy.filter(fits), ranked = found === false ? plain : free;
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState({id: "", since: today});
   const choices = React.useMemo(() => {
@@ -1636,8 +1718,41 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
         <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
           A week there {ticket ? "with a Relaxing Nap Ticket " : ""}gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP, whatever its level. Bring it back after 7 days: before that it gets half.
         </p>
-        <ExpGainList ranked={ranked} label="Best for Nap Island" onOpen={onOpen}/>
-        {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
+        <div className="chips fit seg" role="group" aria-label="Who to look for">
+          <button className="chip" aria-pressed={!early} onClick={()=>setEarly(false)}>For your teams</button>
+          <button className="chip" aria-pressed={early} onClick={()=>setEarly(true)}>Early investments</button>
+        </div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}>
+          <input type="search" value={look.text} onChange={e=>setLook({text: e.target.value})} aria-label="Search who to send" placeholder="Name or species" style={{flex:1,minWidth:0}}/>
+          <FilterButton look={look} pool={pool} onChange={setLook}/>
+        </div>
+        <QuickFilters look={look} shiny={pool.some(p => p.isShiny)} onChange={setLook}/>
+        {early ? <React.Fragment>
+          <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{`Those that can still evolve or are under Lv. ${F.EARLY_LEVEL}, by what they'd add to your teams once evolved and at Lv. 60.`}</p>
+          {planning && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px"}}>Looking at what each could become…</p>}
+          {builds.length > 0 && <NapFutureList key={listKey} rows={builds} label="Early investments" ticket={ticket} onOpen={onOpen}/>}
+        </React.Fragment>
+          : found === null ? <p role="status" className="hint" style={{fontSize:14,margin:"0 2px"}}>Looking at your teams on every island…</p>
+          : found === false ? <ExpGainList ranked={plain.filter(fits)} label="Best for Nap Island" onOpen={onOpen}/>
+          : <React.Fragment>
+            <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>Only those on your strongest teams, or about to be. Who's on Nap Island can't be on your team.</p>
+            <NapPickList key={listKey} picks={freeHere} onOpen={onOpen}/>
+            {!looking && free.length === 0 && busy.length > 0 && <p className="card">Everyone worth sending is on this week's team.</p>}
+            {busyHere.length > 0 && <details style={{marginTop:14}}>
+              <summary>On this week's team ({busyHere.length})</summary>
+              <p className="hint" style={{fontSize:14,margin:"6px 2px 10px"}}>They'd leave it for the week. Better when you change islands.</p>
+              <NapPickList key={listKey} picks={busyHere} onOpen={onOpen}/>
+            </details>}
+            {!looking && picks.length === 0 && <p className="card">Nobody on your teams gains strength from a week there.</p>}
+          </React.Fragment>}
+        {others.length > 0 && !planning && found !== null && (early || found) && <React.Fragment>
+          <h3 style={{fontSize:15,margin:"18px 2px 4px"}}>{looking ? "Others that match" : "Others with a future"}</h3>
+          <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{early ? "They wouldn't change your strongest teams much. The strongest at Lv. 60 go first." : "Your strongest teams don't use them. The strongest at Lv. 60 go first."}</p>
+          <NapFutureList key={listKey} rows={others} label="Others" ticket={ticket} onOpen={onOpen}/>
+        </React.Fragment>}
+        {looking && !planning && found !== null && !pool.some(p => fitsLook(p, look)) && <p className="card">Nobody in your Box matches, or they can't go any higher.</p>}
+        {early && !looking && !planning && !builds.length && !others.length && <p className="card">Nobody in your Box can still evolve or is under Lv. 30.</p>}
+        {!early && !looking && found === false && ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
       </div>
       </div>
     </div>
@@ -3268,7 +3383,7 @@ function ImportInput({inputRef, onImport}) {
 // ── To do this week ───────────────────────────────────────────────────────────
 // One list on Home with the best move from each screen: Nap Island, candies, a Good Sleep Day
 // and seeds or mints. Each Pokémon gets one job, so the list never says the same name twice.
-// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen. boost: the kind of Candy Boost they count; by: their area bonus this week (withArea)
+// naps: who to send to Nap Island (useNapPicks), null while it's unknown. raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen. boost: the kind of Candy Boost they count; by: their area bonus this week (withArea)
 // "951,956 Dream Shards" for a candy step, and how far what they typed goes when it isn't enough
 function candyPrice(p, s, boost) {
   const F = window.Formulas, have = openWeek().have || {}, line = F.candyOf(p.species), candy = have.candy?.[line], shards = have.shards;
@@ -3277,7 +3392,7 @@ function candyPrice(p, s, boost) {
   const reach = F.levelWithin(p, Math.min(candy ?? Infinity, boost ? boost.perDay * boost.days : Infinity), shards ?? Infinity, boost);
   return {price: `${shortNumber(s.shards)} Dream Shards`, note: `You have ${less.join(" and ")}: ${reach > p.level ? `enough for Lv.\u00a0${reach}` : "not enough for a level yet"}`};
 }
-function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, boost = "", by = 1) {
+function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, boost = "", by = 1, naps = false) {
   const F = window.Formulas, used = new Set(), out = [];
   const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
   // Someone already on Nap Island: when to bring them back, instead of who to send
@@ -3289,8 +3404,12 @@ function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, 
       title: s.ready ? `Bring ${x.pokemon.name} back from Nap Island` : `${x.pokemon.name} is on Nap Island`,
       text: s.ready ? "The full week is done" : `Day ${s.days} of 7 · ready ${dayLabel(s.readyOn)}`});
   }
-  const nap = there.length ? null : expGains(roster, p => F.napExpPerDay(p.nature, false) * NAP_WEEK)[0];
-  if (nap) {
+  const pick = !there.length && naps ? F.napOrder(roster, naps, false, thisWeeksTeam(openWeek(), raises)).find(r => !r.busy) : null;
+  const nap = there.length || naps !== false ? null : expGains(roster, p => F.napExpPerDay(p.nature, false) * NAP_WEEK)[0];
+  if (pick) {
+    used.add(pick.pokemon.id);
+    out.push({key: "nap", pokemon: pick.pokemon, view: VIEWS.NAP, title: `Send ${pick.pokemon.name} to Nap Island`, text: `${napUse(pick)} · ${napWay(pick)}`});
+  } else if (nap) {
     used.add(nap.pokemon.id);
     out.push({key: "nap", pokemon: nap.pokemon, view: VIEWS.NAP, title: `Send ${nap.pokemon.name} to Nap Island`,
       text: `Back at Lv. ${nap.to} · +${pct(nap)}% Power`});
@@ -3329,7 +3448,8 @@ function WeekTodo({roster, onGo}) {
   const boost = window.SleepEvents.candyBoost(today); // on Home only once it can be used
   const raises = useRaises(roster, openWeek(), false, boost?.on ? boostPlan(boost.kind, today) : undefined);
   const [week] = useWeek(), by = withArea(week, week.island);
-  const list = React.useMemo(() => weekTodo(roster, today, raises, boost?.kind, by), [roster, today, raises, boost?.kind, by]);
+  const naps = useNapPicks(roster, raises === null || !!week.nap?.length);
+  const list = React.useMemo(() => weekTodo(roster, today, raises, boost?.kind, by, naps), [roster, today, raises, boost?.kind, by, naps, week]);
   if (!list.length) return null;
   return (
     <section className="card home-todo">
@@ -3910,6 +4030,36 @@ function useIslandPlan(roster, wait) { // wait: only what is already known
   }, [key, wait, known]);
   return !ready || now?.error ? false : now;
 }
+// Who to send to Nap Island (DreamTeam.napPicks), kept on this device until the Box, the pot or the recipe levels change.
+// [{id, uses, goals}] for Formulas.napOrder, null until it's known, or false when it can't be worked out.
+const NAP_KEY = "pks_nap_v1";
+function useNapPicks(roster, wait) {
+  const week = openWeek(), ready = roster.length >= 5;
+  const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels});
+  const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
+  const [answer, setAnswer] = useState(() => store.json(NAP_KEY));
+  const now = answer && answer.key === key ? answer : null, known = !!now;
+  useEffect(() => {
+    if (!key || wait || known) return;
+    let worker;
+    const timer = setTimeout(() => {
+      worker = new Worker("./dreamteam-worker.js");
+      worker.onmessage = ({data}) => {
+        worker.terminate();
+        const next = {key, ...(data.error ? {error: true} : data.found)};
+        if (!data.error) store.set(NAP_KEY, JSON.stringify(next));
+        setAnswer(next);
+      };
+      worker.onerror = () => setAnswer({key, error: true});
+      worker.postMessage({game: GAME});
+      worker.postMessage({napPicks: true, roster, week: JSON.parse(ask)});
+    }, 400);
+    return () => { clearTimeout(timer); worker?.terminate(); };
+  }, [key, wait, known]);
+  return !ready || now?.error ? false : now && now.picks;
+}
+// Who is on this week's team: the strongest one (useRaises) and those they chose to keep on it
+const thisWeeksTeam = (week, raises) => new Set([...(raises && raises.team || []), ...((week.kept || {})[""] || [])]);
 // ── Keep it? ─────────────────────────────────────────────────────────────────
 // What each new Pokémon would bring to their teams (DreamTeam.newcomers), off the page: {id: {now, later}}, null until it's
 // known, or false if it can't be. list: the new ones, not in the Box yet.

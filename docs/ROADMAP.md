@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v120 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v121 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -866,3 +866,11 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-29 (v120): **Spanish** (`spanish.js`, `spanish.txt`), off unless turned on in Settings. The code stays in English and what React puts
   on the screen is looked up in the list; what isn't there shows in English. Chosen over keys in the code because it touches none of the
   screens, so either can change without the other. Calendar files, notifications and the privacy page are still only in English.
+- 2026-12-29 (v121): Nap Island recommends who they'll use (Luis: it said to send one nobody plays). It ranked the whole Box by Power gained
+  in a week, so low levels, a level or two from an unlock, always won, and those near Lv. 50, who need more than a week for a level, never
+  showed. Now only those on the strongest team of some island with most kinds of dish (`DreamTeam.napPicks`), or who'd get on one at a level
+  within 8 weeks of naps, ordered by the strength it adds over all islands; a goal further than a week counts for the part of the way
+  covered (`Formulas.napOrder`). Who's on this week's team goes last, folded: nobody can be on both. Home uses the same list. Under five
+  Pokémon there are no teams, so it's still Power. Apart (Luis), **Early investments**: who can still evolve or is under Lv. 30
+  (`Formulas.isEarly`), first those Island plan would build, by what they'd add, then the rest by Power at Lv. 60 as the best they
+  become (`futureOrder`). The Box's filters work on both lists; who matches without being on a team shows under them.

@@ -1061,6 +1061,36 @@
     while (lv < TOP_LEVEL && expBetween(p.species, p.level, lv + 1) <= exp) lv++;
     return lv;
   }
+  // The levels to look at for a week on Nap Island: its next unlock, if a few weeks there reach it, and where one week leaves
+  // it, without and with a ticket
+  const NAP_WEEKS = 8;
+  function napGoals(p) {
+    const from = p.level || 1, week = ticket => napExpPerDay(p.nature, ticket) * 7, next = nextUnlocks(p)[0];
+    const near = next && expBetween(p.species, from, next) <= week(false) * NAP_WEEKS ? [next] : [Math.min(TOP_LEVEL, from + 1)];
+    return [...new Set([...near, levelWithExp(p, week(false)), levelWithExp(p, week(true))])].filter(l => l > from && l <= TOP_LEVEL);
+  }
+  // Which of DreamTeam.napPicks to send, the most first: what a week there adds to their teams. A goal further than a week counts
+  // for the part of the way it covers. busy: ids on this week's team, last, since nobody can be on both. Adds {pokemon, to, share,
+  // joins, way: the part of the way to that level (1: reached), level: where the week leaves it, busy}
+  function napOrder(roster, picks, ticket, busy = new Set()) {
+    const byId = new Map(roster.map(p => [p.id, p]));
+    return picks.filter(x => byId.has(x.id)).map(x => {
+      const p = byId.get(x.id), exp = napExpPerDay(p.nature, ticket) * 7;
+      const best = x.goals.map(g => ({ ...g, way: Math.min(1, exp / expBetween(p.species, p.level || 1, g.to)) })).sort((a, b) => b.share * b.way - a.share * a.way || a.to - b.to)[0];
+      return { ...best, pokemon: p, uses: x.uses, level: levelWithExp(p, exp), busy: busy.has(p.id) };
+    }).sort((a, b) => a.busy - b.busy || b.share * b.way - a.share * a.way);
+  }
+  // An early investment: it can still evolve, or it's at a low level (and so at a low RP)
+  const EARLY_LEVEL = 30;
+  const isEarly = p => !!GAME.species[p.species] && ((p.level || 1) < EARLY_LEVEL || GAME.species[p.species].remainingEvolutions > 0);
+  // Everyone who can still level up, by the Power they'd have at Lv. 60 (or their own level) as the best they can evolve into,
+  // the most first: [{pokemon, into, at, power}]
+  function futureOrder(roster) {
+    return roster.filter(p => GAME.species[p.species] && (p.level || 1) < TOP_LEVEL).map(p => {
+      const best = lastForms(p.species).map(into => { const x = evolved(p, COVER_LEVEL, into); return { into, at: x.level, power: production(x)?.total || 0 }; }).sort((a, b) => b.power - a.power)[0];
+      return { pokemon: p, ...best };
+    }).filter(r => r.power > 0).sort((a, b) => b.power - a.power);
+  }
   // The next levels that unlock something: a sub skill or an ingredient
   function nextUnlocks(p) {
     return [...new Set([...SLOT_LEVELS, 30, 60])].filter(l => l > p.level && l <= TOP_LEVEL).sort((a, b) => a - b);
@@ -1334,7 +1364,7 @@
     BERRY_FINDING_S_BONUS, berriesPerDrop, berryValueAtLevel, berryRate,
     HELPER_BOOST_SKILL_NAME, HELPER_BOOST_TABLE,
     individualIngredientPool, expertBerryTier, buildTeam, bestAchievableDish, EXPERT_BONUS_LABELS,
-    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder, evolved, done, newcomer, seedable, lastForms, evolveCost, candyOf, levelWithin, canGo,
+    TOP_LEVEL, EXP_HEAVY, expBetween, candyExp, levelUpCost, napExpPerDay, napDays, napStay, napGoals, napOrder, isEarly, EARLY_LEVEL, futureOrder, levelWithExp, nextUnlocks, bestCandySteps, changed, nextSteps, raiseOrder, evolved, done, newcomer, seedable, lastForms, evolveCost, candyOf, levelWithin, canGo,
     COVER_LEVEL, LEGENDARY, coverage,
   };
 });
