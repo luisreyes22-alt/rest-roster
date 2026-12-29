@@ -318,7 +318,7 @@ past weeks. Without signing in, the Board stays on your device and one person lo
 **Notifications** (in Settings) come every night at 9 p.m.
 saying who's winning and your place, and ask if you updated today (unless you did). Sunday's is the last call
 before the week closes at 4 a.m. You also hear when someone passes you, once a day at most, and on Monday who won.
-Those two come between 7 a.m. and 9 p.m. and can take from minutes to a few hours. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
+Those two come between 7 a.m. and 9 p.m. and can take some 20 minutes. Turn it on once on each phone. On iPhone, add DrowsyCraft to the
 Home Screen first and open it from there; iPhones only allow notifications for apps on the Home Screen.
 
 ## Common workflows

@@ -1,8 +1,11 @@
 # The Board's news: someone passed you, and Monday's result (scripts/board-news.cjs). Needs the FIREBASE_SERVICE_ACCOUNT secret.
+# GitHub hardly ever starts the scheduled runs (2 of 65 on the first day), so each run starts the next one: it waits
+# 15 minutes, looks, and asks for another. The wait is the timer of the "board-wait" environment (Settings →
+# Environments), which keeps no machine busy. The schedule only starts it again if it ever stops.
+# To stop it: disable this workflow in the Actions tab.
 name: Board news
 on:
   schedule:
-    # GitHub starts these late and skips some, so it's asked for often; each look takes a few seconds
     - cron: "11,31,51 * * * *"
   workflow_dispatch:
     inputs:
@@ -10,13 +13,27 @@ on:
         description: "Only say how many would go out"
         type: boolean
         default: true
+      again:
+        description: "Wait first, and start the next one after"
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: write # to start the next one
+# One at a time. While one waits, only the newest of the others stays in line, so there's never a second chain.
 concurrency:
-  group: board-news
+  group: board-news-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.again) && 'chain' || github.run_id }}
 jobs:
+  wait:
+    if: github.repository == 'luisreyes22-alt/rest-roster' && (github.event_name == 'schedule' || inputs.again)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: board-wait
+    steps:
+      - run: echo "Waited"
   news:
-    if: github.repository == 'luisreyes22-alt/rest-roster'
+    needs: wait
+    if: ${{ !cancelled() && github.repository == 'luisreyes22-alt/rest-roster' && needs.wait.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,3 +46,17 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'yes' || '' }}
           TZ: Etc/GMT+4
+      # Even if that look failed. Never sooner than 10 minutes after this run was asked for: without the timer they'd
+      # start one another without a pause.
+      - name: Start the next one
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.again) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          REF: ${{ github.ref_name }}
+        run: |
+          asked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          if [ $(( $(date +%s) - $(date -d "$asked" +%s) )) -lt 600 ]; then
+            echo "::error::It didn't wait: the board-wait environment needs a 15-minute wait timer."; exit 1
+          fi
+          gh workflow run board-news.yml --repo "$GITHUB_REPOSITORY" --ref "$REF" -f dry_run="$DRY" -f again=true
