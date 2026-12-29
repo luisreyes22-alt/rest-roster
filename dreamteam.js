@@ -560,7 +560,7 @@
   }
 
   // Who to raise: what one more step (candies to the next unlock, a seed or a mint) on each Pokemon would add to the
-  // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
+  // strongest team, in strength a day. Someone off the team counts if the step gets them in. Returns {total, berries, skills, event, team, steps: [{kind, id, gain, team, ...}]}: the most strength for each candy first;
   // seeds and mints, the most strength first. onFound gets a first answer before the longer search.
   // week.boost: a Candy Boost (see Formulas.nextSteps). It halves the candies but takes far more Dream Shards, so
   // shards are what runs out: the most strength for each shard goes first, with one level per Pokemon.
@@ -585,7 +585,8 @@
     }).sort((a, b) => worth(b) - worth(a));
     // The ones to show get the same search as the Dream Team, since a stronger member can change who goes with them
     const again = (x, pool) => { solo.set(x, evaluate([x], base, true)); return improve(bestFor(base, pool, [], solo).team, pool); };
-    const answer = lists => ({ total: now.total, team: now.team.map(m => m.id), steps: lists.flat().filter(enough).map(({ after, ...s }) => s) });
+    const { berries, skills } = evaluate(now.team, base), parts = { berries, skills, event: fromEvent(base, now.team, now.total) }; // as in eventIslands
+    const answer = lists => ({ total: now.total, ...parts, team: now.team.map(m => m.id), steps: lists.flat().filter(enough).map(({ after, ...s }) => s) });
     const near = kind => {
       const list = steps.filter(s => s.kind === kind && s.gain > now.total * WORTH_IT / 3).sort((a, b) => worth(b) - worth(a)).slice(0, LOOK_CLOSER);
       const closer = refine(list, (x, pool) => improve(seat(x).team, pool)).filter((s, i, all) => all.findIndex(x => x.id === s.id) === i);
@@ -667,7 +668,8 @@
     island, meal, berries: [], bonus: "", event, excluded: [], goal: "strength", sunday: false });
 
   // How strong their best team is during an event on each of islandPlan's islands, the average of the three kinds of dish too.
-  // bonuses: {island: the event's bonus there, or null}. Returns {of, islands: [{island, total, team: [ids]}]}.
+  // bonuses: {island: the event's bonus there, or null}. Returns {of, islands: [{island, total, berries, skills, event, team: [ids]}]}:
+  // berries, skills and event are the parts of total that come from each (the rest is dishes; the event's is inside them).
   function eventIslands(game, roster, week, bonuses, onFound) {
     F.setGame(game);
     const names = fixedIslands(game), islands = [];
@@ -675,9 +677,10 @@
     for (const island of names) {
       const found = PLAN_MEALS.map(meal => {
         const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal, bonuses[island] || null));
-        return swapper(base).improve(bestFor(base, all, [], solo, { quick: true }).team, all);
-      });
-      islands.push({ island, total: found.reduce((t, f) => t + f.total, 0) / found.length, team: found.reduce((a, b) => b.total > a.total ? b : a).team.map(m => m.id) });
+        const best = swapper(base).improve(bestFor(base, all, [], solo, { quick: true }).team, all), { berries, skills } = evaluate(best.team, base);
+        return { ...best, berries, skills, event: fromEvent(base, best.team, best.total) };
+      }), mean = part => found.reduce((t, f) => t + f[part], 0) / found.length;
+      islands.push({ island, total: mean("total"), berries: mean("berries"), skills: mean("skills"), event: mean("event"), team: found.reduce((a, b) => b.total > a.total ? b : a).team.map(m => m.id) });
       if (onFound) onFound({ islands: [...islands], of: names.length });
     }
     return { islands, of: names.length };
@@ -708,6 +711,38 @@
       }
     }
     return out;
+  }
+
+  // Who to send to Nap Island: those already on their strongest team on one of islandPlan's islands (the average of the kinds of
+  // dish too), or who'd get on it at a level near enough. On it means with most
+  // kinds of dish. goalsOf(p): the levels to look at, [level]. Returns [{id, uses: [islands
+  // where it's on the team today], goals: [{to, share, joins: [islands where it'd be on it by then]}]}]: share is what that level
+  // adds, as a part of each island's strength, averaged over all of them. Goals that add nothing are left out.
+  function napPicks(game, roster, week, goalsOf) {
+    F.setGame(game);
+    const names = fixedIslands(game), out = new Map();
+    if (roster.length < TEAM_SIZE) return [];
+    const later = roster.filter(p => game.species[p.species]).flatMap(p => goalsOf(p).map(to => ({ id: p.id, to, after: F.changed(p, { level: to }), share: 0, joins: new Set() })));
+    const uses = new Map(roster.map(p => [p.id, new Set()]));
+    for (const island of names) {
+      const spots = PLAN_MEALS.map(meal => {
+        const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal)), { improve, seatIn } = swapper(base);
+        return { base, seatIn, now: improve(bestFor(base, all, [], solo, { quick: true }).team, all) };
+      }), total = spots.reduce((t, s) => t + s.now.total, 0);
+      for (const p of roster) if (spots.filter(s => s.now.team.some(m => m.id === p.id)).length > PLAN_MEALS.length / 2) uses.get(p.id).add(island);
+      for (const l of later) {
+        const gain = spots.reduce((t, s) => t + Math.max(0, s.seatIn(s.now.team, prepare(l.after, s.base)).total - s.now.total), 0) / total;
+        l.share += gain / names.length;
+        if (gain > WORTH_IT) l.joins.add(island);
+      }
+    }
+    for (const { id, to, share, joins } of later) {
+      const on = [...uses.get(id)];
+      if (!(share > 0) || !on.length && !joins.size) continue;
+      if (!out.has(id)) out.set(id, { id, uses: on, goals: [] });
+      out.get(id).goals.push({ to, share, joins: [...joins] });
+    }
+    return [...out.values()];
   }
 
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
@@ -841,6 +876,14 @@
     return { team: best.team, locked, bench, times: full.times, passed };
   }
 
+  // How much of a team's strength a day is the event's: the same five on the same week without it
+  function fromEvent(ctx, team, total) {
+    if (!ctx.week.event) return 0;
+    const usual = makeContext(ctx.game, { ...ctx.week, event: null }), same = team.map(m => prepare(m.p, usual));
+    if (ctx.dish) usual.dish = usual.recipes.find(d => d.name === ctx.dish.name);
+    return total - evaluate(same, usual, true).total;
+  }
+
   function describe(ctx, { dish, team, locked, bench, times, passed }, room, withSwaps = true) {
     const full = evaluate(team, ctx, true);
     const span = ctx.week.sunday ? 7 : 1;
@@ -850,7 +893,7 @@
     const used = dish ? dish.needs : [];
     if (!dish) for (const { dish: d, times: t } of full.menu) for (const [x, need] of d.needs) { const u = used.find(u => u[0] === x); if (u) u[1] += need * t / span; else used.push([x, need * t / span]); }
     return {
-      total: full.total, menu,
+      total: full.total, menu, event: fromEvent(ctx, team, full.total),
       dish: dish && dish.name, size: dish && dish.size, value: dish && dish.value, times, berries: full.berries, skills: full.skills,
       needsPotSkill: !!dish && dish.size > room,
       needs: dish ? dish.needs.map(([x, need]) => ({ name: ctx.ingNames[x], need, found: full.supply[x] * span })) : [],
@@ -893,5 +936,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers, napPicks };
 })(typeof self !== "undefined" ? self : globalThis);

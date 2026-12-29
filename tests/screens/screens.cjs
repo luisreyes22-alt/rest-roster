@@ -12,11 +12,12 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "..", ".."), FAILED = path.join(ROOT, "screens-failed");
 execFileSync(process.execPath, [path.join(ROOT, "scripts", "make-test-roster.cjs")], { cwd: ROOT, stdio: "ignore" });
 const BOX = JSON.parse(fs.readFileSync(path.join(ROOT, "test-roster.json"), "utf8"));
+const GAME = require("../../gameData.json");
 const WEEK = { island: "Cyan Beach", meal: "salad", pot: 69, berries: ["", "", ""], bonus: "", dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: 30, areaBonus: { "Cyan Beach": 20 },
   have: { shards: 900000, candy: { Bulbasaur: 900, Squirtle: 900, Charmander: 900 } } };
 const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 640, "dark"], "computer, light": [1440, 900, "light"], "computer, dark": [1440, 900, "dark"] };
 // Each screen's address and what the tab says there
-const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "What you're missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
+const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "Missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
   events: "Events", board: "Board", plan: "Island plan", go: "Who can go", dishes: "Dishes" };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
 
@@ -97,7 +98,55 @@ async function visitAll(page) {
 
 for (const size of Object.keys(SIZES)) for (const signedIn of [false, true])
   test(`every screen opens: ${size}${signedIn ? ", signed in" : ""}`, t => open(t, { size, signedIn }, visitAll));
+test("in Spanish: every screen opens, with no English sentences left, and Settings turns it off", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.evaluate(() => { location.hash = "settings"; });
+    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("heading", { name: "Ajustes" }).first().waitFor();
+    const left = new Set();
+    for (const screen of Object.keys(SCREENS)) {
+      await page.evaluate(to => { location.hash = to; }, screen);
+      await page.locator("main h1:visible, main h2:visible").first().waitFor();
+      await page.waitForTimeout(700);
+      await looksRight(page);
+      for (const m of await page.evaluate(() => [...window.Spanish.missing])) if (/\b(the|your|you|with|from|and|this|is|are|for|of|it|not|by)\b/i.test(m)) left.add(`${screen}: ${m}`);
+    }
+    assert.deepStrictEqual([...left], []);
+    await page.evaluate(() => { location.hash = "settings"; });
+    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("heading", { name: "Settings" }).first().waitFor();
+  });
+});
 test("someone new, with an empty Box, can open every screen", t => open(t, { box: [], week: {} }, visitAll));
+
+test("Nap Island: suggests who their teams use, whoever is on this week's apart, and Home says the same", async t => {
+  await open(t, { at: "#nap" }, async page => {
+    const rows = page.getByRole("list", { name: "Best for Nap Island" }).first().getByRole("button");
+    await rows.first().waitFor();
+    for (const text of await rows.allInnerTexts()) assert.match(text, /On your team on \d of 6 islands|Gets on your team at Lv\./);
+    await page.getByText(/^On this week's team \(\d\)$/).click();
+    await page.getByText("They'd leave it for the week.").waitFor();
+    await looksRight(page);
+    const { picks } = await saved(page, "pks_nap_v1"), team = (await saved(page, "pks_raise_v1"))[0].team, name = id => BOX.find(p => p.id === id).name;
+    assert.ok(picks.length > 0);
+    const first = (await rows.first().innerText()).match(/(\S.*) Lv\.\s\d+/)[1].trim();
+    assert.ok(!team.map(name).includes(first));
+    // Filters: who matches without being on a team shows too, only shiny ones here
+    const shiny = BOX.filter(p => p.isShiny && p.level < 70).map(p => p.name), names = async () => (await page.locator("main li .seed").allInnerTexts()).map(t => t.match(/(\S.*) Lv\.\s\d+/)[1].trim());
+    await page.getByRole("button", { name: "Shiny" }).click();
+    await page.getByRole("list", { name: "Others" }).waitFor();
+    assert.deepStrictEqual((await names()).sort(), shiny.sort());
+    await page.getByRole("button", { name: "Shiny" }).click();
+    // Early investments: only those who can evolve or are at a low level
+    await page.getByRole("button", { name: "Early investments" }).click();
+    await page.getByText("Looking at what each could become…").waitFor({ state: "detached" });
+    const early = await names(), low = BOX.filter(p => p.level < 30 || GAME.species[p.species].remainingEvolutions > 0).map(p => p.name);
+    assert.ok(early.length > 0 && early.every(n => low.includes(n)), early.join());
+    await looksRight(page);
+    await page.evaluate(() => { location.hash = "home"; });
+    await page.getByText(`Send ${first} to Nap Island`).waitFor();
+  });
+});
 
 test("Box: I used candies updates the Pokémon and what they have, and Undo gives it back", async t => {
   await open(t, { at: "#roster" }, async page => {
@@ -114,7 +163,7 @@ test("Box: I used candies updates the Pokémon and what they have, and Undo give
   });
 });
 
-test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK does", async t => {
+test("Filters: pictures to tap in the Box; Cancel and Back change nothing, See N Pokémon does", async t => {
   await open(t, { at: "#roster" }, async page => {
     const tiles = page.locator(".tile"), sheet = page.getByRole("dialog", { name: "Filters" }), is = n => page.waitForFunction(n => document.querySelectorAll(".tile").length === n, n);
     const species = JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).species, type = p => species[p.species].type;
@@ -124,13 +173,13 @@ test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK do
     assert.ok(wet.length > 1 && wet.length < BOX.length);
     // Two types: either one
     await start(); await tap("Water"); await tap("Fire");
-    await sheet.getByRole("status").getByText(`${wet.length} of ${BOX.length}`, { exact: true }).waitFor();
+    await sheet.getByRole("button", { name: `See ${wet.length} Pokémon`, exact: true }).waitFor();
     await tap("Cancel"); await sheet.waitFor({ state: "detached" });
     assert.strictEqual(await tiles.count(), BOX.length);
     await start(); await tap("Water"); await page.goBack(); await sheet.waitFor({ state: "detached" });
     assert.ok(page.url().endsWith("#roster") && await tiles.count() === BOX.length);
     await start(); await tap("Water"); await tap("Fire");
-    await sheet.getByRole("button", { name: "OK", exact: true }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
+    await sheet.getByRole("button", { name: /^See \d+ Pokémon/ }).evaluate(b => { b.click(); b.click(); }); // a double tap closes it once
     await is(wet.length); await page.getByText(`${wet.length} of ${BOX.length} Pokémon`, { exact: true }).waitFor(); assert.ok(page.url().endsWith("#roster"));
     await looksRight(page);
     // Each one on has its way out
@@ -140,7 +189,7 @@ test("Filters: pictures to tap in the Box; Cancel and Back change nothing, OK do
     const names = p => Object.entries(p.subskills || {}).filter(([, s]) => s?.name), has = (p, n, open) => names(p).some(([lv, s]) => s.name === n && (!open || p.level >= +lv));
     const [one, two] = BOX.map(p => names(p).map(([, s]) => s.name)).find(l => l.length > 1);
     await start(); await tap(one); await tap(two);
-    const subs = sheet.getByRole("region", { name: "Sub Skills" }), hits = f => sheet.getByRole("status").getByText(`${BOX.filter(f).length} of ${BOX.length}`, { exact: true }).waitFor();
+    const subs = sheet.getByRole("region", { name: "Sub Skills" }), hits = f => sheet.getByRole("button", { name: BOX.filter(f).length ? `See ${BOX.filter(f).length} Pokémon` : "Nobody matches", exact: true }).waitFor();
     await hits(p => has(p, one) || has(p, two));
     await subs.getByRole("switch", { name: "Must have all of these" }).click(); await hits(p => has(p, one) && has(p, two));
     await subs.getByRole("switch", { name: "Only if already unlocked" }).click(); await hits(p => has(p, one, true) && has(p, two, true));
@@ -153,7 +202,7 @@ test("Add: a Pokémon typed in gets a verdict and goes into the Box", async t =>
     await page.getByRole("button", { name: "Type it in" }).click();
     await page.locator("#species").fill("Feraligatr");
     await page.locator(".autocomplete-item").filter({ hasText: "Feraligatr" }).first().click();
-    await page.getByLabel("Level", { exact: true }).fill("60");
+    await page.getByLabel(/^Level/).fill("60");
     for (const [i, name] of ["Berry Finding S", "Helping Speed M", "Helping Bonus"].entries()) await page.locator(".sub-row select").nth(i).selectOption(name);
     await page.getByLabel(/^Nature/).first().selectOption("Adamant");
     await page.locator(".keep-it").getByText("Keep it", { exact: true }).waitFor();
@@ -174,10 +223,28 @@ test("Dream Team: finds a team of five and who to raise", async t => {
   });
 });
 
+test("Dream Team: the same five kept and best are one team, conditions are folded, and Who to raise is in both modes", async t => {
+  await open(t, { at: "#team", signedIn: true }, async page => {
+    const best = page.locator(".dt-team").first(), raise = page.getByRole("region", { name: "Who to raise" });
+    await best.getByText("Strongest team", { exact: true }).waitFor();
+    assert.strictEqual(await page.getByRole("group", { name: "Cooking day" }).isVisible(), false);
+    await raise.locator("li").first().waitFor();
+    assert.ok((await page.locator(".dt-team .faces").first().boundingBox()).y < 480, "the team starts too low");
+    for (let i = 0; i < 5; i++) { await page.locator(".member").getByRole("button", { name: /^Keep / }).first().click(); await page.waitForFunction(n => document.querySelectorAll(".kept").length === n && !document.querySelector(".dt-team[aria-busy=true]"), i + 1); }
+    await best.getByText("You already use the best team").waitFor();
+    assert.strictEqual(await page.locator(".team-row", { hasText: "Strongest team" }).count(), 0);
+    await page.getByRole("button", { name: "Biggest dish", exact: true }).click();
+    await best.getByText("Best for this dish").waitFor();
+    await raise.locator("li").first().waitFor();
+    await looksRight(page);
+  });
+});
+
 test("Dishes: each dish with its five, what they find, and back to the same place", async t => {
   await open(t, { at: "#dishes" }, async page => {
     const rows = page.locator(".dish-row"), count = type => JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).recipes.filter(r => r.type === type && r.ingredients.length).length;
     const all = n => page.waitForFunction(n => document.querySelectorAll(".dish-row").length === n && !document.querySelector("main [role=status]"), n);
+    await page.getByRole("button", { name: "Fits my pot" }).click(); // only those that fit, until this is off
     await all(count("salad")); // what Snorlax wants to eat this week
     assert.strictEqual(await rows.first().locator(".face").count(), 5);
     await page.getByRole("button", { name: "Curries & Stews" }).click();
@@ -190,24 +257,33 @@ test("Dishes: each dish with its five, what they find, and back to the same plac
     await page.goBack();
     await rows.first().getByText("This team finds").waitFor();
     assert.strictEqual(await page.getByRole("button", { name: "Curries & Stews" }).getAttribute("aria-pressed"), "true");
+    const strong = (await page.locator(".dish-often b").allInnerTexts()).map(t => +t.replace(/,/g, ""));
+    assert.deepStrictEqual(strong, [...strong].sort((a, b) => b - a));
+    await page.getByLabel("Search dishes").fill("apple");
+    await page.waitForFunction(n => document.querySelectorAll(".dish-row").length < n, strong.length);
+    await page.getByRole("button", { name: "Change them" }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click(); // straight to Change week, and out without changes
+    await page.getByRole("button", { name: "Change week" }).waitFor();
   });
 });
 
 test("Board: post a number, turn notifications on, and the day's estimate is kept once", async t => {
   await open(t, { signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await looksRight(page);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("pks_week_v1")).estimates);
     const { estimates } = await saved(page, "pks_week_v1");
     assert.deepStrictEqual(Object.keys(estimates), ["2026-12-30"]);
     assert.ok(estimates["2026-12-30"].island === "Cyan Beach" && estimates["2026-12-30"].strength > 0 && estimates["2026-12-30"].bonus === 20);
-    await page.getByRole("button", { name: "Turn on" }).click();
-    await page.getByRole("button", { name: "Turn off" }).waitFor();
     await page.locator("#my-power").fill("9500000");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
-    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["bell", true], ["power", "2026-12-28", "Ana", 9500000]]);
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["power", "2026-12-28", "Ana", 9500000]]);
+    await page.evaluate(() => { location.hash = "#settings"; });
+    await page.getByRole("switch", { name: "Notifications" }).click();
+    await page.waitForFunction(() => window.__sent.some(s => s[0] === "bell" && s[1] === true));
+    await page.waitForFunction(() => document.querySelector('[role=switch][aria-checked=true] .ph-bell-ringing'));
   });
 });
 
@@ -225,18 +301,179 @@ test("Board: on Monday it gives no pace, and it opens on the last season with we
 
 test("Island plan: the islands go in the order of the numbers they show", async t => {
   await open(t, { at: "#plan" }, async page => {
-    const rows = page.locator(".island-row");
-    await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
-    const shown = (await rows.allInnerTexts()).map(x => +/([\d,]+)\s*a day/.exec(x)[1].replace(/,/g, ""));
-    assert.deepStrictEqual(shown, [...shown].sort((a, b) => b - a));
-    await page.getByText(/Only the islands with a bonus typed/).waitFor();
+    const rows = page.locator(".island-row:not(.island-off)");
+    await page.waitForFunction(() => document.querySelectorAll(".island-row > button:enabled").length === 6);
+    // Only one island has its bonus typed, so they go by the strength without it
+    const shown = async () => (await rows.allInnerTexts()).map(x => [...x.matchAll(/\d{1,3}(?:,\d{3})+/g)].map(n => +n[0].replace(/,/g, "")));
+    const some = await shown();
+    assert.deepStrictEqual(some.map(n => n[0]), some.map(n => n[0]).sort((a, b) => b - a));
+    assert.strictEqual(some.filter(n => n.length > 1).length, 1);
+    await page.getByText(/In order of strength without the bonus/).waitFor();
+  });
+});
+
+const numbers = text => (text.match(/\d{1,3}(?:,\d{3})+/g) || []).map(n => +n.replace(/,/g, ""));
+// The parts of a strength add up to the number shown
+async function addsUp(card, total) {
+  const parts = (await card.locator(".from-list b").allInnerTexts()).flatMap(numbers);
+  assert.strictEqual(parts.length, 3);
+  assert.strictEqual(parts.reduce((a, b) => a + b, 0), total);
+}
+
+test("One strength per island: Home, Events and Island plan say the same, and what it's made of", async t => {
+  const areaBonus = Object.fromEntries(["Cyan Beach", "Taupe Hollow", "Snowdrop Tundra", "Lapis Lakeside", "Old Gold Power Plant", "Amber Canyon"].map((i, n) => [i, 10 + n * 9]));
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#plan", week: { ...WEEK, areaBonus } }, async page => {
+    await page.waitForFunction(() => document.querySelectorAll(".island-row > button:enabled").length === 6);
+    const plan = [];
+    for (const row of await page.locator(".island-row:not(.island-off)").all()) plan.push([await row.locator("b").first().innerText(), numbers(await row.innerText())[1]]);
+    assert.deepStrictEqual(plan.map(p => p[1]), plan.map(p => p[1]).sort((a, b) => b - a)); // all typed: by the one with the bonus
+    const [island, total] = plan[0], row = page.locator(".island-row").first();
+    await row.locator("button").first().click();
+    await addsUp(row, total);
+    await row.getByText(`Of it, from your area bonus of ${areaBonus[island]}%`).waitFor();
+    await looksRight(page);
+
+    await page.evaluate(() => { location.hash = "home"; });
+    // The week is on and they've chosen their island: it's folded until Sunday
+    const home = page.locator(".home-go .go-fold > ul > li", { hasText: island }).first();
+    await page.locator(".home-go .go-fold > summary").click();
+    await home.getByText("the Board").waitFor(); // every bonus is typed, so there's a best one
+    assert.strictEqual(numbers(await home.locator("summary").innerText())[0], total);
+    await home.locator("summary").click();
+    await addsUp(home, total);
+    await looksRight(page);
+
+    await page.evaluate(() => { location.hash = "events"; });
+    const event = page.locator(".go-to", { hasText: island }).first();
+    await event.waitFor();
+    assert.strictEqual(numbers(await event.locator("summary").innerText())[0], total);
+  });
+});
+
+test("With an area bonus missing, no island is called the best for the Board", async t => {
+  await open(t, { time: "2027-01-03T12:00:00-04:00" }, async page => {
+    await page.getByText("Best for the Board: not known yet.").waitFor(); // a Sunday, so where to go next is open
+    assert.strictEqual(await page.locator(".home-go .tag", { hasText: "the Board" }).count(), 0);
+    await page.getByRole("button", { name: "Type my area bonuses" }).click();
+    await page.locator(".island-row").first().waitFor();
+  });
+});
+
+test("Dream Team and the Board: the same number, with the area bonus, and Greengrass has its own box to type it", async t => {
+  await open(t, { signedIn: true, at: "#team" }, async page => {
+    const card = page.locator(".team-sum");
+    await card.getByText("Of it, from your area bonus of 20%").waitFor();
+    const total = numbers(await card.locator(".total").innerText())[0];
+    await addsUp(card, total);
+    await page.evaluate(() => { location.hash = "board"; });
+    const goal = page.getByRole("region", { name: "By Sunday" }).locator(".strength-tap");
+    await goal.locator("summary").click();
+    assert.strictEqual(numbers(await goal.locator("summary").innerText())[0], total);
+    await addsUp(goal, total);
+  });
+  await open(t, { at: "#team", week: { ...WEEK, island: "Greengrass Isle", berries: ["Oran", "Grepa", "Leppa"] } }, async page => {
+    const card = page.locator(".team-sum"), box = card.getByLabel("Your area bonus on Greengrass Isle, in %");
+    await box.waitFor();
+    const before = numbers(await card.locator(".total").innerText())[0];
+    await box.fill("50");
+    await box.press("Enter");
+    await card.getByText("Of it, from your area bonus of 50%").waitFor();
+    const after = numbers(await card.locator(".total").innerText())[0];
+    assert.ok(Math.abs(after / before - 1.5) < 0.01, `${before} and then ${after}`);
+    await addsUp(card, after);
+  });
+});
+
+test("A Pokémon's page: how good it is, where it helps, and Remove at the end, asked about first", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const box = () => page.evaluate(() => localStorage.getItem("pks_roster_v2")), before = await box();
+    await page.locator(".tile").first().click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByText("The strongest in your Box, by Power now").waitFor();
+    await sheet.getByRole("heading", { name: "Where it helps you" }).waitFor();
+    await sheet.getByRole("button", { name: "Remove from my Box" }).click();
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    assert.strictEqual(await box(), before);
+    await sheet.getByRole("link", { name: /Island plan/ }).click();
+    await page.waitForFunction(() => location.hash === "#plan");
+    await page.goBack();
+    await sheet.waitFor(); // back to the same Pokémon
+  });
+});
+
+test("Settings has what the Box's menu had; deleting the cloud copy is asked about", async t => {
+  await open(t, { at: "#settings" }, async page => {
+    for (const name of ["Save a copy", "Bring in a saved copy", "Dark theme", "Sounds"]) await page.getByText(name, { exact: true }).waitFor();
+    await page.getByRole("link", { name: /^Privacy What/ }).waitFor();
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme), was = await theme();
+    await page.getByRole("switch", { name: "Dark theme" }).click();
+    await page.waitForFunction(was => document.documentElement.dataset.theme !== was, was); // it changes just after the tap, not in the same instant
+  });
+});
+
+test("Add: what's left to fill in shows beside Save, which stays in view", async t => {
+  await open(t, { at: "#add" }, async page => {
+    await page.getByRole("button", { name: "Type it in" }).click();
+    const bar = page.locator(".save-bar"), box = await bar.boundingBox(), high = page.viewportSize().height;
+    assert.ok(box.y + box.height <= high, "Save is out of view");
+    await bar.getByText(/^5 left: species/).waitFor();
+    assert.strictEqual(await page.locator(".need").count(), 5);
+  });
+});
+
+test("A mint is asked about first: Cancel changes nothing, yes takes the Nature's effects away", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const text = await page.evaluate(() => localStorage.getItem("pks_roster_v2")), one = JSON.parse(text).find(p => p.species === "Blastoise");
+    const now = () => page.evaluate(() => localStorage.getItem("pks_roster_v2"));
+    await page.getByLabel("Search your Box").fill(one.name);
+    await page.locator(".tile").first().click();
+    const ask = page.getByRole("button", { name: "I used a mint on it" });
+    await ask.click();
+    await page.getByText(`Did you use a mint on ${one.name}?`).waitFor();
+    assert.strictEqual(await now(), text);
+    await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+    assert.strictEqual(await now(), text);
+    await ask.click();
+    await page.getByRole("button", { name: "Yes, I used it" }).click();
+    await page.waitForFunction(id => JSON.parse(localStorage.getItem("pks_roster_v2")).find(p => p.id === id).minted, one.id);
+  });
+});
+
+test("A phone's bar has the Board; More has the rest, and Back closes it", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).waitFor();
+    const sheet = page.getByRole("dialog", { name: "More screens" }), more = page.getByRole("button", { name: "More", exact: true });
+    const title = its => page.waitForFunction(t => document.title.startsWith(t), its);
+    await more.click();
+    await sheet.getByRole("link", { name: "Missing" }).waitFor();
+    assert.strictEqual(await sheet.getByRole("link", { name: "Board" }).count(), 0);
+    await page.goBack();
+    await sheet.waitFor({ state: "detached" });
+    await more.click();
+    await sheet.getByRole("link", { name: "Seeds & Mints" }).click();
+    await title("Seeds & Mints");
+    await looksRight(page);
+    await page.goBack();
+    await title("DrowsyCraft"); // one step, not two
+    await page.locator(".app-nav .tabs").getByRole("link", { name: "Board" }).click();
+    await title("Board");
+    await page.getByLabel("Your Drowsy Power today").waitFor();
+  });
+});
+
+test("To do: a raise says its Dream Shards, and how far they get with what they have", async t => {
+  await open(t, { week: { ...WEEK, have: { shards: 3000, candy: {} } } }, async page => {
+    const todo = page.locator(".home-todo li", { hasText: / candies/ });
+    await todo.getByText(/ Dream Shards$/).waitFor();
+    await todo.getByText(/^You have 3,000 Dream Shards: (enough for Lv\.|not enough for a level yet)/).waitFor();
+    await looksRight(page);
   });
 });
 
 test("Shiny Log: each player's list is folded until their name is tapped", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await page.getByRole("button", { name: "Shiny Log" }).click();
     const list = page.locator(".player-shinies", { hasText: "Ben" }), one = list.getByRole("button", { name: "Gastly" });
     await list.getByText("4 shinies").waitFor();
@@ -250,13 +487,119 @@ test("Shiny Log: each player's list is folded until their name is tapped", async
   });
 });
 
+test("Match Point: hidden until its link is opened; in words, with not spending among the moves, and no percentage", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    const card = page.getByRole("region", { name: "Match Point" }), board = () => page.getByRole("button", { name: "Open the Board" }).click();
+    await board();
+    await page.locator("#my-power").waitFor();
+    assert.strictEqual(await card.count(), 0);
+    await page.goto(address + "?again#matchpoint");
+    await page.locator("main h1, main h2").first().waitFor();
+    if (!await page.locator("#my-power").count()) await board();
+    await card.getByText(/^(Favorite|Even|Uphill)$/).first().waitFor();
+    await card.getByText("Don't spend anything").waitFor();
+    assert.doesNotMatch(await card.innerText(), /%/);
+    const moves = await card.locator(".match-moves > li").count();
+    assert.ok(moves >= 1 && moves <= 3, `${moves} moves`);
+    assert.strictEqual((await saved(page, "pks_match_v1")).length, 1);
+    await looksRight(page);
+    await card.getByText("How it has done").click();
+    await card.getByRole("button", { name: "Hide Match Point here" }).click();
+    await card.waitFor({ state: "detached" });
+  });
+});
+
+test("History: a square for each week opens its card, and removing one is behind Edit", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    const cards = page.locator(".week-card"), squares = page.locator(".map-year button");
+    await cards.first().waitFor();
+    assert.strictEqual(await squares.count(), await cards.count());
+    assert.strictEqual(await page.getByRole("button", { name: "Remove" }).count(), 0);
+    await squares.first().click();
+    await page.waitForFunction(() => document.activeElement.classList.contains("week-card"));
+    await cards.first().getByRole("button", { name: /^Edit the week/ }).click();
+    await cards.first().getByRole("button", { name: "Remove" }).waitFor();
+    await looksRight(page);
+  });
+});
+
+test("Seeds: the warning, the best for the team apart, and ten more at a time", async t => {
+  const box = Array.from({ length: 3 }, (_, k) => BOX.map(p => ({ ...p, id: p.id + "-" + k }))).flat();
+  await open(t, { at: "#seeds", box }, async page => {
+    const rows = page.locator(".seed-list > li");
+    await page.getByText("It can't be undone.").waitFor();
+    await page.getByRole("heading", { name: "For your team" }).waitFor();
+    assert.strictEqual(await rows.count(), 10);
+    await page.getByRole("button", { name: /^Show \d+ more$/ }).click();
+    assert.ok(await rows.count() > 10 && await rows.count() <= 20);
+    assert.match(await rows.first().innerText(), /\+\d+% Power/);
+    await looksRight(page);
+  });
+});
+
+test("Who can go: one button to compare, and Keep can be undone", async t => {
+  const weak = BOX.slice(0, 14).map(p => ({ ...p, id: p.id + "z", name: p.species, level: Math.max(5, p.level - 15), isShiny: false, mainSkillLevel: 1, subSkills: {} }));
+  await open(t, { at: "#go", box: [...BOX, ...weak] }, async page => {
+    const cards = page.locator(".go");
+    await cards.first().waitFor({ timeout: 90000 });
+    const n = await cards.count();
+    await cards.first().locator("summary").click();
+    await cards.first().getByRole("button", { name: /^Keep / }).click();
+    await page.waitForFunction(n => document.querySelectorAll(".go").length === n - 1, n);
+    assert.strictEqual((await saved(page, "pks_week_v1")).keep.length, 1);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(n => document.querySelectorAll(".go").length === n, n);
+    await looksRight(page);
+    await cards.first().getByRole("button", { name: /^Compare / }).click();
+    await page.getByRole("button", { name: "Now", exact: true, pressed: true }).waitFor(); // the same measure that put them here
+    await looksRight(page);
+  });
+});
+
+test("Compare: a species opens its copies, to choose one by one", async t => {
+  const twin = { ...BOX[0], id: "twin", level: 12 };
+  await open(t, { at: "#compare", box: [...BOX, twin] }, async page => {
+    await page.locator(".dex-pick").first().click();
+    const copies = page.locator(".dex-copies");
+    assert.strictEqual(await page.locator(".compare-picked .chip").count(), 0);
+    await copies.getByRole("button", { name: "Choose all 2" }).click();
+    await page.getByRole("table").waitFor();
+    await looksRight(page);
+  });
+});
+
+test("Home: going up a place on the Board is said once", async t => {
+  await open(t, { signedIn: true }, async page => {
+    const up = page.getByText("You moved up to 2nd"), first = page.locator(".home-board .race");
+    await first.waitFor();
+    assert.strictEqual(await up.count(), 0); // the first time there's nothing to compare with
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("pks_place")); localStorage.setItem("pks_place", JSON.stringify({ ...p, place: 3 })); });
+    await page.reload(); await up.waitFor();
+    await page.reload(); await first.waitFor();
+    assert.strictEqual(await up.count(), 0);
+  });
+});
+
+test("Events: four weeks with today marked, and each bar goes to its event", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#events" }, async page => {
+    const calendar = page.getByRole("region", { name: "The next four weeks" });
+    assert.strictEqual(await calendar.locator(".cal-day").count(), 28);
+    assert.match(await calendar.locator("[data-today]").innerText(), /30/);
+    await calendar.getByRole("button", { name: "Good Sleep Day" }).click();
+    await page.waitForFunction(() => document.activeElement.id === "event-moon");
+    await looksRight(page);
+  });
+});
+
 test("Mondays: Home and the Board open with who won the week; on other days they don't", async t => {
   await open(t, { signedIn: true, time: "2026-12-28T09:00:00-04:00" }, async page => {
     const winner = page.getByRole("region", { name: "Last week's winner" });
     await winner.getByText("Ben won the week!").waitFor();
     await looksRight(page);
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByText("Board notifications").waitFor();
+    await page.locator("#my-power").waitFor();
     await winner.getByText("Ben won the week!").waitFor();
   });
   await open(t, { signedIn: true, time: "2026-12-29T09:00:00-04:00" }, async page => {

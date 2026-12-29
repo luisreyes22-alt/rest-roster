@@ -312,6 +312,9 @@ test("who to raise: each step's gain is what the whole search finds with that Po
   ];
   const week = { ...WEEK, goal: "strength" }, best = list => Math.max(...plan(game, list, week).options[0].teams.map(t => t.total));
   const before = JSON.stringify(box), r = globalThis.DreamTeam.raises(game, box, week), now = best(box);
+  // What the total is made of, as the Board shows it: the same parts as the Dream Team's own
+  assert.ok(r.berries > 0 && r.berries + r.skills <= r.total + 1e-6);
+  assert.strictEqual(r.event, 0); // no event this week
   assert.strictEqual(JSON.stringify(box), before);
   assert.ok(Math.abs(r.total - now) < 1 && r.steps.length > 0);
   let same = 0;

@@ -122,6 +122,8 @@ test("where to go: for the event, for the Board and for variety", () => {
   const picks = (event, totals) => Object.fromEntries(E.whereToGo(event, Object.entries(totals).map(([island, total]) => ({ island, total }))).filter(i => i.picks.length).map(i => [i.island, i.picks]));
   // C is too weak, and nobody knows how strong they are on G
   assert.deepStrictEqual(picks({ appear }, { A: 95, B: 91, C: 80, D: 100 }), { B: ["event"], D: ["board"], G: ["variety"] });
+  // With an area bonus missing they can't be compared: none is called the best for the Board
+  assert.deepStrictEqual(E.whereToGo({ appear }, [{ island: "A", total: 95 }, { island: "D", total: 100 }], false).flatMap(i => i.picks).includes("board"), false);
   // One island can be the best for several things
   assert.deepStrictEqual(picks({ appear: { A: ["Shuckle"] } }, { A: 100, D: 90 }), { A: ["event", "board", "variety"] });
   // Nobody appears near the strongest: the strongest island where someone does
