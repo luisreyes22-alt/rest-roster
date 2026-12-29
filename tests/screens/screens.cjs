@@ -227,9 +227,45 @@ test("Island plan: the islands go in the order of the numbers they show", async 
   await open(t, { at: "#plan" }, async page => {
     const rows = page.locator(".island-row");
     await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
-    const shown = (await rows.allInnerTexts()).map(x => +/([\d,]+)\s*a day/.exec(x)[1].replace(/,/g, ""));
-    assert.deepStrictEqual(shown, [...shown].sort((a, b) => b - a));
-    await page.getByText(/Only the islands with a bonus typed/).waitFor();
+    // Only one island has its bonus typed, so they go by the strength without it
+    const shown = async () => (await rows.allInnerTexts()).map(x => [...x.matchAll(/\d{1,3}(?:,\d{3})+/g)].map(n => +n[0].replace(/,/g, "")));
+    const some = await shown();
+    assert.deepStrictEqual(some.map(n => n[0]), some.map(n => n[0]).sort((a, b) => b - a));
+    assert.strictEqual(some.filter(n => n.length > 1).length, 1);
+    await page.getByText(/In order of strength without the bonus/).waitFor();
+  });
+});
+
+test("One strength per island: Home, Events and Island plan say the same", async t => {
+  const areaBonus = Object.fromEntries(["Cyan Beach", "Taupe Hollow", "Snowdrop Tundra", "Lapis Lakeside", "Old Gold Power Plant", "Amber Canyon"].map((i, n) => [i, 10 + n * 9]));
+  await open(t, { at: "#plan", week: { ...WEEK, areaBonus } }, async page => {
+    await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
+    const plan = Object.fromEntries(await page.locator(".island-row").evaluateAll(rows => rows.map(r => [Object.keys(JSON.parse(localStorage.getItem("pks_week_v1")).areaBonus).find(i => r.innerText.includes(i)), r.innerText.match(/\d{1,3}(?:,\d{3})+/g)[1]])));
+    const order = Object.values(plan).map(n => +n.replace(/,/g, ""));
+    assert.deepStrictEqual(order, [...order].sort((a, b) => b - a));
+    for (const screen of ["home", "events"]) {
+      await page.evaluate(to => { location.hash = to; }, screen);
+      const best = page.locator(".go-pick, .go-row, .where li, li, .card div").filter({ hasText: Object.keys(plan)[0] }).filter({ hasText: plan[Object.keys(plan)[0]] });
+      await best.first().waitFor();
+    }
+  });
+});
+
+test("A mint is asked about first: Cancel changes nothing, yes takes the Nature's effects away", async t => {
+  await open(t, { at: "#roster" }, async page => {
+    const text = await page.evaluate(() => localStorage.getItem("pks_roster_v2")), one = JSON.parse(text).find(p => p.species === "Blastoise");
+    const now = () => page.evaluate(() => localStorage.getItem("pks_roster_v2"));
+    await page.getByLabel("Search your Box").fill(one.name);
+    await page.locator(".tile").first().click();
+    const ask = page.getByRole("button", { name: "I used a mint on it" });
+    await ask.click();
+    await page.getByText(`Did you use a mint on ${one.name}?`).waitFor();
+    assert.strictEqual(await now(), text);
+    await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+    assert.strictEqual(await now(), text);
+    await ask.click();
+    await page.getByRole("button", { name: "Yes, I used it" }).click();
+    await page.waitForFunction(id => JSON.parse(localStorage.getItem("pks_roster_v2")).find(p => p.id === id).minted, one.id);
   });
 });
 

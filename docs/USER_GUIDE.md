@@ -90,7 +90,7 @@ for any Pokemon. With no repeats, your 8 strongest are listed to pick from. The 
 
 It ranks them by Power. Choose Now, or a level to see who is the better long-term investment, and whether
 a mint would change it. Two within half a percent are shown as tied. A short table lists Power, Berries,
-Ingredients and Main Skill side by side, best of each in green; tap a name to jump to its card.
+Ingredients and Main Skill side by side, best of each marked; tap a name to jump to its card.
 **See its skills and stats** opens the rest. **Start over** empties the list, with Undo for 8 seconds.
 
 ### Keeping your Box safe
@@ -152,7 +152,8 @@ energy. There, a legendary whose berry isn't a favorite only gets in if the alte
 
 No team has more than one legendary, as in the game. Only Latias and Latios can go together.
 
-The strength shown doesn't count your area bonus, which is the same for every team, nor ingredients already in your bag.
+The strength counts your area bonus on that island once you've typed it, and says so when it's missing. It doesn't count ingredients
+already in your bag. It's for this week's kind of dish, so it isn't the same number as in Island plan, which is an average of all three.
 
 Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
 change what you're looking at (the strongest team or one dish), as **Your team**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
@@ -178,8 +179,9 @@ you're short of, with the level you do reach. Change the numbers after spending.
 
 **Island plan** (the last row of this week's card, or the menu on a computer) looks further than this week: how much strength a day your best team
 gives on each island, and who is worth evolving and raising to Lv. 60, with the candies, Dream Shards and items it takes. Tap an
-island to see its team, only the ones that help there, and the rank you'd reach in a week once you type its area bonus. Numbers are
-the average of curries, salads and desserts. Greengrass Isle and Expert Mode aren't there because their favorite berries change every week.
+island to see its team, only the ones that help there, and the rank you'd reach in a week once you type its area bonus. Each island has
+two numbers, without the bonus and with yours; they go in order of the first until you've typed them all. Open one to see how much comes from berries,
+skills, dishes, the event and your bonus. Numbers are the average of curries, salads and desserts, with this week's event, the same as in **Where to go**. Greengrass Isle and Expert Mode aren't there because their favorite berries change every week.
 
 **Dishes** (a shortcut on Home, a row of this week's card, or the menu on a computer) has every dish in the game with the best team
 for it from your Box. Choose curries, salads or desserts; they're sorted into what you can cook every day, now and then, what's
@@ -215,7 +217,7 @@ Home shows a reminder a week before.
 **Where to go**, on an event's card, says which island to choose for the event (the most event Pokemon without losing over
 10% of your strength), for the Board (where your team is strongest) and for variety (the most event Pokemon). Tap an
 island to see who appears more there, which of them aren't in your Box yet, and your strongest team. The strength counts the event's
-bonus, and your area bonuses once you've typed all of them in Island plan. Greengrass Isle and Expert Mode change their
+bonus and your area bonus there. Until you've typed the area bonus of every island in Island plan, it doesn't say which is the best for the Board. Greengrass Isle and Expert Mode change their
 favorite berries every week, so they show who appears but not a strength. Home shows the three islands in short, for the event that is
 on or, from the day before, the one about to start.
 
@@ -249,7 +251,7 @@ In the Box (or Home). Choose what you have and see who gains the most Power from
 - **Sub Skill Seed**: improves one unlocked Sub Skill (S to M, or Inventory Up M to L). With several to
   choose from the game picks at random, so the number is the average. A Pokémon that already has the
   better version can't improve the smaller one.
-- **Mint**: removes the Nature. Only those who gain from it are shown.
+- **Mint**: removes the Nature. Only those who gain from it are shown. **I used a mint on it** shows what changes and asks before saving it.
 
 Under the choices, a line says what to check in the game first, since none of them can be undone.
 Only Pokémon that would be among the strongest quarter of their specialty appear (at least the top ten),
@@ -323,6 +325,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-29 (clearer look)**: New colors with one meaning each: pink to tap, green when something gets better, gold for winning and shinies, red only to confirm a removal. Each island has one strength everywhere, with what it's made of, and using a mint asks first.
 - **2026-12-28 (clearer numbers)**: Island plan goes in the order of the numbers it shows, the Board gives your pace from Tuesday on and opens on the last season with results, and the Box says how many your filters leave.
 - **2026-12-28 (shorter Shiny Log)**: Each player's shinies are folded: tap a name to see them all.
 - **2026-12-28 (dish pictures)**: Dishes show their picture from the game, a bit bigger.

@@ -131,7 +131,8 @@
   //              has any, the strongest that does
   //   "variety"  the most of the event's Pokemon, whatever the strength
   const NEAR = 0.1, PICKS = ["event", "board", "variety"];
-  function whereToGo(event, islands) {
+  // fair: false when their strengths can't be compared yet (an area bonus is missing), so none is called the best for the Board.
+  function whereToGo(event, islands, fair = true) {
     const appear = event.appear || {}, known = new Set(islands.map(i => i.island));
     const all = [...islands, ...Object.keys(appear).filter(i => !known.has(i)).map(island => ({ island }))].map(i => ({ ...i, appear: appear[i.island] || [], picks: [] }));
     const strong = i => i.total || 0, count = i => i.appear.length, first = (list, by) => [...list].sort(by)[0];
@@ -139,7 +140,7 @@
     const most = (a, b) => count(b) - count(a) || strong(b) - strong(a);
     const some = all.filter(count), near = board ? some.filter(i => strong(i) >= strong(board) * (1 - NEAR)) : [];
     const picks = { board, variety: first(some, most), event: near.length ? first(near, most) : first(some.filter(strong), (a, b) => strong(b) - strong(a)) };
-    for (const kind of PICKS) if (picks[kind]) picks[kind].picks.push(kind);
+    for (const kind of PICKS) if (picks[kind] && (fair || kind !== "board")) picks[kind].picks.push(kind);
     const place = i => i.picks.length ? PICKS.indexOf(i.picks[0]) : PICKS.length;
     return all.sort((a, b) => place(a) - place(b) || strong(b) - strong(a) || count(b) - count(a));
   }

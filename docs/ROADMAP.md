@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v119 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v120 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -844,3 +844,11 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   week look lost. The Board opens on the last season with weeks until the new one has its first. The Box counts what the filters leave.
   What you're missing says who has it covered before who could do better. An event's Drowsy Power is told apart from the Board's number,
   which is Snorlax's strength.
+- 2026-12-29 (v120): First batch of the design review of v119. **One strength per island**: how strong your best team is there on average of
+  curries, salads and desserts, with this week's events, times your area bonus once typed (`useEventIslands`), the same on Home, Events and
+  Island plan. Dream Team and the Board keep this week's own dish, now times the area bonus too, and each says which one it is. Both show their
+  parts (berries, skills, dishes, the event, the area bonus). No formula changed: `eventIslands` and `describe` only also return the parts.
+  No island is called the best for the Board while an area bonus is missing (`whereToGo(..., fair)`), and Island plan has a column without the
+  bonus and one with it. A mint is asked about before it's applied (`MintAsk`). **New look**: one color, one meaning. Pink to tap, green only
+  for better than before, gold for winning and shiny, red only on the button that confirms a removal (Luis's change: his palette had pink and
+  red too close, so the buttons that start one are grey with an icon and a verb). Section bars, coral frames and label pills went away.

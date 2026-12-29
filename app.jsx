@@ -217,7 +217,7 @@ function ScreenLink({to, onGo, children, ...rest}) {
 function PageHead({title, children, onBack, right}) {
   return (
     <div className="page-head">
-      {onBack && <button className="back" onClick={onBack}>Back</button>}
+      {onBack && <button className="back" onClick={onBack}><Icon name="caret-left" size={16}/> Back</button>}
       <div style={{flex:1,minWidth:0}}>
         <h1 className="display">{title}</h1>
         {children && <div className="hint" style={{fontSize:14}}>{children}</div>}
@@ -626,8 +626,8 @@ function downloadFile(name, text) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 const NOTICE_TONES = {
-  warn: ["var(--danger-bg)", "var(--danger)", "warning"],
-  info: ["var(--accent-soft)", "var(--accent)", "floppy-disk"],
+  warn: ["var(--warn-bg)", "var(--warn)", "warning"],
+  info: ["var(--info-bg)", "var(--info)", "floppy-disk"],
 };
 // A message that stays until it's dealt with. actions: [label, onClick, detail], the first is
 // the main one; with details or more than two, each goes on its own row.
@@ -636,7 +636,7 @@ function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
   // Compact: a smaller box whose buttons sit under the words, for reminders that shouldn't cover a screen
   if (compact) return (
     <section role="status" style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"10px 14px",marginBottom:14,display:"flex",gap:10,alignItems:"flex-start"}}>
-      <Icon name={icon} size={20} style={{color:"var(--accent-strong)",marginTop:2}}/>
+      <Icon name={icon} size={20} style={{color:line,marginTop:2}}/>
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:15,fontWeight:700}}>{title}</div>
         <div style={{fontSize:14,lineHeight:1.4}}>{children}</div>
@@ -651,7 +651,7 @@ function Notice({tone, title, children, actions, compact, icon: ownIcon}) {
   return (
     <section role={tone === "warn" ? "alert" : "status"} style={{background:bg,border:`1px solid ${line}`,borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
       <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
-        <Icon name={icon} size={20} style={{color:tone === "warn" ? "var(--danger)" : "var(--accent-strong)",marginTop:1}}/>
+        <Icon name={icon} size={20} style={{color:line,marginTop:1}}/>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:15,fontWeight:700}}>{title}</div>
           <div style={{fontSize:14,lineHeight:1.45,marginTop:2}}>{children}</div>
@@ -794,13 +794,13 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
     <div className="mon-stats">
       <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,marginBottom:10}}>
         <span style={{fontSize:16,fontWeight:800}}>Power{atLevel ? ` at Lv. ${atLevel}` : ""}</span>
-        <b style={{fontSize:24,color:"var(--accent-strong)"}}>{Math.round(power.total).toLocaleString()}</b>
+        <b style={{fontSize:24,color:"var(--text-primary)"}}>{Math.round(power.total).toLocaleString()}</b>
       </div>
       <RadarBar label="Berries"     value={Math.round(power.berries)}     max={barMax} color="var(--specialty-berries)"/>
       <RadarBar label="Ingredients" value={Math.round(power.ingredients)} max={barMax} color="var(--specialty-ingredients)"/>
       <RadarBar label={`Main Skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
       {mintTotal >= power.total * 1.03 && (
-        <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--success)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--gain)"}}>
           <Icon name="leaf" size={15}/> With a mint: {Math.round(mintTotal).toLocaleString()} (+{Math.round((mintTotal / power.total - 1) * 100)}%)
         </div>
       )}
@@ -830,10 +830,10 @@ function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFrom
   const power = comparison ? comparison.power : powerOf(pokemon);
   const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
   return (
-    <div className="card" style={rank === 0 || tied ? {border:"3px solid var(--accent)"} : undefined}>
+    <div className="card" style={rank === 0 || tied ? {border:"2px solid var(--gold-line)"} : undefined}>
       {rank !== undefined && (
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-          <span className="tag" style={rank === 0 || tied ? undefined : {background:"var(--surface-alt)",color:"var(--text-primary)"}}>{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
+          <span className={rank === 0 || tied ? "tag first" : "tag"}>{(rank === 0 || tied) && <Icon name="crown" size={14}/>}{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
         </div>
       )}
       <MonHead pokemon={pokemon}/>
@@ -871,24 +871,39 @@ function useOverScreen(frame, onClose) {
 
 // A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
 // onClose: Escape or a tap outside.
-function Ask({title, children, actions, onClose}) {
+function Ask({title, children, details, actions, onClose}) {
   const frame = useRef(), onKey = useOverScreen(frame, onClose);
   return (
     <div className="ask" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKey}>
         <h2 className="card-title">{title}</h2>
         <p>{children}</p>
+        {details}
         {actions.map(([label, onClick], i) => <button key={label} className={i ? "btn quiet wide" : "btn wide"} onClick={onClick}>{label}</button>)}
       </div>
     </div>
   );
 }
 
+// Before saying a mint was used: what changes, side by side
+function MintAsk({pokemon: p, change, onYes, onClose}) {
+  const next = window.Formulas.done(p, change), nature = GAME.natures?.[p.nature] || {}, power = x => Math.round(powerOf(x).total).toLocaleString();
+  const rows = [["Nature effects", [nature.buff && `▲ ${nature.buff}`, nature.nerf && `▼ ${nature.nerf}`].filter(Boolean).join(", ") || "None", "None"],
+    ["Power", power(p), power(next)], ...(p.frequency !== next.frequency ? [["Frequency", p.frequency, next.frequency]] : [])];
+  return (
+    <Ask title={`Did you use a mint on ${p.name}?`} onClose={onClose} actions={[["Yes, I used it", onYes], ["Cancel", onClose]]}
+      details={<table className="change-table"><thead><tr><td/><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+        <tbody>{rows.map(([name, a, b]) => <tr key={name}><th scope="row">{name}</th><td>{a}</td><td><b>{b}</b></td></tr>)}</tbody></table>}>
+      Say yes only if you already did it in the game. A mint can't be taken back there.
+    </Ask>
+  );
+}
+
 // Removing takes two taps
-function RemoveButton({onRemove, short, ...rest}) {
+function RemoveButton({onRemove, ...rest}) {
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  return <button {...rest} data-sure={sure || undefined} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Sure?" : short ? "" : "Remove"}</button>;
+  return <button {...rest} data-sure={sure || undefined} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Remove?" : "Remove"}</button>;
 }
 
 // ── Levelling up ─────────────────────────────────────────────────────────────
@@ -971,7 +986,7 @@ function LevelUp({pokemon, onDone}) {
       </div>
       {cost ? (
         <div style={{marginTop:12}}>
-          {gain && <div className="row"><span className="tag">Power</span><span><b style={{fontSize:18}}>{Math.round(gain.after).toLocaleString()}</b>{gain.after > gain.before && <span style={{color:"var(--accent-strong)",fontWeight:800}}> +{Math.max(1, Math.round((gain.after - gain.before) / gain.before * 100))}%</span>}</span></div>}
+          {gain && <div className="row"><span className="tag">Power</span><span><b style={{fontSize:18}}>{Math.round(gain.after).toLocaleString()}</b>{gain.after > gain.before && <span style={{color:"var(--gain)",fontWeight:800}}> +{Math.max(1, Math.round((gain.after - gain.before) / gain.before * 100))}%</span>}</span></div>}
           <div className="row"><span className="tag">Candies</span><b style={{fontSize:18}}>{cost.candy.toLocaleString()}</b></div>
           <div className="row"><span className="tag">Dream Shards</span><span>{cost.shards.toLocaleString()}</span></div>
           {boosted && <div className="row"><span className="tag">Candy Boost</span><span>{boosted.candy.toLocaleString()} candies and {boosted.shards.toLocaleString()} Dream Shards during {boostEvent.name}</span></div>}
@@ -1016,10 +1031,10 @@ function ExpGainList({ranked, count = 8, most = count, label, onOpen}) {
           <button className="seed" data-best={best || undefined} onClick={()=>onOpen(r.pokemon.id)}>
             <PokemonSprite species={r.pokemon.species} size={best ? 68 : 52} isShiny={r.pokemon.isShiny}/>
             <span style={{flex:1,minWidth:0}}>
-              {best && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+              {best && <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>}
               <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
                 <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
-                <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
+                <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{shortNumber(r.gain)}</span>
               </span>
               <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
                 <span style={{whiteSpace:"nowrap"}}>Reaches Lv. {r.to}</span>
@@ -1073,11 +1088,12 @@ function addMoonsToCalendar() {
 // Box, the pot, the recipe levels or the bonus change. {islands, of, partial}, null until something is known, or false.
 const EVENT_ISLANDS_KEY = "pks_event_islands_v1", EVENT_ISLANDS_KEPT = 4;
 const keptEventIslands = () => { const list = store.json(EVENT_ISLANDS_KEY); return Array.isArray(list) ? list : []; };
+// This is the strength of an island everywhere in the app. e: an event to plan for, or null for this week.
 function useEventIslands(e, today, roster, week) {
   const E = window.SleepEvents, ready = roster.length >= 5;
-  const events = E.weekEvents(today > e.start ? today : e.start);
+  const events = E.weekEvents(!e || today > e.start ? today : e.start);
   const bonuses = Object.fromEntries(Object.keys(GAME.islands).map(i => [i, E.joinBonus(events.filter(x => E.counts(x, i)))]));
-  const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, bonuses});
+  const ask = JSON.stringify({pot: week.pot, recipeLevel: week.recipeLevel, recipeLevels: week.recipeLevels, bonuses, parts: true}); // parts: since v120 the answer says what the strength is made of
   const key = React.useMemo(() => ready ? window.Sync.hash(ask + GAME.meta.updated + JSON.stringify(roster)) : "", [ask, roster, ready]);
   const [answer, setAnswer] = useState(null);
   const kept = React.useMemo(() => keptEventIslands().find(a => a.key === key), [key]);
@@ -1097,6 +1113,27 @@ function useEventIslands(e, today, roster, week) {
   }, [key, known]);
   return !ready || now?.error ? false : now || null;
 }
+// Strength always counts their area bonus on that island, when they've typed it: 1.9 with a bonus of 90%
+const areaOf = (week, island) => week.areaBonus?.[island] >= 0 ? week.areaBonus[island] : null;
+const withArea = (week, island) => 1 + (areaOf(week, island) || 0) / 100;
+// "393,000 strength a day", always with the same drawing
+const StrengthADay = ({n, when = "a day", about}) => <span className="strength"><Icon name="barbell" size={16}/><span><b>{about ? "About " : ""}{roughly(n)}</b> strength {when}</span></span>;
+// What a strength is made of. total, berries, skills and event come without the area bonus; every number shown has it.
+function StrengthParts({total, berries, skills, event, eventName, bonus, island, onPlan}) {
+  const by = 1 + (bonus || 0) / 100, more = n => `${n < 0 ? "−" : "+"}${roughly(Math.abs(n))}`;
+  const from = [["berries", berries, "var(--specialty-berries)"], ["skills", skills, "var(--specialty-skills)"], ["dishes", total - berries - skills, "var(--from-dishes)"]].filter(([, n]) => n >= 1);
+  return (
+    <div className="strength-parts">
+      <div className="from-bar" aria-hidden="true">{from.map(([name, n, color]) => <span key={name} style={{flex:`${n} 0 0`,background:color}}/>)}</div>
+      <ul className="from-list">{from.map(([name, n, color]) => <li key={name}><b>{roughly(n * by)}</b><i style={{background:color}}/>from {name}</li>)}</ul>
+      <ul className="strength-of">
+        {Math.abs(event) >= total * 0.001 && <li><span>Of it, from {eventName || "this week's event"}</span><b>{more(event * by)}</b></li>}
+        {bonus > 0 && <li><span>Of it, from your area bonus of {bonus}%</span><b>{more(total * (by - 1))}</b></li>}
+        {bonus === null && <li><span>Your area bonus{island ? ` on ${island}` : ""}</span>{onPlan ? <button className="link" onClick={onPlan}>Type it</button> : <span>Not typed</span>}</li>}
+      </ul>
+    </div>
+  );
+}
 const PICK_NAMES = {event: "the event", board: "the Board", variety: "variety"};
 // Which island to choose for an event: the best for it, for the Board and for variety, then the rest (SleepEvents.whereToGo).
 // found: what useEventIslands says; working: not known yet; strong: the islands with a strength; area: whether area bonuses count
@@ -1106,16 +1143,18 @@ function useWhereToGo(e, today, roster) {
   // Counted only when they typed it for every island: with some missing, those would look weaker than they are
   const names = Object.keys(GAME.islands).filter(i => !GAME.islands[i].expert && !GAME.islands[i].weeklyBerries);
   const area = names.every(i => week.areaBonus?.[i] >= 0);
-  const strong = !found || working ? [] : found.islands.map(i => ({...i, total: i.total * (1 + (area ? week.areaBonus[i.island] : 0) / 100)}));
-  return {found, working, names, area, strong, list: window.SleepEvents.whereToGo(e, strong)};
+  // plain: without the bonus, to compare; shown: the island's strength, the same number as in Island plan
+  const strong = !found || working ? [] : found.islands.map(i => ({...i, plain: i.total, shown: i.total * withArea(week, i.island), bonus: areaOf(week, i.island), total: i.total * (area ? withArea(week, i.island) : 1)}));
+  const during = window.SleepEvents.weekEvents(today > e.start ? today : e.start).map(x => x.name).join(" and ");
+  return {found, working, names, area, strong, during, missing: names.filter(i => areaOf(week, i) === null).length, list: window.SleepEvents.whereToGo(e, strong, area)};
 }
 function WhereToGo({e, today, roster, onPlan, folded}) {
   const E = window.SleepEvents, F = window.Formulas;
-  const {found, working, names, area, strong, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
-  const board = list.find(i => i.picks.includes("board"));
+  const {found, working, area, strong, during, missing: untyped, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
+  const board = list.find(i => i.picks.includes("board")); // only with every area bonus typed
   const byId = new Map(roster.map(p => [p.id, p])), lines = new Set(roster.map(p => F.candyOf(p.species)));
   const row = i => {
-    const less = i.total && board !== i ? Math.round((1 - i.total / board.total) * 100) : 0;
+    const less = i.total && board && board !== i ? Math.round((1 - i.total / board.total) * 100) : 0;
     const missing = [...new Set(i.appear.map(F.candyOf))].filter(s => !lines.has(s));
     return (
       <li key={i.island} className="go-to" data-pick={i.picks.length > 0 || undefined}>
@@ -1123,9 +1162,10 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
           <summary>
             <IslandPicture name={i.island} size={52}/>
             <span style={{flex:1,minWidth:0}}>
-              {i.picks.length > 0 && <span className="tag">For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>}
+              {i.picks.length > 0 && <span className="tag"><Icon name="check-circle" size={14}/>For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>}
               <b>{i.island}</b>
-              <span className="hint">{[e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon"), i.total && `${roughly(i.total)} a day${less ? `, ${less}% less than ${board.island}` : ""}`].filter(Boolean).join(" · ")}</span>
+              {i.total > 0 && <StrengthADay n={i.shown}/>}
+              <span className="hint">{[i.total && bonusWords(i.bonus), less > 0 && `${less}% less than ${board.island}`, e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon")].filter(Boolean).join(" · ")}</span>
             </span>
             <Icon name="caret-down" size={14}/>
           </summary>
@@ -1135,7 +1175,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
               <ul className="go-to-mons">{i.appear.map(s => <li key={s}><PokemonSprite species={s} size={40}/><span>{s}</span></li>)}</ul>
               {roster.length > 0 && missing.length > 0 && <p><b>Not in your Box yet:</b> {E.listed(missing)}{missing.length > 1 ? " and their evolutions" : " or its evolutions"}.</p>}
             </React.Fragment>}
-            {i.team && <React.Fragment><h5>Your strongest team here</h5><TeamFaces members={i.team.map(id => ({id}))} byId={byId} size={42}/></React.Fragment>}
+            {i.team && <React.Fragment><h5>Your strongest team here</h5><TeamFaces members={i.team.map(id => ({id}))} byId={byId} size={42}/><StrengthParts {...i} total={i.plain} eventName={during}/></React.Fragment>}
             {!i.total && !working && roster.length >= 5 && <p>Its favorite berries change every week, so its strength can't be compared before you see them in the game.</p>}
           </div>
         </details>
@@ -1149,8 +1189,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
       {working ? <p role="status" className="hint">Working out your team on each island{found ? ` (${found.islands.length} of ${found.of})` : ""}…</p> : <React.Fragment>
         <ul style={{...listStyle, marginTop:8}}>{picks.map(row)}</ul>
         {strong.length > 0 && !area && <React.Fragment>
-          <p className="hint" style={{fontSize:14,marginTop:8}}>Your area bonuses aren't counted here, and they can change which island is best for the Board. Type all {names.length} to count them.</p>
-          <button className="btn quiet wide" style={{marginTop:8,fontSize:14}} onClick={onPlan}>Type my area bonuses</button>
+          <BonusesMissing n={untyped} onPlan={onPlan}/>
         </React.Fragment>}
       </React.Fragment>}
       {!working && (rest.length > 0 || strong.length > 0) && (
@@ -1158,7 +1197,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
           <summary>{rest.length > 0 ? "Other islands" : "How the islands are chosen"}</summary>
           {rest.length > 0 && <ul style={listStyle}>{rest.map(row)}</ul>}
           {strong.length > 0 && <p className="hint" style={{fontSize:14,marginTop:10}}>
-            {e.appear ? "For the event: the most event Pokémon without losing over 10% of your strength. " : ""}Strength is an estimate with this event's bonus, the average of curries, salads and desserts{area ? ", and your area bonuses" : ""}.
+            {e.appear ? "For the event: the most event Pokémon without losing over 10% of your strength. " : ""}Strength is an estimate with this event's bonus and your area bonus, on an average of curries, salads and desserts. Your Dream Team's is for this week's own dish.
           </p>}
         </details>
       )}
@@ -1172,10 +1211,18 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
   ) : <div style={{marginTop:14}}><h4 className="card-title">Where to go</h4>{body}</div>;
 }
 
+const bonusWords = bonus => bonus === null ? "No area bonus typed" : `With your +${bonus}%`;
+// Which island is best for the Board depends on the bonus of each: it isn't said until they're all typed
+const BonusesMissing = ({n, onPlan}) => (
+  <div className="bonus-missing">
+    <p><b>Best for the Board: not known yet.</b> It depends on your area bonuses, and {n} {n > 1 ? "islands don't" : "island doesn't"} have one typed.</p>
+    <button className="btn quiet" onClick={onPlan}>Type my area bonuses</button>
+  </div>
+);
 // The same three islands in short, for Home
 function HomeWhereToGo({e, today, roster, onGo}) {
-  const E = window.SleepEvents, {working, list, strong, area} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
-  if (!picks.length && !working) return null;
+  const E = window.SleepEvents, {working, list, strong, area, missing} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length);
+  if (!list.length && !working) return null;
   return (
     <section className="card home-go">
       <h2 className="card-title" style={{marginBottom:0}}>Where to go</h2>
@@ -1184,13 +1231,14 @@ function HomeWhereToGo({e, today, roster, onGo}) {
         {picks.map(i => (
           <li key={i.island}>
             <IslandPicture name={i.island} size={64}/>
-            <span className="tag">For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>
+            <span className="tag"><Icon name="check-circle" size={14}/>For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>
             <b>{i.island}</b>
-            <span className="hint">{[e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon"), i.total && `${roughly(i.total)} a day`].filter(Boolean).join(" · ")}</span>
+            {i.total > 0 && <StrengthADay n={i.shown}/>}
+            <span className="hint">{[i.total && bonusWords(i.bonus), e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon")].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
       </ul>}
-      {!working && strong.length > 0 && !area && <p className="hint" style={{fontSize:13,margin:"0 0 8px"}}>Without your area bonuses</p>}
+      {!working && strong.length > 0 && !area && <BonusesMissing n={missing} onPlan={()=>onGo(VIEWS.PLAN)}/>}
       <HomeRow icon="calendar-star" onClick={()=>onGo(VIEWS.EVENTS)}>See every island</HomeRow>
     </section>
   );
@@ -1221,7 +1269,7 @@ function EventCard({e, today, roster, onGo}) {
     <section className="card" style={{marginBottom:12}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
         <h3 style={{fontSize:17,fontWeight:800}}>{e.name}</h3>
-        <span className="tag">{whenLabel(e.start, last, today)}</span>
+        <span className="tag"><Icon name="calendar-blank" size={14}/>{whenLabel(e.start, last, today)}</span>
       </div>
       <p style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:600,color:"var(--text-secondary)",marginTop:2}}>
         <Icon name="calendar-star" size={16}/> {dayLabel(e.start)} – {dayLabel(last)}</p>
@@ -1267,13 +1315,13 @@ function EventsView({roster, onBack, onGo, onOpen}) {
       <section className="card">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 style={{fontSize:19,fontWeight:800}}>Good Sleep Day</h2>
-          <span className="tag">{whenLabel(gsd.start, gsd.end, today)}</span>
+          <span className="tag"><Icon name="calendar-blank" size={14}/>{whenLabel(gsd.start, gsd.end, today)}</span>
         </div>
         <p style={{margin:"2px 0 10px"}}>Full moon {dayLabel(gsd.moon)}: three nights with more Power and EXP.</p>
         <div style={{display:"grid",gap:6}}>
           {gsd.nights.map(n => (
             <div key={n.date} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:"var(--radius-control)",
-              background:n.date === gsd.moon ? "var(--accent-soft)" : "var(--surface-alt)",fontWeight:n.date === gsd.moon ? 800 : 600}}>
+              background:n.date === gsd.moon ? "var(--info-bg)" : "var(--surface-alt)",fontWeight:n.date === gsd.moon ? 800 : 600}}>
               <Icon name={n.date === gsd.moon ? "moon-stars" : "moon"} size={18}/>
               <span style={{flex:1,whiteSpace:"nowrap"}}>{dayLabel(n.date)}</span>
               <span style={{textAlign:"right"}}>Power x{n.power}<span style={{display:"block",fontSize:13,fontWeight:600,color:"var(--text-secondary)"}}>EXP x{n.exp}</span></span>
@@ -1365,7 +1413,7 @@ function NapStayCard({stay, pokemon, today, onBack, onOpen}) {
           <span style={{display:"block",fontSize:14,fontWeight:700}}>{s.ready ? "The full week is done: bring it back" : `Day ${s.days} of 7 · back ${dayLabel(s.readyOn)}`}</span>
           {second && <span className="hint" style={{display:"block"}}>{second[0].toUpperCase() + second.slice(1)}</span>}
           <span aria-hidden="true" style={{display:"block",height:6,borderRadius:3,background:"var(--surface)",marginTop:6}}>
-            <span style={{display:"block",height:"100%",width:`${s.days / 7 * 100}%`,borderRadius:3,background:"var(--accent)"}}/>
+            <span style={{display:"block",height:"100%",width:`${s.days / 7 * 100}%`,borderRadius:3,background:"var(--info)"}}/>
           </span>
         </span>
       </div>
@@ -1403,7 +1451,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
     <div className="narrow">
       <PageHead title="Nap Island" onBack={onBack}/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="island" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="island" size={52} style={{color:"var(--text-muted)"}}/>
         <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to send to Nap Island.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
@@ -1521,13 +1569,13 @@ function PokemonSheet({pokemon, list, atLevel, onShow, onClose, onEdit, onRemove
           </div>
         ) : (
         <div className="sheet-foot">
-          <button className="back" onClick={onClose}>Back</button>
+          <button className="back" onClick={onClose}><Icon name="caret-left" size={16}/> Back</button>
           <span style={{flex:1,display:"flex",justifyContent:"center",gap:8}}>
             <button aria-label="Previous Pokémon" disabled={at <= 0} onClick={()=>step(-1)} style={{padding:"8px 12px",opacity:at <= 0 ? 0.5 : 1}}><Icon name="caret-left" size={18}/></button>
             <button aria-label="Next Pokémon" disabled={at < 0 || at >= list.length - 1} onClick={()=>step(1)} style={{padding:"8px 12px",opacity:at >= list.length - 1 ? 0.5 : 1}}><Icon name="caret-right" size={18}/></button>
           </span>
           <button onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>
-          <button ref={trash} aria-label="Remove" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/></button>
+          <button ref={trash} className="remove" onClick={()=>setRemoving(true)}><Icon name="trash" size={18}/> Remove</button>
         </div>
         )}
       </div>
@@ -1740,7 +1788,7 @@ function RecordingScan({roster, onApply}) {
       <div className="display" style={{fontSize:17,fontWeight:700}}>{work.phase === "loading" ? "Getting ready…" : `Reading… ${work.found.length} found`}</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"2px 0 10px"}}>{work.phase === "loading" ? "The first time, it downloads a few MB." : work.found.length ? work.found.slice(-3).join(", ") : "Looking for Pokémon"}</div>
       <div role="progressbar" aria-label="Reading" aria-valuenow={Math.round(work.part*100)} aria-valuemin={0} aria-valuemax={100} style={{height:8,borderRadius:8,background:"var(--surface-alt)",overflow:"hidden"}}>
-        <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--accent)"}}/>
+        <div style={{width:`${work.part*100}%`,height:"100%",background:"var(--info)"}}/>
       </div>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>You can look at other screens meanwhile. If you open another app, it continues when you come back.</div>
       {work.phase === "reading" && <button className="btn quiet wide" style={{marginTop:8}} onClick={()=>abort.current?.abort()}>Stop and use what it found</button>}
@@ -1754,7 +1802,7 @@ function RecordingScan({roster, onApply}) {
         <div style={{fontSize:14,color:"var(--text-secondary)",lineHeight:1.5}}>
           {cards.length ? [chosen.length && `${chosen.length} to save`, same.length && `${same.length} already up to date`].filter(Boolean).join(" · ")
             : "Each one needs its Frequency, subskills and Nature on screen at the same time, with its small picture at the top."}
-          {result.problems.length > 0 && <div style={{color:"var(--danger)"}}>Couldn't open: {result.problems.join(", ")}</div>}
+          {result.problems.length > 0 && <div style={{color:"var(--warn)"}}>Couldn't open: {result.problems.join(", ")}</div>}
         </div>
         {!cards.length && <button className="btn wide" style={{marginTop:12}} onClick={()=>setResult(null)}>Try again</button>}
       </div>
@@ -1776,7 +1824,7 @@ function RecordingScan({roster, onApply}) {
                 </div>
               )}
               {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
-              {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:14,color:"var(--danger)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
+              {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:14,color:"var(--warn)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
               {c.kind !== "owned" && (
                 <div style={{display:"grid",gap:8,marginTop:6}}>
                   {c.kind === "unsure" && (
@@ -1820,7 +1868,7 @@ function RecordingScan({roster, onApply}) {
       <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
       <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose files</button>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
-      {error && <div role="alert" style={{fontSize:14,color:"var(--danger)",marginTop:8}}>{error}</div>}
+      {error && <div role="alert" style={{fontSize:14,color:"var(--warn)",marginTop:8}}>{error}</div>}
     </div>
   );
 }
@@ -2000,7 +2048,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
   const check = (key, label, icon, note) => (
     <label className="check">
       <input type="checkbox" checked={form[key]} onChange={e=>set(key, e.target.checked)}/>
-      <Icon name={icon} size={17} style={{color:icon === "leaf" ? "var(--success)" : "var(--gold-icon)"}}/>
+      <Icon name={icon} size={17} style={{color:icon === "leaf" ? "var(--gain)" : "var(--text-secondary)"}}/>
       <span>{label}{note && <span className="hint">{note}</span>}</span>
     </label>
   );
@@ -2024,7 +2072,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       <React.Fragment>
 
       {!isEdit && sessionCount > 0 && (
-        <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--success-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--success)"}}>
+        <div role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"8px 14px",background:"var(--gain-bg)",borderRadius:"var(--radius-control)",marginBottom:16,fontSize:14,fontWeight:700,color:"var(--gain)"}}>
           <span>{sessionCount} saved to your Box</span>
           {lastSavedId && <button onClick={handleUndo} className="chip" style={{padding:"4px 14px"}}>Undo the last one</button>}
         </div>
@@ -2307,7 +2355,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
     <div className="narrow">
       <PageHead title="Compare" onBack={onBack}/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-compare" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="poke-compare" size={52} style={{color:"var(--text-muted)"}}/>
         <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Nothing to compare yet</div>
         <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here which one to raise.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
@@ -2348,16 +2396,16 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
           <button key={t} className="chip" onClick={()=>setTarget(t)} aria-pressed={t===target}>{t === "now" ? "Now" : `Lv. ${t}`}</button>
         ))}
       </div>
-      <div style={{background:"var(--accent-soft)",border:"1px solid var(--accent)",borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
+      <div style={{background:"var(--champion)",border:"1px solid var(--gold-line)",borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16}}>
         <div style={{fontSize:13,color:"var(--text-secondary)",marginBottom:2}}>Best {when}</div>
-        <div style={{fontSize:16,fontWeight:600,color:"var(--accent-strong)"}}>{tied ? `${nameOf(first)} and ${nameOf(second)}` : nameOf(first)}</div>
+        <div style={{fontSize:16,fontWeight:600,color:"var(--text-primary)"}}>{tied ? `${nameOf(first)} and ${nameOf(second)}` : nameOf(first)}</div>
         {lead !== null && (
           <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
             {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${nameOf(second)} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${nameOf(second)}`}
           </div>
         )}
         {mintGain >= 3 && (
-          <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--success)",marginTop:4}}>
+          <div style={{display:"flex",alignItems:"center",gap:5,fontSize:14,color:"var(--gain)",marginTop:4}}>
             <Icon name="leaf" size={13}/> {bestMinted === first
               ? `A mint would add ${mintGain}% more`
               : `With a mint, ${nameOf(bestMinted)} would be ${mintGain}% better`}
@@ -2441,7 +2489,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
     <div className="narrow">
       <PageHead title="Seeds & Mints" onBack={onBack}/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="plant" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="plant" size={52} style={{color:"var(--text-muted)"}}/>
         <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to use a seed or mint on.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
@@ -2463,10 +2511,10 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
             <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
               <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
               <span style={{flex:1,minWidth:0}}>
-                {i === 0 && <span className="tag" style={{marginBottom:4}}>Best choice</span>}
+                {i === 0 && <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>}
                 <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
                   <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
-                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--accent-strong)"}}>+{shortNumber(r.gain)}</span>
+                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{shortNumber(r.gain)}</span>
                 </span>
                 <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
                   <span style={{whiteSpace:"nowrap",minWidth:0,maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis"}}>{r.pokemon.name !== r.pokemon.species && `${r.pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[r.pokemon.specialty],fontWeight:700}}>{r.pokemon.specialty === "All" ? "All-rounder" : r.pokemon.specialty}</span></span>
@@ -2602,9 +2650,9 @@ const listNames = list => list.slice(0, 6).map(p => p.name).join(", ") + (list.l
 function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
   const total = plan ? plan.news.length + plan.changed.length : 0;
   return (
-    <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--accent-soft)":"var(--surface-alt)",border:`1px solid ${plan?"var(--accent)":"var(--border)"}`,
+    <section aria-label="Scanner" aria-live="polite" style={{background:plan?"var(--info-bg)":"var(--surface-alt)",border:`1px solid ${plan?"var(--info)":"var(--border)"}`,
       borderRadius:"var(--radius-control)",padding:"14px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
-      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--success)" : "var(--text-muted)"}}/>
+      <Icon name={status === "on" ? "check-circle" : "search"} size={22} style={{color:status === "on" ? "var(--gain)" : "var(--text-muted)"}}/>
       <div style={{flex:1,minWidth:200}}>
         <div style={{fontSize:15,fontWeight:700}}>
           {plan ? (total ? "The scanner sent your Pokémon" : "Your Box already has all of it")
@@ -2615,7 +2663,7 @@ function ScannerPanel({status, plan, onAccept, onDiscard, onClose}) {
             <React.Fragment>
               {plan.news.length > 0 && <div><b>{plan.news.length} new:</b> {listNames(plan.news)}</div>}
               {plan.changed.length > 0 && <div><b>{plan.changed.length} updated:</b> {listNames(plan.changed)}</div>}
-              {plan.rejected > 0 && <div style={{color:"var(--danger)"}}>{plan.rejected} can't be added: this app doesn't know their data yet.</div>}
+              {plan.rejected > 0 && <div style={{color:"var(--warn)"}}>{plan.rejected} can't be added: this app doesn't know their data yet.</div>}
             </React.Fragment>
           ) : status === "on" ? "Scan your Pokémon, then press Send to DrowsyCraft in the scanner."
             : "Open DrowsyCraft Scanner from your Desktop. If the browser asks to access apps or devices on this computer, choose Allow."}
@@ -2794,7 +2842,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
     <div className="narrow">
       <PageHead title="Pokémon Box"/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-roster" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="poke-roster" size={52} style={{color:"var(--text-muted)"}}/>
         <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Your Box is empty</div>
         <p style={{marginBottom:20}}>Add the Pokémon you have in the game to see which ones are your best.</p>
         <button className="btn wide" onClick={onGoAdd}>Add my first Pokémon</button>
@@ -2813,7 +2861,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
             <div className="menu-confirm" role="alertdialog" aria-label="Delete the cloud copy">
               <p>Delete your Box from the cloud, your sync account, and your name and results on the Board?</p>
               <p className="hint">The Box on this device stays. This can't be undone.</p>
-              <button className="btn danger wide" onClick={()=>{ setMenu(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
+              <button className="btn danger solid wide" onClick={()=>{ setMenu(false); cloud.deleteAccount(); }}><Icon name="trash" size={18}/> Delete</button>
               <button className="btn quiet wide" autoFocus onClick={()=>setMenu(true)}>Cancel</button>
             </div>
           ) : menu && (
@@ -2829,7 +2877,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
               {cloud.user?.email && <p className="menu-who" title={cloud.user.email}>Synced as {cloud.user.email}</p>}
               {cloud.user && option("cloud-slash", "Stop syncing", cloud.signOut)}
               {cloud.user && <button className="menu-danger" onClick={()=>setMenu("delete")}>
-                <Icon name="trash" size={19} style={{color:"var(--danger)"}}/> Delete the cloud copy</button>}
+                <Icon name="trash" size={19} style={{color:"var(--text-muted)"}}/> Delete the cloud copy</button>}
               <p className="menu-foot"><a href="./privacy.html">Privacy</a> · Unofficial fan app</p>
             </div>
           )}
@@ -2837,7 +2885,7 @@ function RosterView({roster, cloud, onScan, scanning, onRemove, onEdit, onGoAdd,
         </div>
       )}><span style={{whiteSpace:"nowrap"}}>{mode !== "bulk" && sorted.length < roster.length ? `${sorted.length} of ${roster.length}` : roster.length} Pokémon</span>{cloud.status !== "off" && SYNC_WORDS[cloud.status] && (
         <span style={{display:"block",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}><Icon name={cloud.status === "synced" ? "cloud-check" : cloud.status === "offline" || cloud.status === "error" ? "cloud-slash" : "cloud"} size={14}
-          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--danger)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
+          style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--warn)" : cloud.status === "offline" ? "var(--text-muted)" : "var(--accent-strong)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
       {mode === "bulk" ? (
         <React.Fragment>
@@ -2920,8 +2968,8 @@ function ImportInput({inputRef, onImport}) {
 // ── To do this week ───────────────────────────────────────────────────────────
 // One list on Home with the best move from each screen: Nap Island, candies, a Good Sleep Day
 // and seeds or mints. Each Pokémon gets one job, so the list never says the same name twice.
-// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen. boost: the kind of Candy Boost they count
-function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, boost = "") {
+// raises: who adds the most to this week's Dream Team (useRaises); null while it's unknown, false without a week chosen. boost: the kind of Candy Boost they count; by: their area bonus this week (withArea)
+function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, boost = "", by = 1) {
   const F = window.Formulas, used = new Set(), out = [];
   const pct = r => Math.max(1, Math.round(r.gain / r.before * 100));
   // Someone already on Nap Island: when to bring them back, instead of who to send
@@ -2943,7 +2991,7 @@ function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, 
   const raise = step(["candy"]), candy = raises === false && F.bestCandySteps(roster, used)[0];
   if (raise) {
     used.add(raise.pokemon.id);
-    out.push({key: "candy", pokemon: raise.pokemon, open: true, title: `Give ${raise.pokemon.name} ${shortNumber(raise.candy)} candies`, text: `To Lv. ${raise.to}${raise.plain ? ` · ${BOOST_NAMES[boost]}` : ""} · ${stepGain(raise)}${stepIslands(raise)}`});
+    out.push({key: "candy", pokemon: raise.pokemon, open: true, title: `Give ${raise.pokemon.name} ${shortNumber(raise.candy)} candies`, text: `To Lv. ${raise.to}${raise.plain ? ` · ${BOOST_NAMES[boost]}` : ""} · ${stepGain(raise, by)}${stepIslands(raise)}`});
   } else if (candy) {
     used.add(candy.pokemon.id);
     out.push({key: "candy", pokemon: candy.pokemon, open: true, title: `Give ${candy.pokemon.name} ${shortNumber(candy.candy)} candies`,
@@ -2960,7 +3008,7 @@ function weekTodo(roster, today = window.SleepEvents.gameDay(), raises = false, 
     }
   }
   const useful = step(["main", "sub", "mint"]);
-  if (useful) out.push({key: "seed", pokemon: useful.pokemon, open: true, title: `Got a ${SEED_ITEMS[useful.kind].label}? Use it on ${useful.pokemon.name}`, text: stepGain(useful) + stepIslands(useful)});
+  if (useful) out.push({key: "seed", pokemon: useful.pokemon, open: true, title: `Got a ${SEED_ITEMS[useful.kind].label}? Use it on ${useful.pokemon.name}`, text: stepGain(useful, by) + stepIslands(useful)});
   const seed = !useful && raises !== null && Object.keys(SEED_ITEMS).map(item => ({item, r: F.rankItem(roster, item).find(r => !used.has(r.pokemon.id))}))
     .filter(s => s.r).sort((a, b) => b.r.gain / b.r.before - a.r.gain / a.r.before)[0];
   if (seed) out.push({key: "seed", pokemon: seed.r.pokemon, view: VIEWS.SEEDS, item: seed.item,
@@ -2972,7 +3020,8 @@ function WeekTodo({roster, onGo}) {
   const today = window.SleepEvents.gameDay();
   const boost = window.SleepEvents.candyBoost(today); // on Home only once it can be used
   const raises = useRaises(roster, openWeek(), false, boost?.on ? boostPlan(boost.kind, today) : undefined);
-  const list = React.useMemo(() => weekTodo(roster, today, raises, boost?.kind), [roster, today, raises, boost?.kind]);
+  const [week] = useWeek(), by = withArea(week, week.island);
+  const list = React.useMemo(() => weekTodo(roster, today, raises, boost?.kind, by), [roster, today, raises, boost?.kind, by]);
   if (!list.length) return null;
   return (
     <section className="card" style={{marginTop:14}}>
@@ -3042,7 +3091,7 @@ function Champion({week, scores, meta, me}) {
     <section className="champion" aria-label="Last week's winner">
       <span aria-hidden="true" dangerouslySetInnerHTML={{__html: window.DishArt.trophy()}}/>
       <div>
-        <span className="tag">{S.weekLabel(week)}</span>
+        <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(week)}</span>
         <h2>{mine && names.length === 1 ? "You won the week!" : `${window.SleepEvents.listed(names.map(n => n === me ? "You" : n))} ${names.length > 1 ? "tied for the week!" : "won the week!"}`}</h2>
         <p><b>{powerText(power)}</b>{second > 0 && `, ${powerText(power - second)} ahead`}</p>
         {place && <p><PlaceName place={place}/></p>}
@@ -3088,7 +3137,8 @@ function HomeTeam({week, roster}) {
   return (
     <div style={{marginTop:10}}>
       <TeamFaces members={last.members} byId={byId} size={46}/>
-      <p style={{marginTop:4,fontSize:14,color:"var(--text-secondary)"}}>{last.name}{last.dish ? ` for ${last.dish}` : last.total ? `, about ${shortNumber(last.total)} strength a day` : ""}</p>
+      <p style={{marginTop:4,fontSize:14,color:"var(--text-secondary)"}}>{last.name}{last.dish ? ` for ${last.dish}` : ""}</p>
+      {last.total > 0 && <StrengthADay n={last.total * withArea(week, week.island)}/>}
     </div>
   );
 }
@@ -3153,7 +3203,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
   return (
     <div className={"narrow home-page" + (onBoard ? " with-board" : "")}>
       <header className="hero">
-        <span className="tag">{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
+        <span className="tag"><Icon name="calendar-blank" size={14}/>{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
         <h1>{week.island || "Your week"}</h1>
         <p>{meal || "Choose your island to get your Dream Team"}</p>
       </header>
@@ -3175,7 +3225,7 @@ function HomeView({roster, onGo, onImport, onSignIn, signingIn, shared, hasBoard
           <div style={{flex:1,minWidth:0}}>
             <h2 style={{fontSize:19,fontWeight:800}}>This week's Dream Team</h2>
             {!(week.island && meal) && <p style={{fontSize:15,color:"var(--text-secondary)"}}>Tell us your island and what Snorlax wants to eat.</p>}
-            {campOn(week) && <p style={{marginTop:2,display:"flex",alignItems:"center",gap:6,fontSize:13,fontWeight:700,color:"var(--accent-strong)"}}><Icon name="ticket" size={16}/> Good Camp Ticket until {campEnd(week)}</p>}
+            {campOn(week) && <p style={{marginTop:2,display:"flex",alignItems:"center",gap:6,fontSize:13,fontWeight:700,color:"var(--info)"}}><Icon name="ticket" size={16}/> Good Camp Ticket until {campEnd(week)}</p>}
           </div>
           {GAME.recipes.some(r => r.name === week.dish && r.type === week.meal) && <DishPicture name={week.dish} size={52}/>}
         </div>
@@ -3274,7 +3324,7 @@ function CoverRow({row, berries, copies, onOpen}) {
               <PokemonSprite species={raise.pokemon.species} size={36} isShiny={raise.pokemon.isShiny}/>
               <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><NameLv p={raise.pokemon}/>
                 {evolves && <span style={{display:"block",fontSize:13,fontWeight:500,color:"var(--text-secondary)"}}>Evolved into {raise.into}</span>}</span>
-              <span style={{color:"var(--accent-strong)"}}>{Math.round(raise.share * 100)}%</span><Icon name="caret-right" size={14}/>
+              <span style={{color:"var(--gain)"}}>{Math.round(raise.share * 100)}%</span><Icon name="caret-right" size={14}/>
             </button>
           )}
           <h3>Best species for it</h3>
@@ -3299,7 +3349,7 @@ function MissingView({roster, onGoAdd, onOpen}) {
     <div className="narrow">
       <PageHead title="What you're missing"/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-search" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="poke-search" size={52} style={{color:"var(--text-muted)"}}/>
         <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here which ingredients and berries you still need someone for.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
@@ -3588,7 +3638,7 @@ function boostPlan(kind, today = window.SleepEvents.gameDay()) {
 }
 // "860 candies to Lv. 60", "Main Skill Seed: level 3 to 4"
 const stepTitle = s => s.kind === "candy" ? `${shortNumber(s.candy)} candies to Lv.\u00a0${s.to}${s.days ? ` · ${s.days} ${s.days > 1 ? "days" : "day"}` : ""}` : s.kind === "main" ? `${SEED_ITEMS.main.label}: level ${s.from} to ${s.to}` : SEED_ITEMS[s.kind].label;
-const stepGain = s => `+${roughly(s.gain)} strength a day`;
+const stepGain = (s, by) => `+${roughly(s.gain * by)} strength a day`; // by: their area bonus (withArea)
 const stepIslands = s => !s.of ? "" : s.also ? ` · on ${s.also} more ${s.also > 1 ? "islands" : "island"} too` : " · only on this island";
 // One Pokémon and what to do with it. gain: what that brings, in bold; more: the small print
 // One Pokémon worth raising: what it takes and what it gives; the rest opens with a tap
@@ -3606,7 +3656,7 @@ function RaiseRow({step, pokemon: p, gain, more, onOpen, onDone, children}) {
           <span style={{flex:1,minWidth:0}}>
             <b style={{fontSize:16,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></b>
             <span>{stepTitle(step)}</span>
-            <span style={{fontWeight:800,color:"var(--accent-strong)"}}>{gain}</span>
+            <span style={{fontWeight:800,color:"var(--gain)"}}>{gain}</span>
           </span>
           <Icon name="caret-down" size={14}/>
         </summary>
@@ -3665,7 +3715,7 @@ function PayList({rows, have, onHave, boost, count, onMore}) {
   );
 }
 
-function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, onBoost, have, onHave, onDone}) {
+function RaiseList({raises, by, byId, roster, excluded, island, onOpen, boostKind, onBoost, have, onHave, onDone}) {
   const [look, setLook] = useState(raiseLook), [count, setCount] = useState(RAISE_PAGE), [pay, setPay] = useState(raisePay);
   const change = patch => { raiseLook = {...look, ...patch}; setLook(raiseLook); setCount(RAISE_PAGE); };
   const looking = !!look.text.trim() || lookCount(look) > 0, fits = p => fitsLook(p, look);
@@ -3676,7 +3726,7 @@ function RaiseList({raises, byId, roster, excluded, island, onOpen, boostKind, o
   const rest = raises ? order.filter(s => !excluded.includes(s.id) && !steps.some(x => x.id === s.id && x.kind === "candy") && fits(s.pokemon)) : [];
   const row = (s, best) => {
     const p = byId.get(s.id);
-    return {step: s, pokemon: p, onOpen, onDone, ...(best ? {gain: `${stepGain(s)} (${Math.round(s.gain / raises.total * 100)}%)`,
+    return {step: s, pokemon: p, onOpen, onDone, ...(best ? {gain: `${stepGain(s, by)} (${Math.round(s.gain / raises.total * 100)}%)`,
       more: [s.kind === "candy" && unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, s.kind === "sub" && s.subs.map(x => `${x.from} becomes ${x.to.slice(-1)}`).join(" or "), s.joins && "Joins your team",
         s.of > 0 && (s.also ? `Helps on ${s.also} of ${s.of} other islands too` : "Only helps on this island")]}
       : {gain: `+${Math.max(1, Math.round(s.gain / s.before * 100))}% Power`, more: [`${shortNumber(s.at60)} Power at Lv. 60`, unlockName(s.to) && `Unlocks its ${unlockName(s.to)}`, mainSkillGroup(p.mainSkill)]})};
@@ -3816,7 +3866,7 @@ function WeekForm({week, onChange}) {
         <input id="dt-pot" type="number" inputMode="numeric" min="1" max="200" value={week.pot} onChange={e=>onChange({pot: e.target.value === "" ? "" : Math.max(0, Math.min(200, +e.target.value))})}/>
         <div className="hint" style={{fontSize:14,marginTop:5}}>Your pot on a normal day, without a camp ticket. Sunday's double pot is counted for you.</div>
         {week.pot > BIGGEST_POT && (
-          <div role="status" style={{marginTop:8,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",fontSize:14}}>
+          <div role="status" style={{marginTop:8,padding:"10px 12px",borderRadius:"var(--radius-control)",background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",fontSize:14}}>
             The game's biggest pot is {BIGGEST_POT}.{withoutTicket(week.pot) > 0 && <React.Fragment> {week.pot} looks like a pot of {withoutTicket(week.pot)} with a Good Camp Ticket.
               <button className="btn quiet" onClick={()=>onChange({pot: withoutTicket(week.pot), campUntil: campOn(week) ? week.campUntil : Date.now() + CAMP_LENGTH})} style={{display:"flex",marginTop:8,minHeight:44,fontSize:14}}>Yes, use {withoutTicket(week.pot)} and the ticket</button></React.Fragment>}
           </div>
@@ -3945,11 +3995,11 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
       aria-label={`${teamName(team, events, forStrength)}: ${team.members.filter(m => byId.has(m.id)).map(m => byId.get(m.id).name).join(", ")}`}>
       <span className="team-row-head">
         <b>{team.kinds.includes("event") && <Icon name="calendar-star" size={16}/>}{teamName(team, events, forStrength)}</b>
-        <span>{forStrength ? `${shortNumber(team.total)} ${sunday ? "on Sunday" : "a day"}` : howOften(team.times, sunday)}</span>
+        <span>{forStrength ? <StrengthADay n={team.total} when={sunday ? "on Sunday" : "a day"}/> : howOften(team.times, sunday)}</span>
       </span>
       <TeamFaces members={team.members} byId={byId} size={50}/>
       <span className="team-row-foot">
-        {[forStrength && team.biggest && `Cooks ${team.biggest}`, !forStrength && `${shortNumber(team.total)} strength ${sunday ? "on Sunday" : "a day"}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`), boosted > 0 && `${boosted} with the event's bonus`,
+        {[forStrength && team.biggest && `Cooks ${team.biggest}`, !forStrength && `${roughly(team.total)} strength ${sunday ? "on Sunday" : "a day"}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`), boosted > 0 && `${boosted} with the event's bonus`,
           best && team.kinds.includes("usual") && "the same without the event"].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase()) || "The most strength for Snorlax"}
       </span>
     </button>
@@ -3957,19 +4007,23 @@ function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
 }
 
 // A team's strength, and how much of it comes from berries, skills and dishes
-function TeamStrength({team, sunday}) {
-  const from = [["berries", team.berries, "var(--specialty-berries)"], ["skills", team.skills, "var(--specialty-skills)"], ["dishes", team.total - team.berries - team.skills, "var(--from-dishes)"]].filter(([, n]) => n >= 1);
+function TeamStrength({team, sunday, bonus, island, events, onPlan}) {
   return (
     <section className="card team-sum" aria-label="Strength">
-      <p className="total"><small>About</small> {shortNumber(team.total)} <small>strength {sunday ? "on Sunday" : "a day"}</small></p>
-      <div className="from-bar" aria-hidden="true">{from.map(([name, n, color]) => <span key={name} style={{flex:`${n} 0 0`,background:color}}/>)}</div>
-      <ul className="from-list">{from.map(([name, n, color]) => <li key={name}><b>{shortNumber(n)}</b><i style={{background:color}}/>from {name}</li>)}</ul>
+      <p className="total"><Icon name="barbell" size={26}/> {roughly(team.total)} <small>strength {sunday ? "on Sunday" : "a day"}</small></p>
+      <StrengthParts {...team.plain} eventName={events} bonus={bonus} island={island} onPlan={onPlan}/>
+      {!sunday && <p className="hint">For this week's kind of dish. Island plan shows an average of all three.</p>}
     </section>
   );
 }
 
 // The last team they looked at, for Home. Only on this device: it can always be worked out again.
-const TEAM_KEY = "pks_team_v1";
+const TEAM_KEY = "pks_team_v1"; // its total is without the area bonus, which can change
+
+// The search doesn't know the area bonus, which raises everything the same: these are its answers with it, to show
+const timesArea = (by, m) => ({...m, berries: m.berries * by, skill: m.skill * by, ...(m.swaps ? {swaps: m.swaps.map(o => ({...o, strength: o.strength * by}))} : {}),
+  ...(m.reasons ? {reasons: m.reasons.map(r => r.replace(/[\d,]+(?= strength a day)/, n => shortNumber(+n.replace(/,/g, "") * by)))} : {})});
+const teamWithArea = (by, t) => ({...t, plain: t, total: t.total * by, berries: t.berries * by, skills: t.skills * by, members: t.members.map(m => timesArea(by, m))});
 
 function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, group}) {
   const [week, setWeek] = useState(openWeek);
@@ -3998,7 +4052,9 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const {here, away} = weekEvents(week.island), counted = here.filter(e => !eventOff(week, e.id));
   const event = window.SleepEvents.joinBonus(counted);
   const question = React.useMemo(() => ({...asked, goal, sunday, camp, event}), [JSON.stringify(asked), goal, sunday, camp, JSON.stringify(event)]);
-  const {plan, busy, more, error} = useDreamTeam(roster, question, ready);
+  const {plan: found, busy, more, error} = useDreamTeam(roster, question, ready);
+  const bonus = areaOf(week, week.island), by = withArea(week, week.island);
+  const plan = React.useMemo(() => found && {...found, options: found.options.map(o => ({...o, teams: (o.teams || []).map(t => teamWithArea(by, t))}))}, [found, by]);
   // A Candy Boost that is on or about to start is chosen by itself
   const [boostPick, setBoostPick] = useState(raiseBoost), setBoostKind = k => { raiseBoost = k; setBoostPick(k); };
   const boostKind = boostPick ?? (window.SleepEvents.candyBoost(window.SleepEvents.gameDay())?.kind || "");
@@ -4013,14 +4069,14 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   // Events for some helpers only, which are the ones with a team of their own
   const eventNames = counted.filter(e => (e.bonus.rules || []).some(r => r.types || r.species || r.specialties)).map(e => e.name).join(" and ");
   useEffect(() => { // for Home
-    if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), total: forStrength && !sunday ? team.total : 0, members: team.members.map(({id, boosted}) => ({id, boosted}))}));
+    if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), total: sunday ? 0 : team.plain.total, members: team.members.map(({id, boosted}) => ({id, boosted}))}));
   }, [team, busy]);
 
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Dream Team"/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-dream" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="poke-dream" size={52} style={{color:"var(--text-muted)"}}/>
         <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>It starts with your Box</div>
         <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here the team that gives Snorlax the most strength.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
@@ -4050,7 +4106,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const showing = ready && !editing && !!team;
   const busyStyle = {opacity:busy?0.55:1,transition:"opacity .15s"};
   // What the estimate leaves out, said only when it applies
-  const notCounted = ["ingredients already in your bag", "your area bonus", !camp && "a camp ticket",
+  const notCounted = ["ingredients already in your bag", bonus === null && "your area bonus, which isn't typed yet", !camp && "a camp ticket",
     island?.expert && !week.bonus && "this week's Expert Mode bonus (choose it in Change week)"].filter(Boolean);
 
   return (
@@ -4123,7 +4179,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
       </section>
 
       {ready && !editing && error && (
-        <div role="alert" style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",color:"var(--danger)",borderRadius:"var(--radius-control)",padding:"14px 16px"}}>
+        <div role="alert" style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"14px 16px"}}>
           Your team couldn't be calculated. Reload the app and try again.
         </div>
       )}
@@ -4161,7 +4217,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
               {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
             </React.Fragment>
           ) : (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:16}}>
+            <div style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:16}}>
               No team from your Box can supply a full recipe by itself. These are your strongest teams.
               <div className="team-rows" style={{marginTop:10}}>
                 {teams.map(t => <TeamRow key={t.kinds[0]} team={t} on={t === team} byId={byId} events={eventNames} sunday={sunday} onPick={()=>pick(option, t)}/>)}
@@ -4177,13 +4233,13 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:10}}>
             <div>
               <h2 ref={teamTop} style={{fontSize:19,fontWeight:800,scrollMarginTop:80}}>{teamName(team, eventNames, forStrength)}</h2>
-              {!forStrength && <div className="hint" style={{fontSize:14}}>{option.dish ? <React.Fragment>For <b>{option.dish}</b>, {howOften(team.times, sunday)}. Besides it, about </React.Fragment> : "About "}{shortNumber(team.berries + team.skills)} strength a day from berries and skills</div>}
+              {!forStrength && <div className="hint" style={{fontSize:14}}>{option.dish ? <React.Fragment>For <b>{option.dish}</b>, {howOften(team.times, sunday)}</React.Fragment> : "From berries and skills"}</div>}
             </div>
             {kept.length > 0 && <button className="btn quiet" onClick={()=>keep([])} style={{minHeight:44,padding:"8px 14px",fontSize:14}}>Back to the best team</button>}
           </div>
-          {forStrength && <TeamStrength team={team} sunday={sunday}/>}
+          <TeamStrength team={team} sunday={sunday} bonus={bonus} island={week.island} events={counted.map(e => e.name).join(" and ")} onPlan={onGoPlan}/>
           {team.tired && (
-            <div style={{background:"var(--tier-s-bg)",border:"1px solid var(--tier-s)",color:"var(--tier-s)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
+            <div style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
             </div>
           )}
@@ -4252,7 +4308,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
       {/* After the team on a phone; under the list of teams on a computer */}
       {showing && forStrength && (raises || raises === null && !more && !busy) && (
         <div className="dt-raise" aria-busy={!!busy} style={busyStyle}>
-          <RaiseList raises={raises} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})} onDone={onDone}/>
+          <RaiseList raises={raises} by={by} byId={byId} roster={roster} excluded={week.excluded || []} island={week.island} onOpen={onOpen} boostKind={boostKind} onBoost={setBoostKind} have={week.have || {}} onHave={have => change({have})} onDone={onDone}/>
         </div>
       )}
       </div>
@@ -4300,7 +4356,7 @@ function DishesView({roster, onBack, onGoAdd, onOpen}) {
     <div className="narrow">
       <PageHead title="Dishes" onBack={onBack}/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="cooking-pot" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="cooking-pot" size={52} style={{color:"var(--text-muted)"}}/>
         <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here the best team for each dish.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
@@ -4322,7 +4378,7 @@ function DishesView({roster, onBack, onGoAdd, onOpen}) {
         return list.length > 0 && (
           <section key={group} aria-label={title}>
             <h2 className="bar">{title}</h2>
-            <ul className="dish-list">{list.map(d => <DishRow key={d.dish} dish={d} group={group} room={room} byId={byId} on={open === d.dish} onToggle={()=>toggle(d.dish)} onOpen={onOpen}/>)}</ul>
+            <ul className="dish-list">{list.map(d => <DishRow key={d.dish} dish={d} by={withArea(week, week.island)} group={group} room={room} byId={byId} on={open === d.dish} onToggle={()=>toggle(d.dish)} onOpen={onOpen}/>)}</ul>
           </section>
         );
       })}
@@ -4331,7 +4387,7 @@ function DishesView({roster, onBack, onGoAdd, onOpen}) {
   );
 }
 
-function DishRow({dish: d, group, room, byId, on, onToggle, onOpen}) {
+function DishRow({dish: d, by, group, room, byId, on, onToggle, onOpen}) {
   const members = d.members.filter(m => byId.has(m.id)), missing = d.needs.filter(n => n.found < 0.5).map(n => n.name);
   const least = Math.min(...d.needs.map(n => n.found / n.need));
   const often = group === "big" ? `Needs a pot of ${d.size}` : group === "short" ? (missing.length ? `Nobody finds ${window.SleepEvents.listed(missing)}` : "Less than one a week")
@@ -4367,7 +4423,7 @@ function DishRow({dish: d, group, room, byId, on, onToggle, onOpen}) {
             {members.map(m => { const p = byId.get(m.id); return (
               <li key={m.id}>
                 <button onClick={()=>onOpen(p.id)} aria-label={`Open ${p.name}`}><PokemonSprite species={p.species} size={42} isShiny={p.isShiny}/><span style={{flex:1,minWidth:0,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></span><Icon name="caret-right" size={14}/></button>
-                <Brings member={m} pokemon={p}/>
+                <Brings member={timesArea(by, m)} pokemon={p}/>
               </li>
             ); })}
           </ul>
@@ -4379,53 +4435,66 @@ function DishRow({dish: d, group, room, byId, on, onToggle, onOpen}) {
 
 // ── Island plan ──────────────────────────────────────────────────────────────
 // How strong their best team is on every island whose favorites don't change, and who to evolve and raise next.
-const BUILDS_SHOWN = 6;
+const BUILDS_SHOWN = 6, DISH_WORDS = {curry: "curries", salad: "salads", dessert: "desserts"};
 let planIsland = ""; // the island open in the list, kept while going to a Pokémon and back
 function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
-  const plan = useIslandPlan(roster), [week, save] = useWeek();
+  const plan = useIslandPlan(roster), [week, save] = useWeek(), today = window.SleepEvents.gameDay();
+  const now = useEventIslands(null, today, roster, week);
+  const events = window.SleepEvents.weekEvents(today).map(e => e.name).join(" and ");
   const [open, setOpen] = useState(planIsland), [all, setAll] = useState(false);
   const choose = island => { planIsland = island === open ? "" : island; setOpen(planIsland); setAll(false); };
   const byId = new Map(roster.map(p => [p.id, p]));
+  // This week's own number, for its island: the same as the Dream Team's strongest team and the Board
+  const boost = window.SleepEvents.candyBoost(today), raises = useRaises(roster, week, open !== week.island || !now || now.partial, boost?.on ? boostPlan(boost.kind, today) : undefined);
   if (roster.length < 5) return (
     <div className="narrow">
       <PageHead title="Island plan" onBack={onBack}/>
       <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="map-trifold" size={52} style={{color:"var(--accent-strong)"}}/>
+        <Icon name="map-trifold" size={52} style={{color:"var(--text-muted)"}}/>
         <p style={{margin:"8px 0 20px"}}>Add at least five Pokémon, then see here how strong your team is on each island and who to build next.</p>
         <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
       </div>
     </div>
   );
-  const bonusOf = i => week.areaBonus?.[i], daily = i => i.total * (1 + (bonusOf(i.island) || 0) / 100);
-  const islands = plan ? [...plan.islands].sort((a, b) => daily(b) - daily(a)) : []; // by the number each row shows
-  const typed = islands.filter(i => bonusOf(i.island) >= 0).length;
+  // The number is the island's strength this week (useEventIslands); who to build looks at the long run, without events
+  const bonusOf = i => areaOf(week, i), daily = i => i.total * withArea(week, i.island);
+  const allTyped = now ? now.islands.every(i => bonusOf(i.island) !== null) : false;
+  const islands = now ? [...now.islands].sort((a, b) => allTyped ? daily(b) - daily(a) : b.total - a.total) : []; // by the column they can be compared on
+  const usual = plan ? plan.islands : [];
   const share = (b, i) => b.gains[i.island] / i.total;
-  const here = islands.find(i => i.island === open);
+  const here = usual.find(i => i.island === open);
   const builds = !plan || !plan.builds ? [] : plan.builds.filter(b => byId.has(b.id) && (!here || share(b, here) >= 0.01)).sort((a, b) => here ? share(b, here) - share(a, here) : b.share - a.share);
   const shown = builds.slice(0, all ? undefined : BUILDS_SHOWN);
   return (
     <div className="narrow">
       <PageHead title="Island plan" onBack={onBack}>Your best team on each island, and who to build next</PageHead>
-      {plan === false && <div className="card" role="alert">The plan couldn't be worked out. Reload the app and try again.</div>}
-      {plan !== false && <h2 className="bar">Your islands</h2>}
-      {plan !== false && (!plan || plan.islands.length < plan.of) && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>Working out your team on each island…</p>}
+      {(plan === false || now === false) && <div className="card" role="alert">The plan couldn't be worked out. Reload the app and try again.</div>}
+      {now !== false && <h2 className="bar">Your islands</h2>}
+      {now !== false && (!now || now.islands.length < now.of) && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>Working out your team on each island…</p>}
+      {islands.length > 0 && <React.Fragment>
+        <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{allTyped ? "In order of strength with your bonus." : "In order of strength without the bonus, until you've typed the bonus of every island. Open one to type it."}</p>
+        <div className="island-cols" aria-hidden="true"><span><Icon name="barbell" size={16}/> Strength a day</span><span data-by={!allTyped || undefined}>No bonus</span><span data-by={allTyped || undefined}>Your bonus</span></div>
+      </React.Fragment>}
       <ul style={listStyle}>
         {islands.map(i => {
-          const on = here === i, known = bonusOf(i.island) >= 0;
+          const on = i.island === open, bonus = bonusOf(i.island), known = bonus !== null;
           return (
             <li key={i.island} className="island-row" data-on={on || undefined}>
               <button aria-expanded={on} onClick={()=>choose(i.island)}>
-                <IslandPicture name={i.island} size={48}/>
+                <IslandPicture name={i.island} size={44}/>
                 <span style={{flex:1,minWidth:0}}>
-                  <b style={{display:"block"}}>{i.island}</b>
+                  <b style={{display:"block",lineHeight:1.25}}>{i.island}</b>
                   <span style={{display:"flex",gap:4,marginTop:2}}>{GAME.islands[i.island].berries.map(b => <BerryIcon key={b} name={b} size={18}/>)}</span>
                 </span>
-                <span style={{textAlign:"right",whiteSpace:"nowrap"}}><b style={{display:"block"}}>{roughly(daily(i))}</b><span className="hint" style={{fontSize:13}}>{known ? `a day with +${bonusOf(i.island)}%` : "a day"}</span></span>
+                <span className="island-number" data-by={!allTyped || undefined}><span className="sr-only">Without the bonus: </span>{roughly(i.total)}</span>
+                <span className="island-number" data-by={allTyped || undefined}><span className="sr-only">With your bonus: </span>{known ? roughly(daily(i)) : "–"}{known && <small>+{bonus}%</small>}</span>
                 <Icon name={on ? "caret-up" : "caret-down"} size={14}/>
               </button>
               {on && (
                 <div className="island-more">
                   <TeamFaces members={i.team.map(id => ({id}))} byId={byId} size={42}/>
+                  <StrengthParts {...i} bonus={bonus} eventName={events}/>
+                  {i.island === week.island && raises && <p className="island-week"><span>This week, with {DISH_WORDS[week.meal]}</span><StrengthADay n={raises.total * withArea(week, week.island)}/></p>}
                   {known && <p style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,fontSize:14}}><span>In a whole week</span><span className="power-rank" style={{fontWeight:800}}>{roughly(daily(i) * 7)}<Rank island={i.island} power={daily(i) * 7}/></span></p>}
                   <AreaBonus island={i.island} week={week} onSave={save}/>
                   {!known && <p className="hint" style={{fontSize:13}}>Type it once to count it and see the rank you'd reach in a week. The game shows it on the island's map.</p>}
@@ -4435,19 +4504,18 @@ function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
           );
         })}
       </ul>
-      {typed > 0 && typed < islands.length && <p className="hint" style={{fontSize:14,margin:"8px 2px 0"}}>Only the islands with a bonus typed count it. Type the others to compare them fairly.</p>}
       {plan && plan.islands.length === plan.of && (
         <React.Fragment>
           <h2 className="bar" style={{marginTop:18}}>Who to build{here ? ` for ${here.island}` : ""}</h2>
           {plan.partial && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{plan.builds ? "Taking a closer look. The numbers may change a little…" : "Looking for who to build…"}</p>}
           {plan.builds && <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{builds.length ? `What each would add to your best team${here ? "" : "s"} once evolved and at Lv. 60. ${here ? "The most goes first." : "The most over all your islands goes first. Tap an island to see only its own."}` : `Nobody would add much to your best team${here ? ` on ${here.island}` : "s"} by evolving or reaching Lv. 60.`}</p>}
           <ul style={listStyle}>
-            {shown.map(b => <BuildRow key={b.id} build={b} pokemon={byId.get(b.id)} islands={here ? [here] : islands} share={share} have={week.have || {}} onOpen={onOpen}/>)}
+            {shown.map(b => <BuildRow key={b.id} build={b} pokemon={byId.get(b.id)} islands={here ? [here] : usual} share={share} have={week.have || {}} onOpen={onOpen}/>)}
           </ul>
           {builds.length > shown.length && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setAll(true)}>Show {builds.length - shown.length} more</button>}
         </React.Fragment>
       )}
-      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Estimates: the average of curries, salads and desserts, with your pot and recipe levels from Dream Team, and no events. Greengrass Isle and Expert Mode aren't here because their favorite berries change every week.</p>
+      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Estimates: the average of curries, salads and desserts, with your pot and recipe levels from Dream Team{events ? `, and ${events}` : ""}. Who to build doesn't count events. Greengrass Isle and Expert Mode aren't here because their favorite berries change every week.</p>
     </div>
   );
 }
@@ -4737,7 +4805,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
         <div className="shiny-open">
           <label>{one.species}, found on
             <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(one.date || "") ? one.date : ""} onChange={e=>onDate(one.id, e.target.value)}/></label>
-          <RemoveButton key={one.id} short className="btn danger" style={{minHeight:46,padding:"0 14px",fontSize:14}} onRemove={()=>{ setOpen(null); onRemove(one.id); }}/>
+          <RemoveButton key={one.id} className="btn danger" style={{minHeight:46,padding:"0 14px",fontSize:14}} onRemove={()=>{ setOpen(null); onRemove(one.id); }}/>
         </div>
       )}
       {shown.length < sorted.length && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setAll(true)}>Show {sorted.length - shown.length} more</button>}
@@ -4777,9 +4845,9 @@ function chaseText(scores, name) {
   if (!c) return null;
   const since = c.from < S.boardDay(now) ? ` Counted from your last update, on ${dayName(c.from)}.` : "";
   const text = c.ahead
-    ? c.need > 0 ? `To stay ahead of ${c.rival}, add about ${roughly(c.need)} a day until Sunday. You're adding ${roughly(c.pace)}.` : "At this pace, nobody catches you."
-    : c.need <= c.pace ? `At your pace, about ${roughly(c.pace)} a day, you'd pass ${c.rival} by Sunday.`
-    : `To pass ${c.rival}, add about ${roughly(c.need)} a day until Sunday. You're adding ${roughly(c.pace)}.`;
+    ? c.need > 0 ? `To stay ahead of ${c.rival}, add about ${roughly(c.need)} strength a day until Sunday. You're adding ${roughly(c.pace)}.` : "At this pace, nobody catches you."
+    : c.need <= c.pace ? `At your pace, about ${roughly(c.pace)} strength a day, you'd pass ${c.rival} by Sunday.`
+    : `To pass ${c.rival}, add about ${roughly(c.need)} strength a day until Sunday. You're adding ${roughly(c.pace)}.`;
   return text + since;
 }
 // Everyone's number at the end of each day, once there are two days to compare
@@ -4873,7 +4941,7 @@ function WeekGoal({roster, score, island, week}) {
       <h3 style={{fontSize:15}}>By Sunday you'd reach about</h3>
       <ul style={{listStyle:"none"}}>
         {end.pace && row("At your pace", end.pace)}
-        {end.goal && row(end.left < 7 ? "With your strongest team from now on" : "With your strongest team all week", end.goal)}
+        {end.goal && row(<React.Fragment>{end.left < 7 ? "With your strongest team from now on" : "With your strongest team all week"}<StrengthADay n={raises.total * (1 + bonus / 100)}/></React.Fragment>, end.goal)}
       </ul>
       {same && known && raises === null && <p role="status" className="hint" style={{fontSize:14}}>Working out your strongest team…</p>}
       {same && known && raises === false && roster.length >= 5 && <p className="hint" style={{fontSize:14}}>Finish this week's choices in Dream Team to see your strongest team's.</p>}
@@ -4936,13 +5004,13 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 className="card-title" style={{marginBottom:0}}>This week</h2>
-          <span className="tag">{S.weekLabel(week)}</span>
+          <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(week)}</span>
         </div>
         <Race me={shared.name} rows={players.map(name => {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
             value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet",
-            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && `About ${roughly(S.paceOf(score, week))} a day`, fair: fair[name]};
+            left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && `About ${roughly(S.paceOf(score, week))} strength a day`, fair: fair[name]};
         })}/>
         <FairNote fair={fair}/>
         <div className="field" style={{marginTop:16,marginBottom:6}}>
@@ -4986,7 +5054,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 className="card-title" style={{marginBottom:0}}>Last week</h2>
-          <span className="tag">{S.weekLabel(prev)}</span>
+          <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(prev)}</span>
         </div>
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
@@ -5168,7 +5236,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                     padding:"8px 0",borderTop:"1px solid var(--border)"}}>
                     <span style={{fontWeight:700}}>{p}</span>
                     <span style={{fontSize:14,color:"var(--text-secondary)",display:"flex",alignItems:"center",gap:10}}>
-                      {current > 0 && <span style={{color:"var(--coral-text)",fontWeight:700,display:"flex",alignItems:"center",gap:4}}><Icon name="flame" size={14}/> {current} in a row</span>}
+                      {current > 0 && <span style={{color:"var(--gold-icon)",fontWeight:700,display:"flex",alignItems:"center",gap:4}}><Icon name="flame" size={14}/> {current} in a row</span>}
                       <span>Best {best}</span>
                     </span>
                   </div>
@@ -5200,7 +5268,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Dish types</h2>
                 {Object.entries(dishCounts).sort((a, b) => b[1] - a[1]).map(([dish,count]) => (
-                  <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--success)"/>
+                  <BoardBar key={dish} label={dish} value={count} max={Math.max(...Object.values(dishCounts))} color="var(--gain)"/>
                 ))}
               </section>
             )}
@@ -5235,7 +5303,7 @@ function BoardView({onBack, board: fullBoard, onAddWeek, onRemoveWeek, shiny, ro
                       <h2 style={{fontSize:16,fontWeight:800}}>{shortWeek(w.dateLabel)}</h2>
                       {w.island && <div className="hint place"><IslandPicture name={w.island} size={24}/>{w.island}</div>}
                     </div>
-                    <RemoveButton short className="btn danger calm week-trash" onRemove={()=>onRemoveWeek(w.id)}/>
+                    <RemoveButton className="btn danger calm week-trash" onRemove={()=>onRemoveWeek(w.id)}/>
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
                     <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/> {w.winners.join(" & ")}
@@ -5460,7 +5528,7 @@ function App() {
     document.documentElement.setAttribute("data-theme", theme);
     store.set("pks_theme", theme);
     const meta = document.getElementById("theme-color-meta");
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#17346B" : "#FFFFFF");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#14264A" : "#FFFFFF");
   }, [theme]);
 
   const toastTimer = useRef();
@@ -5554,7 +5622,10 @@ function App() {
   }
 
   // Something they did to it in the game (Formulas.done), taking its price off the candies and Dream Shards they typed
-  function didIt(pokemon, change, words, price) {
+  // A mint asks first: it can't be taken back in the game, and it changes the Pokémon's numbers
+  const [minting, setMinting] = useState(null);
+  function didIt(pokemon, change, words, price) { change.minted ? setMinting([pokemon, change, words, price]) : applyIt(pokemon, change, words, price); }
+  function applyIt(pokemon, change, words, price) {
     const next = window.Formulas.done(pokemon, change), taken = spendFrom(openWeek().have || {}, pokemon.species, price || {}), takes = takenText(taken);
     const put = have => {
       store.set(WEEK_KEY, JSON.stringify({...(store.json(WEEK_KEY) || {}), have}));
@@ -5815,7 +5886,7 @@ function App() {
   const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view;
   if (gameError) return (
     <div style={{minHeight:"100vh",padding:"24px 32px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
-      <Icon name="warning" size={40} style={{color:"var(--danger)",marginBottom:16}}/>
+      <Icon name="warning" size={40} style={{color:"var(--warn)",marginBottom:16}}/>
       <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
       <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
       <button className="btn" onClick={()=>window.location.reload()}>Try again</button>
@@ -5847,6 +5918,7 @@ function App() {
           They're already in your Box with other details, like their level.{importing.news > 0 && ` ${importing.news === 1 ? "The new one goes" : `The ${importing.news} new ones go`} in either way.`}
         </Ask>
       )}
+      {minting && <MintAsk pokemon={minting[0]} change={minting[1]} onClose={()=>setMinting(null)} onYes={()=>{ applyIt(...minting); setMinting(null); }}/>}
       {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
 
       <div style={{position:"sticky",top:0,zIndex:20}}>

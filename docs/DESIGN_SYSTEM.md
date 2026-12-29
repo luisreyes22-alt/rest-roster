@@ -23,12 +23,22 @@ how to use them; it doesn't repeat their values.
 
 | What | Day | Night |
 |---|---|---|
-| Page | white cards on very pale green, a little greener at the top | deep blue, like the sleep screens |
+| Page | white cards on warm white, lilac at the top | midnight blue, a little lighter at the top |
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
-| Actions, section bars | green | bright green |
-| Where you are in a Pokémon, Back | coral | coral |
+| What you can tap, and what is chosen (`--accent`) | raspberry pink | soft pink |
+| Better than before (`--gain`), and nothing else | green | light green |
+| Winning, shiny (`--gold`) | gold | gold |
+| Look at this: missing, wrong or not counted (`--warn`) | amber | amber |
+| Information (`--info`) | blue | light blue |
+| Removing (`--danger`) | red, only on the button that confirms it | the same |
+| Berries, ingredients, skills, all (`--specialty-*`) | teal, copper, periwinkle, slate | the same, lighter |
 | Behind a Pokémon or ingredient | pale yellow circle | blue circle, lighter behind a Pokémon (`--behind-mon`) so the dark ones show |
 | Gold icons (sparkle, crown, lightning) | `--gold-icon`, darker than the gold borders | bright gold |
+
+One color, one meaning. A button that starts a removal is grey, with the trash can and its verb (`.btn.danger`); only the one
+that confirms it is red (`.btn.danger.solid`, or `data-sure`). One main button (`.btn`) per card; the others are `.btn.quiet`.
+
+Snorlax's strength is always "strength a day" with the barbell (`StrengthADay`), rounded, and Power is a Pokémon's own number.
 
 Type is M PLUS Rounded 1c (500, 700, 800). Its request lists the characters we use so it stays small; add new
 ones to the address in both `index.html` and `sw.js`.
@@ -37,16 +47,16 @@ ones to the address in both `index.html` and `sw.js`.
 
 | Class | Use |
 |---|---|
-| `.bar` | Slanted green section title |
-| `.tag` + `.row` | Light green label with its value beside it |
+| `.bar` | Section title, with a line that fades to its right |
+| `.tag` + `.row` | Grey label with its value beside it |
 | `.bubble`, `.count` | Berry or ingredient in a circle, with how many |
 | `.sub.gold/.blue/.white` | Sub skill, colored by `rarity` in gameData.json |
-| `.locked-tag` | Brown "Lv. 50" tag on something not unlocked yet |
-| `.skill` | Main skill in its gold frame |
+| `.locked-tag` | Dark "Lv. 50" tag on something not unlocked yet |
+| `.skill` | Main skill, with its lightning in the skills color |
 | `.nature`, `.up`, `.down` | Nature with ▲▲ and ▼▼ |
-| `.mon-head` | Coral name card: RP, level, name |
+| `.mon-head` | Name card: RP, level, name |
 | `.tiles`, `.tile` | The Box grid |
-| `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its coral bottom bar |
+| `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its bottom bar |
 | `.home-shortcut`, `.steps` | Home shortcuts (hidden on a computer, where the sidebar has them) and first steps |
 | `ScreenLink`, `.nav-tools`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the sidebar's "More" group; the keyboard skip link |
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
@@ -59,11 +69,13 @@ ones to the address in both `index.html` and `sw.js`.
 | `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the best one across both |
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
 | `.hero` | Home's picture with the week, island and dish. Text stays on its left side, over the wall |
-| `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, green for you |
+| `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, pink for you |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
-| `TeamStrength` (`.team-sum`) | A team's total and how much comes from berries, skills and dishes |
+| `TeamStrength` (`.team-sum`), `StrengthParts` | A team's total and how much comes from berries, skills and dishes, and of it, from the event and the area bonus |
+| `BonusesMissing` (`.bonus-missing`) | Says the best island for the Board isn't known until every area bonus is typed, with the button to type them |
+| `MintAsk` (`.change-table`) | Asks before a mint is applied, with what changes, now and after |
 | `FilterSheet` (`.filters`), `.filter-pick`, `TypeIcon` | The Box's and Who to raise's filters: a window laid out like the game's search, with pictures to tap. Type colors are `--type-*`, with Phosphor drawings (the dragon is ours) |
-| `FilterButton`, `QuickFilters` | What opens it, green with a number when something is on; the ones used most, and a chip to take each one off |
+| `FilterButton`, `QuickFilters` | What opens it, pink with a number when something is on; the ones used most, and a chip to take each one off |
 | `IslandPicture` (`.island-pic`), `.place` | An island's scene, beside its name; `named` when it stands for it |
 | `SpecialtyDot`, `.tile[data-specialty]` | A specialty: its color, always with its drawing |
 | `Brings` (`.brings`) | What a Dream Team member brings a day: a drawing, the number and what it counts |
@@ -72,7 +84,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `Champion` (`.champion`) | Mondays: who won the week, with our cup (`DishArt.trophy`) |
 | `.sr-only` | Words only a screen reader needs, beside a drawing |
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
-| `.btn.danger.calm` | Remove in a list of many: grey until the first tap |
+| `.btn.danger` | Remove: grey until the first tap, red to confirm |
 | `.raise` | Who to raise: a `details` card with the cost and the gain, and under it what they have in What I can pay |
 | `.go` | Who can go: the one leaving, big, the better one small beside its name, and its two buttons inside the card |
 | `NameLv` | A Pokémon in a list: its name and then its level, never split |
@@ -80,7 +92,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.dt-tools`, `.box-tools` | Small actions with the icon over the name |
 | `.chips.fit` | A chip row where every choice must show: under 375 px the chips get smaller instead of scrolling |
 | `.card-title` | A card's heading (19 px). Every card on a screen uses it, so they read the same |
-| `.board-table` | Small number table, best of each row in green and bold |
+| `.board-table` | Small number table, best of each row marked and bold |
 | `.rank`, `.power-rank` | Snorlax's rank: its ball (our drawing, `--ball-*`) and number; only the number where a name doesn't fit |
 | `.player-shinies` | Shiny Log: a player's folded list, with their name, latest three and how many always in sight |
 | `.shiny-grid`, `.shiny-tile` | Shiny Log: a player's shinies; `aria-pressed` to choose, `aria-expanded` for the one open |
@@ -95,9 +107,9 @@ ones to the address in both `index.html` and `sw.js`.
 | `.compare-picked` | Wrapping `.chips` row of the Pokémon being compared, each with a remove icon |
 | `.card`, `.field`, `.pair`, `.hint` | Boxes, labelled inputs, two inputs side by side, small help text |
 | `.field-error`, `aria-invalid` | A wrong value: red border on the input and one line under it saying what fits |
-| `.check` | A tick box in a 48 px row, green border when ticked; a `.hint` inside explains it |
+| `.check` | A tick box in a 48 px row, pink border when ticked; a `.hint` inside explains it |
 | `.scan-card`, `.scan-pics` | A scan's cards; the recording's picture with the app's picture beside it |
-| `.menu` | A button's drop-down list: `.menu-label` group titles, `.menu-main` first highlighted row, `.menu-danger` red row, `.menu-confirm` asks before a removal |
+| `.menu` | A button's drop-down list: `.menu-label` group titles, `.menu-main` first highlighted row, `.menu-danger` the row that removes, grey, `.menu-confirm` asks before a removal |
 
 ## When you change something
 

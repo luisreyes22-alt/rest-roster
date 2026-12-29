@@ -667,7 +667,8 @@
     island, meal, berries: [], bonus: "", event, excluded: [], goal: "strength", sunday: false });
 
   // How strong their best team is during an event on each of islandPlan's islands, the average of the three kinds of dish too.
-  // bonuses: {island: the event's bonus there, or null}. Returns {of, islands: [{island, total, team: [ids]}]}.
+  // bonuses: {island: the event's bonus there, or null}. Returns {of, islands: [{island, total, berries, skills, event, team: [ids]}]}:
+  // berries, skills and event are the parts of total that come from each (the rest is dishes; the event's is inside them).
   function eventIslands(game, roster, week, bonuses, onFound) {
     F.setGame(game);
     const names = fixedIslands(game), islands = [];
@@ -675,9 +676,10 @@
     for (const island of names) {
       const found = PLAN_MEALS.map(meal => {
         const { base, all, solo } = lineUp(game, roster, islandWeek(week, island, meal, bonuses[island] || null));
-        return swapper(base).improve(bestFor(base, all, [], solo, { quick: true }).team, all);
-      });
-      islands.push({ island, total: found.reduce((t, f) => t + f.total, 0) / found.length, team: found.reduce((a, b) => b.total > a.total ? b : a).team.map(m => m.id) });
+        const best = swapper(base).improve(bestFor(base, all, [], solo, { quick: true }).team, all), { berries, skills } = evaluate(best.team, base);
+        return { ...best, berries, skills, event: fromEvent(base, best.team, best.total) };
+      }), mean = part => found.reduce((t, f) => t + f[part], 0) / found.length;
+      islands.push({ island, total: mean("total"), berries: mean("berries"), skills: mean("skills"), event: mean("event"), team: found.reduce((a, b) => b.total > a.total ? b : a).team.map(m => m.id) });
       if (onFound) onFound({ islands: [...islands], of: names.length });
     }
     return { islands, of: names.length };
@@ -841,6 +843,14 @@
     return { team: best.team, locked, bench, times: full.times, passed };
   }
 
+  // How much of a team's strength a day is the event's: the same five on the same week without it
+  function fromEvent(ctx, team, total) {
+    if (!ctx.week.event) return 0;
+    const usual = makeContext(ctx.game, { ...ctx.week, event: null }), same = team.map(m => prepare(m.p, usual));
+    if (ctx.dish) usual.dish = usual.recipes.find(d => d.name === ctx.dish.name);
+    return total - evaluate(same, usual, true).total;
+  }
+
   function describe(ctx, { dish, team, locked, bench, times, passed }, room, withSwaps = true) {
     const full = evaluate(team, ctx, true);
     const span = ctx.week.sunday ? 7 : 1;
@@ -850,7 +860,7 @@
     const used = dish ? dish.needs : [];
     if (!dish) for (const { dish: d, times: t } of full.menu) for (const [x, need] of d.needs) { const u = used.find(u => u[0] === x); if (u) u[1] += need * t / span; else used.push([x, need * t / span]); }
     return {
-      total: full.total, menu,
+      total: full.total, menu, event: fromEvent(ctx, team, full.total),
       dish: dish && dish.name, size: dish && dish.size, value: dish && dish.value, times, berries: full.berries, skills: full.skills,
       needsPotSkill: !!dish && dish.size > room,
       needs: dish ? dish.needs.map(([x, need]) => ({ name: ctx.ingNames[x], need, found: full.supply[x] * span })) : [],
