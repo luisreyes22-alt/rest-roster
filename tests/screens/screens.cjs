@@ -174,10 +174,28 @@ test("Dream Team: finds a team of five and who to raise", async t => {
   });
 });
 
+test("Dream Team: the same five kept and best are one team, conditions are folded, and Who to raise is in both modes", async t => {
+  await open(t, { at: "#team", signedIn: true }, async page => {
+    const best = page.locator(".dt-team").first(), raise = page.getByRole("region", { name: "Who to raise" });
+    await best.getByText("Strongest team", { exact: true }).waitFor();
+    assert.strictEqual(await page.getByRole("group", { name: "Cooking day" }).isVisible(), false);
+    await raise.locator("li").first().waitFor();
+    assert.ok((await page.locator(".dt-team .faces").first().boundingBox()).y < 480, "the team starts too low");
+    for (let i = 0; i < 5; i++) { await page.locator(".member").getByRole("button", { name: /^Keep / }).first().click(); await page.waitForFunction(n => document.querySelectorAll(".kept").length === n && !document.querySelector(".dt-team[aria-busy=true]"), i + 1); }
+    await best.getByText("You already use the best team").waitFor();
+    assert.strictEqual(await page.locator(".team-row", { hasText: "Strongest team" }).count(), 0);
+    await page.getByRole("button", { name: "Biggest dish", exact: true }).click();
+    await best.getByText("Best for this dish").waitFor();
+    await raise.locator("li").first().waitFor();
+    await looksRight(page);
+  });
+});
+
 test("Dishes: each dish with its five, what they find, and back to the same place", async t => {
   await open(t, { at: "#dishes" }, async page => {
     const rows = page.locator(".dish-row"), count = type => JSON.parse(fs.readFileSync(path.join(ROOT, "gameData.json"), "utf8")).recipes.filter(r => r.type === type && r.ingredients.length).length;
     const all = n => page.waitForFunction(n => document.querySelectorAll(".dish-row").length === n && !document.querySelector("main [role=status]"), n);
+    await page.getByRole("button", { name: "Fits my pot" }).click(); // only those that fit, until this is off
     await all(count("salad")); // what Snorlax wants to eat this week
     assert.strictEqual(await rows.first().locator(".face").count(), 5);
     await page.getByRole("button", { name: "Curries & Stews" }).click();
@@ -190,6 +208,13 @@ test("Dishes: each dish with its five, what they find, and back to the same plac
     await page.goBack();
     await rows.first().getByText("This team finds").waitFor();
     assert.strictEqual(await page.getByRole("button", { name: "Curries & Stews" }).getAttribute("aria-pressed"), "true");
+    const strong = (await page.locator(".dish-often b").allInnerTexts()).map(t => +t.replace(/,/g, ""));
+    assert.deepStrictEqual(strong, [...strong].sort((a, b) => b - a));
+    await page.getByLabel("Search dishes").fill("apple");
+    await page.waitForFunction(n => document.querySelectorAll(".dish-row").length < n, strong.length);
+    await page.getByRole("button", { name: "Change them" }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click(); // straight to Change week, and out without changes
+    await page.getByRole("button", { name: "Change week" }).waitFor();
   });
 });
 
@@ -225,8 +250,8 @@ test("Board: on Monday it gives no pace, and it opens on the last season with we
 
 test("Island plan: the islands go in the order of the numbers they show", async t => {
   await open(t, { at: "#plan" }, async page => {
-    const rows = page.locator(".island-row");
-    await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
+    const rows = page.locator(".island-row:not(.island-off)");
+    await page.waitForFunction(() => document.querySelectorAll(".island-row > button:enabled").length === 6);
     // Only one island has its bonus typed, so they go by the strength without it
     const shown = async () => (await rows.allInnerTexts()).map(x => [...x.matchAll(/\d{1,3}(?:,\d{3})+/g)].map(n => +n[0].replace(/,/g, "")));
     const some = await shown();
@@ -247,9 +272,9 @@ async function addsUp(card, total) {
 test("One strength per island: Home, Events and Island plan say the same, and what it's made of", async t => {
   const areaBonus = Object.fromEntries(["Cyan Beach", "Taupe Hollow", "Snowdrop Tundra", "Lapis Lakeside", "Old Gold Power Plant", "Amber Canyon"].map((i, n) => [i, 10 + n * 9]));
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#plan", week: { ...WEEK, areaBonus } }, async page => {
-    await page.waitForFunction(() => document.querySelectorAll(".island-row").length === 6);
+    await page.waitForFunction(() => document.querySelectorAll(".island-row > button:enabled").length === 6);
     const plan = [];
-    for (const row of await page.locator(".island-row").all()) plan.push([await row.locator("b").first().innerText(), numbers(await row.innerText())[1]]);
+    for (const row of await page.locator(".island-row:not(.island-off)").all()) plan.push([await row.locator("b").first().innerText(), numbers(await row.innerText())[1]]);
     assert.deepStrictEqual(plan.map(p => p[1]), plan.map(p => p[1]).sort((a, b) => b - a)); // all typed: by the one with the bonus
     const [island, total] = plan[0], row = page.locator(".island-row").first();
     await row.locator("button").first().click();
