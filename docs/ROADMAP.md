@@ -844,3 +844,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   week look lost. The Board opens on the last season with weeks until the new one has its first. The Box counts what the filters leave.
   What you're missing says who has it covered before who could do better. An event's Drowsy Power is told apart from the Board's number,
   which is Snorlax's strength.
+- 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
+  starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
+  it stops with an error instead of running nonstop, and the schedule is only there to start it again.
