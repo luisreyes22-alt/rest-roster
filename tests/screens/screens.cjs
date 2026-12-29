@@ -438,6 +438,28 @@ test("Shiny Log: each player's list is folded until their name is tapped", async
   });
 });
 
+test("Match Point: hidden until its link is opened; in words, with not spending among the moves, and no percentage", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
+    const card = page.getByRole("region", { name: "Match Point" }), board = () => page.getByRole("button", { name: "Open the Board" }).click();
+    await board();
+    await page.locator("#my-power").waitFor();
+    assert.strictEqual(await card.count(), 0);
+    await page.goto(address + "?again#matchpoint");
+    await page.locator("main h1, main h2").first().waitFor();
+    if (!await page.locator("#my-power").count()) await board();
+    await card.getByText(/^(Favorite|Even|Uphill)$/).first().waitFor();
+    await card.getByText("Don't spend anything").waitFor();
+    assert.doesNotMatch(await card.innerText(), /%/);
+    const moves = await card.locator(".match-moves > li").count();
+    assert.ok(moves >= 1 && moves <= 3, `${moves} moves`);
+    assert.strictEqual((await saved(page, "pks_match_v1")).length, 1);
+    await looksRight(page);
+    await card.getByText("How it has done").click();
+    await card.getByRole("button", { name: "Hide Match Point here" }).click();
+    await card.waitFor({ state: "detached" });
+  });
+});
+
 test("Mondays: Home and the Board open with who won the week; on other days they don't", async t => {
   await open(t, { signedIn: true, time: "2026-12-28T09:00:00-04:00" }, async page => {
     const winner = page.getByRole("region", { name: "Last week's winner" });

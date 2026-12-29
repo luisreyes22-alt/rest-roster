@@ -13,6 +13,7 @@ const ASSETS = [
   "./events.json",
   "./sounds.js",
   "./sync.js",
+  "./matchpoint.js",
   "./cloud.js",
   "./holiday-day.jpg",
   "./holiday-night.jpg",

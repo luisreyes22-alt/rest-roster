@@ -200,6 +200,14 @@ button:disabled { cursor: not-allowed; }
 .box-section { display: flex; align-items: baseline; gap: 8px; margin: 22px 2px 10px; font-size: 17px; font-weight: 800; } .box-section > span { font-size: 14px; font-weight: 700; color: var(--text-secondary); } section:first-child > .box-section { margin-top: 6px; }
 .to-top { position: fixed; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--accent-strong); box-shadow: 0 4px 14px rgba(10, 25, 45, .25); }
 .btn.small { min-height: 44px; padding: 8px 16px; font-size: 14px; }
+/* Match Point */
+.match { margin-bottom: 16px; } .match-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .match h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 800; }
+.match-word { display: flex; align-items: center; gap: 14px; margin: 0; padding: 14px 16px; border-radius: var(--radius-control); background: var(--surface-alt); } .match-word b { display: block; font-size: 22px; line-height: 1.2; } .match-word small { font-size: 14px; color: var(--text-secondary); }
+.match-word > i { color: var(--text-secondary); } .match-word[data-word=favorite] { background: var(--gain-bg); } .match-word[data-word=favorite] > i { color: var(--gain); } .match-word[data-word=uphill] { background: var(--warn-bg); } .match-word[data-word=uphill] > i { color: var(--warn); }
+.match ul, .match ol { list-style: none; margin: 0; padding: 0; } .match-range > li { display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; } .match-range > li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .match-range b { font-variant-numeric: tabular-nums; }
+.match-bar { position: relative; height: 10px; border-radius: 99px; background: var(--surface-alt); } .match-bar > i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--race); } .match-bar > i[data-me] { background: var(--line-1); }
+.match-moves > li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; } .match-moves > li + li { border-top: 1px solid var(--border); } .match-moves > li > :first-child { flex-shrink: 0; margin-top: 2px; color: var(--text-secondary); } .match-moves > li > span { flex: 1; min-width: 0; } .match-moves b { display: block; font-size: 15px; } .match-moves small { display: block; font-size: 13px; color: var(--text-secondary); } .match-moves small[data-help=lot] { color: var(--gain); font-weight: 700; } .match-moves em { flex-shrink: 0; padding: 2px 10px; border-radius: 99px; background: var(--gain-bg); color: var(--gain); font-size: 13px; font-style: normal; font-weight: 800; }
+.match .hint { margin-top: 10px; } .match details { margin-top: 10px; } .match details .btn { margin-top: 10px; } .match-past > li { display: grid; grid-template-columns: 1.2fr .8fr 1.4fr; gap: 8px; padding: 6px 0; font-size: 14px; }
 /* Settings: lines inside one card for each group */
 .set-list { padding: 4px 16px; } .set { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 14px; padding: 10px 0; border: none; background: none; color: var(--text-primary); text-align: left; text-decoration: none; } .set-list > * + * { border-top: 1px solid var(--border); }
 .set > i { flex-shrink: 0; color: var(--text-secondary); } .set-words { flex: 1; min-width: 0; overflow-wrap: anywhere; } .set-words > b { display: block; font-size: 15px; font-weight: 800; } .set-words > small { display: block; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
@@ -808,6 +816,7 @@ main:focus { outline: none; }
 <script src="./events.js"></script>
 <script src="./sounds.js"></script>
 <script src="./sync.js"></script>
+<script src="./matchpoint.js"></script>
 <script src="./cloud.js"></script>
 <script src="./safedata.js"></script>
 <script src="./scanparse.js"></script>

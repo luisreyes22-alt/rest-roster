@@ -36,6 +36,7 @@ const REGIONS = [
   { name: "Paldea", min: 906, max: 99999 },
 ];
 function viewFromAddress() {
+  if (window.location.hash === "#matchpoint") { store.set(MATCH_ON, "1"); return VIEWS.BOARD; } // turns the trial on, on this device
   return knownView(window.location.hash.slice(1));
 }
 // Old links and history can name a screen that's gone: the Pokédex is now What you're missing
@@ -5275,11 +5276,12 @@ function BonusInput({island, week, onSave}) {
   const save = () => { const n = parseInt(text, 10); if (n >= 0) { if (n !== kept) onSave({areaBonus: {...openWeek().areaBonus, [island]: Math.min(MOST_AREA_BONUS, n)}}); } else setText(kept >= 0 ? String(kept) : ""); };
   return <input inputMode="numeric" aria-label={`Your area bonus on ${island}, in %`} placeholder="?" value={text} onChange={e=>setText(e.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={save} onKeyDown={e=>{ if (e.key === "Enter") e.currentTarget.blur(); }}/>;
 }
-function WeekGoal({roster, score, island, week}) {
+function WeekGoal({roster, score, island, week, onRaises}) {
   const S = window.Sync, [mine, save] = useWeek();
   const same = mine.island === island, bonus = mine.areaBonus?.[island], known = bonus >= 0;
   const boost = window.SleepEvents.candyBoost(window.SleepEvents.gameDay());
   const raises = useRaises(roster, mine, !same || !known, boost?.on ? boostPlan(boost.kind) : undefined); // the same list as Home, so it's worked out once
+  useEffect(() => onRaises?.(raises), [raises]);
   // Each day's estimate is kept, to compare it later with what they really added
   const strength = same && known && raises && !raises.partial ? raises.total : 0;
   useEffect(() => {
@@ -5309,6 +5311,54 @@ function WeekGoal({roster, score, island, week}) {
         : !known ? "Type your area bonus above to see how far your strongest team would take you."
         : end.goal && end.pace > end.goal ? "You're adding more than your team's estimate, which doesn't count Sunday's bigger pot or your bag. Check your recipe levels in Dream Team and your area bonus."
         : "An estimate. It doesn't count Sunday's bigger pot or ingredients already in your bag. Change the bonus when it goes up."}</p>
+    </section>
+  );
+}
+
+// ── Match Point ──────────────────────────────────────────────────────────────
+// How the week looks against the group, in words, and whether spending anything is worth it (matchpoint.js). A trial that
+// nobody else sees: it only shows on a device where it was opened with #matchpoint, and nothing of it is sent anywhere.
+const MATCH_ON = "pks_match_on", MATCH_KEY = "pks_match_v1";
+const MATCH_WORDS = {favorite: ["Favorite", "Things look good for you"], even: ["Even", "It could go either way"], uphill: ["Uphill", "You'd need a better week than theirs"]};
+const MATCH_HELP = {same: "Hardly changes your week", little: "Helps a little", lot: "Helps a lot"};
+const MATCH_WAIT = {tuesday: "Monday alone says too little. Come back with Tuesday's numbers.", rivals: "Nobody else has a number to compare with yet.", me: "Post your number, or finish your Dream Team, to see how the week looks."};
+function MatchCard({shared, scores, week, weeks, players, team, step, onHide}) {
+  const M = window.MatchPoint, S = window.Sync;
+  const text = JSON.stringify([scores, week, players, team, step?.gain]);
+  const answer = React.useMemo(() => M.read({scores, me: shared.name, week, weeks, players, team, step}), [text, weeks]);
+  const [record, setRecord] = useState(() => { const r = store.json(MATCH_KEY); return Array.isArray(r) ? r : []; });
+  useEffect(() => { const next = M.note(record, week, answer); if (next !== record) { store.set(MATCH_KEY, JSON.stringify(next)); setRecord(next); } }, [answer]);
+  const past = M.results(record, weeks, shared.name).filter(r => r.week !== week), judged = past.filter(r => r.won !== null);
+  const title = {stay: "Don't spend anything", team: "Use your strongest team", raise: step && `Give ${step.pokemon.name} ${shortNumber(step.candy)} candies`};
+  const note = {stay: "Keep playing as you are", team: "It costs nothing: choose it in Dream Team", raise: step && [`Up to Lv. ${step.to}`, step.price.price, step.price.note].filter(Boolean).join(" · ")};
+  const [word, about] = MATCH_WORDS[answer.word] || [], most = answer.players && Math.max(...answer.players.map(p => p.high));
+  return (
+    <section className="card match" aria-label="Match Point">
+      <div className="match-head"><h2 className="card-title">Match Point</h2><span className="tag"><Icon name="eye-slash" size={14}/>Only on this device</span></div>
+      {answer.wait ? <p>{MATCH_WAIT[answer.wait]}</p> : (
+        <React.Fragment>
+          <p className="match-word" data-word={answer.word}><Icon name={answer.word === "favorite" ? "trend-up" : answer.word === "even" ? "scales" : "mountains"} size={30}/><span><b>{word}</b><small>{about}</small></span></p>
+          <h3>Where each one could end</h3>
+          <ul className="match-range">{answer.players.map((p, i) => (
+            <li key={p.name}><span>{p.name}</span><span className="match-bar" aria-hidden="true"><i data-me={!i || undefined} style={{left: `${p.low / most * 100}%`, width: `max(6px, ${(p.high - p.low) / most * 100}%)`}}/></span><b>{compact(p.low)} to {compact(p.high)}</b></li>
+          ))}</ul>
+          <h3>What you could do</h3>
+          <ol className="match-moves">{answer.moves.map(m => (
+            <li key={m.key} data-best={m.best || undefined}><Icon name={m.key === "stay" ? "piggy-bank" : m.key === "team" ? "poke-dream" : "trend-up"} size={24}/>
+              <span><b>{title[m.key]}</b><small>{note[m.key]}</small>{m.help && <small data-help={m.help}>{MATCH_HELP[m.help]}</small>}</span>{m.best && <em>Best now</em>}</li>
+          ))}</ol>
+          <p className="hint">A guess from everyone's pace and last weeks. It doesn't know what the others will do.</p>
+        </React.Fragment>
+      )}
+      <details><summary>How it has done</summary>
+        {!past.length ? <p className="hint">Each week's first answer is kept here, next to how it ended.</p> : (
+          <React.Fragment>
+            {judged.length > 0 && <p>{judged.filter(r => r.inRange).length} of {judged.length} ended inside the range it gave.</p>}
+            <ul className="match-past">{past.map(r => <li key={r.week}><span>{S.weekLabel(r.week)}</span><b>{MATCH_WORDS[r.word][0]}</b><span>{r.won === null ? "Not closed yet" : `${r.won ? "You won" : "You didn't win"}${r.total ? ` · ${compact(r.total)}` : ""}`}</span></li>)}</ul>
+          </React.Fragment>
+        )}
+        <button className="btn quiet small" onClick={onHide}>Hide Match Point here</button>
+      </details>
     </section>
   );
 }
@@ -5346,6 +5396,10 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
     notify("Saved. Everyone in your group can see it now.");
   }
   const [myWeek, saveWeek] = useWeek(), here = S.placeOf(meta, shared.name);
+  // Match Point goes by the same answer as By Sunday, so it's worked out once
+  const [match, setMatch] = useState(() => store.get(MATCH_ON) === "1"), [raises, setRaises] = useState(null);
+  const known = myWeek.island === here?.island && areaOf(myWeek, here?.island) !== null, by = known ? withArea(myWeek, here.island) : 0;
+  const raise = known && raises ? raises.steps.find(x => x.kind === "candy") : null, raised = raise && roster.find(p => p.id === raise.id);
   const chooseIsland = island => C.setPlace(shared.user, week, placeOn(shared.name, island), warn);
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
@@ -5406,8 +5460,10 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         {myRank ? <p className="rank-now"><Rank island={here.island} power={mine}/>
             <span>{myRank.next ? `${powerText(myRank.next.left)} more for ${myRank.next.name}` : "The highest rank on this island"}</span></p>
           : mine > 0 && !here && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose your island to see your rank.</p>}
-        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={here?.island} week={week}/>
+        <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={here?.island} week={week} onRaises={setRaises}/>
       </section>
+      {match && <MatchCard shared={shared} scores={scores} week={week} weeks={fullBoard.weeks} players={players} team={known && raises ? raises.total * by : 0}
+        step={raised ? {...raise, gain: raise.gain * by, pokemon: raised, price: candyPrice(raised, raise)} : null} onHide={()=>{ store.remove(MATCH_ON); setMatch(false); notify("Match Point is hidden on this device"); }}/>}
 
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
