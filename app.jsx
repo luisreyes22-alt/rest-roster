@@ -6387,26 +6387,17 @@ function App() {
   // Editing starts from the Box, so that's the one lit up
   const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view, inMore = !TABS.some(t => t.id === lit);
   if (gameError) return (
-    <div style={{minHeight:"100vh",padding:"24px 32px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center"}}>
-      <Icon name="warning" size={40} style={{color:"var(--warn)",marginBottom:16}}/>
-      <div style={{fontSize:18,fontWeight:700}}>DrowsyCraft couldn't load</div>
-      <div style={{fontSize:14,color:"var(--text-secondary)",margin:"8px 0 20px"}}>Check your internet connection and try again. Your saved Pokémon are safe.</div>
-      <button className="btn" onClick={()=>window.location.reload()}>Try again</button>
-    </div>
+    <main className="load-error">
+      <Empty title="DrowsyCraft couldn't load" action="Try again" onAction={()=>window.location.reload()}>Check your internet connection. Your saved Pokémon are safe on this device.</Empty>
+    </main>
   );
 
+  const cover = `./holiday-${theme === "dark" ? "night" : "splash"}.jpg`;
   if (!splashDismissed) return (
-    <div className={`splash-screen${splashFading ? " splash-fade-out" : ""}`}
-      onClick={leaveSplash}
-      style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",
-        justifyContent:"center",gap:18,padding:"40px 24px",background:"var(--bg)",textAlign:"center",
-        cursor:gameLoaded?"pointer":"default"}}>
-      <img src="./holiday-splash.jpg" alt="" style={{width:"min(300px, 76vw, 34vh)",aspectRatio:"756 / 1344",borderRadius:"var(--radius-card)",
-        boxShadow:"var(--shadow-card-hover)"}}/>
-      <div className="display" style={{fontSize:26,fontWeight:700,color:"var(--text-primary)"}}>DrowsyCraft</div>
-      <div style={{display:"flex",alignItems:"center",gap:8,fontSize:15,color:"var(--text-secondary)",maxWidth:300}}>
-        <Icon name="moon-stars" size={20} style={{color:"var(--text-muted)"}}/> Putting your week together&hellip;
-      </div>
+    <div className={`splash-screen${splashFading ? " splash-fade-out" : ""}`} onClick={leaveSplash} style={{cursor:gameLoaded?"pointer":"default"}}>
+      <img src={cover} alt="" className="splash-around"/>
+      <img src={cover} alt=""/>
+      <div role="status"><b className="display">DrowsyCraft</b><Icon name="moon-stars" size={18}/> Putting your week together&hellip;</div>
     </div>
   );
 
