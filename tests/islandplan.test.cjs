@@ -192,3 +192,12 @@ test("Nap Island: the levels to look at", () => {
   assert.deepStrictEqual(F.napGoals(mon("a", "Raichu", 51)), [52, 53]);  // Lv. 60 is too far
   assert.deepStrictEqual(F.napGoals(mon("a", "Raichu", F.TOP_LEVEL)), []);
 });
+
+test("Nap Island: early investments, by what they become", () => {
+  assert.ok(F.isEarly(mon("a", "Pichu", 9)) && F.isEarly(mon("a", "Pikachu", 45)) && F.isEarly(mon("a", "Raichu", 29)));
+  assert.ok(!F.isEarly(mon("a", "Raichu", 30)));
+  const box = [mon("weak", "Pichu", 9), mon("baby", "Larvitar", 5), mon("top", "Raichu", F.TOP_LEVEL)], order = F.futureOrder(box);
+  assert.deepStrictEqual(order.map(r => [r.pokemon.id, r.into, r.at]).sort(), [["baby", "Tyranitar", 60], ["weak", "Raichu", 60]]);
+  assert.ok(order[0].power >= order[1].power);
+  assert.strictEqual(F.futureOrder([mon("a", "Raichu", 65)])[0].at, 65);
+});

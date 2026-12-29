@@ -871,4 +871,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   showed. Now only those on the strongest team of some island with most kinds of dish (`DreamTeam.napPicks`), or who'd get on one at a level
   within 8 weeks of naps, ordered by the strength it adds over all islands; a goal further than a week counts for the part of the way
   covered (`Formulas.napOrder`). Who's on this week's team goes last, folded: nobody can be on both. Home uses the same list. Under five
-  Pokémon there are no teams, so it's still Power.
+  Pokémon there are no teams, so it's still Power. Apart (Luis), **Early investments**: who can still evolve or is under Lv. 30
+  (`Formulas.isEarly`), first those Island plan would build, by what they'd add, then the rest by Power at Lv. 60 as the best they
+  become (`futureOrder`). The Box's filters work on both lists; who matches without being on a team shows under them.

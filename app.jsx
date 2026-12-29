@@ -1098,6 +1098,36 @@ const napWay = r => r.way >= 1 ? `Back at Lv. ${r.level}` : `${Math.max(1, Math.
 // What the level gives their teams, as an average over the islands: under half a percent isn't worth a number
 const napGives = r => r.share >= 0.005 ? `+${(r.share * 100).toFixed(1)}% strength at Lv. ${r.to}` : "";
 const NAP_SHOWN = 5;
+// Those no team uses today: who could one day (builds, from Island plan) or, without one, how strong they'd be.
+// rows: [{pokemon, into, at, share, islands}] or [{pokemon, into, at, power}]
+function NapFutureList({rows, label, ticket, onOpen}) {
+  const [count, setCount] = useState(NAP_SHOWN), F = window.Formulas;
+  return (
+    <React.Fragment>
+      <ol aria-label={label} style={{listStyle:"none",display:"grid",gap:10}}>
+        {rows.slice(0, count).map(r => {
+          const p = r.pokemon, level = F.levelWithExp(p, F.napExpPerDay(p.nature, ticket) * NAP_WEEK), what = `${r.into !== p.species ? `as ${r.into} ` : ""}at Lv. ${r.at}`;
+          return (
+            <li key={p.id}>
+              <button className="seed" onClick={()=>onOpen(p.id)}>
+                <PokemonSprite species={p.species} size={52} isShiny={p.isShiny}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <span style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></span>
+                  {r.islands && <span className="helps">{r.islands.map(n => <span key={n}><IslandPicture name={n} size={24} named/></span>)}</span>}
+                  {r.share > 0 ? <span style={{display:"block",fontSize:14,fontWeight:800,color:"var(--gain)"}}>{`+${Math.max(0.1, r.share * 100).toFixed(1)}% strength ${what}`}</span>
+                    : <span style={{display:"block",fontSize:14,fontWeight:700}}>{`${shortNumber(r.power)} Power ${what}`}</span>}
+                  <span style={{display:"block",fontSize:14}}>{level > p.level ? `Back at Lv. ${level}` : "Less than a level in a week"}</span>
+                </span>
+                <Icon name="caret-right" size={14}/>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length > count && <button className="btn quiet wide" style={{marginTop:10,fontSize:14}} onClick={()=>setCount(c => c + 10)}>Show more ({shortNumber(rows.length - count)} left)</button>}
+    </React.Fragment>
+  );
+}
 function NapPickList({picks, onOpen}) {
   const [all, setAll] = useState(false), shown = picks.slice(0, all ? undefined : NAP_SHOWN);
   return (
@@ -1534,7 +1564,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
 
 // Nap Island: who of those on their teams gets the most from a week there, and who is there now
 const NAP_WEEK = 7;
-let napTicket = null;
+let napTicket = null, napEarly = false, napLook = null; // kept while going to a Pokémon and back
 // Who is on Nap Island, kept with the week (pks_week_v1) so it syncs between devices like it:
 // [{id, since: game day "YYYY-MM-DD", ticket}]
 const napStays = () => (openWeek().nap || []);
@@ -1593,7 +1623,18 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   // Without teams to look at (under five Pokémon), who gains the most Power
   const plain = React.useMemo(() => found === false ? expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK) : [], [roster, ticket, found]).filter(r => !away.has(r.pokemon.id));
   const picks = React.useMemo(() => found ? F.napOrder(roster, found, ticket, thisWeeksTeam(week, raises)) : [], [roster, found, ticket, week, raises]).filter(r => !away.has(r.pokemon.id));
-  const free = picks.filter(r => !r.busy), busy = picks.filter(r => r.busy), ranked = found === false ? plain : free;
+  // The filters work on both lists. Early investments only looks among those with a way to go
+  const [early, setEarlyState] = useState(napEarly), [look, setLookState] = useState(napLook || NO_LOOK);
+  const setEarly = v => { napEarly = v; setEarlyState(v); }, setLook = patch => { napLook = {...look, ...patch}; setLookState(napLook); };
+  const looking = !!look.text.trim() || lookCount(look) > 0, fits = r => fitsLook(r.pokemon, look);
+  const pool = roster.filter(p => p.level < F.TOP_LEVEL && !away.has(p.id) && (!early || F.isEarly(p)));
+  const plan = useIslandPlan(roster, !early || found === null), planning = early && plan !== false && !plan?.builds;
+  const builds = early && plan && plan.builds ? plan.builds.map(b => ({pokemon: pool.find(p => p.id === b.id), into: b.into, at: b.to, share: b.share, islands: plan.islands.filter(i => b.gains[i.island] / i.total >= 0.01).map(i => i.island)}))
+    .filter(b => b.pokemon && fits(b)).sort((a, b) => b.share - a.share) : [];
+  const future = React.useMemo(() => early || looking ? F.futureOrder(pool) : [], [roster, stays, early, looking]);
+  const listed = new Set((early ? builds : picks).map(r => r.pokemon.id)), others = future.filter(r => !listed.has(r.pokemon.id) && fits(r));
+  const listKey = JSON.stringify([ticket, early, look]);
+  const free = picks.filter(r => !r.busy), busy = picks.filter(r => r.busy), freeHere = free.filter(fits), busyHere = busy.filter(fits), ranked = found === false ? plain : free;
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState({id: "", since: today});
   const choices = React.useMemo(() => {
@@ -1677,20 +1718,41 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
         <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>
           A week there {ticket ? "with a Relaxing Nap Ticket " : ""}gives {(150 * NAP_WEEK * (ticket ? 4 : 1)).toLocaleString()} EXP, whatever its level. Bring it back after 7 days: before that it gets half.
         </p>
-        {found === null ? <p role="status" className="hint" style={{fontSize:14,margin:"0 2px"}}>Looking at your teams on every island…</p>
-          : found === false ? <ExpGainList ranked={plain} label="Best for Nap Island" onOpen={onOpen}/>
+        <div className="chips fit seg" role="group" aria-label="Who to look for">
+          <button className="chip" aria-pressed={!early} onClick={()=>setEarly(false)}>For your teams</button>
+          <button className="chip" aria-pressed={early} onClick={()=>setEarly(true)}>Early investments</button>
+        </div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}>
+          <input type="search" value={look.text} onChange={e=>setLook({text: e.target.value})} aria-label="Search who to send" placeholder="Name or species" style={{flex:1,minWidth:0}}/>
+          <FilterButton look={look} pool={pool} onChange={setLook}/>
+        </div>
+        <QuickFilters look={look} shiny={pool.some(p => p.isShiny)} onChange={setLook}/>
+        {early ? <React.Fragment>
+          <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{`Those that can still evolve or are under Lv. ${F.EARLY_LEVEL}, by what they'd add to your teams once evolved and at Lv. 60.`}</p>
+          {planning && <p role="status" className="hint" style={{fontSize:14,margin:"0 2px"}}>Looking at what each could become…</p>}
+          {builds.length > 0 && <NapFutureList key={listKey} rows={builds} label="Early investments" ticket={ticket} onOpen={onOpen}/>}
+        </React.Fragment>
+          : found === null ? <p role="status" className="hint" style={{fontSize:14,margin:"0 2px"}}>Looking at your teams on every island…</p>
+          : found === false ? <ExpGainList ranked={plain.filter(fits)} label="Best for Nap Island" onOpen={onOpen}/>
           : <React.Fragment>
             <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>Only those on your strongest teams, or about to be. Who's on Nap Island can't be on your team.</p>
-            <NapPickList key={ticket} picks={free} onOpen={onOpen}/>
-            {free.length === 0 && busy.length > 0 && <p className="card">Everyone worth sending is on this week's team.</p>}
-            {busy.length > 0 && <details style={{marginTop:14}}>
-              <summary>On this week's team ({busy.length})</summary>
+            <NapPickList key={listKey} picks={freeHere} onOpen={onOpen}/>
+            {!looking && free.length === 0 && busy.length > 0 && <p className="card">Everyone worth sending is on this week's team.</p>}
+            {busyHere.length > 0 && <details style={{marginTop:14}}>
+              <summary>On this week's team ({busyHere.length})</summary>
               <p className="hint" style={{fontSize:14,margin:"6px 2px 10px"}}>They'd leave it for the week. Better when you change islands.</p>
-              <NapPickList key={ticket} picks={busy} onOpen={onOpen}/>
+              <NapPickList key={listKey} picks={busyHere} onOpen={onOpen}/>
             </details>}
-            {picks.length === 0 && <p className="card">Nobody on your teams gains strength from a week there.</p>}
+            {!looking && picks.length === 0 && <p className="card">Nobody on your teams gains strength from a week there.</p>}
           </React.Fragment>}
-        {found === false && ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
+        {others.length > 0 && !planning && found !== null && (early || found) && <React.Fragment>
+          <h3 style={{fontSize:15,margin:"18px 2px 4px"}}>{looking ? "Others that match" : "Others with a future"}</h3>
+          <p className="hint" style={{fontSize:14,margin:"0 2px 10px"}}>{early ? "They wouldn't change your strongest teams much. The strongest at Lv. 60 go first." : "Your strongest teams don't use them. The strongest at Lv. 60 go first."}</p>
+          <NapFutureList key={listKey} rows={others} label="Others" ticket={ticket} onOpen={onOpen}/>
+        </React.Fragment>}
+        {looking && !planning && found !== null && !pool.some(p => fitsLook(p, look)) && <p className="card">Nobody in your Box matches, or they can't go any higher.</p>}
+        {early && !looking && !planning && !builds.length && !others.length && <p className="card">Nobody in your Box can still evolve or is under Lv. 30.</p>}
+        {!early && !looking && found === false && ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone is at the highest level we can count.</div>}
       </div>
       </div>
     </div>

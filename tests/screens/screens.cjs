@@ -12,6 +12,7 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "..", ".."), FAILED = path.join(ROOT, "screens-failed");
 execFileSync(process.execPath, [path.join(ROOT, "scripts", "make-test-roster.cjs")], { cwd: ROOT, stdio: "ignore" });
 const BOX = JSON.parse(fs.readFileSync(path.join(ROOT, "test-roster.json"), "utf8"));
+const GAME = require("../../gameData.json");
 const WEEK = { island: "Cyan Beach", meal: "salad", pot: 69, berries: ["", "", ""], bonus: "", dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: 30, areaBonus: { "Cyan Beach": 20 },
   have: { shards: 900000, candy: { Bulbasaur: 900, Squirtle: 900, Charmander: 900 } } };
 const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 640, "dark"], "computer, light": [1440, 900, "light"], "computer, dark": [1440, 900, "dark"] };
@@ -130,6 +131,18 @@ test("Nap Island: suggests who their teams use, whoever is on this week's apart,
     assert.ok(picks.length > 0);
     const first = (await rows.first().innerText()).match(/(\S.*) Lv\.\s\d+/)[1].trim();
     assert.ok(!team.map(name).includes(first));
+    // Filters: who matches without being on a team shows too, only shiny ones here
+    const shiny = BOX.filter(p => p.isShiny && p.level < 70).map(p => p.name), names = async () => (await page.locator("main li .seed").allInnerTexts()).map(t => t.match(/(\S.*) Lv\.\s\d+/)[1].trim());
+    await page.getByRole("button", { name: "Shiny" }).click();
+    await page.getByRole("list", { name: "Others" }).waitFor();
+    assert.deepStrictEqual((await names()).sort(), shiny.sort());
+    await page.getByRole("button", { name: "Shiny" }).click();
+    // Early investments: only those who can evolve or are at a low level
+    await page.getByRole("button", { name: "Early investments" }).click();
+    await page.getByText("Looking at what each could become…").waitFor({ state: "detached" });
+    const early = await names(), low = BOX.filter(p => p.level < 30 || GAME.species[p.species].remainingEvolutions > 0).map(p => p.name);
+    assert.ok(early.length > 0 && early.every(n => low.includes(n)), early.join());
+    await looksRight(page);
     await page.evaluate(() => { location.hash = "home"; });
     await page.getByText(`Send ${first} to Nap Island`).waitFor();
   });
