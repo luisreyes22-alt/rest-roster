@@ -60,7 +60,7 @@ async function open(t, { size = "phone, light", at = "#home", box = BOX, week = 
       if (signedIn) localStorage.setItem("pks_cloud", JSON.stringify({ uid: "u1", base: {} }));
     }, [JSON.stringify(box), JSON.stringify(week), signedIn]);
     await page.goto(address + at);
-    await page.locator("main h1, main h2").first().waitFor();
+    await enter(page);
     try {
       await use(page);
       assert.deepStrictEqual(errors, []);
@@ -70,6 +70,11 @@ async function open(t, { size = "phone, light", at = "#home", box = BOX, week = 
       throw e;
     }
   } finally { await context.close(); }
+}
+// The splash waits for a tap
+async function enter(page) {
+  await page.getByRole("button", { name: /Tap to continue|Toca para continuar/ }).click();
+  await page.locator("main h1, main h2").first().waitFor();
 }
 const saved = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 // Nothing wider than the screen, and no screen that stopped working
@@ -101,7 +106,7 @@ for (const size of Object.keys(SIZES)) for (const signedIn of [false, true])
 test("in Spanish: every screen opens, with no English sentences left, and Settings turns it off", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     await page.evaluate(() => { location.hash = "settings"; });
-    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("switch", { name: /En español/ }).click(); await enter(page);
     await page.getByRole("heading", { name: "Ajustes" }).first().waitFor();
     const left = new Set();
     for (const screen of Object.keys(SCREENS)) {
@@ -113,10 +118,19 @@ test("in Spanish: every screen opens, with no English sentences left, and Settin
     }
     assert.deepStrictEqual([...left], []);
     await page.evaluate(() => { location.hash = "settings"; });
-    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("switch", { name: /En español/ }).click(); await enter(page);
     await page.getByRole("heading", { name: "Settings" }).first().waitFor();
   });
 });
+test("the splash waits for a tap, and Enter works too", t => open(t, {}, async page => {
+  await page.reload();
+  const splash = page.getByRole("button", { name: /Tap to continue/ });
+  await splash.waitFor();
+  await page.clock.runFor(10000);
+  assert.strictEqual(await splash.count(), 1);
+  await page.keyboard.press("Enter");
+  await page.locator("main h1, main h2").first().waitFor();
+}));
 test("someone new, with an empty Box, can open every screen", t => open(t, { box: [], week: {} }, visitAll));
 
 test("Nap Island: suggests who their teams use, whoever is on this week's apart, and Home says the same", async t => {
@@ -494,7 +508,7 @@ test("Match Point: hidden until its link is opened; in words, with not spending 
     await page.locator("#my-power").waitFor();
     assert.strictEqual(await card.count(), 0);
     await page.goto(address + "?again#matchpoint");
-    await page.locator("main h1, main h2").first().waitFor();
+    await enter(page);
     if (!await page.locator("#my-power").count()) await board();
     await card.getByText(/^(Favorite|Even|Uphill)$/).first().waitFor();
     await card.getByText("Don't spend anything").waitFor();
@@ -576,8 +590,8 @@ test("Home: going up a place on the Board is said once", async t => {
     await first.waitFor();
     assert.strictEqual(await up.count(), 0); // the first time there's nothing to compare with
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("pks_place")); localStorage.setItem("pks_place", JSON.stringify({ ...p, place: 3 })); });
-    await page.reload(); await up.waitFor();
-    await page.reload(); await first.waitFor();
+    await page.reload(); await enter(page); await up.waitFor();
+    await page.reload(); await enter(page); await first.waitFor();
     assert.strictEqual(await up.count(), 0);
   });
 });
