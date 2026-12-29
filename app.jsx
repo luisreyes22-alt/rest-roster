@@ -795,13 +795,13 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
   );
   return (
     <div className="mon-stats">
-      <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,marginBottom:10}}>
+      {!folded && <React.Fragment><div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,marginBottom:10}}>
         <span style={{fontSize:16,fontWeight:800}}>Power{atLevel ? ` at Lv. ${atLevel}` : ""}</span>
         <b style={{fontSize:24,color:"var(--text-primary)"}}>{Math.round(power.total).toLocaleString()}</b>
       </div>
       <RadarBar label="Berries"     value={Math.round(power.berries)}     max={barMax} color="var(--specialty-berries)"/>
       <RadarBar label="Ingredients" value={Math.round(power.ingredients)} max={barMax} color="var(--specialty-ingredients)"/>
-      <RadarBar label={`Main Skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/>
+      <RadarBar label={`Main Skill (Lv. ${power.skillLevel || 1})`} value={Math.round(power.skill)} max={barMax} color="var(--specialty-skills)"/></React.Fragment>}
       {mintTotal >= power.total * 1.03 && (
         <div style={{display:"flex",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"var(--gain)"}}>
           <Icon name="leaf" size={15}/> With a mint: {Math.round(mintTotal).toLocaleString()} (+{Math.round((mintTotal / power.total - 1) * 100)}%)
@@ -828,27 +828,18 @@ function MonHead({pokemon, right, size, ...button}) {
   );
 }
 
-// comparison: {power, mintTotal, max} from Compare, where the rank matters and the details are folded
-function PokemonCard({pokemon, rank, tied, onAddToRoster, inRoster, onRemoveFromRoster, onEdit, onUpdateIngredient, comparison}) {
-  const power = comparison ? comparison.power : powerOf(pokemon);
-  const barMax = comparison ? comparison.max : Math.max(1, power.berries, power.ingredients, power.skill);
+// One of the compared, under the table that has the numbers: who it is, what its mint would do, and its details folded
+function PokemonCard({pokemon, rank, tied, power, mintTotal, onAddToRoster, inRoster}) {
+  const first = rank === 0 || tied;
   return (
-    <div className="card" style={rank === 0 || tied ? {border:"2px solid var(--gold-line)"} : undefined}>
-      {rank !== undefined && (
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-          <span className={rank === 0 || tied ? "tag first" : "tag"}>{(rank === 0 || tied) && <Icon name="crown" size={14}/>}{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
-        </div>
-      )}
+    <div className="card" style={first ? {border:"2px solid var(--gold-line)"} : undefined}>
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+        <span className={first ? "tag first" : "tag"}>{first && <Icon name="crown" size={14}/>}{tied ? "Tied for #1" : rank === 0 ? "#1 Best choice" : `#${rank + 1}`}</span>
+      </div>
       <MonHead pokemon={pokemon}/>
-      <div style={{marginTop:14}}>
-        <PokemonStats pokemon={pokemon} power={power} barMax={barMax} mintTotal={comparison?.mintTotal} folded={!!comparison} onUpdateIngredient={onUpdateIngredient}/>
-        {(onEdit || onRemoveFromRoster || (onAddToRoster && !inRoster)) && (
-          <div style={{display:"flex",gap:10,marginTop:20,flexWrap:"wrap"}}>
-            {onAddToRoster && !inRoster && <button className="btn" style={{flex:1}} onClick={()=>onAddToRoster(pokemon)}><Icon name="plus" size={16}/> Save to my Box</button>}
-            {onEdit && <button className="btn quiet" style={{flex:1}} onClick={()=>onEdit(pokemon)}><Icon name="pencil-simple" size={16}/> Edit</button>}
-            {onRemoveFromRoster && <RemoveButton className="btn danger" style={{flex:1}} onRemove={()=>onRemoveFromRoster(pokemon.id)}/>}
-          </div>
-        )}
+      <div style={{marginTop:10}}>
+        <PokemonStats pokemon={pokemon} power={power} mintTotal={mintTotal} folded/>
+        {!inRoster && <button className="btn wide" style={{marginTop:14}} onClick={()=>onAddToRoster(pokemon)}><Icon name="plus" size={16}/> Save to my Box</button>}
       </div>
     </div>
   );
@@ -979,6 +970,7 @@ function WhatChanged({pokemon: p, onDone}) {
     <div>
       <h3 className="bar">Did it change?</h3>
       <p className="hint" style={{fontSize:14,marginBottom:10}}>Tap what you did in the game and its page updates by itself.</p>
+      {(main || sub || mint) && <p className="heads-up"><Icon name="warning" size={18}/><span>In the game, a seed or a mint can't be undone.</span></p>}
       <div style={{display:"grid",gridTemplateColumns:`repeat(${evolutions.length > 2 ? 2 : 1}, minmax(0, 1fr))`,gap:8}}>
         {buttons.map(([label, change, words, price]) => <button key={label} className="btn quiet wide" style={{fontSize:15}} onClick={()=>onDone(p, change, words, price)}>{label}</button>)}
       </div>
@@ -1075,11 +1067,11 @@ function ExpGainList({ranked, count = 8, most = count, label, onOpen}) {
               {best && <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>}
               <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
                 <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
-                <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{shortNumber(r.gain)}</span>
+                <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{shortNumber(r.gain)} Power</span>
               </span>
               <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
                 <span style={{whiteSpace:"nowrap"}}>Reaches Lv. {r.to}</span>
-                <span style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{gainPct(r)}% more Power</span>
+                <span style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{gainPct(r)}% more</span>
               </span>
               {r.unlock && <span style={{display:"block",fontSize:14,marginTop:5}}>Unlocks its Lv. {r.unlock} {unlockName(r.unlock)}</span>}
             </span>
@@ -1499,7 +1491,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
 
 // Nap Island: who gains the most Power from a week there, and who is there now
 const NAP_WEEK = 7;
-let napTicket = false;
+let napTicket = null;
 // Who is on Nap Island, kept with the week (pks_week_v1) so it syncs between devices like it:
 // [{id, since: game day "YYYY-MM-DD", ticket}]
 const napStays = () => (openWeek().nap || []);
@@ -1548,9 +1540,9 @@ function NapStayCard({stay, pokemon, today, onBack, onOpen}) {
 
 function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   const F = window.Formulas, today = window.SleepEvents.gameDay();
-  const [ticket, setTicketState] = useState(napTicket);
-  const setTicket = t => { napTicket = t; setTicketState(t); };
+    const setTicket = t => { napTicket = t; setTicketState(t); };
   const [stays, setStays] = useNapStays();
+  const [ticket, setTicketState] = useState(napTicket ?? !!stays[0]?.ticket); // until chosen, as the one who is there now went
   const here = stays.map(s => ({stay: s, pokemon: roster.find(p => p.id === s.id)})).filter(x => x.pokemon);
   const away = new Set(here.map(x => x.pokemon.id));
   const ranked = React.useMemo(() => expGains(roster, p => F.napExpPerDay(p.nature, ticket) * NAP_WEEK), [roster, ticket]).filter(r => !away.has(r.pokemon.id));
@@ -1574,11 +1566,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Nap Island" onBack={onBack}/>
-      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="island" size={52} style={{color:"var(--text-muted)"}}/>
-        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to send to Nap Island.</p>
-        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
-      </div>
+      <Empty title="Nobody to send yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here who to send to Nap Island.</Empty>
     </div>
   );
   const ago = daysUntil(today, pick.since);
@@ -1592,8 +1580,9 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
       </div>
 
       <div className="nap-cols">
+      <div>
+      <h2 className="bar">On Nap Island now</h2>
       <section className="card" style={{marginBottom:16}}>
-        <h2 className="card-title">On Nap Island now</h2>
         {here.length > 0 && <div style={{display:"grid",gap:8}}>
           {here.map(x => <NapStayCard key={x.pokemon.id} stay={x.stay} pokemon={x.pokemon} today={today} onBack={()=>back(x)} onOpen={onOpen}/>)}
         </div>}
@@ -1633,6 +1622,7 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
           </div>
         )}
       </section>
+      </div>
 
       <div>
         <h2 className="bar">Who to send</h2>
@@ -2379,6 +2369,8 @@ const COMPARE_GROUPS = ["region", "specialty", "type", "sleep", "skill"];
 // species owned more than once with one tap.
 function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) {
   const picked = new Set(compared.map(p => p.id));
+  const bar = useRef(), stuck = useStuck(bar);
+  const [opened, setOpened] = useState(null); // the species whose copies are being chosen
   const query = plainText(search.trim());
   const matches = query
     ? roster.filter(p => plainText(p.name).includes(query) || plainText(p.species).includes(query))
@@ -2419,12 +2411,10 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
 
   return (
     <div>
-      <div style={{position:"relative",marginBottom:14}}>
-        <Icon name="search" size={18} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text-muted)"}}/>
-        <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box"
-          placeholder="Search by name or species" style={{paddingLeft:32}}/>
+      <div ref={bar} className="box-search" data-stuck={stuck || undefined}>
+        <div><Icon name="search" size={18}/>
+        <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Search your Box" placeholder="Search by name or species"/></div>
       </div>
-
       {query && matches.length === 0 && (
         <div style={{fontSize:14,color:"var(--text-secondary)",padding:"8px 0 16px"}}>No Pokémon in your Box match "{search.trim()}".</div>
       )}
@@ -2460,15 +2450,22 @@ function ComparePicker({roster, compared, onChange, onDone, search, setSearch}) 
           )}
           <div className="dex-grid">
             {entries.map(([species, list]) => (
-              <button key={species} aria-label={`Compare your ${list.length} ${species}`}
-                onClick={()=>{ onChange([...compared.filter(c => !list.some(p => p.id === c.id)), ...list]); if (onDone) onDone(); }}
-                style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"12px 6px",
-                  background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"var(--radius-control)",color:"var(--text-primary)"}}>
-                <PokemonSprite species={species} size={44}/>
-                <span style={{fontSize:13,fontWeight:600,lineHeight:1.2,textAlign:"center"}}>{species}</span>
-                <span style={{position:"absolute",top:6,right:6,background:"var(--accent)",color:"var(--on-accent)",
-                  fontSize:13,fontWeight:700,borderRadius:10,padding:"1px 7px"}}>{list.length}</span>
-              </button>
+              <React.Fragment key={species}>
+                <button className="dex-pick" aria-label={`Your ${list.length} ${species}`} aria-expanded={opened === species} onClick={()=>setOpened(o => o === species ? null : species)}>
+                  <PokemonSprite species={species} size={44}/>
+                  <span>{species}</span>
+                  <b>{list.length}</b>
+                </button>
+                {opened === species && (
+                  <div className="dex-copies" role="group" aria-label={`Your ${list.length} ${species}`}>
+                    {[...list].sort((a, b) => powerOf(b).total - powerOf(a).total).map(pickRow)}
+                    <div>
+                      {list.some(p => !picked.has(p.id)) && <button className="btn quiet small" onClick={()=>onChange([...compared.filter(c => !list.some(p => p.id === c.id)), ...list])}>Choose all {list.length}</button>}
+                      {onDone && compared.length > 1 && <button className="btn small" onClick={onDone}>Compare {compared.length}</button>}
+                    </div>
+                  </div>
+                )}
+              </React.Fragment>
             ))}
           </div>
           </div>
@@ -2501,6 +2498,7 @@ function ComparePicked({compared, onChange, children}) {
   );
 }
 
+let compareAt = null; // "now" when another screen compared them as they are today
 function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onClear, onGoAdd, onBack}) {
   const [adding, setAdding] = useState(false);
   // Kept here so the search survives going from picking to results
@@ -2508,7 +2506,8 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   const pickerOpen = adding && compared.length > 0;
   const highest = Math.max(1, ...compared.map(p => p.level || 1));
   const levels = COMPARE_LEVELS.filter(lv => lv >= highest);
-  const [chosen, setTarget] = useState(null);
+  const [chosen, setTarget] = useState(compareAt);
+  useEffect(() => { compareAt = null; }, []);
   const target = chosen === "now" || levels.includes(chosen) ? chosen : (levels[0] || "now");
   if (compared.length < 2 && roster.length > 0) {
     const counts = {};
@@ -2516,7 +2515,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
     const repeats = Object.entries(counts).some(([sp, n]) => n > 1 && GAME.species[sp]);
     return (
       <div className="narrow compare-pick">
-        <PageHead title="Compare" onBack={onBack}>{repeats ? "Tap a Pokémon you have more than one of, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
+        <PageHead title="Compare" onBack={onBack}>{repeats ? "Tap one you have several of and choose which, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
         {compared.length === 1 && (
           <React.Fragment>
             <ComparePicked compared={compared} onChange={onChange}/>
@@ -2536,12 +2535,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   if (compared.length === 0) return (
     <div className="narrow">
       <PageHead title="Compare" onBack={onBack}/>
-      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-compare" size={52} style={{color:"var(--text-muted)"}}/>
-        <div style={{fontSize:19,fontWeight:800,margin:"8px 0 4px"}}>Nothing to compare yet</div>
-        <p style={{marginBottom:20}}>Add the Pokémon you have in the game, then see here which one to raise.</p>
-        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
-      </div>
+      <Empty title="Nothing to compare yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here which one to raise.</Empty>
     </div>
   );
 
@@ -2552,7 +2546,6 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   // Within half a percent is a tie: no winner to pick
   const tiedWithFirst = r => first.power.total > 0 && Math.round((first.power.total / Math.max(1, r.power.total) - 1) * 100) === 0;
   const tied = lead !== null && tiedWithFirst(second);
-  const max = Math.max(1, ...ranked.flatMap(r => [r.power.berries, r.power.ingredients, r.power.skill]));
   // Someone who would overtake the leader once minted (the leader may be minted too)
   const bestMinted = [...ranked].sort((a,b) => (b.mintTotal || b.power.total) - (a.mintTotal || a.power.total))[0];
   const when = target === "now" ? "right now" : `at Lv. ${target}`;
@@ -2583,7 +2576,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
         <div style={{fontSize:16,fontWeight:600,color:"var(--text-primary)"}}>{tied ? `${nameOf(first)} and ${nameOf(second)}` : nameOf(first)}</div>
         {lead !== null && (
           <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:2}}>
-            {tied ? "Tied: either one is as good" : lead < 0.05 ? `Nearly tied with ${nameOf(second)} (+${Math.round(lead * 100)}%)` : `${Math.round(lead * 100)}% ahead of ${nameOf(second)}`}
+            {tied ? "Tied: less than 1% apart, so either one is as good" : `${Math.round(lead * 100)}% ahead of ${nameOf(second)}`}
           </div>
         )}
         {mintGain >= 3 && (
@@ -2610,7 +2603,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
       <div className="card-grid">
       {ranked.map((r, i) => (
         <div key={r.pokemon.id} id={`cmp-${r.pokemon.id}`} style={{scrollMarginTop:80}}>
-          <PokemonCard pokemon={r.pokemon} rank={i} tied={i > 0 && tiedWithFirst(r) || (i === 0 && tied)} comparison={{power: r.power, mintTotal: r.mintTotal, max}}
+          <PokemonCard pokemon={r.pokemon} rank={i} tied={i > 0 && tiedWithFirst(r) || (i === 0 && tied)} power={r.power} mintTotal={r.mintTotal}
             onAddToRoster={onAddToRoster} inRoster={rosterIds.has(r.pokemon.id)}/>
         </div>
       ))}
@@ -2661,20 +2654,20 @@ function seedReasons(item, r) {
 }
 
 let seedsShown = {item: "main", all: false}; // so Back from a Pokémon returns to the same list
+const SEEDS_SHOWN = 10;
 function SeedsView({roster, onBack, onGoAdd, onOpen}) {
   const [{item, all}, setShown] = useState(seedsShown);
   const show = next => { seedsShown = next; setShown(next); };
   const ranked = React.useMemo(() => window.Formulas.rankItem(roster, item), [roster, item]);
   const {label, does, check, none} = SEED_ITEMS[item];
-  const shown = ranked.slice(0, all ? 40 : 8), more = Math.min(ranked.length, 40) - shown.length;
+  // The best one is who adds the most to this week's team, the same answer as Home's. The rest go by their own Power
+  const [week] = useWeek(), boost = window.SleepEvents.candyBoost(window.SleepEvents.gameDay()), raises = useRaises(roster, week, false, boost?.on ? boostPlan(boost.kind) : undefined);
+  const step = raises && raises.steps?.find(s => s.kind === item), first = step && roster.find(p => p.id === step.id), waiting = raises === null || !!raises?.partial;
+  const list = ranked.filter(r => r.pokemon.id !== first?.id), count = all || SEEDS_SHOWN, shown = list.slice(0, count), more = Math.min(SEEDS_SHOWN, list.length - shown.length);
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Seeds & Mints" onBack={onBack}/>
-      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="plant" size={52} style={{color:"var(--text-muted)"}}/>
-        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here who to use a seed or mint on.</p>
-        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
-      </div>
+      <Empty title="Nobody to use them on yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here who gets the most from a seed or a mint.</Empty>
     </div>
   );
   return (
@@ -2684,23 +2677,34 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
         {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>show({item: k, all: false})}>{v.label}</button>)}
       </div>
       <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>{does}
-        <span style={{display:"block",marginTop:4,fontWeight:700,color:"var(--text-primary)"}}>Can't be undone: check its {check} in the game first.</span>
       </p>
+      <p className="heads-up"><Icon name="warning" size={20}/><span><b>It can't be undone.</b> Check its {check} in the game before you use it.</span></p>
+      <h2 className="bar">For your team</h2>
+      {first ? (
+        <button className="seed" data-best onClick={()=>onOpen(first.id)}>
+          <PokemonSprite species={first.species} size={68} isShiny={first.isShiny}/>
+          <span style={{flex:1,minWidth:0}}>
+            <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>
+            <span style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={first}/></span>
+            <span style={{display:"block",fontSize:16,fontWeight:800,color:"var(--gain)"}}><Icon name="barbell" size={15} style={{verticalAlign:"-2px"}}/> {stepGain(step, withArea(week, week.island))}</span>
+            <span style={{display:"block",fontSize:14,marginTop:4}}>{stepTitle(step)}</span>
+          </span>
+        </button>
+      ) : <p className="hint" role="status" style={{fontSize:14}}>{waiting ? "Seeing who adds the most to this week's team…" : raises === false ? "Finish this week's choices in Dream Team to see who helps it the most." : "Nobody would make this week's team stronger with one. Keep it, or see who gains the most Power below."}</p>}
+      <h2 className="bar">By their own Power</h2>
       {ranked.length === 0 && <div className="card" style={{textAlign:"center"}}>{none}</div>}
       <ol className="seed-list" aria-label={`Best for a ${label}`}>
-        {shown.map((r, i) => (
+        {shown.map(r => (
           <li key={r.pokemon.id}>
-            <button className="seed" data-best={i === 0 || undefined} onClick={()=>onOpen(r.pokemon.id)}>
-              <PokemonSprite species={r.pokemon.species} size={i === 0 ? 68 : 52} isShiny={r.pokemon.isShiny}/>
+            <button className="seed" onClick={()=>onOpen(r.pokemon.id)}>
+              <PokemonSprite species={r.pokemon.species} size={52} isShiny={r.pokemon.isShiny}/>
               <span style={{flex:1,minWidth:0}}>
-                {i === 0 && <span className="tag best" style={{marginBottom:4}}><Icon name="trend-up" size={14}/>Best choice</span>}
                 <span style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
                   <span style={{minWidth:0,fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={r.pokemon}/></span>
-                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{shortNumber(r.gain)}</span>
+                  <span style={{whiteSpace:"nowrap",textAlign:"right",fontSize:17,fontWeight:800,color:"var(--gain)"}}>+{Math.max(1, Math.round(r.gain / r.before * 100))}% Power</span>
                 </span>
                 <span style={{display:"flex",flexWrap:"wrap",columnGap:10,fontSize:13,color:"var(--text-secondary)"}}>
                   <span style={{whiteSpace:"nowrap",minWidth:0,maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis"}}>{r.pokemon.name !== r.pokemon.species && `${r.pokemon.species} · `}<span style={{color:SPECIALTY_COLOR[r.pokemon.specialty],fontWeight:700}}>{r.pokemon.specialty === "All" ? "All-rounder" : r.pokemon.specialty}</span></span>
-                  <span style={{marginLeft:"auto",whiteSpace:"nowrap"}}>{Math.max(1, Math.round(r.gain / r.before * 100))}% more Power</span>
                 </span>
                 {seedReasons(item, r).map((t, n) => <span key={t} style={{display:"block",fontSize:14,lineHeight:1.4,marginTop:n ? 1 : 5,color:n ? "var(--text-secondary)" : "var(--text-primary)"}}>{t}</span>)}
               </span>
@@ -2708,7 +2712,7 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
           </li>
         ))}
       </ol>
-      {more > 0 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>show({item, all: true})}>Show {more} more</button>}
+      {more > 0 && <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>show({item, all: count + SEEDS_SHOWN})}>Show {more} more</button>}
       <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Only Pokémon among your strongest of their specialty are shown, at the level they have today.</p>
     </div>
   );
@@ -3590,24 +3594,28 @@ const COVER_GROUPS = [
   { state: "weak",    title: "Could be better" },
   { state: "good",    title: "You're covered" },
 ];
+const COVERED_FROM = 0.7; // of a really good one: under this there's still something worth doing about it
+const coverState = r => !r.have.length ? "missing" : r.share < COVERED_FROM ? "weak" : "good";
 let missingShown = "ingredients"; // kept while going to a Pokémon and back
 const islandsOf = berry => Object.entries(GAME.islands).filter(([, i]) => !i.expert && i.berries.includes(berry)).map(([name]) => name);
 
 function CoverRow({row, berries, copies, onOpen}) {
-  const {name, state, have, raise, look} = row;
+  const {name, have, raise, look} = row, state = coverState(row);
   const share = Math.min(100, Math.round(row.share * 100)), island = berries && islandsOf(name)[0];
   const evolves = raise && raise.into !== raise.pokemon.species;
   const level = window.Formulas.COVER_LEVEL;
   const step = raise && `raise ${raise.pokemon.name}${raise.pokemon.level < level ? ` to Lv. ${level}` : ""}${evolves ? `${raise.pokemon.level < level ? " as" : " into"} ${raise.into}` : ""}`;
-  const advice = raise ? state === "good" ? `${have[0].pokemon.name} has it covered. To do even better, ${step}` : `R${step.slice(1)}`
-    : state !== "good" ? `Look for ${look[0]}` : `${have[0].pokemon.name} has it covered`;
+  // One piece of advice. Having the best species already isn't enough by itself: theirs may not bring this, or bring little
+  const mine = copies[look[0]] || 0;
+  const advice = state === "good" ? `${have[0].pokemon.name} has it covered` : raise ? `R${step.slice(1)}`
+    : mine ? `Look for another ${look[0]}: ${mine > 1 ? `your ${mine} bring` : "yours brings"} too little${berries ? "" : ` ${name}`}` : `Look for ${look[0]}`;
   return (
     <li>
       <details className="card cover">
         <summary>
           <span className="bubble" style={{width:48,height:48}}>{berries ? <BerryIcon name={name} size={32}/> : <IngredientIcon name={name} size={32}/>}</span>
           <span style={{flex:1,minWidth:0}}>
-            <span style={{display:"block",fontSize:16,fontWeight:800,lineHeight:1.25}}>{name}{berries && " Berry"}</span>
+            <span className="cover-name"><b>{name}{berries && " Berry"}</b>{state !== "missing" && <span data-state={state}>{share}%</span>}</span>
             <span style={{display:"block",fontSize:14,lineHeight:1.35,color:"var(--text-secondary)",overflowWrap:"anywhere"}}>{advice}</span>
             <span className="cover-bar" role="img" aria-label={`${share}% of a really good one`}><span data-state={state} style={{width:`${share}%`}}/></span>
           </span>
@@ -3623,7 +3631,7 @@ function CoverRow({row, berries, copies, onOpen}) {
               <span style={{color:"var(--text-secondary)"}}>{Math.round(h.share * 100)}%</span><Icon name="caret-right" size={14}/>
             </button>
           ))}
-          {raise && <h3>Worth raising</h3>}
+          {raise && <h3>{state === "good" ? "Even better" : "Worth raising"}</h3>}
           {raise && (
             <button className="home-row" onClick={()=>onOpen(raise.pokemon.id)}>
               <PokemonSprite species={raise.pokemon.species} size={36} isShiny={raise.pokemon.isShiny}/>
@@ -3653,11 +3661,7 @@ function MissingView({roster, onBack, onGoAdd, onOpen}) {
   if (roster.length === 0) return (
     <div className="narrow">
       <PageHead title="Missing" onBack={onBack}/>
-      <div className="card" style={{textAlign:"center",padding:"34px 20px"}}>
-        <Icon name="poke-search" size={52} style={{color:"var(--text-muted)"}}/>
-        <p style={{margin:"8px 0 20px"}}>Add the Pokémon you have in the game, then see here which ingredients and berries you still need someone for.</p>
-        <button className="btn wide" onClick={onGoAdd}>Add Pokémon</button>
-      </div>
+      <Empty title="Nothing to check yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here which ingredients and berries you still need someone for.</Empty>
     </div>
   );
   return (
@@ -3666,7 +3670,8 @@ function MissingView({roster, onBack, onGoAdd, onOpen}) {
       <div className="chips fit seg" role="group" aria-label="Show">
         {[["ingredients", "Ingredients"], ["berries", "Berries"]].map(([k, label]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>choose(k)}>{label}</button>)}
       </div>
-      {COVER_GROUPS.map(g => ({...g, list: rows.filter(r => r.state === g.state)})).filter(g => g.list.length).map(g => (
+      <p className="hint" style={{margin:"0 2px 14px",fontSize:14}}>The % compares your best one today with a really good one: the best species for it at Lv. {window.Formulas.COVER_LEVEL}, with a Nature and Sub Skill that help.</p>
+      {COVER_GROUPS.map(g => ({...g, list: rows.filter(r => coverState(r) === g.state)})).filter(g => g.list.length).map(g => (
         <section key={g.state}>
           <h2 className="bar">{g.title} ({g.list.length})</h2>
           <ul className="cover-list">
@@ -3674,7 +3679,6 @@ function MissingView({roster, onBack, onGoAdd, onOpen}) {
           </ul>
         </section>
       ))}
-      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>The bar compares your best one today with a really good one: the best species for it at Lv. {window.Formulas.COVER_LEVEL}, with a Nature and Sub Skill that help.</p>
     </div>
   );
 }
@@ -4896,7 +4900,7 @@ function BuildRow({build: b, pokemon: p, islands, share, have, onOpen}) {
 // ── Who can go ───────────────────────────────────────────────────────────────
 // Pokémon that another of theirs can replace (Formulas.canGo). Nothing is removed from here.
 const GO_SHOWN = 10;
-function WhoCanGoView({roster, onBack, onOpen, onCompare}) {
+function WhoCanGoView({roster, onBack, onOpen, onCompare, notify}) {
   const plan = useIslandPlan(roster), [week, save] = useWeek(), [count, setCount] = useState(GO_SHOWN);
   const small = roster.length < 5, checked = small || plan && !plan.partial, keep = (week.keep || []).filter(id => roster.some(p => p.id === id));
   const found = React.useMemo(() => {
@@ -4907,29 +4911,39 @@ function WhoCanGoView({roster, onBack, onOpen, onCompare}) {
   }, [roster, checked, plan, week]);
   const list = found ? found.list : [];
   return (
-    <div className="narrow">
+    <div className="narrow work">
       <PageHead title="Who can go" onBack={onBack}>Another of yours does their job better</PageHead>
-      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>You'll never see shinies, legendaries, event Pokémon, anyone on your teams or worth building on any island, or those you tap Keep on.</p>
+      <details className="rules">
+        <summary>How they're chosen</summary>
+        <ul>
+          <li><b>Another of the same line is better.</b> At least the same level, more or equal Power at Lv. 60, and nothing lost in its specialty or its team Sub Skills.</li>
+          <li><b>Some never show.</b> Shinies, legendaries, event Pokémon, anyone on your teams or worth building on any island, and the ones you keep.</li>
+          <li><b>Look before letting one go.</b> It can be a little behind in the rest, and the game can't bring it back.{found && found.unknown > 0 ? ` ${found.unknown} with missing details ${found.unknown > 1 ? "aren't" : "isn't"} counted.` : ""}</li>
+        </ul>
+      </details>
       {!small && plan === false && <div className="card" role="alert">Your teams couldn't be checked, so nobody is suggested. Reload the app and try again.</div>}
       {!checked && plan !== false && <p role="status" className="hint" style={{textAlign:"center",fontSize:14}}>Checking your teams on every island first…</p>}
-      {found && list.length === 0 && <div className="card" style={{textAlign:"center"}}>Everyone in your Box has something the others don't.</div>}
+      {found && list.length === 0 && <Empty title="Nobody to let go">Everyone in your Box has something the others don't.</Empty>}
       {list.length > 0 && <h2 className="bar">{list.length} Pokémon</h2>}
-      <ul style={{...listStyle, gap:10}}>
+      <ul className="go-list">
         {list.slice(0, count).map(({pokemon: p, better, more}) => (
           <li key={p.id} className="go">
-            <button onClick={()=>onOpen(p.id)}>
-              <PokemonSprite species={p.species} size={60}/>
-              <span style={{flex:1,minWidth:0}}>
-                <b style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></b>
-                <span className="go-better"><PokemonSprite species={better.species} size={28} isShiny={better.isShiny}/><span>Better: <b><NameLv p={better}/></b></span></span>
-                <span style={{display:"block",fontSize:14,color:"var(--text-secondary)"}}>{more >= 0.005 ? `${Math.round(more * 100)}% more Power at Lv. 60` : "The same Power at Lv. 60"}</span>
-              </span>
-              <Icon name="caret-right" size={14}/>
-            </button>
-            <div>
-              <button className="btn quiet" aria-label={`Compare ${p.name} with ${better.name}`} onClick={()=>onCompare([p, better])}>Compare</button>
-              <button className="btn quiet" aria-label={`Keep ${p.name}`} onClick={()=>save({keep: [...keep, p.id]})}>Keep</button>
-            </div>
+            <details>
+              <summary>
+                <PokemonSprite species={p.species} size={60}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <b style={{display:"block",fontSize:17,fontWeight:800,overflowWrap:"anywhere"}}><NameLv p={p}/></b>
+                  <span className="go-better"><PokemonSprite species={better.species} size={34} isShiny={better.isShiny}/><span>Better: <b><NameLv p={better}/></b><small>{more >= 0.005 ? `${Math.round(more * 100)}% more Power at Lv. 60 with today's Main Skill` : "The same Power at Lv. 60"}</small></span></span>
+                </span>
+                <Icon name="caret-down" size={14}/>
+              </summary>
+              <div>
+                <ScreenLink className="btn quiet small" to={VIEWS.ROSTER} onGo={()=>onOpen(p.id)}>See {p.name}</ScreenLink>
+                <ScreenLink className="btn quiet small" to={VIEWS.ROSTER} onGo={()=>onOpen(better.id)}>See the better one, Lv. {better.level}</ScreenLink>
+                <button className="btn quiet small" aria-label={`Keep ${p.name}`} onClick={()=>{ const before = keep; save({keep: [...keep, p.id]}); notify(`${p.name} stays: it won't show here again`, () => save({keep: before})); }}><Icon name="lock" size={16}/> Keep it</button>
+              </div>
+            </details>
+            <button className="btn quiet wide small" aria-label={`Compare ${p.name} with ${better.name}`} onClick={()=>onCompare([p, better])}><Icon name="poke-compare" size={18}/> Compare the two</button>
           </li>
         ))}
       </ul>
@@ -4942,7 +4956,6 @@ function WhoCanGoView({roster, onBack, onOpen, onCompare}) {
           </div>
         </section>
       )}
-      <p className="hint" style={{margin:"18px 2px 0",fontSize:14}}>Better means the same line, at least the same level, more or equal Power, and nothing lost in its specialty or its team Sub Skills, whatever they evolve into. It can be a little behind in the rest, so compare them before letting one go: the game can't bring it back.{found && found.unknown > 0 ? ` ${found.unknown} with missing details ${found.unknown > 1 ? "aren't" : "isn't"} counted.` : ""}</p>
     </div>
   );
 }
@@ -6476,7 +6489,7 @@ function App() {
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.PLAN && <IslandPlanView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.DISHES && <DishesView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onChangeWeek={()=>{ changeWeekFirst = true; go(VIEWS.TEAM); }} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
-        {view === VIEWS.GO && <WhoCanGoView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onOpen={id=>go(VIEWS.ROSTER, id)} onCompare={list=>{ setCompared(list); go(VIEWS.COMPARE); }}/>}
+        {view === VIEWS.GO && <WhoCanGoView notify={showToast} roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onOpen={id=>go(VIEWS.ROSTER, id)} onCompare={list=>{ compareAt = "now"; setCompared(list); go(VIEWS.COMPARE); }}/>}
         {view === VIEWS.ROSTER && (
           <RosterView roster={roster} cloud={cloud} onRemove={removeWithUndo} onEdit={startEdit}
             openId={sheet} onOpen={openSheet} onClose={()=>goBack(VIEWS.ROSTER)} onGo={go}

@@ -476,6 +476,51 @@ test("History: a square for each week opens its card, and removing one is behind
   });
 });
 
+test("Seeds: the warning, the best for the team apart, and ten more at a time", async t => {
+  const box = Array.from({ length: 3 }, (_, k) => BOX.map(p => ({ ...p, id: p.id + "-" + k }))).flat();
+  await open(t, { at: "#seeds", box }, async page => {
+    const rows = page.locator(".seed-list > li");
+    await page.getByText("It can't be undone.").waitFor();
+    await page.getByRole("heading", { name: "For your team" }).waitFor();
+    assert.strictEqual(await rows.count(), 10);
+    await page.getByRole("button", { name: /^Show \d+ more$/ }).click();
+    assert.ok(await rows.count() > 10 && await rows.count() <= 20);
+    assert.match(await rows.first().innerText(), /\+\d+% Power/);
+    await looksRight(page);
+  });
+});
+
+test("Who can go: one button to compare, and Keep can be undone", async t => {
+  const weak = BOX.slice(0, 14).map(p => ({ ...p, id: p.id + "z", name: p.species, level: Math.max(5, p.level - 15), isShiny: false, mainSkillLevel: 1, subSkills: {} }));
+  await open(t, { at: "#go", box: [...BOX, ...weak] }, async page => {
+    const cards = page.locator(".go");
+    await cards.first().waitFor({ timeout: 90000 });
+    const n = await cards.count();
+    await cards.first().locator("summary").click();
+    await cards.first().getByRole("button", { name: /^Keep / }).click();
+    await page.waitForFunction(n => document.querySelectorAll(".go").length === n - 1, n);
+    assert.strictEqual((await saved(page, "pks_week_v1")).keep.length, 1);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(n => document.querySelectorAll(".go").length === n, n);
+    await looksRight(page);
+    await cards.first().getByRole("button", { name: /^Compare / }).click();
+    await page.getByRole("button", { name: "Now", exact: true, pressed: true }).waitFor(); // the same measure that put them here
+    await looksRight(page);
+  });
+});
+
+test("Compare: a species opens its copies, to choose one by one", async t => {
+  const twin = { ...BOX[0], id: "twin", level: 12 };
+  await open(t, { at: "#compare", box: [...BOX, twin] }, async page => {
+    await page.locator(".dex-pick").first().click();
+    const copies = page.locator(".dex-copies");
+    assert.strictEqual(await page.locator(".compare-picked .chip").count(), 0);
+    await copies.getByRole("button", { name: "Choose all 2" }).click();
+    await page.getByRole("table").waitFor();
+    await looksRight(page);
+  });
+});
+
 test("Events: four weeks with today marked, and each bar goes to its event", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#events" }, async page => {
     const calendar = page.getByRole("region", { name: "The next four weeks" });

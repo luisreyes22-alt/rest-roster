@@ -395,6 +395,13 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 .cover > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
 .cover > summary::-webkit-details-marker { display: none; }
 .cover[open] > summary > i { transform: rotate(180deg); }
+.cover-name { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; font-size: 16px; line-height: 1.25; } .cover-name > span { font-size: 15px; font-weight: 700; color: var(--text-secondary); } .cover-name > [data-state=weak] { color: var(--warn); } .cover-name > [data-state=good] { color: var(--info); }
+/* Something to know before doing it */
+.heads-up { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-control); background: var(--warn-bg); font-size: 14px; } .heads-up > i { flex-shrink: 0; color: var(--warn); }
+.rules { margin-bottom: 14px; font-size: 14px; } .rules ul { display: grid; gap: 8px; margin: 6px 0 4px; padding-left: 20px; }
+.go-list { list-style: none; display: grid; gap: 10px; align-items: start; }
+.dex-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--text-primary); } .dex-pick > span:last-of-type { font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; } .dex-pick > b { position: absolute; top: 6px; right: 6px; padding: 1px 7px; border-radius: 10px; background: var(--surface-alt); font-size: 13px; } .dex-pick[aria-expanded=true] { border-color: var(--accent); background: var(--accent-soft); }
+.dex-copies { grid-column: 1 / -1; padding: 10px; border-radius: var(--radius-control); background: var(--surface-alt); } .dex-copies > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .cover-bar { display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: var(--surface-alt); overflow: hidden; }
 .cover-bar > span { display: block; height: 100%; border-radius: 8px; background: var(--info); }
 .cover-bar > [data-state=weak] { background: var(--gold-line); }
@@ -404,7 +411,7 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 .cover-look > li { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .cover-look .hint { font-weight: 500; }
 /* Compare: the chosen ones as chips, and a short table to read them side by side */
-.compare-picked { flex-wrap: wrap; }
+.compare-picked { flex-wrap: wrap; } @media (max-width: 899px) { .compare-picked { gap: 6px; } .compare-picked .chip { min-height: 44px; padding: 4px 8px; font-size: 13px; } }
 .compare-picked .chip { flex: 0 0 auto; }
 .compare-table th[scope=row] button { min-height: 44px; padding: 0; border: none; background: none; color: var(--accent-strong); font: inherit; font-weight: 700; text-align: left; }
 .compare-table th[scope=row] button > * { display: block; line-height: 1.25; } .compare-table th[scope=row] button > span { overflow-wrap: anywhere; white-space: normal; }
@@ -603,9 +610,9 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .steps b { display: block; font-weight: 800; }
 /* Who can go: the one leaving is the big one, and its buttons are inside its card */
 .go { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.go > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 8px; border: none; border-radius: inherit; background: none; color: var(--text-primary); text-align: left; }
+.go { padding-bottom: 12px; } .go > .btn { width: calc(100% - 28px); margin: 0 14px; } .go summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px 8px; list-style: none; font-weight: 500; } .go summary::-webkit-details-marker { display: none; } .go details[open] > summary > i { transform: rotate(180deg); }
 .go-better { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 14px; }
-.go > div { display: flex; gap: 8px; padding: 0 14px 12px; } .go > div > .btn { flex: 1; min-height: 44px; padding: 8px 12px; font-size: 14px; }
+.go-better small { display: block; font-size: 13px; color: var(--text-secondary); } .go details > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 10px; } .go details > div > .btn { flex: 1 1 auto; text-decoration: none; }
 .card.fold { padding-top: 4px; padding-bottom: 4px; } .card.fold[open] { padding-bottom: 16px; } .card.fold > summary { font-size: 16px; }
 /* The bin's drawing lines up with the card's edge and its title; the space to tap is bigger */
 .nature-now { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); } .nature-now:has(> :empty) { display: none; }
@@ -770,11 +777,10 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .home-col:not(:has(> *)) { display: none; }
   .app-content .compare-page { max-width: 1040px; }
   .seed-list { grid-template-columns: 1fr 1fr; }
-  .cover-list { grid-template-columns: 1fr 1fr; }
+  .cover-list, .go-list { grid-template-columns: 1fr 1fr; } .nap-cols > div > .bar { margin-top: 0; }
   .app-content .narrow.dishes-page { max-width: 1040px; } .dish-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
   .dish-side { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; } .dish-side .island-more { padding: 14px 0 0; }
   .seed-list > li { display: flex; }
-  .seed-list > li:first-child { grid-column: 1 / -1; }
   /* Who it is and its Nature on the left, its skills on the right: both end about level */
   .add-cols { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 0 28px; align-items: start; } .add-cols > :nth-child(2) { grid-column: 2; grid-row: 1 / 3; } .add-cols > :nth-child(2) > .bar { margin-top: 0 !important; } .add-cols > :nth-child(3) { grid-column: 1; }
   .add-cols .add-stats { margin-top: 10px; }
