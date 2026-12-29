@@ -22,6 +22,8 @@ const ASSETS = [
   "./scanparse.js",
   "./scanreader.js",
   "./shinylook.js",
+  "./spanish.js",
+  "./spanish.txt",
   "./app.js",
   "./gameData.json",
   "./species-sprite-ids.json",

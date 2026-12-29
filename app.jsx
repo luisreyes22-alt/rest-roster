@@ -1368,7 +1368,7 @@ function EventCalendar({events, moons, today}) {
   const see = id => { const el = document.getElementById("event-" + id); el?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); el?.focus({preventScroll: true}); };
   return (
     <section className="card calendar" aria-label="The next four weeks">
-      <div className="cal-days" aria-hidden="true">{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
+      <div className="cal-days" aria-hidden="true">{[...(window.Spanish.on ? "LMXJVSD" : "MTWTFSS")].map((d, i) => <span key={i}>{d}</span>)}</div>
       {[0, 1, 2, 3].map(k => {
         const days = Array.from({length: 7}, (_, i) => add(monday, k * 7 + i)), here = things.filter(t => t.from <= days[6] && t.to >= days[0]).sort((a, b) => !!a.moon - !!b.moon || a.from.localeCompare(b.from));
         return (
@@ -3177,6 +3177,7 @@ function RosterView({roster, cloud, onRemove, onEdit, onGoAdd, onGo, onImport, o
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 // One line of Settings. on: it's a switch; action: the word on its button; neither: only something to read
+const LANG_KEY = "pks_lang"; // "es": the app in Spanish, see spanish.js
 function Setting({icon, title, children, on, action, disabled, onClick}) {
   const words = <span className="set-words"><b>{title}</b>{children && <small>{children}</small>}</span>, pic = <Icon name={icon} size={22}/>;
   return on !== undefined ? <button className="set" role="switch" aria-checked={on} disabled={disabled} onClick={onClick}>{pic}{words}<span className="knob" aria-hidden="true"/></button>
@@ -3212,6 +3213,7 @@ function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, showB
           <div className="card set-list">
             <Setting icon="moon-stars" title="Dark theme" on={theme === "dark"} onClick={onTheme}/>
             <Setting icon={sound ? "speaker-high" : "speaker-slash"} title="Sounds" on={!!sound} onClick={onSound}/>
+            <Setting icon="globe" title="En español" on={window.Spanish.on} onClick={()=>{ store.set(LANG_KEY, window.Spanish.on ? "en" : "es"); window.location.reload(); }}>Los nombres del juego siguen en inglés</Setting>
           </div>
           {(cloud.ready || cloud.user) && (
             <React.Fragment>
@@ -5891,6 +5893,7 @@ function App() {
     return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   });
   const [roster, setRoster]         = useState(openRoster);
+  React.useMemo(() => window.Spanish.keepAlways(roster.map(p => p.name)), [roster]);
   const [board, setBoard]           = useState(openBoard);
   const [damaged, setDamaged]       = useState(() => [ROSTER_KEY, BOARD_KEY].filter(k => store.get(DAMAGED[k]) !== null));
   const [backup, setBackup]         = useState(() => store.json(BACKUP_KEY) || {});
@@ -5995,7 +5998,7 @@ function App() {
     // The events kept here come with the game data; then what the site says now (sw.js answers "no-store" from the site)
     let asked = 0; // when the site last answered: once an hour is enough
     const events = options => fetch("./events.json", options).then(r => r.ok ? r.json() : null)
-      .then(data => { if (options && data) asked = Date.now(); if (window.SleepEvents.setEvents(data)) forceRerender(v => v+1); }).catch(() => {}); // no internet: the ones it has
+      .then(data => { if (options && data) asked = Date.now(); if (window.SleepEvents.setEvents(data)) forceRerender(v => v+1); window.Spanish.keepAlways(window.SleepEvents.EVENTS.map(e => e.name)); }).catch(() => {}); // no internet: the ones it has
     const latest = () => { if (!document.hidden && Date.now() - asked > 36e5) events({cache: "no-store"}); };
     const kept = events();
     kept.then(latest);
@@ -6003,7 +6006,8 @@ function App() {
     fetch("./gameData.json")
       .then(r => r.json())
       .then(data => kept.then(() => data))
-      .then(data => { GAME = data; window.Formulas.setGame(data); setGameLoaded(true); })
+      .then(data => window.Spanish.ready.then(() => data))
+      .then(data => { GAME = data; window.Spanish.keep(data); window.Formulas.setGame(data); setGameLoaded(true); })
       .catch(() => setGameError(true));
     fetch("./species-sprite-ids.json")
       .then(r => r.json())
@@ -6390,9 +6394,9 @@ function App() {
     if (view === VIEWS.BOARD && !showBoard) { window.history.replaceState({view: VIEWS.HOME}, "", "#home"); setView(VIEWS.HOME); }
   }, [view, showBoard]);
   useEffect(() => {
-    document.title = SCREEN_TITLES[view] ? `${SCREEN_TITLES[view]} · DrowsyCraft` : "DrowsyCraft · Pokémon Sleep companion";
+    document.title = window.Spanish.say(SCREEN_TITLES[view] ? `${SCREEN_TITLES[view]} · DrowsyCraft` : "DrowsyCraft · Pokémon Sleep companion");
     document.body.dataset.view = view;
-  }, [view]);
+  }, [view, gameLoaded]);
   // Every screen has one name and one place: these groups are the sidebar on a computer, and More on a phone
   const SCREENS = {
     [VIEWS.HOME]: "poke-home", [VIEWS.BOARD]: "poke-trophy", [VIEWS.TEAM]: "poke-dream", [VIEWS.EVENTS]: "moon-stars", [VIEWS.PLAN]: "map-trifold", [VIEWS.DISHES]: "cooking-pot",

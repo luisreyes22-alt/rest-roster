@@ -97,6 +97,25 @@ async function visitAll(page) {
 
 for (const size of Object.keys(SIZES)) for (const signedIn of [false, true])
   test(`every screen opens: ${size}${signedIn ? ", signed in" : ""}`, t => open(t, { size, signedIn }, visitAll));
+test("in Spanish: every screen opens, with no English sentences left, and Settings turns it off", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.evaluate(() => { location.hash = "settings"; });
+    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("heading", { name: "Ajustes" }).first().waitFor();
+    const left = new Set();
+    for (const screen of Object.keys(SCREENS)) {
+      await page.evaluate(to => { location.hash = to; }, screen);
+      await page.locator("main h1:visible, main h2:visible").first().waitFor();
+      await page.waitForTimeout(700);
+      await looksRight(page);
+      for (const m of await page.evaluate(() => [...window.Spanish.missing])) if (/\b(the|your|you|with|from|and|this|is|are|for|of|it|not|by)\b/i.test(m)) left.add(`${screen}: ${m}`);
+    }
+    assert.deepStrictEqual([...left], []);
+    await page.evaluate(() => { location.hash = "settings"; });
+    await page.getByRole("switch", { name: /En español/ }).click();
+    await page.getByRole("heading", { name: "Settings" }).first().waitFor();
+  });
+});
 test("someone new, with an empty Box, can open every screen", t => open(t, { box: [], week: {} }, visitAll));
 
 test("Box: I used candies updates the Pokémon and what they have, and Undo gives it back", async t => {
