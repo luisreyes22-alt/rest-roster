@@ -118,6 +118,23 @@ test("in Spanish: every screen opens, with no English sentences left, and Settin
 });
 test("someone new, with an empty Box, can open every screen", t => open(t, { box: [], week: {} }, visitAll));
 
+test("Nap Island: suggests who their teams use, whoever is on this week's apart, and Home says the same", async t => {
+  await open(t, { at: "#nap" }, async page => {
+    const rows = page.getByRole("list", { name: "Best for Nap Island" }).first().getByRole("button");
+    await rows.first().waitFor();
+    for (const text of await rows.allInnerTexts()) assert.match(text, /On your team on \d of 6 islands|Gets on your team at Lv\./);
+    await page.getByText(/^On this week's team \(\d\)$/).click();
+    await page.getByText("They'd leave it for the week.").waitFor();
+    await looksRight(page);
+    const { picks } = await saved(page, "pks_nap_v1"), team = (await saved(page, "pks_raise_v1"))[0].team, name = id => BOX.find(p => p.id === id).name;
+    assert.ok(picks.length > 0);
+    const first = (await rows.first().innerText()).match(/(\S.*) Lv\.\s\d+/)[1].trim();
+    assert.ok(!team.map(name).includes(first));
+    await page.evaluate(() => { location.hash = "home"; });
+    await page.getByText(`Send ${first} to Nap Island`).waitFor();
+  });
+});
+
 test("Box: I used candies updates the Pokémon and what they have, and Undo gives it back", async t => {
   await open(t, { at: "#roster" }, async page => {
     const before = await saved(page, "pks_roster_v2"), one = before.find(p => p.species === "Venusaur");
