@@ -460,6 +460,33 @@ test("Match Point: hidden until its link is opened; in words, with not spending 
   });
 });
 
+test("History: a square for each week opens its card, and removing one is behind Edit", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    const cards = page.locator(".week-card"), squares = page.locator(".map-year button");
+    await cards.first().waitFor();
+    assert.strictEqual(await squares.count(), await cards.count());
+    assert.strictEqual(await page.getByRole("button", { name: "Remove" }).count(), 0);
+    await squares.first().click();
+    await page.waitForFunction(() => document.activeElement.classList.contains("week-card"));
+    await cards.first().getByRole("button", { name: /^Edit the week/ }).click();
+    await cards.first().getByRole("button", { name: "Remove" }).waitFor();
+    await looksRight(page);
+  });
+});
+
+test("Events: four weeks with today marked, and each bar goes to its event", async t => {
+  for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, at: "#events" }, async page => {
+    const calendar = page.getByRole("region", { name: "The next four weeks" });
+    assert.strictEqual(await calendar.locator(".cal-day").count(), 28);
+    assert.match(await calendar.locator("[data-today]").innerText(), /30/);
+    await calendar.getByRole("button", { name: "Good Sleep Day" }).click();
+    await page.waitForFunction(() => document.activeElement.id === "event-moon");
+    await looksRight(page);
+  });
+});
+
 test("Mondays: Home and the Board open with who won the week; on other days they don't", async t => {
   await open(t, { signedIn: true, time: "2026-12-28T09:00:00-04:00" }, async page => {
     const winner = page.getByRole("region", { name: "Last week's winner" });

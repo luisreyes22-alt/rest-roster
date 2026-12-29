@@ -287,7 +287,7 @@ button:disabled { cursor: not-allowed; }
 .brings [data-kind=favorite] .brings-pic { box-shadow: 0 0 0 2px var(--gain); }
 .brings-pic > i:nth-child(2) { position: absolute; right: -5px; bottom: -4px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--gain); color: var(--surface); }
 /* What an event gives: a drawing, the number and what it is */
-.gives { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.gives { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
 .gives > li { flex: 1 1 128px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-control); background: var(--surface-alt); }
 .gives > li > span:first-child { flex-shrink: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--text-secondary); }
 .gives > [data-kind=skill] > span:first-child, .gives > [data-kind=levels] > span:first-child, .gives > [data-kind=shards] > span:first-child { color: var(--specialty-skills); } .gives > [data-kind=ingredients] > span:first-child, .gives > [data-kind=candy] > span:first-child, .gives > [data-kind=dish] > span:first-child, .gives > [data-kind=pot] > span:first-child { color: var(--specialty-ingredients); }
@@ -557,12 +557,22 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .helps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; font-size: 14px; font-weight: 800; color: var(--gain); } .helps > span { display: inline-flex; align-items: center; gap: 5px; }
 .home-go > ul { list-style: none; display: grid; gap: 12px; margin: 12px 0 8px; } .home-go > ul > li { position: relative; min-height: 64px; padding-left: 76px; font-size: 14px; } .home-go > ul > li > .island-pic { position: absolute; left: 0; top: 0; } .home-go > ul > li > b, .home-go > ul > li > .hint { display: block; } .home-go > ul > li > b { margin-top: 2px; font-size: 16px; font-weight: 800; }
 .go-to { border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-alt); font-size: 14px; }
-.go-to[data-pick] { border-color: var(--border-strong); background: var(--surface); }
+.go-to[data-mine] { border: 2px solid var(--accent); background: var(--surface); } .go-to .tag { margin-right: 10px; } .go-to .tag.mine { color: var(--accent-strong); }
+.unit { white-space: nowrap; }
 .go-to summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; list-style: none; font-weight: 500; line-height: 1.4; }
 .go-to summary::-webkit-details-marker { display: none; } .go-to summary b, .go-to summary .hint { display: block; } .go-to summary b { font-size: 16px; font-weight: 800; } .go-to summary .tag { margin-bottom: 4px; }
 .go-to details[open] > summary > i { transform: rotate(180deg); }
 .go-to-more { display: grid; gap: 8px; padding: 0 12px 12px; } .go-to-more h5 { font-size: 14px; font-weight: 800; }
-.go-to-mons { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px 4px; } .go-to-mons li { display: grid; justify-items: center; gap: 2px; text-align: center; font-size: 13px; line-height: 1.25; }
+.event-mons { margin-top: 6px; } .event-mons ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .event-mons li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px 4px 0; border-left: 3px solid transparent; padding-left: 6px; } .event-mons li[data-new] { border-left-color: var(--accent); } .event-mons li > span { min-width: 0; } .event-mons b { display: block; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; } .event-mons .on { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; } .event-mons .hint { margin-top: 8px; }
+.event-card { margin-bottom: 12px; } .event-card, #event-moon, .week-card { scroll-margin-top: 76px; outline: none; } .event-card:focus-visible, #event-moon:focus-visible, .week-card:focus { outline: 3px solid var(--accent); }
+/* Four weeks: the days, and under them a bar for each thing that's on */
+.calendar { margin-bottom: 16px; padding: 12px 14px; } .cal-days, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 0; } .cal-days > span { text-align: center; font-size: 13px; font-weight: 700; color: var(--text-secondary); } .cal-week { padding: 6px 0; } .cal-week + .cal-week { border-top: 1px solid var(--border); }
+.cal-day { grid-row: 1; display: grid; place-items: center; min-height: 28px; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; } .cal-day[data-past] { color: var(--text-muted); font-weight: 500; } .cal-day[data-today] > span:last-child { min-width: 30px; padding: 2px 6px; border-radius: 99px; background: var(--accent); color: var(--on-accent); text-align: center; }
+.cal-bar { min-width: 0; min-height: 30px; margin: 0 2px; display: flex; align-items: center; gap: 5px; padding: 2px 9px; border: none; border-radius: 8px; background: var(--info-bg); color: var(--info); font-size: 13px; font-weight: 800; text-align: left; position: relative; } .cal-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cal-bar[data-moon] { background: color-mix(in srgb, var(--event-line) 18%, var(--surface)); color: var(--event-line); } .cal-bar[data-open*=l] { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; } .cal-bar[data-open*=r] { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; } .cal-bar::after { content: ""; position: absolute; inset: -6px 0; }
+/* History: a year in squares, and a card for each week */
+.year-map { margin-bottom: 16px; } .map-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 14px; font-weight: 700; } .map-key > li { display: flex; align-items: center; gap: 6px; } .map-key i { width: 14px; height: 14px; border-radius: 4px; }
+.map-year { margin-bottom: 10px; } .map-year > b { display: block; font-size: 14px; } .map-year > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); margin: 0 -3px; } .map-year button { padding: 3px; min-height: 38px; border: none; background: none; } .map-year button > span { display: grid; place-items: center; height: 100%; min-height: 32px; border-radius: 6px; color: var(--surface); font-size: 13px; font-weight: 800; }
+.week-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; margin: -8px 0 2px; } .week-top h2 { font-size: 16px; font-weight: 800; } .week-card p { margin: 0 0 4px; min-height: 24px; } .week-won { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; } .week-won > i { color: var(--gold-icon); } .week-card .none { color: var(--text-muted); } .week-card .btn { margin-top: 10px; }
 .island-more { display: grid; gap: 8px; padding: 0 14px 12px; }
 .empty { padding: 30px 22px 24px; text-align: center; } .empty > img { border-radius: 50%; box-shadow: 0 0 0 6px var(--accent-soft); } .empty h2 { margin-top: 16px; font-size: 20px; font-weight: 800; } .empty p { max-width: 36ch; margin: 16px auto 20px; } .empty h2 + p { margin-top: 6px; }
 .area-table { padding: 0 16px; } .area-table > summary { display: flex; align-items: center; gap: 10px; min-height: 60px; list-style: none; line-height: 1.35; } .area-table > summary::-webkit-details-marker { display: none; } .area-table > summary > span { flex: 1; } .area-table > summary b { display: block; font-size: 16px; } .area-table > summary small { font-size: 13px; font-weight: 500; color: var(--text-secondary); } .area-table[open] > summary > i { transform: rotate(180deg); }
@@ -598,7 +608,6 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .go > div { display: flex; gap: 8px; padding: 0 14px 12px; } .go > div > .btn { flex: 1; min-height: 44px; padding: 8px 12px; font-size: 14px; }
 .card.fold { padding-top: 4px; padding-bottom: 4px; } .card.fold[open] { padding-bottom: 16px; } .card.fold > summary { font-size: 16px; }
 /* The bin's drawing lines up with the card's edge and its title; the space to tap is bigger */
-.btn.week-trash { min-height: 44px; padding: 0 12px; font-size: 14px; } .week-trash:not([data-sure]) { margin: -10px -12px -6px 0; gap: 0; }
 .nature-now { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); } .nature-now:has(> :empty) { display: none; }
 details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-size: 15px; }
 .scan-card { margin-bottom: 14px; }
@@ -774,7 +783,8 @@ details > summary { cursor: pointer; font-weight: 800; padding: 12px 0; font-siz
   .dt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 0 20px; align-items: start; }
   .dt-cols > * { grid-column: 1; } .dt-cols > .dt-team { grid-column: 2; grid-row: 1 / 4; } .dt-cols > .dt-raise { grid-column: 1 / -1; grid-row: 4; }
   .dt-raise .raise-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start; }
-  .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 16px; align-items: start; } .board-more { grid-column: 1 / -1; columns: 2; column-gap: 16px; } .board-more > * { break-inside: avoid; }
+  .player-shinies[open] { grid-column: 1 / -1; }
 }
 @media (min-width: 1400px) {
   .app-content { padding-right: 48px; }
@@ -789,7 +799,7 @@ main:focus { outline: none; }
 @media (min-width: 900px) {
   .app-nav { overflow-y: auto; }
   .nav-foot { display: block; margin-top: auto; padding: 20px 12px 10px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
-  .app-nav .nav-foot a { display: inline; padding: 0; font-size: 12px; color: var(--accent-strong); font-weight: 700; text-decoration: underline; }
+  .app-nav .nav-foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-size: 12px; color: var(--accent-strong); font-weight: 700; text-decoration: underline; }
   .home-shortcuts { display: none; }
   /* The sidebar is always there: no second way to the same screens, and Back only where the screen has none in it */
   .box-tools, .page-head .back:not([data-inner]) { display: none; }

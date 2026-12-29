@@ -1160,7 +1160,7 @@ const inPlan = island => !!GAME.islands[island] && !GAME.islands[island].expert 
 const areaOf = (week, island) => week.areaBonus?.[island] >= 0 ? week.areaBonus[island] : null;
 const withArea = (week, island) => 1 + (areaOf(week, island) || 0) / 100;
 // "393,000 strength a day", always with the same drawing
-const StrengthADay = ({n, when = "a day", about}) => <span className="strength"><Icon name="barbell" size={16}/><span><b>{about ? "About " : ""}{roughly(n)}</b> strength {when}</span></span>;
+const StrengthADay = ({n, when = "a day", about}) => <span className="strength"><Icon name="barbell" size={16}/><span><b>{about ? "About " : ""}{roughly(n)}</b> <span className="unit">strength {when}</span></span></span>;
 // Parts rounded like their total (three figures), so what's seen adds up: the ones cut the most get what's missing
 function partsOf(total, parts) {
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(total)) - 2), whole = parts.map(n => Math.floor(n / unit));
@@ -1212,6 +1212,7 @@ function useWhereToGo(e, today, roster) {
   return {found, working, names, area, strong, during, missing: names.filter(i => areaOf(week, i) === null).length, list: window.SleepEvents.whereToGo(e, strong, area)};
 }
 function WhereToGo({e, today, roster, onPlan, folded}) {
+  const mine = openWeek().island;
   const E = window.SleepEvents, F = window.Formulas;
   const {found, working, area, strong, during, missing: untyped, list} = useWhereToGo(e, today, roster), picks = list.filter(i => i.picks.length), rest = list.filter(i => !i.picks.length);
   const board = list.find(i => i.picks.includes("board")); // only with every area bonus typed
@@ -1220,12 +1221,13 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
     const less = i.total && board && board !== i ? Math.round((1 - i.total / board.total) * 100) : 0;
     const missing = [...new Set(i.appear.map(F.candyOf))].filter(s => !lines.has(s));
     return (
-      <li key={i.island} className="go-to" data-pick={i.picks.length > 0 || undefined}>
+      <li key={i.island} className="go-to" data-pick={i.picks.length > 0 || undefined} data-mine={i.island === mine || undefined}>
         <details>
           <summary>
             <IslandPicture name={i.island} size={52}/>
             <span style={{flex:1,minWidth:0}}>
-              {i.picks.length > 0 && <span className="tag"><Icon name="check-circle" size={14}/>For {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>}
+              {i.island === mine && <span className="tag mine"><Icon name="map-pin" size={14}/>Your island</span>}
+              {i.picks.length > 0 && <span className="tag"><Icon name="medal" size={14}/>Best for {E.listed(i.picks.map(k => PICK_NAMES[k]))}</span>}
               <b>{i.island}</b>
               {i.total > 0 && <StrengthADay n={i.shown}/>}
               <span className="hint">{[i.total && bonusWords(i.bonus), less > 0 && `${less}% less than ${board.island}`, e.appear && (i.appear.length ? `${i.appear.length} event Pokémon` : "No event Pokémon")].filter(Boolean).join(" · ")}</span>
@@ -1234,8 +1236,7 @@ function WhereToGo({e, today, roster, onPlan, folded}) {
           </summary>
           <div className="go-to-more">
             {i.appear.length > 0 && <React.Fragment>
-              <h5>Appear more here</h5>
-              <ul className="go-to-mons">{i.appear.map(s => <li key={s}><PokemonSprite species={s} size={40}/><span>{s}</span></li>)}</ul>
+              <p>{countText(i.appear.length, "event Pokémon", "event Pokémon")} appear more here.</p>
               {roster.length > 0 && missing.length > 0 && <p><b>Not in your Box yet:</b> {E.listed(missing)}{missing.length > 1 ? " and their evolutions" : " or its evolutions"}.</p>}
             </React.Fragment>}
             {i.team && <React.Fragment><h5>Your strongest team here</h5><TeamFaces members={i.team.map(id => ({id}))} byId={byId} size={42}/><StrengthParts {...i} total={i.plain} eventName={during}/></React.Fragment>}
@@ -1344,11 +1345,49 @@ function EventBonus({bonus}) {
 }
 const eventExtras = e => [...(e.extras || []), ...(e.candyBoost ? [{kind: "candy", value: `x${e.candyBoost.exp}`, text: `EXP from candies, for x${e.candyBoost.shards} Dream Shards, up to ${e.candyBoost.perDay} a day`}] : [])];
 
+// The one way to say what a night's x3 is, wherever it comes up
+const POWER_SAYS = "A night's Drowsy Power is Snorlax's strength times your sleep score, and this multiplies that night's. Snorlax's own strength, your number on the Board, stays the same.";
+// Who appears more in an event: once each, with the islands where it does
+function EventMons({e, roster}) {
+  const F = window.Formulas, lines = new Set(roster.map(p => F.candyOf(p.species))), at = new Map();
+  for (const [island, list] of Object.entries(e.appear || {})) for (const s of list) at.set(s, [...(at.get(s) || []), island]);
+  if (!at.size) return null;
+  const mons = [...at].sort((a, b) => b[1].length - a[1].length), fresh = mons.filter(([s]) => roster.length && !lines.has(F.candyOf(s))).length;
+  return (
+    <details className="event-mons">
+      <summary>{mons.length} Pokémon appear more{fresh > 0 ? `, ${fresh} not in your Box` : ""}</summary>
+      <ul>{mons.map(([s, islands]) => (
+        <li key={s} data-new={roster.length && !lines.has(F.candyOf(s)) || undefined}><PokemonSprite species={s} size={40}/><span><b>{s}</b><span className="on" role="img" aria-label={`On ${window.SleepEvents.listed(islands)}`}>{islands.map(i => <IslandPicture key={i} name={i} size={18}/>)}</span></span></li>))}</ul>
+      {fresh > 0 && <p className="hint">The ones with a pink edge aren't in your Box yet, nor their evolutions.</p>}
+    </details>
+  );
+}
+// Four weeks from this Monday: each event as a bar under its days, the full moon's nights, and today
+function EventCalendar({events, moons, today}) {
+  const add = window.Sync.addDays, monday = window.Sync.mondayOfWeek({week: today}) && (() => { const d = new Date(today + "T00:00:00Z"); return add(today, -((d.getUTCDay() + 6) % 7)); })();
+  const things = [...events.map(e => ({id: e.id, name: e.name, from: e.start, to: add(e.end, -1)})), ...moons.map(m => ({id: "moon", name: "Good Sleep Day", from: m.start, to: m.end, moon: true}))];
+  const see = id => { const el = document.getElementById("event-" + id); el?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); el?.focus({preventScroll: true}); };
+  return (
+    <section className="card calendar" aria-label="The next four weeks">
+      <div className="cal-days" aria-hidden="true">{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
+      {[0, 1, 2, 3].map(k => {
+        const days = Array.from({length: 7}, (_, i) => add(monday, k * 7 + i)), here = things.filter(t => t.from <= days[6] && t.to >= days[0]).sort((a, b) => !!a.moon - !!b.moon || a.from.localeCompare(b.from));
+        return (
+          <div key={k} className="cal-week">
+            {days.map((d, i) => <span key={d} className="cal-day" data-today={d === today || undefined} data-past={d < today || undefined} style={{gridColumn: i + 1}}><span className="sr-only">{dayLabel(d)}{d === today ? ", today" : ""}</span><span aria-hidden="true">{+d.slice(8) === 1 || k + i === 0 ? dayLabel(d).replace(/^\w+, /, "") : +d.slice(8)}</span></span>)}
+            {here.map((t, r) => <button key={t.id + t.from} className="cal-bar" data-moon={t.moon || undefined} onClick={()=>see(t.id)} data-open={(t.from < days[0] ? "l" : "") + (t.to > days[6] ? "r" : "")}
+              style={{gridRow: r + 2, gridColumn: `${Math.max(1, days.indexOf(t.from) + 1)} / ${t.to > days[6] ? 8 : days.indexOf(t.to) + 2}`}}>{t.moon && <Icon name="moon-stars" size={14}/>}<span>{t.name}</span></button>)}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 function EventCard({e, today, roster, onGo}) {
   const last = new Date(Date.parse(e.end) - 864e5).toISOString().slice(0, 10), extras = eventExtras(e);
   const news = e.link && <a className="btn quiet wide" href={e.link} target="_blank" rel="noopener" style={{marginTop:12,textDecoration:"none",fontSize:14}}>Read the official news</a>;
   return (
-    <section className="card" style={{marginBottom:12}}>
+    <section id={"event-" + e.id} tabIndex={-1} className="card event-card">
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
         <h3 style={{fontSize:17,fontWeight:800}}>{e.name}</h3>
         <span className="tag"><Icon name="calendar-blank" size={14}/>{whenLabel(e.start, last, today)}</span>
@@ -1357,8 +1396,9 @@ function EventCard({e, today, roster, onGo}) {
         <Icon name="calendar-star" size={16}/> {dayLabel(e.start)} – {dayLabel(last)}</p>
       {e.bonus && <EventBonus bonus={e.bonus}/>}
       {extras.length > 0 && <React.Fragment><h4 className="event-also">{e.bonus ? "Also" : "What it gives"}</h4><Gives list={extras}/>
-        {extras.some(x => x.kind === "power") && <p className="hint" style={{fontSize:14,marginTop:6}}>The Drowsy Power here is the game's, from each night's sleep. Your number on the Board is Snorlax's strength, so it doesn't go up with this.</p>}</React.Fragment>}
+        {extras.some(x => x.kind === "power") && <p className="hint" style={{fontSize:14,marginTop:6}}>{POWER_SAYS}</p>}</React.Fragment>}
       {(e.appear || e.bonus) && <WhereToGo e={e} today={today} roster={roster} onPlan={()=>onGo(VIEWS.PLAN)} folded={daysUntil(e.start, today) > 1}/>}
+      {e.appear && <EventMons e={e} roster={roster}/>}
       {/* Everything it says, folded: what matters most is already above. Without that, it's all there is to show */}
       {e.notes.length === 0 ? news : e.bonus || extras.length ? (
         <details style={{marginTop:6}}>
@@ -1389,12 +1429,18 @@ function EventsView({roster, onBack, onGo, onOpen}) {
   const ranked = incense ? withIncense : plain;
   const exp = SLEEP_EXP * nightsExp;
   return (
-    <div className="narrow">
+    <div className="narrow work">
       <PageHead title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
+      <EventCalendar events={events} moons={[gsd, after]} today={today}/>
 
-      {early.map(e => <EventCard key={e.id} e={e} today={today} roster={roster} onGo={onGo}/>)}
-
-      <section className="card">
+      <div className="work-cols">
+      <div>
+        {[...early, ...later].map(e => <EventCard key={e.id} e={e} today={today} roster={roster} onGo={onGo}/>)}
+        {events.length === 0 && <Empty title="No events announced yet">When the game announces one, it shows here with what it changes for your team.</Empty>}
+        <a className="btn quiet wide" href="https://www.pokemonsleep.net/en/news/" target="_blank" rel="noopener" style={{textDecoration:"none",fontSize:14,marginBottom:16}}>Official Pokémon Sleep news</a>
+      </div>
+      <div>
+      <section id="event-moon" tabIndex={-1} className="card">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 style={{fontSize:19,fontWeight:800}}>Good Sleep Day</h2>
           <span className="tag"><Icon name="calendar-blank" size={14}/>{whenLabel(gsd.start, gsd.end, today)}</span>
@@ -1418,7 +1464,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
         </div>
         <details style={{marginTop:10}}>
           <summary>How it works</summary>
-          <p className="hint" style={{fontSize:14,marginTop:6}}>Drowsy Power is Snorlax's strength times your sleep score. The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
+          <p className="hint" style={{fontSize:14,marginTop:6}}>{POWER_SAYS} The full moon night is x4 on a Monday, x3 on a Tuesday, x2.5 on a Wednesday and x2 on other days. Next one: {dayLabel(after.moon)} (x{after.nights[1].power}).</p>
           <p className="hint" style={{fontSize:14,marginTop:6}}>Your calendar reminds you at 6 p.m. on the first night. Adding the year again updates it instead of doubling it.</p>
         </details>
       </section>
@@ -1445,12 +1491,8 @@ function EventsView({roster, onBack, onGo, onOpen}) {
         <p className="hint" style={{fontSize:13,marginTop:8}}>Swapping them in costs strength on those nights. Bring them if leveling matters more to you this week.</p>
       </div>
 
-      {(later.length > 0 || events.length === 0) && <h2 className="bar" style={{marginTop:20}}>{events.length ? "Later events" : "Events"}</h2>}
-      {events.length === 0 && <div className="card">No events announced yet.</div>}
-      {later.map(e => <EventCard key={e.id} e={e} today={today} roster={roster} onGo={onGo}/>)}
-      <p className="hint" style={{textAlign:"center",marginTop:12}}>
-        For everything else, see the <a href="https://www.pokemonsleep.net/en/news/" target="_blank" rel="noopener" style={{color:"var(--accent-strong)",fontWeight:700}}>official Pokémon Sleep news</a>.
-      </p>
+      </div>
+      </div>
     </div>
   );
 }
@@ -1638,7 +1680,7 @@ function WhereItHelps({pokemon: p, roster, onGo}) {
     raises?.team && [VIEWS.TEAM, "poke-dream", raises.team.includes(p.id) ? "In your strongest team this week" : "Not in your strongest team this week", week.island, raises.team.includes(p.id)],
     plan?.islands?.length && [VIEWS.PLAN, "map-trifold", islands.length ? `In your team on ${countText(islands.length, "other island")}` : "Not in your team on any other island", some(islands), islands.length > 0],
     build && [VIEWS.PLAN, "trend-up", `Worth building${build.into !== p.species ? ` into ${build.into}` : ""}`, `At Lv. ${build.to} it would make some teams stronger`, true],
-    cooks.length > 0 && [VIEWS.DISHES, "cooking-pot", `Helps cook ${countText(cooks.length, "dish").replace("dishs", "dishes")}`, some(cooks), true],
+    cooks.length > 0 && [VIEWS.DISHES, "cooking-pot", `Helps cook ${countText(cooks.length, "dish", "dishes")}`, some(cooks), true],
   ].filter(Boolean);
   if (roster.length < 5) return null;
   return (
@@ -3333,6 +3375,8 @@ function Race({rows, me}) {
 // short: only the picture and the bonus, where the name would take three lines
 const PlaceName = ({place, short}) => place ? <span className="place"><IslandPicture name={place.island} size={22} named={short}/>{short ? place.bonus !== null && `+${place.bonus}%` : placeText(place)}</span> : null;
 const placeText = p => p && p.island + (p.bonus !== null ? ` +${p.bonus}%` : "");
+// A season's points and the weeks won, always both and always apart: a tied week is shared, so they can differ
+const wonText = n => n === 1 ? "1 week won" : `${n} weeks won`;
 const FairNote = ({fair}) => Object.keys(fair).length > 0 && <p className="hint" style={{fontSize:13,marginTop:8}}>Fair score is the number without the area bonus, to compare different islands. It's only for reference: the highest Drowsy Power wins.</p>;
 const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size={20}/><span>{children}</span></p>;
 // All Monday, the first day of a new week: who won the one that just closed, with our cup
@@ -5095,6 +5139,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
   const sorted = entries.map((s, i) => [s, i]).sort(([a, i], [b, j]) => (b.date || "").localeCompare(a.date || "") || j - i).map(([s]) => s);
   const shown = all || sorted.length <= SHINIES_SHOWN ? sorted : sorted.slice(0, SHINIES_SHOWN);
   const one = entries.find(s => s.id === open);
+  const twice = [...new Set(entries.filter((s, i) => entries.some((x, k) => k < i && x.species === s.species && (x.date || "") === (s.date || ""))).map(s => s.species))];
   const [Fold, Head] = entries.length ? ["details", "summary"] : ["section", "div"]; // nothing to open without shinies
   return (
     <Fold className="card fold player-shinies">
@@ -5105,10 +5150,11 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
         <span className="many"><Icon name="sparkle" size={16} style={{color:"var(--gold-icon)"}}/> {entries.length + before}<span className="sr-only"> shinies</span></span>
         {entries.length > 0 && <Icon name="caret-down" size={16}/>}
       </Head>
+      {twice.length > 0 && <p className="hint" style={{fontSize:14,marginBottom:10}}>{window.SleepEvents.listed(twice)} {twice.length > 1 ? "are" : "is"} here more than once with the same date, or without one. If it's a repeat, open it and remove it.</p>}
       <div className="shiny-grid">
         {shown.map(s => (
           <button key={s.id} className="shiny-tile" aria-expanded={open === s.id} onClick={()=>setOpen(o => o === s.id ? null : s.id)}>
-            <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span>{s.date && <span className="hint">{shortDate(s.date)}</span>}
+            <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span><span className="hint">{s.date ? shortDate(s.date) : "No date"}</span>
           </button>
         ))}
       </div>
@@ -5497,8 +5543,10 @@ function BoardJoin({cloud}) {
 }
 
 // "Dec 7 - Dec 13", as older weeks were typed, the way this week's says it: "Dec 7 – 13"
+// A week's dates, always written the same way: from its Monday when it's known, whatever was typed by hand
+const weekName = w => { const monday = window.Sync.mondayOfWeek(w); return monday ? window.Sync.weekLabel(monday) : shortWeek(w.dateLabel); };
 const shortWeek = text => String(text).replace(/^([A-Z][a-z]{2}) (\d+) ?[-–] ?(?:([A-Z][a-z]{2}) )?(\d+)$/, (_, m, a, n, b) => `${m} ${a} – ${n && n !== m ? n + " " : ""}${b}`);
-const countText = (n, one) => `${n} ${n === 1 ? one : one + "s"}`;
+const countText = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 // A date picked in the Shiny Log ("2026-10-02") the way the rest of the app says it ("Oct 2")
 function shortDate(text) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
@@ -5522,7 +5570,7 @@ function SeasonRecap({board, year}) {
       : `${names(p.islands.names)}, ${countText(p.islands.wins, "win")} in ${countText(p.islands.played, "week")}${p.islands.names.length > 1 ? " each" : ""}`],
     p.months.wins > 1 && ["Best month", p.months.names.length > 2 ? `${countText(p.months.wins, "win")} ${names(p.months.names, "month")}`
       : `${names(p.months.names.map(m => MONTH_NAMES[m]))}, ${countText(p.months.wins, "win")}${p.months.names.length > 1 ? " each" : ""}`],
-    p.top && ["Best week", `${powerText(p.top.power)}${p.top.island ? ` on ${p.top.island}` : ""}, ${shortWeek(p.top.dateLabel)}`],
+    p.top && ["Best week", `${powerText(p.top.power)}${p.top.island ? ` on ${p.top.island}` : ""}, ${weekName({...p.top, year})}`],
     p.shinies > 0 && ["Shinies", `${p.shinies} with a date in the Shiny Log`],
   ].filter(Boolean);
   return (
@@ -5538,13 +5586,58 @@ function SeasonRecap({board, year}) {
         <div key={p.name} style={{padding:"10px 0",borderTop:"1px solid var(--border)"}}>
           <h3 style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:16}}>
             <span style={{overflowWrap:"anywhere"}}>{p.name}</span>
-            <span style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",whiteSpace:"nowrap"}}>{p.points === p.wins ? countText(p.wins, "win") : `${countText(p.points, "point")} · ${countText(p.wins, "win")}`}</span>
+            <span style={{fontSize:14,fontWeight:700,color:"var(--text-secondary)",whiteSpace:"nowrap"}}>{countText(p.points, "point")} · {wonText(p.wins)}</span>
           </h3>
           <dl style={{display:"grid",gridTemplateColumns:"auto minmax(0, 1fr)",gap:"4px 14px",margin:"6px 0 0",fontSize:14}}>
             {bests(p).map(([label, text]) => <React.Fragment key={label}><dt className="hint" style={{fontSize:14}}>{label}</dt><dd style={{margin:0,fontWeight:700}}>{text}</dd></React.Fragment>)}
           </dl>
         </div>
       ))}
+    </section>
+  );
+}
+
+// ── History ──
+const WEEKS_SHOWN = 9;
+// One finished week. What isn't known is said in gray, so every card has the same lines; removing it is behind Edit
+function WeekCard({w, onRemove}) {
+  const [editing, setEditing] = useState(false), none = text => <span className="none">{text}</span>;
+  return (
+    <section id={"week-" + w.id} tabIndex={-1} className="card week-card">
+      <div className="week-top">
+        <h2>{weekName(w)}</h2>
+        <button className="link" aria-expanded={editing} aria-label={`Edit the week of ${weekName(w)}`} onClick={()=>setEditing(v => !v)}>{editing ? "Done" : "Edit"}</button>
+      </div>
+      <p className="week-won"><Icon name="crown" size={18}/>{w.winners.join(" & ")}</p>
+      <p className="hint place">{w.island ? <React.Fragment><IslandPicture name={w.island} size={24}/>{w.island}</React.Fragment> : none("Island not noted")}</p>
+      <p className="hint">{w.dishType || none("Dish not noted")}</p>
+      {w.scores ? <ul className="week-scores">
+        {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={w.island} power={v} short/><span>{powerText(v)}</span></li>)}</ul>
+        : <p className="hint">{w.winnerRP || w.closenessMargin ? [w.winnerRP && powerText(w.winnerRP), w.closenessMargin].filter(Boolean).join(" · ") : none("Numbers not noted")}</p>}
+      {w.note && <p className="hint">{w.note}</p>}
+      {editing && <RemoveButton className="btn danger wide" onRemove={onRemove}/>}
+    </section>
+  );
+}
+// The year at a glance: a square for each week, in its winner's color (the same as in the week's chart)
+function YearMap({years, board, me, onPick}) {
+  const S = window.Sync, order = [me, ...board.players.filter(p => p !== me)].filter(Boolean), slot = p => order.indexOf(p) + (me ? 1 : 2);
+  const color = p => slot(p) >= 1 && slot(p) <= 4 ? `var(--line-${slot(p)})` : "var(--race)";
+  const rows = years.map(y => ({y, weeks: board.weeks.filter(w => S.seasonOf(w) === y)})).filter(r => r.weeks.length);
+  const seen = order.filter(p => rows.some(r => r.weeks.some(w => w.winners.includes(p))));
+  return (
+    <section className="card year-map" aria-label="Who won each week">
+      <ul className="map-key">{seen.map(p => <li key={p}><i style={{background: color(p)}}/>{p}</li>)}</ul>
+      {rows.map(r => (
+        <div key={r.y} className="map-year">
+          {years.length > 1 && <b>{r.y}</b>}
+          <div>{r.weeks.map(w => (
+            <button key={w.id} aria-label={`${weekName(w)}: ${w.winners.join(" and ")}`} title={`${weekName(w)}: ${w.winners.join(" and ")}`} onClick={()=>onPick(w.id)}
+              ><span style={{background: w.winners.length > 1 ? `linear-gradient(135deg, ${w.winners.map((p, i) => `${color(p)} ${i / w.winners.length * 100}% ${(i + 1) / w.winners.length * 100}%`).join(", ")})` : color(w.winners[0])}}>{w.winners.map(p => p[0]).join("")}</span></button>
+          ))}</div>
+        </div>
+      ))}
+      <p className="hint">Each square is a week. Tap one to see it.</p>
     </section>
   );
 }
@@ -5570,13 +5663,20 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
       ))}
     </div>
   );
+  const closed = season !== "all" && window.Sync.groupDay(new Date()).slice(0, 4) > String(season); // over on the calendar too
   const standings = computeStandings(board);
   const dishCounts = computeDishCounts(board);
   const maxPoints = Math.max(1, ...standings.map(s=>s.points));
   const recentWeeks = [...board.weeks].reverse();
+  const [weeksShown, setWeeksShown] = useState(WEEKS_SHOWN), shownWeeks = recentWeeks.slice(0, weeksShown);
+  const seeWeek = id => {
+    setWeeksShown(n => Math.max(n, recentWeeks.findIndex(w => w.id === id) + 1));
+    setTimeout(() => { const el = document.getElementById("week-" + id); el?.scrollIntoView({block: "center"}); el?.focus({preventScroll: true}); });
+  };
   // Wins by island: one row per island, one column per player
   const islandRows = [...new Set(board.weeks.map(w => w.island).filter(Boolean))].map(island => ({
-    island, wins: board.players.map(p => board.weeks.filter(w => w.island === island && w.winners.includes(p)).length)}));
+    island, wins: board.players.map(p => board.weeks.filter(w => w.island === island && w.winners.includes(p)).length)}))
+    .sort((a, b) => Math.max(...b.wins) - Math.max(...a.wins) || b.wins.reduce((x, y) => x + y, 0) - a.wins.reduce((x, y) => x + y, 0));
 
   const TABS = [
     { key: "standings", label: "Standings", icon: "medal" },
@@ -5603,13 +5703,16 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
               : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
               : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
               : <BoardJoin cloud={cloud}/>}
-
+          </div>
+          <div>
             {seasonPicker}
             <section className="card" style={{marginBottom:16}}>
               <h2 className="card-title">
-                {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season, final`}</h2>
+                {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season${closed ? ", final" : ""}`}</h2>
               <Race me={shared && shared.name} rows={standings.map(s => ({name: s.player, place: s.points > 0 ? standings.filter(x => x.points > s.points).length + 1 : 0, share: s.points / maxPoints,
-                value: s.points === s.wins ? countText(s.wins, "win") : `${countText(s.points, "point")} · ${countText(s.wins, "win")}`}))}/>
+                value: countText(s.points, "point"), left: wonText(s.wins)}))}/>
+              {standings.some(s => s.points !== s.wins) && <p className="hint" style={{marginTop:8}}>A tied week is shared: each one gets part of its point.</p>}
+              {season !== "all" && season < current && <p className="hint" style={{marginTop:8}}>{closed ? `The ${season} season is over.` : `Every week of ${season} is in. This week already counts for ${current}.`}</p>}
               {standings.every(s=>s.points===0) && (
                 <p className="hint">
                   {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>
@@ -5639,7 +5742,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
             </details>
           </div>
 
-          <div>
+          <div className="board-more">
             <section className="card" style={{marginBottom:16}}>
               <h2 className="card-title">Streaks</h2>
               {board.players.map(p => {
@@ -5692,7 +5795,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
                 {board.weeks.filter(S.weekPower).sort((a,b)=>S.weekPower(b)-S.weekPower(a)).slice(0,5).map(w => (
                   <div key={w.id} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:14,padding:"8px 0",
                     borderTop:"1px solid var(--border)"}}>
-                    <span><b>{w.winners.join(" & ")}</b> · {shortWeek(w.dateLabel)}</span>
+                    <span><b>{w.winners.join(" & ")}</b> · {weekName(w)}</span>
                     <span style={{fontWeight:800}}>{powerText(S.weekPower(w))}</span>
                   </div>
                 ))}
@@ -5706,33 +5809,14 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
         <div>
           {seasonPicker}
           {recentWeeks.length === 0 ? (
-            <p className="hint" style={{textAlign:"center",padding:"40px 20px",fontSize:14}}>No weeks logged yet</p>
-          ) : (
+            <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
+          ) : (<React.Fragment>
+            <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={seeWeek}/>
             <div className="card-grid">
-              {recentWeeks.map(w => (
-                <section key={w.id} className="card">
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,marginBottom:6}}>
-                    <div style={{minWidth:0}}>
-                      <h2 style={{fontSize:16,fontWeight:800}}>{shortWeek(w.dateLabel)}</h2>
-                      {w.island && <div className="hint place"><IslandPicture name={w.island} size={24}/>{w.island}</div>}
-                    </div>
-                    <RemoveButton className="btn danger calm week-trash" onRemove={()=>onRemoveWeek(w.id)}/>
-                  </div>
-                  <div style={{display:"flex",alignItems:"center",gap:6,fontSize:15,fontWeight:700,marginBottom:4}}>
-                    <Icon name="crown" size={16} style={{color:"var(--gold-icon)"}}/> {w.winners.join(" & ")}
-                  </div>
-                  <div className="hint" style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-                    {w.dishType && <span>{w.dishType}</span>}
-                    {w.winnerRP && !w.scores && <span>{powerText(w.winnerRP)}</span>}
-                    {w.closenessMargin && <span>{w.closenessMargin}</span>}
-                  </div>
-                  {w.scores && <ul className="week-scores">
-                    {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={w.island} power={v} short/><span>{powerText(v)}</span></li>)}</ul>}
-                  {w.note && <div className="hint" style={{marginTop:4,fontStyle:"italic"}}>{w.note}</div>}
-                </section>
-              ))}
-            </div>
+              {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
+            </div></React.Fragment>
           )}
+          {shownWeeks.length < recentWeeks.length && <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>setWeeksShown(n => n + WEEKS_SHOWN)}>Show {Math.min(WEEKS_SHOWN, recentWeeks.length - shownWeeks.length)} more weeks</button>}
         </div>
       )}
 
