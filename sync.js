@@ -279,11 +279,24 @@
     return { left, pace: day > 1 ? now + paceOf(score, week) * left : null, goal: perDay > 0 ? now + perDay * left : null };
   }
   // ── Where each one plays ──
-  // Everyone chooses their own island, so a week's `places` hold {uid: {name, island, bonus}}: bonus is their area
+  // Everyone chooses their own island, so a week's `places` hold {uid: {name, island, bonus, dishType}}: bonus is their area
   // bonus there in %, null until they type it. Returns {island, bonus}, or null if they haven't chosen.
   function placeOf(meta, name) {
     const p = Object.values((meta && meta.places) || {}).find(x => x && x.name === name && x.island);
     return p ? { island: p.island, bonus: p.bonus >= 0 && p.bonus !== null ? p.bonus : null } : null;
+  }
+  // What someone's Snorlax wants to eat that week: the game gives each player their own, so it's theirs too
+  // (places.{uid}.dishType). "" if they haven't chosen. Before v124 the whole group shared the week's `dishType`,
+  // which says nothing about any one of them.
+  function dishOf(meta, name) {
+    const p = Object.values((meta && meta.places) || {}).find(x => x && x.name === name && x.dishType);
+    return p ? p.dishType : "";
+  }
+  // The kind of dish a finished week was won with; none if winners who tied had different ones
+  function dishWonWith(meta, winners) {
+    const own = Object.values((meta && meta.places) || {}).some(p => p && p.dishType);
+    const all = [...new Set(winners.map(n => own ? dishOf(meta, n) : (meta && meta.dishType) || ""))];
+    return { own, dish: all.length === 1 ? all[0] : "" };
   }
   // ── Fair score ──
   // Each number without its area bonus, to compare players on different islands. The bonus multiplies berries, dishes
@@ -313,8 +326,9 @@
     if (!winners.length) return board;
     const id = "week_" + week, old = board.weeks.find(w => w.id === id);
     if (!old && hasWeek(board, week)) return board;
+    const won = dishWonWith(meta, winners);
     const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: wonOn(meta, winners) || (meta.places ? "" : old?.island) || "",
-      dishType: meta.dishType || old?.dishType || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
+      dishType: won.dish || (won.own ? "" : old?.dishType) || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
     if (old && canon(old) === canon(entry)) return board;
     const players = [...board.players, ...scores.map(s => s.name).filter(n => !board.players.includes(n))];
     const weeks = old ? board.weeks.map(w => w === old ? entry : w) : insertWeek(board.weeks, entry);
@@ -388,7 +402,7 @@
       removed: (local.removed || []).filter(r => !seen.has("removed:" + r)) });
   }
 
-  // Someone's island and the dish on the Board for this week go into their Dream Team too, each once: what they choose
+  // Someone's island and kind of dish on the Board for this week go into their Dream Team too, each once: what they choose
   // for themselves afterwards stays until the Board changes. info: {island, dishType} on the Board now;
   // mine: {island, dishType} in their Dream Team; taken: {week, island, dishType} already looked at (none
   // before v97, when a week already filled in is left as it is). Returns {use, taken}, or null if nothing is new.
@@ -446,6 +460,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

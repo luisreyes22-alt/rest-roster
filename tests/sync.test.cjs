@@ -401,3 +401,18 @@ test("everyone's own island and area bonus, and the winner's goes into History",
   assert.strictEqual(won({ island: "Cyan Beach", places }, 1, 2, 3), "");   // the winner never chose
   assert.strictEqual(won({ island: "Cyan Beach" }, 5, 9), "Cyan Beach");    // before v111
 });
+test("everyone's own kind of dish: another player's, or the group's old one, is never theirs", () => {
+  const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55, dishType: "Curries & Stews" }, u2: { name: "Ben", dishType: "Salads" }, u3: { name: "Cai", island: "Cyan Beach", bonus: 0 } };
+  const meta = { dishType: "Desserts & Drinks", places };
+  assert.deepStrictEqual(["Ana", "Ben", "Cai", "Dan"].map(n => S.dishOf(meta, n)), ["Curries & Stews", "Salads", "", ""]);
+  assert.strictEqual(S.dishOf({ dishType: "Salads" }, "Ana"), "");
+  assert.strictEqual(S.placeOf(meta, "Ben"), null); // a dish without an island isn't a place yet
+  const board = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+  const close = (b, meta, ...powers) => S.closeWeek(b, "2026-12-28", meta, powers.map((power, i) => ({ name: ["Ana", "Ben", "Cai"][i], power })));
+  const won = (meta, ...powers) => close(board, meta, ...powers).weeks[0].dishType;
+  assert.strictEqual(won(meta, 9, 5), "Curries & Stews");
+  assert.strictEqual(won(meta, 9, 9), "");                         // a tie with two kinds
+  assert.strictEqual(won(meta, 1, 2, 3), "");                      // the winner never chose
+  assert.strictEqual(won({ dishType: "Salads" }, 9, 5), "Salads"); // before v124
+  assert.strictEqual(close(close(board, meta, 9, 5), meta, 9, 5, 10).weeks[0].dishType, ""); // a late number changes who won
+});
