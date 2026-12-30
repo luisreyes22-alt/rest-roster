@@ -373,6 +373,32 @@ test("With an area bonus missing, no island is called the best for the Board", a
   });
 });
 
+test("What Snorlax wants to eat is each player's own: it stays, everyone sees it, and nobody else's changes it", async t => {
+  const curries = { ...WEEK, meal: "curry" }, meal = page => saved(page, "pks_week_v1").then(w => w.meal);
+  await open(t, { signedIn: true, week: curries }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.locator("#my-power").waitFor();
+    const row = name => page.locator(".race").first().locator("li").filter({ has: page.locator(".race-name", { hasText: new RegExp("^" + name) }) });
+    await row("Ben").getByText("Salads").waitFor();
+    await row("Ana").getByText("Dish not chosen yet").waitFor();
+    await looksRight(page);
+    assert.strictEqual(await meal(page), "curry"); // not Ben's, nor the one an older version wrote for the group
+    await page.getByLabel("What your Snorlax wants to eat").selectOption("Desserts & Drinks");
+    await row("Ana").getByText("Desserts & Drinks").waitFor();
+    assert.strictEqual(await meal(page), "dessert");
+    await page.evaluate(() => { location.hash = "team"; });
+    await page.getByRole("button", { name: "Change week" }).click();
+    await page.getByRole("button", { name: "Curries & Stews" }).click();
+    await page.getByRole("button", { name: "Show my Dream Team" }).click();
+    await page.evaluate(() => { location.hash = "board"; });
+    await row("Ana").getByText("Curries & Stews").waitFor();
+    await row("Ben").getByText("Salads").waitFor();
+    await page.waitForTimeout(500);
+    assert.strictEqual(await meal(page), "curry");
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] === "place").map(s => s[1])), [{ name: "Ana", dishType: "Desserts & Drinks" }, { name: "Ana", dishType: "Curries & Stews" }]);
+  });
+});
+
 test("Dream Team and the Board: the same number, with the area bonus, and Greengrass has its own box to type it", async t => {
   await open(t, { signedIn: true, at: "#team" }, async page => {
     const card = page.locator(".team-sum");

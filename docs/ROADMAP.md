@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v123 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v124 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -878,6 +878,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   Purple by day, lavender at night. The Board chart's other lines changed too: its violet and blue were hard to tell from the new color.
 - 2026-12-29 (v123): The splash waits for a tap instead of leaving by itself after 0.9 s (Luis), with his new drawing (`holiday-friends.jpg`)
   by day and at night. On a phone it keeps its whole width, so nobody in it is cut. `holiday-splash.jpg` stays in the repo, no longer loaded.
+- 2026-12-30 (v124): What Snorlax wants to eat is each player's own (`places.{uid}.dishType`). The week had one `dishType` for the group, and
+  every change went into everyone's Dream Team, so nobody's stayed (Luis). The old field isn't read for the week being played,
+  since it can't say whose it was: everyone chooses once. The Board shows each player's; History keeps the winner's.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.

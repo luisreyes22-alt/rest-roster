@@ -281,7 +281,7 @@ any island are never listed. Tap one to open either of the two, or to **Keep** a
 The weekly competition with your group: each of you plays on the island you like, and whoever ends the week with the
 most Drowsy Power wins. Signed in with Google (see Sync between devices), the Board is shared by the whole group:
 
-- **This week**: pick **your island** and the dish (your Dream Team takes them too), and post **Your Drowsy Power**. Update it as
+- **This week**: pick **your island** and **what your Snorlax wants to eat** (your Dream Team takes them too; everyone sees them under your name, and only you change yours), and post **Your Drowsy Power**. Update it as
   often as you like; everyone sees everyone's number as it comes in, highest first, with a crown on who's ahead.
 - **Your pace** (here and on Home): how much you need to add a day until Sunday to win, next to what you're adding now.
   It's an estimate: it takes each person's number, divides it by the days since Monday, and supposes everyone keeps that
@@ -336,6 +336,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-30 (each one's dish)**: What Snorlax wants to eat is now yours alone: before, one player's choice changed it for the whole group. The Board shows each player's.
 - **2026-12-29 (lavender)**: Buttons, what's chosen and your place on the Board are lavender instead of pink.
 - **2026-12-29 (welcome)**: A new drawing welcomes you, day and night, and stays until you tap.
 - **2026-12-29 (who to send to Nap Island)**: Nap Island and Home suggest only Pokémon your teams use, or are about to, and say on which islands. Early investments looks for babies and low levels worth raising, and you can filter by shiny, type and more.

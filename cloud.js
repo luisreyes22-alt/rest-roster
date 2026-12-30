@@ -202,7 +202,7 @@
     // Not what this device remembers, which may be older than what it already has
     return F.onSnapshot(boardDoc(), { includeMetadataChanges: true }, d => { if (d.exists() && !d.metadata.fromCache && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
   }
-  // One week: its island and dish, who has posted, this person's own number, and (when asked)
+  // One week: everyone's island and dish, who has posted, this person's own number, and (when asked)
   // everyone's numbers: on.scores(list, sure), sure being that they came from the server just now and not
   // from what this device remembers
   function listenBoardWeek(user, week, revealed, on, onError) {
@@ -230,26 +230,21 @@
     batch.set(boardWeek(week), {}, { merge: true }); // so the week is listed even if nobody chose its island
     return batch.commit();
   }
-  // A week's island and dish, as the server has them
+  // Everyone's island and dish that week, as the server has them
   function listenWeekInfo(week, onInfo, onError) {
     return F.onSnapshot(boardWeek(week), { includeMetadataChanges: true },
       d => { if (!d.metadata.fromCache && !d.metadata.hasPendingWrites) onInfo(d.exists() ? d.data() : {}); }, onError);
   }
-  // Fills in only what hasn't been chosen yet: the dish, and this person's island. Needs internet, so it can't
-  // change what was chosen meanwhile. place: {name, island, bonus}. Returns what it filled in.
-  function fillWeekInfo(user, week, info, place) {
+  // Fills in this person's island if they haven't chosen it yet. Needs internet, so it can't change what they
+  // chose meanwhile on another device. place: {name, island, bonus}
+  function fillPlace(user, week, place) {
     return F.runTransaction(db, async t => {
       const d = await t.get(boardWeek(week)), has = d.exists() ? d.data() : {};
-      const add = Object.fromEntries(Object.entries(info).filter(([k, v]) => v && !has[k]));
-      if (place.island && !has.places?.[user.uid]?.island) add.places = { [user.uid]: place };
-      if (Object.keys(add).length) t.set(boardWeek(week), add, { merge: true });
-      return add;
+      if (place.island && !has.places?.[user.uid]?.island) t.set(boardWeek(week), { places: { [user.uid]: place } }, { merge: true });
     });
   }
-  function setBoardWeek(week, meta, onError) {
-    F.setDoc(boardWeek(week), meta, { merge: true }).catch(onError);
-  }
-  // Where this person plays that week, for everyone to see: {name, island, bonus}
+  // This person's part of that week, for everyone to see: {name, island, bonus} or {name, dishType}. Only what it
+  // brings is written: the rest of theirs, and everyone else's, stays
   function setPlace(user, week, place, onError) {
     F.setDoc(boardWeek(week), { places: { [user.uid]: place } }, { merge: true }).catch(onError);
   }
@@ -318,6 +313,6 @@
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillWeekInfo, setBoardWeek, setPlace,
+    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillPlace, setPlace,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);
