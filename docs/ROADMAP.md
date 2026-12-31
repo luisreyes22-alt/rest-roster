@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v138 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v139 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -916,10 +916,12 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   (`ShinyLook.compare`), after taking off the tint of a video or a night filter with the color of the empty circle. On made-up screens of all
   255 species that have a shiny picture, as a compressed video shows them, it told 254 shinies and every normal one; the old way, 138, with 10
   mistakes. The old way stays for when those pictures don't load or don't fit. An evolved one is compared as what it is now.
-- 2026-12-31 (v138): A recording scan skipped Pokémon (Luis: 320 of 437). Two of the same species in a row are almost the same screen (0.4 of
+- 2026-12-31 (v139): A recording scan skipped Pokémon (Luis: 320 of 437). Two of the same species in a row are almost the same screen (0.4 of
   difference, and a new one needed 1.2), so only the first was read. Now the words of the little card count too (`cardMark`). It also looks more
   often while the screen moves, and reads one that passed too fast to look still if its numbers agree with each other (`glimpse`), since
   mid-swipe the card and the page can be of two. On a made-up video of 12 of one species at 0.4 to 1.2 s each: 12 found, before 6.
+- 2026-12-31 (v138): The week's chart has each Pokémon only at the end of its line, one under another, and small dots on the days (Luis: a drawing on every
+  point piled up with everyone almost level). On a phone the drawing stands for the name; on a computer both show.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.

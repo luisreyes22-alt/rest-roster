@@ -734,9 +734,11 @@ test("Board: each player's Pokémon has the face for their place, and who has no
     assert.deepStrictEqual(await faces(page.locator(".race").first()), ["first", "mid", "last"]);
     assert.deepStrictEqual(await page.locator(".race").first().locator(".medal").allInnerTexts(), ["1", "2", "3"]);
     assert.deepStrictEqual(await faces(page.locator(".race").nth(1)), ["party", "mid", "last"]); // last week, with its winner celebrating
-    const points = page.locator(".week-chart .chart-face"); // and so has each point of the week's chart
+    const points = page.locator(".week-chart .chart-face"); // and so has the end of each line in the week's chart, without touching
     await points.first().waitFor();
-    assert.deepStrictEqual([await points.count(), await page.locator(".week-chart circle").count(), await points.locator("[data-mood=first]").count()], [3, 0, 1]);
+    assert.deepStrictEqual([await points.count(), await page.locator(".week-chart circle").count(), await points.locator("[data-mood=first]").count()], [3, 3, 1]);
+    const tops = (await points.evaluateAll(all => all.map(e => e.getBoundingClientRect()).map(r => [r.top, r.bottom]))).sort((a, b) => a[0] - b[0]);
+    assert.ok(tops.every(([t], i) => !i || t >= tops[i - 1][1]), JSON.stringify(tops));
     await looksRight(page);
     await page.evaluate(() => { delete window.DishArt.PLAYERS.Ana; location.hash = "home"; });
     assert.deepStrictEqual(await faces(page.locator(".home-board .race")), ["first", "medal", "last"]);
