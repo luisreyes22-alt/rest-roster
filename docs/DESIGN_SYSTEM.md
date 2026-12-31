@@ -61,6 +61,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.home-shortcut`, `.steps` | Home shortcuts (hidden on a computer, where the sidebar has them) and first steps |
 | `ScreenLink`, `MoreSheet`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the phone's screens that aren't in its bar, in the sidebar's groups, each with the owner's drawing; the keyboard skip link |
 | `ScreenArt` (`.screen-art`), `PageHead art` (`.page-head[data-art]`) | The owner's drawing of a screen (`menu-art.webp`), in More, Home's shortcuts and the card at the top of that screen. A new screen shows its icon in More, and a plain title, until it has one |
+| `BarArt` (`.bar-art`) | The owner's drawings in the top bar, the phone's bar and the computer's menu (`bar-art.webp`), one for day and one for night; `off` is grey with a line across. The computer's menu uses `ScreenArt` for the other screens |
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
 | `.home-page.with-board`, `.home-board`, `.home-ranks` | Home of someone who plays in the Board: it goes first, with everyone's place |
 | `.camp` | Good Camp Ticket switch, and one per event in Dream Team |
