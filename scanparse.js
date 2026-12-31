@@ -54,7 +54,37 @@ function levelFromText(text, skill, game) {
 }
 
 const FIELDS = ["name", "level", "rp", "frequency", "carryLimit", "mainSkill", "mainSkillLevel", "nature", "sub10", "sub25", "sub50", "sub70", "sub80"];
+const OPTIONAL = ["metOn"]; // further down the page: read when someone scrolls to it, never missed
 const ING_FIELDS = ["ing30", "ing60"]; // read from their pictures; a scan is still good without them
+
+// ── Date Met ──
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const LAUNCH = "2023-06-01"; // nobody met a Pokemon before the game came out
+// "2024/07/20", "Jul 20, 2024", "20 July 2024" or "07/20/2024" -> "2024-07-20"; null if it isn't a day that can be
+function parseDay(text, today = new Date(Date.now() + 864e5).toISOString().slice(0, 10)) {
+  const t = String(text || ""), month = w => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1;
+  let m, y, mo, d;
+  if ((m = t.match(/(?:^|\D)(20\d\d)\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?!\d)/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = t.match(/([A-Za-z]{3,9})\.?\s*(\d{1,2})\s*[,.]?\s*(20\d\d)(?!\d)/)) && month(m[1])) [y, mo, d] = [+m[3], month(m[1]), +m[2]];
+  else if ((m = t.match(/(?:^|\D)(\d{1,2})\s*([A-Za-z]{3,9})\.?\s*[,.]?\s*(20\d\d)(?!\d)/)) && month(m[2])) [y, mo, d] = [+m[3], month(m[2]), +m[1]];
+  else if ((m = t.match(/(?:^|\D)(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(20\d\d)(?!\d)/))) [y, mo, d] = +m[1] > 12 ? [+m[3], +m[2], +m[1]] : [+m[3], +m[1], +m[2]];
+  else return null;
+  const day = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, real = new Date(day + "T12:00:00Z");
+  return !isNaN(real) && real.toISOString().slice(0, 10) === day && day >= LAUNCH && day <= today ? day : null;
+}
+// The "Date Met" label, wherever it is on the screen
+const metLabel = lines => lines.find(l => { const t = norm(l.t).slice(0, 7); return t.length > 5 && distance(t, "datemet") <= 1; }) || null;
+// Where to look closer: the label, or the date itself
+const metSpot = lines => metLabel(lines) || lines.find(l => parseDay(l.t)) || null;
+// Its day: in the same line, to its right, or right below
+function metOn(lines, today) {
+  const at = metLabel(lines);
+  // White letters on a colored label often aren't read. The page has no other dates, so one alone is it
+  if (!at) { const days = [...new Set(lines.map(l => parseDay(l.t, today)).filter(Boolean))]; return days.length === 1 ? days[0] : null; }
+  const row = lines.filter(l => l !== at && Math.abs(l.y - at.y) < 35 && l.x > at.x).sort((a, b) => a.x - b.x);
+  const below = lines.filter(l => l.y >= at.y + 35 && l.y < at.y + 130).sort((a, b) => a.y - b.y || a.x - b.x);
+  return parseDay([at, ...row].map(l => l.t).join(" "), today) || below.map(l => parseDay(l.t, today)).find(Boolean) || null;
+}
 
 function parseRead({ lines, header }, game) {
   const p = {};
@@ -105,6 +135,7 @@ function parseRead({ lines, header }, game) {
       if (s) p["sub" + slot] = s;
     }
   }
+  p.metOn = metOn(lines);
   // "No effect" on a nature that normally has one means a mint was used.
   if (!(p.noEffect && game.natures[p.nature]?.buff)) delete p.noEffect;
   for (const k of Object.keys(p)) if (p[k] == null) delete p[k];
@@ -146,6 +177,7 @@ function patchFrom(scan, owned) {
   const patch = { subskills: {} };
   for (const f of ["level", "rp", "frequency", "carryLimit", "mainSkillLevel", "nature"]) if (scan[f] != null) patch[f] = scan[f];
   if (scan.noEffect) patch.minted = true;
+  if (scan.metOn) patch.metOn = scan.metOn;
   // OCR can't tell "Charge Strength S" from the game data's "... S Range" variant.
   if (scan.mainSkill && !(owned && norm(owned.mainSkill).startsWith(norm(scan.mainSkill)))) patch.mainSkill = scan.mainSkill;
   for (const s of [10, 25, 50, 70, 80]) {
@@ -259,9 +291,20 @@ function sameScan(a, b) {
   if (norm(a.name) !== norm(b.name) || (a.rp !== b.rp && a.nature !== b.nature)) return false;
   return subs.length ? subs.every(s => a[s] === b[s]) : a.rp === b.rp;
 }
+// The one in the list that a scrolled-down screen shows, going by the little card on top. Two alike: null.
+function byCard(card, list, of = x => x) {
+  const same = list.filter(x => { const p = of(x); return +p.level === card.level && +p.rp === card.rp && distance(norm(p.name), norm(card.name)) <= 1; });
+  return same.length === 1 ? same[0] : null;
+}
+// Someone whose Date Met was seen but not the rest of the page: who in the Box it is
+function matchCard(card, roster) {
+  const sure = byCard(card, roster);
+  if (sure) return { kind: "owned", owned: sure };
+  return { kind: "unsure", candidates: roster.filter(p => p.level <= card.level && distance(norm(p.name), norm(card.name)) <= 1).slice(0, 8) };
+}
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
+const api = { OPTIONAL, parseDay, metSpot, metOn, byCard, matchCard, speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);

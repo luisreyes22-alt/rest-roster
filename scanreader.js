@@ -29,8 +29,8 @@
     ].map(([f, x, y, w, h]) => ({ f, x, y: Math.round(y), w, h: Math.round(h) })).filter(r => r.h > 20);
   }
   // One tall image with every field on its own row, so a single reading covers them all
-  function layOut(src, bars, scale) {
-    const rows = fieldsOf(bars), GAP = 26, M = 24;
+  function layOut(src, bars, scale, only) {
+    const rows = fieldsOf(bars).filter(r => !only || only.includes(r.f)), GAP = 26, M = 24;
     let y = M;
     for (const r of rows) { r.k = scale * (r.f === "rp" || r.f === "carry" ? 0.8 : /^sub/.test(r.f) ? 1.2 : 1); r.top = y; y += r.h * r.k + GAP; }
     const c = document.createElement("canvas"); c.width = 800 * scale + M * 2; c.height = Math.ceil(y);
@@ -182,6 +182,33 @@
     return p;
   }
 
+  // ── Date Met ───────────────────────────────────────────────────────────────
+  // It's further down than the rest, so it shows only when someone scrolls to it. Its place isn't
+  // fixed: the label is looked for in all the screen below the little card, which says whose it is.
+  async function readCard(worker, src) {
+    const plan = layOut(src, { main: 0, extra: 0 }, 1, ["rp", "level", "name"]);
+    const { data } = await worker.recognize(plan.canvas, {}, { blocks: true });
+    const { header } = toLines(plan, (data.blocks || []).flatMap(b => b.paragraphs).flatMap(x => x.lines));
+    const { name, level, rp } = root.ScanParse.parseRead({ lines: [], header }, null);
+    return name && level && rp ? { name, level, rp } : null;
+  }
+  async function readText(worker, src, y, h, k, mode) {
+    const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(h * k);
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, y, W, h, 0, 0, c.width, c.height);
+    await worker.setParameters({ ...BLOCK, tessedit_pageseg_mode: mode });
+    const { data } = await worker.recognize(c, {}, { blocks: true });
+    await worker.setParameters(BLOCK);
+    return (data.blocks || []).flatMap(b => b.paragraphs).flatMap(x => x.lines).map(l => ({ t: l.text.trim(), x: l.bbox.x0 / k, y: y + (l.bbox.y0 + l.bbox.y1) / 2 / k }));
+  }
+  async function readMet(worker, src, from) {
+    if (src.height - from < 80) return null;
+    const P = root.ScanParse, all = await readText(worker, src, from, src.height - from, 0.7, "11"), at = P.metSpot(all);
+    if (!at) return null;
+    // Again, only that part and larger: a date has to be exact
+    const top = Math.max(from, Math.round(at.y - 50)), near = await readText(worker, src, top, Math.min(src.height - top, 180), 1.4, "11");
+    return P.metOn(near) || P.metOn(all);
+  }
+
   // A small brightness map, to tell when the screen has stopped moving
   function signature(src) {
     const c = document.createElement("canvas"); c.width = 54; c.height = Math.round(src.height / 20);
@@ -209,9 +236,9 @@
     const seen = root.ShinyLook && root.ShinyLook.seenIn(src);
     if (seen && (c.seen ||= []).length < 6) { c.seen.push(seen); c.colors = root.ShinyLook.average(c.seen); }
     if (p.noEffect) c.noEffect = true;
-    for (const f of [...P.FIELDS, ...P.ING_FIELDS]) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
+    for (const f of [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL]) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
     const best = {};
-    for (const f of [...P.FIELDS, ...P.ING_FIELDS]) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n); if (o.length) best[f] = o[0].v; }
+    for (const f of [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL]) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n); if (o.length) best[f] = o[0].v; }
     if (c.noEffect) best.noEffect = true;
     c.p = best;
     return c;
@@ -227,12 +254,12 @@
   });
 
   // files: recordings and/or screenshots. onProgress({ part: 0..1, found: [names], phase }).
-  // Returns [{ key, p, picture, reads, colors }]. Stops early, keeping what it has, if signal aborts.
+  // Returns { found: [{ key, p, picture, reads, colors }] }. dateOnly: only its card and its Date Met were seen. Stops early, keeping what it has, if signal aborts.
   async function scanFiles(files, { game, onProgress = () => {}, signal = {} }) {
     onProgress({ phase: "loading", part: 0, found: [] });
     await loadReader();
     const worker = await root.Tesseract.createWorker("eng", 1);
-    const found = [], problems = [];
+    const found = [], problems = [], met = []; // met: Date Mets, each with the card on top
     let pages = 0;
     const canvas = document.createElement("canvas"), g = canvas.getContext("2d", { willReadFrequently: true });
     const show = (src, w, h) => { canvas.width = W; canvas.height = Math.round(h * W / w); g.drawImage(src, 0, 0, W, canvas.height); return findBars(g.getImageData(0, 0, W, canvas.height).data, W, canvas.height); };
@@ -240,6 +267,17 @@
       pages++;
       const p = await readPage(worker, canvas, bars, game);
       return p.name && p.level && p.rp ? remember(found, p, canvas) : null;
+    };
+    const lookUnder = async (c, bars) => {
+      const day = await readMet(worker, canvas, Math.round(bars.extra + 270));
+      if (day) { c.votes.metOn = { [day]: { v: day, n: 1 } }; c.p.metOn = day; }
+    };
+    // The rest of the page, for its Date Met
+    const lookDown = async () => {
+      const P = root.ScanParse, card = await readCard(worker, canvas);
+      if (!card || P.byCard(card, met)) return;
+      const day = await readMet(worker, canvas, 330);
+      if (day) met.push({ ...card, metOn: day, picture: thumbnail(canvas) });
     };
     try {
       await worker.setParameters(BLOCK);
@@ -250,7 +288,8 @@
           if (files[i].type.startsWith("image/")) {
             const b = await createImageBitmap(files[i]);
             const bars = show(b, b.width, b.height); b.close();
-            if (bars) await look(bars);
+            const seen = bars ? await look(bars) : await lookDown();
+            if (seen && !seen.p.metOn) await lookUnder(seen, bars);
             continue;
           }
           const v = document.createElement("video"), url = URL.createObjectURL(files[i]);
@@ -269,19 +308,26 @@
               finally { document.removeEventListener("visibilitychange", leaving); }
               const bars = show(v, v.videoWidth, v.videoHeight);
               tell(t / length);
-              if (!bars) { last = null; continue; }
               const sig = signature(canvas), still = difference(sig, last) < 1.2;
               last = sig;
               if (!still) continue;
               // Read each still screen twice, so one bad reading can be outvoted
               if (difference(sig, done) >= 1.2) { done = sig; again = 0; } else if (++again > 1) continue;
-              await look(bars);
+              if (!bars) { if (!again) await lookDown(); continue; }
+              const seen = await look(bars);
+              // A long phone may show it under the Nature already
+              if (seen && again && !seen.p.metOn) await lookUnder(seen, bars);
               tell(t / length);
             }
           } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); }
         } catch (e) { problems.push(files[i].name); console.error(e); }
       }
     } finally { worker.terminate(); }
+    for (const { metOn, picture, ...card } of met) {
+      const c = root.ScanParse.byCard(card, found, x => x.p);
+      if (c) c.p.metOn = metOn;
+      else if (!found.some(x => x.p.rp === card.rp && x.p.level === card.level)) found.push({ key: "s" + (found.length + 1), p: { ...card, metOn }, picture, reads: 1, dateOnly: true });
+    }
     return { found, problems, pages };
   }
 
