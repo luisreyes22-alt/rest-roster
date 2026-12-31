@@ -919,3 +919,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
+- 2026-12-31 (v135): New Moon Day #21 in Events (Jan 7 to 9), from the official news. It has no team bonus, so Dream Team doesn't change;
+  the new version is for its lines in `spanish.txt` and an event's dates, which mixed both languages ("jue, Jan 7 – Sat, 9 ene").

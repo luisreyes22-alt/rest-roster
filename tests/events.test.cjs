@@ -36,7 +36,7 @@ test("events running and coming", () => {
   assert.deepStrictEqual(E.runningOn("2026-12-21").map(e => e.id), ["holiday-2026"]);
   assert.deepStrictEqual(E.runningOn("2026-12-28").map(e => e.id), ["new-year-2027-1"]);
   assert.deepStrictEqual(E.runningOn("2027-01-11"), []);
-  assert.deepStrictEqual(E.comingFrom("2026-12-14").map(e => e.id), ["holiday-2026", "new-year-2027-1", "new-year-2027-2"]);
+  assert.deepStrictEqual(E.comingFrom("2026-12-14").map(e => e.id), ["holiday-2026", "new-year-2027-1", "new-year-2027-2", "new-moon-day-21"]);
 });
 
 test("the game's day starts at 4 a.m.", () => {
@@ -70,7 +70,7 @@ test("an event's bonus counts in its week and on its islands", () => {
 });
 
 test("an event says what it does from its own rules", () => {
-  const text = Object.fromEntries(E.EVENTS.map(e => [e.id, E.bonusText(e.bonus)]));
+  const text = Object.fromEntries(E.EVENTS.filter(e => e.bonus).map(e => [e.id, E.bonusText(e.bonus)]));
   assert.strictEqual(text["holiday-2026"], "Ice-type helpers: +1 ingredient each time, main skill x1.25 as often and 3 levels higher");
   assert.strictEqual(text["new-year-2027-1"], "All helpers: main skill x1.25 as often and 1 level higher");
   assert.strictEqual(text["new-year-2027-2"], "Dishes x1.25 strength");

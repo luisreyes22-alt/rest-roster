@@ -30,6 +30,7 @@ test("numbers, names and dates go inside the sentence; the game's names stay", (
   assert.strictEqual(say("You're 950,000 behind Ben"), "Estás a 950,000 de Ben");
   assert.strictEqual(say("Raise Pikachu to Lv.\u00a060 as Raichu"), "Sube a Pikachu a Lv.\u00a060 como Raichu");
   assert.strictEqual(say("Dec 28 – Jan 3"), "28 dic – 3 ene");
+  assert.strictEqual(say("Thu, Jan 7 – Sat, Jan 9"), "jue 7 ene – sáb 9 ene");
   assert.strictEqual(say("Back at Lv. 30 · +38% Power"), "Vuelve con Lv.\u00a030 · +38% Power");
   assert.strictEqual(say("An estimate. Change the bonus when it goes up."), "Es una estimación. Cambia el bono cuando suba.");
   for (const name of ["Charge Strength S", "Fancy Apple", "Bulbasaur", "Something nobody wrote down"]) assert.strictEqual(say(name), name);

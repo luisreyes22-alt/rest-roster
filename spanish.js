@@ -32,6 +32,8 @@
     if (m) return `${m[2]} ${m[3]} ${m[4]} ${MONTHS[m[1]]}`;
     m = new RegExp(`^(${M}) (\\d+) ([–-]) (${M}) (\\d+)$`).exec(s);
     if (m) return `${m[2]} ${MONTHS[m[1]]} ${m[3]} ${m[5]} ${MONTHS[m[4]]}`;
+    m = new RegExp(`^((?:${D}), .+) ([–-]) ((?:${D}), .+)$`).exec(s);
+    if (m) { const from = dates(m[1]), to = dates(m[3]); if (from && to) return `${from} ${m[2]} ${to}`; }
     m = new RegExp(`^(${D}),? (.+)$`).exec(s);
     if (m) { const rest = dates(m[2]); if (rest) return `${DAYS[m[1]]} ${rest}`; }
     return MONTHS[s] || DAYS[s] || null;
