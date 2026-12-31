@@ -505,6 +505,20 @@ test("A phone's bar has the Board; More has the rest, and Back closes it", async
   });
 });
 
+test("Both bars have their drawings, which change at night, and sounds off looks different", async t => {
+  await open(t, { signedIn: true }, async page => {
+    const art = page.locator(".app-nav .tabs .bar-art");
+    assert.strictEqual(await art.count(), 5);
+    assert.strictEqual(await page.locator("header .bar-art").count(), 3);
+    const row = () => art.first().evaluate(e => getComputedStyle(e).backgroundPositionY), day = await row();
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    assert.notStrictEqual(await row(), day);
+    const sounds = page.getByRole("switch", { name: "Sounds" }).first(), off = () => sounds.locator(".bar-art[data-off]").count(), before = await off();
+    await sounds.click();
+    await page.waitForFunction(n => document.querySelectorAll("header .bar-art[data-off]").length !== n, before);
+  });
+});
+
 test("The screens in More open with their own drawing", async t => {
   const seen = new Set();
   for (const at of ["events", "plan", "dishes", "missing", "compare", "seeds", "go", "nap", "settings"]) await open(t, { at: "#" + at }, async page => {

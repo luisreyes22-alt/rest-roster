@@ -221,6 +221,9 @@ function ScreenArt({of}) {
   const at = SCREEN_ART.indexOf(of);
   return <i className="screen-art" aria-hidden="true" style={{backgroundPosition: `${at % 3 * 50}% ${Math.floor(at / 3) * 50}%`}}/>;
 }
+// The owner's drawings for both bars, all in bar-art.webp: in this order, by day above and at night below
+const BAR_ART = ["home", "roster", "add", "team", "board", "sound", "theme", "more"];
+const BarArt = ({of, off}) => <i className="bar-art" aria-hidden="true" data-off={off || undefined} style={{backgroundPositionX: `${BAR_ART.indexOf(of) / (BAR_ART.length - 1) * 100}%`}}/>;
 // inner: a page the sidebar doesn't list, so a computer needs its Back too. art: the screen whose drawing goes beside the title
 function PageHead({title, children, onBack, inner, right, art}) {
   return (
@@ -3235,9 +3238,9 @@ function RosterView({roster, cloud, onRemove, onEdit, onGoAdd, onGo, onImport, o
           style={{verticalAlign:"-2px",color:cloud.status === "error" ? "var(--warn)" : "var(--text-muted)"}}/> {SYNC_WORDS[cloud.status]}</span>)}</PageHead>
 
           <div className="box-tools">
-            <button className="btn quiet" onClick={()=>onGo(VIEWS.COMPARE)}><Icon name="poke-compare" size={20}/> Compare</button>
-            <button className="btn quiet" onClick={()=>onGo(VIEWS.SEEDS)}><Icon name="plant" size={20}/> Seeds & Mints</button>
-            <button className="btn quiet" onClick={()=>onGo(VIEWS.GO)}><Icon name="hand-waving" size={20}/> Who can go</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.COMPARE)}><ScreenArt of={VIEWS.COMPARE}/> Compare</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.SEEDS)}><ScreenArt of={VIEWS.SEEDS}/> Seeds & Mints</button>
+            <button className="btn quiet" onClick={()=>onGo(VIEWS.GO)}><ScreenArt of={VIEWS.GO}/> Who can go</button>
           </div>
           {unfilled.length > 0 && (
             <section className="card" style={{marginBottom:12,padding:"8px 8px 8px 14px"}}>
@@ -6643,18 +6646,16 @@ function App() {
         <button onClick={()=>go(VIEWS.HOME)} aria-label="DrowsyCraft, go to Home" style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800,color:"var(--text-primary)",background:"none",border:"none",minHeight:44}}>
           <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> <span className="brand">DrowsyCraft</span>
         </button>
-        <div style={{display:"flex",alignItems:"center",gap:8}}>
+        <div style={{display:"flex",alignItems:"center",gap:6}}>
           <button className="round-button" role="switch" aria-checked={soundOn} aria-label="Sounds" title={soundOn ? "Sounds on" : "Sounds off"}
             onClick={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); showToast(soundOn ? "Sounds off" : "Sounds on"); }}>
-            <Icon name={soundOn ? "speaker-high" : "speaker-slash"} size={17} style={{color:"var(--text-secondary)"}}/>
+            <BarArt of="sound" off={!soundOn}/>
           </button>
-          <button onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            style={{background:"var(--surface-alt)",border:"1px solid var(--border)",borderRadius:"50%",
-              width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <Icon name={theme === "dark" ? "sun" : "moon-stars"} size={17} style={{color:"var(--text-secondary)"}}/>
+          <button className="round-button" onClick={()=>setTheme(t => t === "dark" ? "light" : "dark")}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+            <BarArt of="theme"/>
           </button>
-          <button className="more-button" aria-haspopup="dialog" data-active={inMore || undefined} onClick={openMore}><Icon name="squares-four" size={17}/> More</button>
+          <button className="more-button" aria-haspopup="dialog" data-active={inMore || undefined} onClick={openMore}><BarArt of="more"/> More</button>
         </div>
       </header>
       {(view !== VIEWS.ADD || editTarget || addTab !== "scan") && <ScanBar onOpen={() => { setAddTab("scan"); if (view !== VIEWS.ADD || editTarget) go(VIEWS.ADD); }}/>}
@@ -6663,7 +6664,7 @@ function App() {
       <nav className="app-nav" aria-label="Main menu">
         <div className="tabs">{TABS.map(n => (
           <ScreenLink key={n.id} to={n.id} onGo={go} data-active={lit === n.id} data-main={n.main || undefined} aria-current={lit === n.id ? "page" : undefined}>
-            <span><Icon name={n.icon} size={24}/></span>
+            <span>{BAR_ART.includes(n.id) ? <BarArt of={n.id}/> : <ScreenArt of={n.id}/>}</span>
             <span>{n.id === VIEWS.ADD ? "Add" : n.label}</span>
           </ScreenLink>
         ))}</div>
@@ -6673,7 +6674,7 @@ function App() {
               {title && <p aria-hidden="true">{title}</p>}
               {list.map(n => (
                 <ScreenLink key={n.id} to={n.id} onGo={go} data-active={lit === n.id} aria-current={lit === n.id ? "page" : undefined}>
-                  <span><Icon name={n.icon} size={21}/></span>
+                  <span>{BAR_ART.includes(n.id) ? <BarArt of={n.id}/> : <ScreenArt of={n.id}/>}</span>
                   <span>{n.label}</span>
                 </ScreenLink>
               ))}

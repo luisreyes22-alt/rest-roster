@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v129 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v130 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -895,6 +895,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-31 (v129): The owner's palette, taken from the drawings: cream and cozy brown by day, two softer navies at night, and a pastel for each
   screen's card. The pastels stay as backgrounds, because on cream they reach 1.2 to 2.8 of contrast and text needs 4.5. What can be tapped is still
   lavender, and gain, gold and red keep their meaning. Text was measured on every screen, day and night, and the chart's lines checked for color blindness.
+- 2026-12-31 (v130): The owner's drawings in both bars too (`bar-art.webp`): sounds, day and night, More, Home, Box, Add, Dream Team and Board, each with its
+  day and night version. The day and night button shows how the app is now (Solrock or Lunatone), not what it changes to. With every screen drawn, the
+  computer's menu and the Box's shortcuts use them as well.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
