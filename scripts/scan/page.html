@@ -59,7 +59,7 @@ const S=c=>{const d=sel[c.key]??={...c.suggest,...usable(c,saved[c.key])};d.as??
 // Whether a scan's small picture looks shiny (shinylook.js), asked once per frame and species
 const looks={};
 function look(c,sp){if(!sp||!c.frame||!window.ShinyLook||!species[sp]?.sprite)return null;const k=c.frame+"|"+sp;if(k in looks)return looks[k];looks[k]=null;
- const i=new Image();i.onload=()=>ShinyLook.looksShiny(ShinyLook.seenIn(i),species[sp].sprite).then(v=>{looks[k]=v;if(v)render(true)});i.src="/frame/"+c.frame;return null}
+ const i=new Image();i.onload=()=>ShinyLook.looksShiny(ShinyLook.seenIn(i),sp,species[sp].sprite).then(v=>{looks[k]=v;if(v)render(true)});i.src="/frame/"+c.frame;return null}
 // Drop a remembered choice that no longer fits what the scan is now known to be.
 function usable(c,d){return d&&(d.as==="new"||c.options.some(o=>o.id===d.as))&&!(c.suggest?.species&&!d.species)?d:{}}
 function group(c){if(c.kind==="unsure"||c.problems.length)return"Needs a look";if(c.kind==="new")return"New Pokémon";return c.options[0].changes.length||S(c).markShiny||S(c).looks&&!c.options[0].shiny?"Changed":"No changes"}

@@ -54,6 +54,43 @@ test("hues counts colored pixels by hue and skips pale or see-through ones", () 
 });
 
 test("average joins several readings and ignores missing ones", () => {
-  assert.deepStrictEqual(L.average([[0.2, 0.4], null, [0.4, 0.6]]).map(x => +x.toFixed(3)), [0.3, 0.5]);
+  const { hues, art } = L.average([{ hues: [0.2, 0.4], art: [10, 20] }, null, { hues: [0.4, 0.6], art: [20, 40] }]);
+  assert.deepStrictEqual([hues.map(x => +x.toFixed(3)), art], [[0.3, 0.5], [15, 30]]);
   assert.strictEqual(L.average([null]), null);
+});
+
+// A made-up Pokémon: a white body with a cap, the only part that changes in the shiny
+const paint = cap => {
+  const p = new Uint8ClampedArray(L.AW * L.AH * 4);
+  for (let y = 15; y < 50; y++) for (let x = 20; x < 50; x++) p.set([...(y < 28 ? cap : y < 32 ? [40, 60, 90] : [250, 250, 252]), 255], (y * L.AW + x) * 4);
+  return p;
+};
+// The same on the game's page: moved a little, and tinted like a phone's night filter does
+const onPage = (art, dx = 0, dy = 0, tint = [1, 1, 1]) => {
+  const o = [];
+  for (let y = 0; y < L.AH; y++) for (let x = 0; x < L.AW; x++) {
+    const X = x - dx, Y = y - dy, i = (Y * L.AW + X) * 4, on = X >= 0 && Y >= 0 && X < L.AW && Y < L.AH && art[i + 3];
+    o.push(...[254, 253, 238].map((v, q) => (on ? art[i + q] : v) * tint[q]));
+  }
+  return o;
+};
+
+test("a shiny that barely changes is told by the parts that do", () => {
+  const normal = paint([110, 240, 250]), shiny = paint([175, 255, 240]);
+  for (const [dx, dy, tint] of [[0, 0], [2, -1], [-2, 2, [1, 0.93, 0.8]]]) {
+    assert.strictEqual(L.compare(onPage(shiny, dx, dy, tint), normal, shiny).shiny, true);
+    assert.strictEqual(L.compare(onPage(normal, dx, dy, tint), normal, shiny).shiny, false);
+  }
+});
+
+test("it says nothing when both pictures are alike, or when it's another Pokémon", () => {
+  const normal = paint([110, 240, 250]);
+  assert.strictEqual(L.compare(onPage(normal), normal, paint([111, 240, 250])).shiny, null);
+  assert.strictEqual(L.compare(onPage(paint([110, 240, 250]).map((v, i) => i % 4 === 3 ? v : 255 - v)), normal, paint([175, 255, 240])).shiny, undefined);
+});
+
+test("a species' picture is found by its name", () => {
+  const names = { "Quaxly": "quaxly", "Ninetales (Alolan Form)": "ninetales_alolan", "Eevee (Halloween)": "eevee_halloween", "Toxtricity (Low Key Form)": "toxtricity_low_key",
+    "Pumpkaboo (Jumbo Variety)": "pumpkaboo_jumbo", "Farfetch'd": "farfetchd", "Mr. Mime": "mr_mime", "Mime Jr.": "mime_jr" };
+  assert.deepStrictEqual(Object.keys(names).map(L.artName), Object.values(names));
 });
