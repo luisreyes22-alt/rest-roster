@@ -262,7 +262,7 @@
     onProgress({ phase: "loading", part: 0, found: [] });
     await loadReader();
     const worker = await root.Tesseract.createWorker("eng", 1);
-    const found = into.filter(c => !c.dateOnly), problems = [], met = into.filter(c => c.dateOnly).map(c => ({ ...c.p, picture: c.picture })); // met: Date Mets, each with the card on top
+    const found = into.filter(c => !c.dateOnly), problems = [], met = into.filter(c => c.dateOnly).map(c => ({ ...c.p, picture: c.picture, colors: c.colors })); // met: Date Mets, each with the card on top
     let pages = 0;
     const canvas = document.createElement("canvas"), g = canvas.getContext("2d", { willReadFrequently: true });
     const show = (src, w, h) => { canvas.width = W; canvas.height = Math.round(h * W / w); g.drawImage(src, 0, 0, W, canvas.height); return findBars(g.getImageData(0, 0, W, canvas.height).data, W, canvas.height); };
@@ -280,7 +280,7 @@
       const P = root.ScanParse, card = await readCard(worker, canvas);
       if (!card || P.byCard(card, met)) return;
       const day = await readMet(worker, canvas, 330);
-      if (day) met.push({ ...card, metOn: day, picture: thumbnail(canvas) });
+      if (day) met.push({ ...card, metOn: day, picture: thumbnail(canvas), colors: root.ShinyLook && root.ShinyLook.seenIn(canvas) });
     };
     try {
       await worker.setParameters(BLOCK);
@@ -326,10 +326,10 @@
         } catch (e) { problems.push(files[i].name); console.error(e); }
       }
     } finally { worker.terminate(); }
-    for (const { metOn, picture, ...card } of met) {
+    for (const { metOn, picture, colors, ...card } of met) {
       const c = root.ScanParse.byCard(card, found, x => x.p);
       if (c) c.p.metOn = metOn;
-      else if (!found.some(x => x.p.rp === card.rp && x.p.level === card.level)) found.push({ key: newKey(), p: { ...card, metOn }, picture, reads: 1, dateOnly: true });
+      else if (!found.some(x => x.p.rp === card.rp && x.p.level === card.level)) found.push({ key: newKey(), p: { ...card, metOn }, picture, colors, reads: 1, dateOnly: true });
     }
     return { found, problems, pages, stopped: !!signal.aborted };
   }

@@ -2088,13 +2088,15 @@ function RecordingScan({roster, onApply, onSaveCopy}) {
     const owned = roster.find(p => p.id === x.as);
     x.owned = owned;
     // Its colors decide Shiny until the user ticks or unticks it
-    x.lookKey = `${result?.at}|${c.key}|${owned ? owned.species : x.species}`;
+    const patch = owned && patchOf(c, owned);
+    x.now = owned ? patch.species || owned.species : x.species; // evolved, its picture is the new one's
+    x.lookKey = `${result?.at}|${c.key}|${x.now}`;
     x.looks = looks[x.lookKey] === true;
     x.isShiny = picks[c.key]?.isShiny ?? x.looks;
     x.markShiny = !!owned && !owned.isShiny && x.looks && x.isShiny;
     x.missing = P.missing(c.p, x.species).filter(f => f !== "mainSkill");
     x.empty = P.emptySlots(c.p, x.species) ? P.FIELDS.filter(f => f.startsWith("sub") && !c.p[f]) : [];
-    x.changes = owned ? P.changes(patchOf(c, owned), owned).filter(h => !["specialty", "berry"].includes(h.field))
+    x.changes = owned ? P.changes(patch, owned).filter(h => !["specialty", "berry"].includes(h.field))
       .concat(x.markShiny ? [{field: "isShiny", from: "no", to: true}] : []) : [];
     x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !x.missing.length;
     x.on = x.ready && (picks[c.key]?.on ?? true);
@@ -2115,11 +2117,11 @@ function RecordingScan({roster, onApply, onSaveCopy}) {
   // One that looks shiny stays in view even unticked, so it can be ticked again
   const same = rows.filter(r => r.x.owned && !r.x.changes.length && !(r.x.looks && !r.x.owned.isShiny));
   const shown = rows.filter(r => !same.includes(r));
-  // Ask PokéAPI's pictures whether each one's colors look shiny (shinylook.js)
-  const lookFor = rows.filter(({c, x}) => c.colors && !(x.lookKey in looks) && SPRITE_IDS?.[x.owned ? x.owned.species : x.species]);
+  // Ask the game's pictures whether each one's colors look shiny (shinylook.js)
+  const lookFor = rows.filter(({c, x}) => c.colors && !(x.lookKey in looks) && GAME.species[x.now]);
   useEffect(() => {
     let live = true;
-    for (const {c, x} of lookFor) window.ShinyLook?.looksShiny(c.colors, SPRITE_IDS[x.owned ? x.owned.species : x.species])
+    for (const {c, x} of lookFor) window.ShinyLook?.looksShiny(c.colors, x.now, SPRITE_IDS?.[x.now])
       .then(v => { if (live) setLooks(s => x.lookKey in s ? s : {...s, [x.lookKey]: v}); });
     return () => { live = false; };
   }, [lookFor.map(r => r.x.lookKey).join()]);

@@ -31,9 +31,9 @@ Lv. 60 ones too, even while they're locked. While it reads you can use the rest 
 it takes you back. If you open another app, it continues when you come back. On a Windows computer it can also read your phone live through Phone Link, ingredients included.
 To save a Pokemon's **Date Met** too, scroll down until you see it and stay a second, with its small picture still at the top.
 It's optional: without it, everything else is saved the same, and you can type it under **Edit**.
-The game writes nothing about shinies, so Scan compares the colors of each Pokemon's small picture with its normal and
-shiny pictures: when they clearly look shiny, **It's shiny** comes ticked (or, for one already in your Box, **Mark it shiny**).
-When it can't tell, as with grey Pokemon or shinies that barely change color, the tick is yours to set.
+The game writes nothing about shinies, so Scan compares each Pokemon's small picture with the game's normal and
+shiny ones, part by part: when it looks shiny, **It's shiny** comes ticked (or, for one already in your Box, **Mark it shiny**).
+When it can't tell, as with a blurry recording or no internet, the tick is yours to set.
 
 **Your whole Box.** If you sent Pokemon away in the game, record all of the ones you have and tick **This is my whole Box**. Scan lists
 who wasn't in the recording: untick anyone to keep it, or choose **Add another recording** if some were missed. Compare the new total with the
@@ -345,6 +345,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-31 (shinies)**: Scan recognizes many more shinies, also those that barely change, like Quaxly, Combusken or Snom.
 - **2026-12-31 (your whole Box)**: Record all your Pokémon and tick **This is my whole Box** to take out the ones you no longer have.
 - **2026-12-31 (Date Met)**: Scan reads the day you met a Pokémon if your recording scrolls down to it, and its page in your Box shows it.
 - **2026-12-31 (your weeks)**: The app keeps a private photo of each week, with your Pokémon's levels and your suggested team, to look back on later.
