@@ -70,6 +70,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
 | `.hero` | Home's picture with the week, and the island and kind of dish, each with its drawing (`IslandPicture`, `DishTypePicture`). Text stays on its left side, over the wall |
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, lavender for you |
+| `PlayerFace` (`.player-face`), `PlaceFace` (`.place-face`) | A player's Pokémon with a face for how they're doing (`DishArt.playerFace`, `player-faces.webp`); the second one, in `Race`, has the medal small on its corner, or only the medal for who has no drawing |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
 | `StrengthADay` (`.strength`), `StrengthTap` (`.strength-tap`) | "142,000 strength a day"; the second one opens to show its parts |
 | `TeamStrength` (`.team-sum`), `StrengthParts` | A team's total and how much comes from berries, skills and dishes, and of it, from the event and the area bonus |
@@ -82,7 +83,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `Brings` (`.brings`) | What a Dream Team member brings a day: a drawing, the number and what it counts |
 | `Gives` (`.gives`), `EventBonus` | What an event gives, the same way |
 | `.go-fold` | Where to go for a later event, folded, with its islands' pictures on the row |
-| `Champion` (`.champion`) | Mondays: who won the week, with our cup (`DishArt.trophy`) |
+| `Champion` (`.champion`) | Mondays: who won the week, celebrating, or our cup (`DishArt.trophy`) for who has no drawing |
 | `.sr-only` | Words only a screen reader needs, beside a drawing |
 | `.chips.seg` | A switch: one of two to four choices sharing a track. Use it when exactly one is always on; filters stay `.chip` |
 | `.btn.danger` | Remove: grey until the first tap, red to confirm |

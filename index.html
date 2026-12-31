@@ -323,6 +323,14 @@ button:disabled { cursor: not-allowed; }
 @keyframes moment { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: scale(1.1); } 30%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-30px); } }
 .medal > i { position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-8deg); color: var(--gold-icon); }
 .race > [data-won] { margin-top: 8px; }
+/* A player's Pokémon in its circle (player-faces.webp: a row for each, a column for each mood), the crown of who's first over it, and their place on the corner */
+.player-face { position: relative; display: block; width: 58px; height: 58px; flex-shrink: 0; } .player-face > i { display: block; width: 100%; height: 100%; border-radius: 50%; background: url(./player-faces.webp) 0 0 / 400% 300% no-repeat; }
+.player-crown { position: absolute; left: 50%; top: -17%; width: 46%; aspect-ratio: 3 / 2; transform: translateX(-50%) rotate(-6deg); line-height: 0; }
+.place-face { position: relative; flex-shrink: 0; margin: 2px 2px 2px 0; } .race > [data-first] .place-face { margin-top: 6px; } .place-face > .medal { position: absolute; left: -8px; bottom: -8px; width: 22px; height: 22px; font-size: 13px; }
+.home-board .place-face .player-face { width: 43px; height: 43px; } .home-board .race-name .place { white-space: nowrap; } .last-week .player-face { width: 40px; height: 40px; }
+.champion .player-face { width: 104px; height: 104px; } .champion-faces[data-many] { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; place-content: center; } .champion-faces[data-many] .player-face { width: 50px; height: 50px; }
+/* The smallest phones: the number under the name, or the words beside it get split */
+@media (max-width: 359px) { .home-board .place-face .player-face { width: 38px; height: 38px; } .home-board .race-top { gap: 7px; } .race:not(.home-board .race) .player-face { width: 48px; height: 48px; } .race:not(.home-board .race) .race-top { flex-wrap: wrap; } .race:not(.home-board .race) .race-name { flex-basis: 60%; } .race:not(.home-board .race) .race-value { flex: 1 0 100%; flex-direction: row; justify-content: space-between; align-items: center; } }
 /* What to do with a member: four quiet buttons under a line, icon over name */
 /* Who to raise: a row that opens, and under it what they have, when choosing what they can pay */
 .raise { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); font-size: 14px; }

@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v126 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v127 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -884,6 +884,10 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-30 (v125): Home's picture shows the island's drawing and the icon of the kind of dish beside their names (Luis), the same ones as the Board.
 - 2026-12-30 (v126): The kind of dish shows the game's own picture (Mixed Curry, Mixed Salad, Mixed Juice) on Home and the Board instead of a
   generic icon (Luis), from the same place as the dishes' pictures (v118). The icon stands in when it can't load.
+- 2026-12-30 (v127): On the Board and Home's Board each player is a Pokémon (owner's idea and drawings: Drowzee, Indeedee and Whismur, in
+  `player-faces.webp`): happy in first, sad in last, neutral in between, and celebrating for who won last week, instead of the cup.
+  The crown over first is ours (`DishArt.crown`), and the place stays as a small number on the corner. Nobody is sad in second, so with
+  someone yet to post there's no last. Who has no drawing keeps the medal, and the cup if they win.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
