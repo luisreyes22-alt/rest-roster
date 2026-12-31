@@ -293,7 +293,7 @@ test("Board: post a number, turn notifications on, and the day's estimate is kep
     await page.locator("#my-power").fill("9500000");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
-    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => s[0] !== "week")), [["power", "2026-12-28", "Ana", 9500000]]);
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => !["week", "photo"].includes(s[0]))), [["power", "2026-12-28", "Ana", 9500000]]);
     await page.evaluate(() => { location.hash = "#settings"; });
     await page.getByRole("switch", { name: "Notifications" }).click();
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "bell" && s[1] === true));
@@ -441,6 +441,31 @@ test("A Pokémon's page: how good it is, where it helps, and Remove at the end, 
   });
 });
 
+const photosOf = page => page.evaluate(() => JSON.parse(localStorage.getItem("pks_photos_v1") || "{}"));
+test("Week photos: without an account they stay here, a new week starts another, and Settings saves them", async t => {
+  await open(t, {}, async page => {
+    await page.waitForFunction(() => { const p = JSON.parse(localStorage.getItem("pks_photos_v1") || "{}")["2026-12-28"]; return p && p.team; }, null, { timeout: 20000 });
+    const first = (await photosOf(page))["2026-12-28"];
+    assert.strictEqual(first.box.length, BOX.length);
+    assert.strictEqual(first.team.ids.length, 5);
+    await page.clock.setSystemTime(new Date("2027-01-04T09:00:00-04:00"));
+    await page.reload();
+    await enter(page);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("pks_photos_v1"))["2027-01-04"], null, { timeout: 20000 });
+    assert.deepStrictEqual((await photosOf(page))["2026-12-28"], first);
+    await page.evaluate(() => { location.hash = "#settings"; });
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save: Your weeks" }).click()]);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(await file.path(), "utf8")).map(w => w.week), ["2026-12-28", "2027-01-04"]);
+  });
+});
+test("Week photos: with an account this week's goes up, and a finished one still here goes up and is let go", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.evaluate(() => localStorage.setItem("pks_photos_v1", JSON.stringify({ "2026-12-21": { day: "2026-12-27", totals: {}, setup: {}, box: [], team: null } })));
+    await page.waitForFunction(() => window.__sent.some(s => s[0] === "photo" && s[1] === "2026-12-28" && s[2].team), null, { timeout: 20000 });
+    assert.ok(await page.evaluate(() => window.__sent.some(s => s[0] === "old photo" && s[1] === "2026-12-21")));
+    await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem("pks_photos_v1"))).join() === "2026-12-28");
+  });
+});
 test("Settings has what the Box's menu had; deleting the cloud copy is asked about", async t => {
   await open(t, { at: "#settings" }, async page => {
     for (const name of ["Save a copy", "Bring in a saved copy", "Dark theme", "Sounds"]) await page.getByText(name, { exact: true }).waitFor();

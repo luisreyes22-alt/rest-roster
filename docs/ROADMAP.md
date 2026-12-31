@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v131 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v132 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -901,6 +901,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-31 (v131): History has the players' Pokémon in each week's square and card, and a square opens the week over the screen instead of scrolling to its card
   (Luis): each one's final Drowsy Power, island and kind of dish. They're kept in the week as text (`places`, `Sync.weekPlaces`), because older versions drop
   any object they don't know when they save the shared Board. Weeks closed before this have only the winner's. The chart's points are the Pokémon too.
+- 2026-12-31 (v132): A private photo of each Board week (`photos.js`, `users/{uid}/weeks/{monday}`), from season 2027 on: each Pokémon's level, main
+  skill level and shiny, the team Dream Team suggests, and the island, berries, pot, ticket, events and daily estimates. All of it was written over every week,
+  so a chart of the year couldn't have been drawn later. No screen for it yet, only a file in Settings. firestore.rules already allows it.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.

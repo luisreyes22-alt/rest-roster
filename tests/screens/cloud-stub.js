@@ -17,6 +17,7 @@
   window.Cloud = { ready: true, currentUser: () => user, savedUser: async () => user, signIn: async () => user, signOut: async () => {}, isAllowed: async () => true,
     readAll: async () => ({ pokemon: JSON.parse(localStorage.getItem("pks_roster_v2")).map(p => ({ id: p.id, text: S().canon(p) })), week: localStorage.getItem("pks_week_v1"), fromCache: false, deleted: false }),
     listen: (u, on) => { soon(() => on([], { offline: false, saving: false })); }, stop() {}, keepAccount() {}, write: (u, set, remove, failed, ok) => ok && ok({ set, remove }), writeWeek: (u, text) => { note("week", text); },
+    writePhoto: (u, monday, data) => note("photo", monday, data), addPhoto: (u, monday, data) => note("old photo", monday, data), readPhotos: async () => ({}),
     playerName: async () => "Ana", changeBoard: async change => change(JSON.stringify(board())) || JSON.stringify(board()), listenBoard: () => () => {}, readPastWeeks: async () => [],
     listenBoardWeek: (u, week, all, on) => hear(() => on.meta({ places: { ...places }, dishType: shared }), () => { on.posted([]); on.mine(powers[0]); on.scores(scoresOf(week), true); }),
     listenWeekInfo: (week, on) => hear(() => on({ places: { ...places }, dishType: shared })), fillPlace: (u, week, place) => note("fill", place),

@@ -103,6 +103,8 @@ In **More**, or at the end of the computer's menu:
 - **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
 - **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
   and leaves out those with data the game doesn't recognize, telling you why.
+- **Your weeks**: each week the app keeps, by itself, how your Box and your suggested team were. This saves them all in a file. Your
+  group doesn't see them; without Google sync, weeks older than eight keep only their totals.
 - **PC scanner** (Windows): works with DrowsyCraft Scanner on the same computer, sends scans
   here for you to approve, and backs your Box up to your private GitHub repo.
 - **Notifications**, and **Save the Board** / **Bring in a saved Board** (weeks and shinies, in a file).
@@ -337,6 +339,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-31 (your weeks)**: The app keeps a private photo of each week, with your Pokémon's levels and your suggested team, to look back on later.
 - **2026-12-30 (your Pokémon on the Board)**: Each player has their own Pokémon on the Board: happy with a crown in first place, sad in last, and celebrating if they won last week.
 - **2026-12-31 (how each week ended)**: History shows the winners' Pokémon, and tapping a week opens each player's final Drowsy Power, island and dish. The week's chart has your Pokémon as its points.
 - **2026-12-30 (each one's dish)**: What Snorlax wants to eat is now yours alone: before, one player's choice changed it for the whole group. The Board shows each player's.
