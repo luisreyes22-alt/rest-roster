@@ -22,6 +22,8 @@
     listenBoardWeek: (u, week, all, on) => hear(() => on.meta({ places: { ...places }, dishType: shared }), () => { on.posted([]); on.mine(powers[0]); on.scores(scoresOf(week), true); }),
     listenWeekInfo: (week, on) => hear(() => on({ places: { ...places }, dishType: shared })), fillPlace: (u, week, place) => note("fill", place),
     setPlace: (u, week, place) => { note("place", place); places[u.uid] = { ...places[u.uid], ...place }; heard.forEach(f => f()); },
+    shareTotals: (u, name, text) => note("totals", name, text),
+    listenTotals: on => soon(() => on({ Ben: JSON.stringify({ all: 210, species: 90, rp: 3, topRp: 2400, level: 4, gold: 12, gold3: 1, shinyGold: 2, skill: 5, types: { Fire: 40, Flying: 12 } }) })),
     postPower: (u, week, name, power) => note("power", week, name, power),
     reminderState: async () => bell, refreshReminder: async () => {}, setReminder: (u, name, on) => { bell = on ? "on" : "off"; return note("bell", on); } };
 })();

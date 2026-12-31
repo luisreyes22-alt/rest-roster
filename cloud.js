@@ -189,6 +189,7 @@
       });
       await batch.commit();
     }
+    await F.setDoc(totalsDoc(), { totals: { [user.uid]: F.deleteField() } }, { merge: true });
     await changeBoard(text => text && JSON.stringify(S.removePlayer(JSON.parse(text), name)));
     return name;
   }
@@ -216,6 +217,14 @@
   function listenBoard(onText, onError) {
     // Not what this device remembers, which may be older than what it already has
     return F.onSnapshot(boardDoc(), { includeMetadataChanges: true }, d => { if (d.exists() && !d.metadata.fromCache && !d.metadata.hasPendingWrites) onText(d.data().text); }, onError);
+  }
+  // ── Medals ── what each one's Box adds up to (medals.js), as text: {totals: {uid: {name, text}}}. It sits beside the weeks, under a
+  // name no week has, because firestore.rules already lets the group read and write there
+  const totalsDoc = () => boardWeek("totals");
+  const shareTotals = (user, name, text) => F.setDoc(totalsDoc(), { totals: { [user.uid]: { name, text } } }, { merge: true });
+  // onTotals({name: text})
+  function listenTotals(onTotals, onError) {
+    return F.onSnapshot(totalsDoc(), d => onTotals(Object.fromEntries(Object.values((d.exists() && d.data().totals) || {}).filter(t => t && t.name).map(t => [t.name, t.text]))), onError);
   }
   // One week: everyone's island and dish, who has posted, this person's own number, and (when asked)
   // everyone's numbers: on.scores(list, sure), sure being that they came from the server just now and not
@@ -328,6 +337,6 @@
   }
 
   root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, writePhoto, addPhoto, readPhotos, keepAccount, listen, stop, signOut, deleteAccount,
-    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillPlace, setPlace,
+    currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillPlace, setPlace, shareTotals, listenTotals,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -581,6 +581,53 @@ test("Shiny Log: each player's list is folded until their name is tapped", async
   });
 });
 
+test("Medals: who leads each count, a player's own from History too, and only totals sent to the group", async t => {
+  for (const size of ["phone, light", "small phone, dark", "computer, light"]) await open(t, { size, signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.locator("#my-power").waitFor();
+    await page.getByRole("button", { name: "Medals", exact: true }).click();
+    const cell = (table, text, n) => page.locator(`table[aria-label="${table}"]`).locator("tr", { hasText: text }).locator("td").nth(n);
+    await page.getByText(/^Cai will show up here/).waitFor();
+    assert.match(await cell("Shiny medals", "Master Shiny Hunter", 1).innerText(), /\b4\s+has the medal/);
+    assert.match(await cell("Box medals", "Most Pokémon", 1).innerText(), /\b210\s+has the medal/);
+    assert.match(await cell("Box medals", "Most Pokémon", 0).innerText(), new RegExp("(^|\\s)" + BOX.length + "$"));
+    assert.match(await cell("Box medals", "Most Pokémon", 2).innerText(), /–$/);
+    await page.getByRole("button", { name: "All Pokémon" }).click();
+    assert.match(await cell("Medals by type", "Fire", 1).innerText(), /\b40\s+has the medal/);
+    await looksRight(page);
+    assert.deepStrictEqual(await page.locator(".medal-scroll").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
+    assert.deepStrictEqual(await page.locator(".board-tabs .chip").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.locator(".medal-players").getByRole("button", { name: /Ben/ }).click();
+    const profile = page.getByRole("dialog", { name: "Ben's medals" });
+    await profile.getByText("Master Shiny Hunter").waitFor();
+    await profile.getByText("6 to go for Bronze").first().waitFor();
+    await looksRight(page);
+    await page.goBack();
+    await profile.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Shiny Log" }).click();
+    await page.getByText("Shinies by type").click();
+    await page.getByRole("table", { name: "Shinies by type" }).getByText("Ghost").waitFor();
+    await looksRight(page);
+    await page.clock.runFor(5000);
+    const sent = (await page.evaluate(() => window.__sent)).filter(s => s[0] === "totals");
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(JSON.parse(sent[0][2]).all, BOX.length);
+    assert.ok(!BOX.some(p => sent[0][2].includes(p.id) || sent[0][2].includes(p.species)));
+  });
+});
+test("in Spanish: Medals and a player's profile have no English sentences", t => open(t, { signedIn: true }, async page => {
+  await page.evaluate(() => localStorage.setItem("pks_lang", "es"));
+  await page.reload(); await enter(page);
+  await page.evaluate(() => { location.hash = "board"; });
+  await page.getByRole("button", { name: "Medallas", exact: true }).click();
+  await page.locator(".medal-players button").nth(1).click();
+  await page.getByRole("heading", { name: "Logros" }).waitFor();
+  await page.waitForTimeout(500);
+  const left = (await page.evaluate(() => [...window.Spanish.missing])).filter(m => /medal|master|most|shin|total|milestone|to go|tied|\b(the|with|weeks|or)\b/i.test(m));
+  assert.deepStrictEqual(left, []);
+}));
+
 test("Match Point: hidden until its link is opened; in words, with not spending among the moves, and no percentage", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     const card = page.getByRole("region", { name: "Match Point" }), board = () => page.getByRole("button", { name: "Open the Board" }).click();

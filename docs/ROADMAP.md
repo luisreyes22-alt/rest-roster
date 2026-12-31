@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v136 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v137 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -921,3 +921,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
 - 2026-12-31 (v135): New Moon Day #21 in Events (Jan 7 to 9), from the official news. It has no team bonus, so Dream Team doesn't change;
   the new version is for its lines in `spanish.txt` and an event's dates, which mixed both languages ("jue, Jan 7 – Sat, 9 ene").
+- 2026-12-31 (v137): Medals on the Board (Omar's idea): one for whoever leads each count, shiny and Box counts by type included, and milestones that don't
+  depend on the others. Nobody could see anyone else's Box, so each app shares only its totals, never which Pokémon. They're in `boards/main/weeks/totals`,
+  beside the weeks, because firestore.rules already lets the group read and write there, and because older versions of the app drop what they don't know when
+  they save the Board's text. Shinies are counted from the Shiny Log, which was already shared. "Power" in the idea is counted as RP (2,000) and level (50).
