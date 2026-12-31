@@ -3668,8 +3668,8 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
     <div className={"narrow home-page" + (onBoard ? " with-board" : "")}>
       <header className="hero">
         <span className="tag"><Icon name="calendar-blank" size={14}/>{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
-        <h1>{week.island || "Your week"}</h1>
-        <p>{meal || "Choose your island to get your Dream Team"}</p>
+        <h1>{week.island && <IslandPicture name={week.island} size={36}/>}<span>{week.island || "Your week"}</span></h1>
+        <p className={meal && "hero-dish"}>{meal && <span className="dish-tile" aria-hidden="true"><Icon name={DISH_TYPE_ICON[meal]} size={22}/></span>}<span>{meal || "Choose your island to get your Dream Team"}</span></p>
         {now?.at >= 0 && <p className="hero-stand"><span className="medal" data-place={now.at + 1}>{now.at + 1}</span><span><b>{placeWord(now.at + 1)} place</b>{now.text.replace("You're ", "").replace(/^./, c => c.toUpperCase())} · {daysLeftText(now.daysLeft).toLowerCase()}</span></p>}
       </header>
 

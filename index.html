@@ -139,6 +139,13 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 @media (max-width: 899px) { .hero::before { width: 190px; background-position-y: -78px; } [data-theme="dark"] .hero::before { background-position-y: -70px; } }
 .hero h1 { font-size: 24px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 .hero p { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--on-hero-soft); }
+/* The island's picture and the kind of dish, one under the other, the same size */
+.hero h1, .hero .hero-dish { display: flex; align-items: center; gap: 10px; } .hero h1 > span:last-child, .hero-dish > span:last-child { min-width: 0; }
+.hero .hero-dish { margin-top: 8px; } .dish-tile { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--surface); color: var(--accent-strong); text-shadow: none; }
+.hero > .tag + h1 { margin-top: 10px; }
+/* On a phone the names are smaller, so none is split in the middle of a word */
+@media (max-width: 899px) { .hero h1:has(.island-pic) { font-size: 18px; } .hero .hero-dish { font-size: 13px; } .hero h1, .hero .hero-dish { gap: 8px; } }
+@media (max-width: 359px) { .hero h1:has(.island-pic) { font-size: 16px; } .hero .island-pic, .dish-tile { width: 28px !important; height: 28px !important; } }
 .hero > .tag { align-self: flex-start; margin-bottom: auto; }
 .round-button { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .display { letter-spacing: -0.01em; }
