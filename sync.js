@@ -318,6 +318,20 @@
     const all = [...new Set(winners.map(n => islandIn(meta, n)))];
     return all.length === 1 ? all[0] : "";
   }
+  // ── Each player's island and dish in a finished week ──
+  // Kept in History as text ({name: {island, bonus, dishType}}), since versions before v131 take out of a week what they
+  // don't know unless it's a text or a number. "" if nobody had chosen anything.
+  function placesText(meta, names) {
+    const all = names.map(n => [n, { ...placeOf(meta, n), ...(dishOf(meta, n) ? { dishType: dishOf(meta, n) } : {}) }]).filter(([, p]) => p.island || p.dishType);
+    return all.length ? canon(Object.fromEntries(all)) : "";
+  }
+  // The same, to read: {name: {island, bonus, dishType}}, or null for a week from before it was kept
+  function weekPlaces(w) {
+    try {
+      const all = JSON.parse(w.places), text = v => typeof v === "string" ? v : "";
+      return Object.fromEntries(Object.entries(all).filter(([, p]) => p).map(([n, p]) => [n, { island: text(p.island), bonus: p.bonus >= 0 && p.bonus !== null ? +p.bonus : null, dishType: text(p.dishType) }]));
+    } catch (e) { return null; }
+  }
   // The Board with a finished week written in (or rewritten when a late number came in).
   // Returns the same Board when nothing changes, so it isn't saved again; also when that week was
   // logged by hand (what the person wrote stays) or removed.
@@ -326,9 +340,9 @@
     if (!winners.length) return board;
     const id = "week_" + week, old = board.weeks.find(w => w.id === id);
     if (!old && hasWeek(board, week)) return board;
-    const won = dishWonWith(meta, winners);
+    const won = dishWonWith(meta, winners), places = placesText(meta, scores.map(s => s.name));
     const entry = { ...(old || { note: "" }), id, week, year: seasonOf({ week }), dateLabel: weekLabel(week), island: wonOn(meta, winners) || (meta.places ? "" : old?.island) || "",
-      dishType: won.dish || (won.own ? "" : old?.dishType) || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])) };
+      dishType: won.dish || (won.own ? "" : old?.dishType) || "", winners, scores: Object.fromEntries(scores.map(s => [s.name, s.power])), ...(places ? { places } : {}) };
     if (old && canon(old) === canon(entry)) return board;
     const players = [...board.players, ...scores.map(s => s.name).filter(n => !board.players.includes(n))];
     const weeks = old ? board.weeks.map(w => w === old ? entry : w) : insertWeek(board.weeks, entry);
@@ -341,9 +355,10 @@
       const scores = w.scores ? Object.fromEntries(Object.entries(w.scores).filter(([n]) => n !== name)) : undefined;
       const winners = (w.winners || []).filter(n => n !== name);
       const rest = scores ? Object.entries(scores).map(([n, power]) => ({ name: n, power })) : [];
+      const { [name]: gone, ...left } = weekPlaces(w) || {}, places = gone ? { places: Object.keys(left).length ? canon(left) : "" } : {};
       const { winnerRP, closenessMargin, ...others } = w;
       const kept = (w.winners || []).includes(name) && !winners.length ? others : w; // in a tie it's also the others' number
-      return { ...kept, ...(scores ? { scores } : {}), winners: winners.length || !rest.length ? winners : winnersOf(rest) };
+      return { ...kept, ...(scores ? { scores } : {}), ...places, winners: winners.length || !rest.length ? winners : winnersOf(rest) };
     });
     const { [name]: gone, ...shinyBaseCounts } = board.shinyBaseCounts || {};
     return { ...board, players: (board.players || []).filter(n => n !== name), weeks,
@@ -460,6 +475,6 @@
 
   root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, weekPlaces, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -310,7 +310,8 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
   sit in a second column beside the standings.
 - A copy of the whole Board (weeks and shinies) is in **Settings**.
-- **Who won each week** (in History) has a square for each week; tap one to go to it. **Edit** on a week has the button to remove it.
+- **Who won each week** (in History) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island and
+  kind of dish. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
@@ -337,6 +338,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-30 (your Pokémon on the Board)**: Each player has their own Pokémon on the Board: happy with a crown in first place, sad in last, and celebrating if they won last week.
+- **2026-12-31 (how each week ended)**: History shows the winners' Pokémon, and tapping a week opens each player's final Drowsy Power, island and dish. The week's chart has your Pokémon as its points.
 - **2026-12-30 (each one's dish)**: What Snorlax wants to eat is now yours alone: before, one player's choice changed it for the whole group. The Board shows each player's.
 - **2026-12-29 (lavender)**: Buttons, what's chosen and your place on the Board are lavender instead of pink.
 - **2026-12-29 (welcome)**: A new drawing welcomes you, day and night, and stays until you tap.

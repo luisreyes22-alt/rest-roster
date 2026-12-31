@@ -578,7 +578,7 @@ test("Match Point: hidden until its link is opened; in words, with not spending 
   });
 });
 
-test("History: a square for each week opens its card, and removing one is behind Edit", async t => {
+test("History: a square for each week opens how it ended, Back closes it, and removing one is behind Edit", async t => {
   await open(t, { signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
     await page.getByRole("button", { name: "History", exact: true }).click();
@@ -586,8 +586,24 @@ test("History: a square for each week opens its card, and removing one is behind
     await cards.first().waitFor();
     assert.strictEqual(await squares.count(), await cards.count());
     assert.strictEqual(await page.getByRole("button", { name: "Remove" }).count(), 0);
-    await squares.first().click();
-    await page.waitForFunction(() => document.activeElement.classList.contains("week-card"));
+    const summary = page.getByRole("dialog");
+    await squares.last().click(); // the week that just closed, with each one's island and dish
+    await summary.getByText("Ben won the week!").waitFor();
+    assert.deepStrictEqual(await summary.locator(".race-value").evaluateAll(all => all.map(e => e.firstChild.textContent)), ["20,300,000", "18,400,000", "12,200,000"]);
+    assert.strictEqual(await summary.getByText("Cyan Beach +20%").count(), 3);
+    assert.deepStrictEqual([await summary.getByText("Salads").count(), await summary.getByText("Dish not noted").count()], [1, 2]);
+    await page.goBack();
+    await summary.waitFor({ state: "detached" });
+    await squares.first().click(); // from before it was kept: what's known of the whole week
+    await summary.locator(".champion").getByText("Cyan Beach").waitFor();
+    await summary.getByRole("button", { name: "Edit this week" }).click();
+    await summary.getByRole("button", { name: "Remove" }).click();
+    await summary.getByRole("button", { name: "Tap again to remove" }).click();
+    await summary.waitFor({ state: "detached" });
+    assert.strictEqual(await squares.count(), 2);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".map-year button").length === 3);
+    assert.strictEqual(await summary.count(), 0);
     await cards.first().getByRole("button", { name: /^Edit the week/ }).click();
     await cards.first().getByRole("button", { name: "Remove" }).waitFor();
     await looksRight(page);
@@ -646,6 +662,9 @@ test("Board: each player's Pokémon has the face for their place, and who has no
     assert.deepStrictEqual(await faces(page.locator(".race").first()), ["first", "mid", "last"]);
     assert.deepStrictEqual(await page.locator(".race").first().locator(".medal").allInnerTexts(), ["1", "2", "3"]);
     assert.deepStrictEqual(await faces(page.locator(".race").nth(1)), ["party", "mid", "last"]); // last week, with its winner celebrating
+    const points = page.locator(".week-chart .chart-face"); // and so has each point of the week's chart
+    await points.first().waitFor();
+    assert.deepStrictEqual([await points.count(), await page.locator(".week-chart circle").count(), await points.locator("[data-mood=first]").count()], [3, 0, 1]);
     await looksRight(page);
     await page.evaluate(() => { delete window.DishArt.PLAYERS.Ana; location.hash = "home"; });
     assert.deepStrictEqual(await faces(page.locator(".home-board .race")), ["first", "medal", "last"]);
