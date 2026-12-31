@@ -263,3 +263,11 @@ test("the whole Box: each scan takes one of the copies, the closest, and differe
   const other = { p: { ...s, nature: "Calm" }, candidates: [a, b, c] };
   assert.equal(P.settleTwins([other], []).size, 0);
 });
+
+test("two of the same species in a row are two: the words of their cards tell them apart", () => {
+  const { sameCard } = globalThis.ScanReader, card = new Uint8Array(64 * 24).fill(250), next = card.slice(), noisy = card.map((v, i) => v - i % 9);
+  for (let i = 0; i < 6; i++) next[300 + i] = 120; // one digit of the RP
+  assert.equal(sameCard(card, noisy), true);
+  assert.equal(sameCard(card, next), false);
+  assert.equal(sameCard(card, null), false);
+});

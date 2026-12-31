@@ -350,6 +350,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-31 (nobody skipped)**: Scan no longer skips Pokémon when several of the same species go one after the other, and keeps up with faster swipes.
 - **2026-12-31 (medals)**: The Board has medals for whoever has the most shinies, the most of each type, the most gold sub skills and more, and each player has a profile with theirs.
 - **2026-12-31 (shinies)**: Scan recognizes many more shinies, also those that barely change, like Quaxly, Combusken or Snom.
 - **2026-12-31 (your whole Box)**: Record all your Pokémon and tick **This is my whole Box** to take out the ones you no longer have.
