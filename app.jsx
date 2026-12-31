@@ -886,6 +886,20 @@ function useOverScreen(frame, onClose) {
   };
 }
 
+// The phone's Back button closes what opens over the screen, so every way out goes through the history.
+// Gives the way out: once, as a double tap would leave the screen too. first: what to do before leaving
+function useBackCloses(onClose) {
+  const close = useRef(), left = useRef(false); close.current = onClose;
+  useEffect(() => {
+    const at = window.scrollY, state = window.history.state || {};
+    window.history.pushState({...state, deep: (state.deep || 0) + 1}, "");
+    const onPop = () => { close.current(); setTimeout(() => window.scrollTo(0, at), 0); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  return first => { if (left.current) return; left.current = true; if (first) first(); window.history.back(); };
+}
+
 // A question over the screen, in the app's own look. actions: [label, onClick], the first is the main one.
 // onClose: Escape or a tap outside.
 function Ask({title, children, details, actions, onClose}) {
@@ -3095,17 +3109,8 @@ function FilterSide({look, pool, onChange, onClose}) {
   );
 }
 function FilterSheet({look, pool, onDone, onClose}) {
-  const frame = useRef(), [draft, setDraft] = useState(look), after = useRef(null), left = useRef(false);
-  // The phone's Back button closes it, so every way out goes through the history
-  const close = useRef(); close.current = () => { if (after.current) onDone(after.current); onClose(); };
-  useEffect(() => {
-    const at = window.scrollY, state = window.history.state || {};
-    window.history.pushState({...state, deep: (state.deep || 0) + 1}, "");
-    const onPop = () => { close.current(); setTimeout(() => window.scrollTo(0, at), 0); };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  const leave = next => { if (left.current) return; left.current = true; after.current = next || null; window.history.back(); }; // once: a double tap would leave the screen too
+  const frame = useRef(), [draft, setDraft] = useState(look), after = useRef(null);
+  const out = useBackCloses(() => { if (after.current) onDone(after.current); onClose(); }), leave = next => out(() => { after.current = next || null; });
   const onKey = useOverScreen(frame, () => leave());
   const hits = pool.filter(p => fitsLook(p, draft)).length;
   return (
@@ -3552,20 +3557,25 @@ const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size=
 function Champion({week, scores, meta, me}) {
   const S = window.Sync, names = S.winnersOf(scores || []);
   if (!names.length || S.boardDay(new Date()) !== S.addDays(week, 7)) return null;
-  const mine = names.includes(me), power = Math.max(...scores.map(s => s.power)), place = names.length === 1 && S.placeOf(meta, names[0]);
+  const place = names.length === 1 && S.placeOf(meta, names[0]);
+  return <WeekWinner title="Last week's winner" names={names} scores={scores} me={me} label={S.weekLabel(week)}>{place && <p><PlaceName place={place}/></p>}</WeekWinner>;
+}
+// Who won a week, celebrating. scores: [{name, power}], empty when only `power`, the winner's number, was noted, or not even that
+function WeekWinner({title, names, scores, power: noted, me, label, children}) {
+  const mine = names.includes(me), power = Math.max(0, noted || 0, ...scores.map(s => s.power));
   const faces = names.filter(n => window.DishArt.playerFace(n, "party")); // celebrating, or our cup if nobody who won has a drawing
   const second = Math.max(0, ...scores.filter(s => s.power < power).map(s => s.power));
   return (
-    <section className="champion" data-mine={mine || undefined} aria-label="Last week's winner">
+    <section className="champion" data-mine={mine || undefined} aria-label={title}>
       {mine && <Sparks/>}
       {faces.length ? <span className="champion-faces" data-many={faces.length > 1 || undefined}>{faces.map(n => <PlayerFace key={n} name={n} mood="party"/>)}</span>
         : <span aria-hidden="true" dangerouslySetInnerHTML={{__html: window.DishArt.trophy()}}/>}
       <div>
-        <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(week)}</span>
+        <span className="tag"><Icon name="calendar-blank" size={14}/>{label}</span>
         <h2>{mine && names.length === 1 ? "You won the week!" : `${window.SleepEvents.listed(names.map(n => n === me ? "You" : n))} ${names.length > 1 ? "tied for the week!" : "won the week!"}`}</h2>
-        <p className="champion-power">{powerText(power)}</p>
+        {power > 0 && <p className="champion-power">{powerText(power)}</p>}
         {second > 0 && <p>{powerText(power - second)} ahead of second place</p>}
-        {place && <p><PlaceName place={place}/></p>}
+        {children}
       </div>
     </section>
   );
@@ -5448,7 +5458,7 @@ function WeekChart({scores, week, me, order}) {
     return () => see.disconnect();
   }, [shown]);
   if (!shown) return null;
-  const H = 200, left = 38, right = 58, top = 12, bottom = 24, most = Math.max(...lines.map(l => Math.max(l.last[1], l.to || 0)));
+  const H = 200, left = 38, right = 58, top = 18, bottom = 24, most = Math.max(...lines.map(l => Math.max(l.last[1], l.to || 0)));
   const unit = 10 ** Math.floor(Math.log10(most)), step = [0.5, 1, 2, 5].map(n => n * unit).find(n => most / n <= 4), max = Math.ceil(most / step) * step;
   const x = d => left + (w - left - right) * d / 7, y = n => H - bottom - (H - top - bottom) * n / max;
   const path = list => list.map(([d, n], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(n).toFixed(1)}`).join("");
@@ -5456,6 +5466,15 @@ function WeekChart({scores, week, me, order}) {
   const names = lines.map(l => ({...l, at: y(l.to || l.last[1])})).sort((a, b) => a.at - b.at);
   names.forEach((l, i) => { if (i) l.at = Math.max(l.at, names[i - 1].at + 16); });
   names.reduceRight((below, l) => (l.at = Math.min(l.at, below), l.at - 16), H - bottom);
+  // Each point is the player's Pokémon, the last one bigger and with the face for their place. A dot for who has no drawing
+  const face = l => !!window.DishArt.playerFace(l.name, "mid"), places = lines.map(l => 1 + lines.filter(o => o.last[1] > l.last[1]).length);
+  const mood = l => window.DishArt.moodOf(places[lines.indexOf(l)], places), mineLast = [...lines].sort((a, b) => (a.name === me) - (b.name === me));
+  // Who's almost level that day goes side by side, or one would hide the other
+  const near = days.flatMap((_, i) => {
+    const all = mineLast.filter(face).flatMap(l => l.points.filter(p => p[0] === i + 1).map(p => ({l, n: p[1], last: p === l.last}))).sort((a, b) => a.n - b.n), size = all.some(p => p.last) ? 30 : 20, groups = [];
+    all.forEach((p, k) => { if (k && y(all[k - 1].n) - y(p.n) < size * .8) groups[groups.length - 1].push(p); else groups.push([p]); });
+    return groups.flatMap(g => g.map((p, k) => ({...p, left: x(i + 1) + (k - (g.length - 1) / 2) * size * .55, top: y(p.n)})));
+  }).sort((a, b) => a.last - b.last || mineLast.indexOf(a.l) - mineLast.indexOf(b.l));
   const move = e => { const r = box.current.getBoundingClientRect(), d = Math.round((e.clientX - r.left - left) / (w - left - right) * 7); setOn(d >= 1 && d <= 7 ? d : null); };
   const said = on && lines.map(l => [l, (l.points.find(p => p[0] === on) || [])[1]]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   return (
@@ -5466,13 +5485,15 @@ function WeekChart({scores, week, me, order}) {
           {Array.from({length: Math.round(max / step) + 1}, (_, i) => <g key={i}><line x1={left} x2={w - right} y1={y(i * step)} y2={y(i * step)} className="grid"/><text x={left - 6} y={y(i * step) + 4} textAnchor="end">{i ? compact(i * step) : "0"}</text></g>)}
           {days.map((d, i) => <text key={d} x={x(i + 1)} y={H - 6} textAnchor="middle" data-on={on === i + 1 || undefined}>{dayName(d).slice(0, w > 460 ? 3 : 1)}</text>)}
           {on && <line x1={x(on)} x2={x(on)} y1={top} y2={H - bottom} className="cross"/>}
-          {[...lines].sort((a, b) => (a.name === me) - (b.name === me)).map(l => <g key={l.name} style={{color: l.color}}>
+          {mineLast.map(l => <g key={l.name} style={{color: l.color}}>
             {l.to && <path d={path([l.last, [7, l.to]])} className="pace-line"/>}
             <path d={path([[0, 0], ...l.points])} className="line"/>
-            {l.points.map(([d, n]) => <circle key={d} cx={x(d)} cy={y(n)} r={d === l.last[0] || d === on ? 5 : 3}/>)}
+            {!face(l) && l.points.map(([d, n]) => <circle key={d} cx={x(d)} cy={y(n)} r={d === l.last[0] || d === on ? 5 : 3}/>)}
           </g>)}
-          {names.map(l => <text key={l.name} x={x(l.to ? 7 : l.last[0]) + 9} y={l.at + 4} className="who" data-me={l.name === me || undefined}>{l.name.length > 7 ? l.name.slice(0, 6) + "…" : l.name}</text>)}
+          {names.map(l => <text key={l.name} x={x(l.to ? 7 : l.last[0]) + (face(l) && !l.to ? 18 : 9)} y={l.at + 4} className="who" data-me={l.name === me || undefined}>{l.name.length > 7 ? l.name.slice(0, 6) + "…" : l.name}</text>)}
         </svg>}
+        {w > 0 && near.map(({l, n, last, left, top}) => (
+          <span key={l.name + n + left} className="chart-face" data-last={last || undefined} style={{left, top, color: l.color}}><PlayerFace name={l.name} mood={last ? mood(l) : "mid"}/></span>))}
         {on && said.length > 0 && <div className="chart-tip" style={x(on) > w / 2 ? {right: w - x(on) + 10} : {left: x(on) + 10}}><b>{dayName(days[on - 1])}</b>{said.map(([l, n]) => <span key={l.name}><i style={{background: l.color}}/>{l.name}<b>{powerText(n)}</b></span>)}</div>}
       </div>
     </figure>
@@ -5826,26 +5847,59 @@ function SeasonRecap({board, year}) {
 // ── History ──
 const WEEKS_SHOWN = 9;
 // One finished week. What isn't known is said in gray, so every card has the same lines; removing it is behind Edit
+const notNoted = text => <span className="none">{text}</span>;
+// Where someone played a finished week. Before v131 only the island it was won on was kept
+const playedOn = (w, places, name) => places ? places[name]?.island || "" : w.island;
 function WeekCard({w, onRemove}) {
-  const [editing, setEditing] = useState(false), none = text => <span className="none">{text}</span>;
+  const [editing, setEditing] = useState(false), places = window.Sync.weekPlaces(w), none = notNoted;
+  // Winners who tied can have had different ones
+  const theirs = (k, known) => known ? [known] : [...new Set(w.winners.map(n => places?.[n]?.[k]).filter(Boolean))];
+  const islands = theirs("island", w.island), dishes = theirs("dishType", w.dishType), faces = w.winners.filter(n => window.DishArt.playerFace(n, "party"));
   return (
-    <section id={"week-" + w.id} tabIndex={-1} className="card week-card">
+    <section className="card week-card">
       <div className="week-top">
         <h2>{weekName(w)}</h2>
         <button className="link" aria-expanded={editing} aria-label={`Edit the week of ${weekName(w)}`} onClick={()=>setEditing(v => !v)}>{editing ? "Done" : "Edit"}</button>
       </div>
-      <p className="week-won"><Icon name="crown" size={18}/>{w.winners.join(" & ")}</p>
-      <p className="hint place">{w.island ? <React.Fragment><IslandPicture name={w.island} size={24}/>{w.island}</React.Fragment> : none("Island not noted")}</p>
-      <p className="hint">{w.dishType || none("Dish not noted")}</p>
+      <p className="week-won">{faces.length ? faces.map(n => <PlayerFace key={n} name={n} mood="party"/>) : <Icon name="crown" size={18}/>}{w.winners.join(" & ")}</p>
+      {islands.length ? islands.map(i => <p key={i} className="hint place"><IslandPicture name={i} size={24}/>{i}</p>) : <p className="hint">{none("Island not noted")}</p>}
+      <p className="hint">{dishes.join(" · ") || none("Dish not noted")}</p>
       {w.scores ? <ul className="week-scores">
-        {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={w.island} power={v} short/><span>{powerText(v)}</span></li>)}</ul>
+        {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={playedOn(w, places, n)} power={v} short/><span>{powerText(v)}</span></li>)}</ul>
         : <p className="hint">{w.winnerRP || w.closenessMargin ? [w.winnerRP && powerText(w.winnerRP), w.closenessMargin].filter(Boolean).join(" · ") : none("Numbers not noted")}</p>}
       {w.note && <p className="hint">{w.note}</p>}
       {editing && <RemoveButton className="btn danger wide" onRemove={onRemove}/>}
     </section>
   );
 }
-// The year at a glance: a square for each week, in its winner's color (the same as in the week's chart)
+// A finished week over the screen: who won it and, for each player, their last number, their island and their kind of dish
+function WeekSummary({w, me, onRemove, onClose}) {
+  const S = window.Sync, frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), [editing, setEditing] = useState(false);
+  const places = S.weekPlaces(w), scores = Object.entries(w.scores || {}).map(([name, power]) => ({name, power})).sort((a, b) => b.power - a.power);
+  const place = n => places?.[n]?.island ? places[n] : null;
+  return (
+    <div className="ask week-summary" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={`Week of ${weekName(w)}`} tabIndex={-1} onKeyDown={onKey}>
+        <WeekWinner title="Who won" names={w.winners} scores={scores} power={+w.winnerRP} me={me} label={weekName(w)}>
+          {!scores.length && w.closenessMargin && <p>{w.closenessMargin}</p>}
+          {!places && <React.Fragment>
+            <p>{w.island ? <PlaceName place={{island: w.island, bonus: null}}/> : notNoted("Island not noted")}</p>
+            <p>{w.dishType ? <DishType type={w.dishType}/> : notNoted("Dish not noted")}</p>
+          </React.Fragment>}
+        </WeekWinner>
+        {scores.length ? <Race me={me} rows={scores.map(s => ({name: s.name, won: w.winners.includes(s.name), place: scores.filter(x => x.power > s.power).length + 1, share: s.power / Math.max(1, scores[0].power),
+          gap: w.winners.length > 1 && w.winners.includes(s.name) ? "Tie" : gapText(scores, s.name), value: powerText(s.power), rank: <Rank island={playedOn(w, places, s.name)} power={s.power}/>,
+          where: places && (place(s.name) ? <PlaceName place={place(s.name)}/> : "Island not noted"), dish: places && (places[s.name]?.dishType ? <DishType type={places[s.name].dishType}/> : "Dish not noted")}))}/>
+          : !w.winnerRP && <p className="hint">{notNoted("Numbers not noted")}</p>}
+        {w.note && <p className="hint">{w.note}</p>}
+        {editing && <RemoveButton className="btn danger wide" onRemove={()=>leave(() => { onRemove(); onClose(); })}/>}
+        <button className="btn wide" onClick={()=>leave()}>Close</button>
+        {!editing && <button className="link" onClick={()=>setEditing(true)}>Edit this week</button>}
+      </div>
+    </div>
+  );
+}
+// The year at a glance: a square for each week, in its winner's color (the same as in the week's chart) with their Pokémon
 function YearMap({years, board, me, onPick}) {
   const S = window.Sync, order = [me, ...board.players.filter(p => p !== me)].filter(Boolean), slot = p => order.indexOf(p) + (me ? 1 : 2);
   const color = p => slot(p) >= 1 && slot(p) <= 4 ? `var(--line-${slot(p)})` : "var(--race)";
@@ -5858,12 +5912,12 @@ function YearMap({years, board, me, onPick}) {
         <div key={r.y} className="map-year">
           {years.length > 1 && <b>{r.y}</b>}
           <div>{r.weeks.map(w => (
-            <button key={w.id} aria-label={`${weekName(w)}: ${w.winners.join(" and ")}`} title={`${weekName(w)}: ${w.winners.join(" and ")}`} onClick={()=>onPick(w.id)}
-              ><span style={{background: w.winners.length > 1 ? `linear-gradient(135deg, ${w.winners.map((p, i) => `${color(p)} ${i / w.winners.length * 100}% ${(i + 1) / w.winners.length * 100}%`).join(", ")})` : color(w.winners[0])}}>{w.winners.map(p => p[0]).join("")}</span></button>
+            <button key={w.id} aria-haspopup="dialog" data-tie={w.winners.length > 1 || undefined} aria-label={`${weekName(w)}: ${w.winners.join(" and ")}`} title={`${weekName(w)}: ${w.winners.join(" and ")}`} onClick={()=>onPick(w.id)}
+              ><span style={{background: w.winners.length > 1 ? `linear-gradient(135deg, ${w.winners.map((p, i) => `${color(p)} ${i / w.winners.length * 100}% ${(i + 1) / w.winners.length * 100}%`).join(", ")})` : color(w.winners[0])}}>{w.winners.map(p => window.DishArt.playerFace(p, "party") ? <PlayerFace key={p} name={p} mood="party"/> : <b key={p}>{p[0]}</b>)}</span></button>
           ))}</div>
         </div>
       ))}
-      <p className="hint">Each square is a week. Tap one to see it.</p>
+      <p className="hint">Each square is a week. Tap one to see how it ended.</p>
     </section>
   );
 }
@@ -5895,10 +5949,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
   const maxPoints = Math.max(1, ...standings.map(s=>s.points));
   const recentWeeks = [...board.weeks].reverse();
   const [weeksShown, setWeeksShown] = useState(WEEKS_SHOWN), shownWeeks = recentWeeks.slice(0, weeksShown);
-  const seeWeek = id => {
-    setWeeksShown(n => Math.max(n, recentWeeks.findIndex(w => w.id === id) + 1));
-    setTimeout(() => { const el = document.getElementById("week-" + id); el?.scrollIntoView({block: "center"}); el?.focus({preventScroll: true}); });
-  };
+  const [seen, setSeen] = useState(null), seenWeek = seen && fullBoard.weeks.find(w => w.id === seen); // the week open over the screen
   // Wins by island: one row per island, one column per player
   const islandRows = [...new Set(board.weeks.map(w => w.island).filter(Boolean))].map(island => ({
     island, wins: board.players.map(p => board.weeks.filter(w => w.island === island && w.winners.includes(p)).length)}))
@@ -6037,7 +6088,8 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
           {recentWeeks.length === 0 ? (
             <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
           ) : (<React.Fragment>
-            <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={seeWeek}/>
+            <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
+            {seenWeek && <WeekSummary w={seenWeek} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
             <div className="card-grid">
               {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
             </div></React.Fragment>

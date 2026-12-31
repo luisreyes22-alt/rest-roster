@@ -401,6 +401,24 @@ test("everyone's own island and area bonus, and the winner's goes into History",
   assert.strictEqual(won({ island: "Cyan Beach", places }, 1, 2, 3), "");   // the winner never chose
   assert.strictEqual(won({ island: "Cyan Beach" }, 5, 9), "Cyan Beach");    // before v111
 });
+test("a finished week keeps each player's number, island and dish, also through an older version", () => {
+  require("../safedata.js");
+  const { cleanBoard } = globalThis.SafeData, empty = { players: [], weeks: [], shinyLog: [], shinyBaseCounts: {} };
+  const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55, dishType: "Salads" }, u2: { name: "Ben", dishType: "Curries & Stews" }, u4: { name: "Dan", island: "Cyan Beach", bonus: 0 } };
+  const scores = [{ name: "Ana", power: 9 }, { name: "Ben", power: 5 }, { name: "Cai", power: 1 }];
+  const kept = { Ana: { island: "Taupe Hollow", bonus: 55, dishType: "Salads" }, Ben: { island: "", bonus: null, dishType: "Curries & Stews" } }; // Dan never posted
+  const board = S.closeWeek(empty, "2026-12-28", { places }, scores);
+  assert.deepStrictEqual(board.weeks[0].scores, { Ana: 9, Ben: 5, Cai: 1 });
+  assert.deepStrictEqual(S.weekPlaces(board.weeks[0]), kept);
+  assert.deepStrictEqual(S.weekPlaces(cleanBoard(JSON.parse(JSON.stringify(board)), empty).weeks[0]), kept);
+  assert.strictEqual(S.closeWeek(board, "2026-12-28", { places }, scores), board);
+  assert.deepStrictEqual(S.weekPlaces(S.closeWeek(board, "2026-12-28", {}, scores).weeks[0]), kept); // the week's places not read yet
+  assert.deepStrictEqual(Object.keys(S.weekPlaces(S.removePlayer(board, "Ana").weeks[0])), ["Ben"]);
+  // Closed by a version that didn't keep them: they come in when this one opens
+  const { places: _, ...older } = board.weeks[0];
+  assert.deepStrictEqual(S.closeWeek({ ...board, weeks: [older] }, "2026-12-28", { places }, scores).weeks, board.weeks);
+  for (const w of [older, { places: "" }, { places: "{" }, { places: "null" }]) assert.strictEqual(S.weekPlaces(w), null);
+});
 test("everyone's own kind of dish: another player's, or the group's old one, is never theirs", () => {
   const places = { u1: { name: "Ana", island: "Taupe Hollow", bonus: 55, dishType: "Curries & Stews" }, u2: { name: "Ben", dishType: "Salads" }, u3: { name: "Cai", island: "Cyan Beach", bonus: 0 } };
   const meta = { dishType: "Desserts & Drinks", places };
