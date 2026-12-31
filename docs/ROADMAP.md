@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v135 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v136 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -911,7 +911,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-31 (v134): **This is my whole Box** in a recording scan (Luis: 527 here, 437 in the game). What no scan took leaves the Box
   (`ScanParse.leftOut`), after a list to untick, the total to compare with the game's, a question, and a copy in the downloads. A scan that
   isn't decided or complete keeps everyone it could be. One saved twice takes one scan, so its copy goes (`settleTwins`). More recordings add up.
-- 2026-12-31 (v135): Scans tell shinies that barely change, like Quaxly, Combusken or Snom (Luis). The small picture is laid over the game's own
+- 2026-12-31 (v136): Scans tell shinies that barely change, like Quaxly, Combusken or Snom (Luis). The small picture is laid over the game's own
   one, normal and shiny (Neroli's Lab, `images/pokemon`, a fixed version), and only the parts whose color differs are looked at
   (`ShinyLook.compare`), after taking off the tint of a video or a night filter with the color of the empty circle. On made-up screens of all
   255 species that have a shiny picture, as a compressed video shows them, it told 254 shinies and every normal one; the old way, 138, with 10
