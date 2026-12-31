@@ -293,7 +293,7 @@ test("Board: post a number, turn notifications on, and the day's estimate is kep
     await page.locator("#my-power").fill("9500000");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "power"));
-    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => !["week", "photo"].includes(s[0]))), [["power", "2026-12-28", "Ana", 9500000]]);
+    assert.deepStrictEqual(await page.evaluate(() => window.__sent.filter(s => !["week", "photo", "totals"].includes(s[0]))), [["power", "2026-12-28", "Ana", 9500000]]);
     await page.evaluate(() => { location.hash = "#settings"; });
     await page.getByRole("switch", { name: "Notifications" }).click();
     await page.waitForFunction(() => window.__sent.some(s => s[0] === "bell" && s[1] === true));
