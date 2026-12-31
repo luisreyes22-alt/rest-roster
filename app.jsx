@@ -5506,7 +5506,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
     </Fold>
   );
 }
-function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {
+function ShinyLog({board, me, roster, medals, onAdd, onLog, onDate, onRemove}) {
   const S = window.Sync, waiting = me ? S.shiniesToLog(board, me, roster, lineOf) : [];
   const count = p => board.shinyLog.filter(s => s.player === p).length + (board.shinyBaseCounts?.[p] || 0);
   const players = [...board.players].sort((a, b) => (b === me) - (a === me) || count(b) - count(a));
@@ -5517,6 +5517,10 @@ function ShinyLog({board, me, roster, onAdd, onLog, onDate, onRemove}) {
       <div className="card-grid">
         {players.map(p => <PlayerShinies key={p} player={p} entries={board.shinyLog.filter(s => s.player === p)} before={board.shinyBaseCounts?.[p] || 0} onDate={onDate} onRemove={onRemove}/>)}
       </div>
+      {board.shinyLog.length > 0 && <details className="card fold" style={{marginTop:16}}>
+        <summary>Shinies by type</summary>
+        <MedalTable medals={medals} rows={medals.rows.filter(r => r.kind === "shiny-type")} label="Shinies by type"/>
+      </details>}
       <ShinyLogForm board={board} me={me} onAdd={onAdd}/>
     </div>
   );
@@ -6027,6 +6031,140 @@ function YearMap({years, board, me, onPick}) {
   );
 }
 
+// ── Medals ──
+// One for whoever leads each count, and milestones each one reaches on their own (medals.js). They need the group: of the
+// others' Boxes only the totals they share are known.
+const MEDAL_ICON = {shiny: "sparkle", "shiny-species": "shapes", "shiny-gold": "sun", "shiny-types": "palette", all: "package", species: "books", rp: "gauge", topRp: "barbell", level: "trend-up", gold: "star", gold3: "crown-simple", skill: "lightning", wins: "trophy", streak: "flame", power: "moon-stars"};
+const MEDAL_WORDS = {
+  shiny: ["Master Shiny Hunter", "Most shinies"], "shiny-species": ["Shiny Collector", "Most kinds of shiny"], "shiny-gold": ["Golden Shiny", "Most shinies with a gold sub skill"],
+  all: ["Box Master", "Most Pokémon"], species: ["Species Master", "Most species"], rp: ["RP Master", "Most with 2,000 RP or more"], topRp: ["Heavyweight", "The highest RP"],
+  level: ["Level Master", "Most at Lv. 50 or more"], gold: ["Gold Master", "Most with a gold sub skill"], gold3: ["Triple Gold", "Most with three gold sub skills"], skill: ["Skill Master", "Most with the main skill at its top level"],
+  wins: ["Week Champion", "Most weeks won"], streak: ["Unstoppable", "Most weeks won in a row"], power: ["Record Holder", "The highest Drowsy Power"],
+};
+const medalName = r => r.type ? (r.kind === "shiny-type" ? `${r.type} Shiny Master` : `${r.type} Master`) : MEDAL_WORDS[r.key][0];
+const MILESTONE_WORDS = {shiny: "Shinies", "shiny-types": "Types with a shiny", all: "Pokémon in the Box", species: "Different species", rp: "With 2,000 RP or more", level: "At Lv. 50 or more", gold: "With a gold sub skill", wins: "Weeks won"};
+const typeOfShiny = species => (GAME.species[species] || GAME.species[Object.keys(GAME.species).find(n => plainText(n) === plainText(species).trim())])?.type;
+// A medal: its ribbon and, in the middle, what it's for. tier: 1 bronze to 4 master; without one it's for being the first
+function MedalPicture({icon, type, tier, size = 44}) {
+  return (
+    <span className="award" data-tier={tier} aria-hidden="true" style={{width:size,height:size * 1.2}}>
+      <span className="award-face" style={{width:size * .84,height:size * .84}}>{type ? <TypeIcon type={type} size={Math.round(size * .62)}/> : <Icon name={icon} size={Math.round(size * .46)}/>}</span>
+      {tier === 4 && <span className="player-crown" dangerouslySetInnerHTML={{__html: window.DishArt.crown()}}/>}
+    </span>
+  );
+}
+const rowPicture = (r, size) => <MedalPicture icon={MEDAL_ICON[r.key]} type={r.type} size={size}/>;
+
+// Everyone's totals, as shared by each one's own app. Theirs come from their Box on this device, so they're always up to date
+function useMedals(board, roster, shared) {
+  const C = window.Cloud, M = window.Medals, on = !!(shared && shared.name && !shared.broken), [boxes, setBoxes] = useState({});
+  useEffect(() => { setBoxes({}); return on ? C.listenTotals(setBoxes, e => console.warn("Medals:", e)) : undefined; }, [on]);
+  return React.useMemo(() => {
+    const known = Object.fromEntries(Object.entries(boxes).map(([name, text]) => [name, M.readTotals(text)]).filter(([, b]) => b));
+    if (on && roster.length) known[shared.name] = M.totals(roster, GAME);
+    return M.read({board, boxes: known, types: Object.keys(TYPE_ICONS), typeOf: typeOfShiny});
+  }, [board, boxes, roster, on]);
+}
+// Sends the group the totals of this person's Box when they change. Only with the account's Box already here, so a device that is
+// still opening doesn't send half of it
+const TOTALS_SENT_KEY = "pks_totals_sent", TOTALS_WAIT = 4000;
+function useShareTotals(roster, cloud, shared, ready) {
+  const on = ready && cloud.status === "synced" && !!(shared && shared.name && !shared.broken) && roster.length > 0;
+  useEffect(() => {
+    if (!on) return;
+    const timer = setTimeout(() => {
+      const text = window.Sync.canon(window.Medals.totals(roster, GAME)), mark = `${shared.user.uid} ${shared.name} ${text}`;
+      if (mark === store.get(TOTALS_SENT_KEY)) return;
+      window.Cloud.shareTotals(shared.user, shared.name, text).then(() => store.set(TOTALS_SENT_KEY, mark)).catch(e => console.warn("Medals:", e));
+    }, TOTALS_WAIT);
+    return () => clearTimeout(timer);
+  }, [roster, on]);
+}
+
+// Each player with how many medals they have; tapping one opens their profile. most: the crown goes to whoever has the most
+function MedalPlayers({medals, onPick}) {
+  const most = Math.max(1, ...medals.players.map(p => p.medals.length));
+  return (
+    <ul className="medal-players">
+      {medals.players.map(p => (
+        <li key={p.name}><button aria-haspopup="dialog" onClick={()=>onPick(p.name)}>
+          {window.DishArt.playerFace(p.name, "mid") ? <PlayerFace name={p.name} mood={p.medals.length === most ? "first" : "mid"}/> : <span className="medal">{p.name[0]}</span>}
+          <b>{p.name}</b>
+          <span className="medal-count"><Icon name="medal" size={16}/>{countText(p.medals.length, "medal")}</span>
+        </button></li>
+      ))}
+    </ul>
+  );
+}
+const medalNumber = n => n === null ? "–" : n >= 100000 ? compact(n) : n.toLocaleString("en-US");
+// Everyone's numbers side by side, with the medal's holder marked
+function MedalTable({medals, rows, label}) {
+  return (
+    <div className="medal-scroll">
+      <table className="board-table medal-table" data-named={rows.some(r => !r.type) || undefined} aria-label={label}>
+        <thead><tr><th scope="col"><span className="sr-only">Medal</span></th>{medals.players.map(p => <th key={p.name} scope="col">{p.name}</th>)}</tr></thead>
+        <tbody>{rows.map(r => (
+          <tr key={r.key}>
+            <th scope="row"><span className="medal-row">{r.type ? <TypeIcon type={r.type} size={26}/> : rowPicture(r, 34)}<span>{r.type || medalName(r)}{!r.type && <small>{MEDAL_WORDS[r.key][1]}</small>}</span></span></th>
+            {r.values.map((n, i) => { const won = r.winners.includes(medals.players[i].name);
+              return <td key={medals.players[i].name} data-top={won}><span className="whose" aria-hidden="true">{medals.players[i].name}</span>{won && <Icon name="medal" size={14}/>}{medalNumber(n)}{won && <span className="sr-only"> has the medal</span>}</td>; })}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+function MedalsTab({medals, onPick}) {
+  const [shiny, setShiny] = useState(true), rows = kind => medals.rows.filter(r => r.kind === kind);
+  const {listed} = window.SleepEvents, some = medals.players.length - medals.missing.length > 1;
+  return (
+    <div>
+      <MedalPlayers medals={medals} onPick={onPick}/>
+      <p className="hint" style={{fontSize:14,margin:"0 2px 14px"}}>Each medal goes to whoever leads right now, so it can change hands. Tap a player to see theirs.</p>
+      {medals.missing.length > 0 && <p className="heads-up" style={{marginBottom:14}}><Icon name="info" size={18}/><span>{some ? "" : "The Box medals need two players to compare. "}{listed(medals.missing)} will show up here after opening the new version of DrowsyCraft.</span></p>}
+      <div className="medal-cols"><div>
+        <section className="card"><h2 className="card-title">Shiny medals</h2><MedalTable medals={medals} rows={rows("shiny")} label="Shiny medals"/></section>
+        <section className="card"><h2 className="card-title">Box medals</h2><MedalTable medals={medals} rows={rows("box")} label="Box medals"/></section>
+      </div><div>
+        <section className="card"><h2 className="card-title">Board medals</h2><MedalTable medals={medals} rows={rows("board")} label="Board medals"/></section>
+        <section className="card"><h2 className="card-title">Medals by type</h2>
+          <div className="chips seg" role="group" aria-label="Which Pokémon">
+            <button className="chip" aria-pressed={shiny} onClick={()=>setShiny(true)}>Shinies</button>
+            <button className="chip" aria-pressed={!shiny} onClick={()=>setShiny(false)}>All Pokémon</button>
+          </div>
+          <MedalTable medals={medals} rows={rows(shiny ? "shiny-type" : "box-type")} label="Medals by type"/>
+        </section>
+      </div></div>
+      <p className="hint" style={{fontSize:13,margin:"14px 2px 0"}}>Your group sees these totals of your Box, never which Pokémon you have.</p>
+    </div>
+  );
+}
+// Someone's medals and how far each milestone is, over the screen
+function PlayerProfile({player: p, medals, onClose}) {
+  const frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), M = window.Medals;
+  const mine = medals.rows.filter(r => p.medals.includes(r.key)), named = mine.filter(r => !r.type), typed = mine.filter(r => r.type);
+  const tile = r => <li key={r.key}>{rowPicture(r, 48)}<b>{medalName(r)}</b><small>{medalNumber(r.values[medals.players.indexOf(p)])}{r.winners.length > 1 && <span> · <span>Tied</span></span>}</small></li>;
+  return (
+    <div className="ask player-profile" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={`${p.name}'s medals`} tabIndex={-1} onKeyDown={onKey}>
+        <div className="profile-head"><PlayerFace name={p.name} mood={mine.length ? "party" : "mid"}/><div><h2>{p.name}</h2><p>{countText(mine.length, "medal")}</p></div></div>
+        {mine.length === 0 && <p className="hint">No medals yet. The milestones below don't depend on anyone else.</p>}
+        {named.length > 0 && <ul className="medal-grid">{named.map(tile)}</ul>}
+        {typed.length > 0 && <React.Fragment><h3>By type</h3><ul className="medal-grid">{typed.map(tile)}</ul></React.Fragment>}
+        <h3>Milestones</h3>
+        <ul className="milestones">{p.milestones.map(m => (
+          <li key={m.key}><MedalPicture icon={MEDAL_ICON[m.key]} tier={m.tier} size={38}/>
+            <span><b>{MILESTONE_WORDS[m.key]}</b><small>{m.tier ? <span>{M.TIERS[m.tier - 1]}</span> : null}{m.next ? <span>{medalNumber(m.next - m.value)} to go for {M.TIERS[m.tier]}</span> : <span>The highest one</span>}</small>
+              <i className="milestone-bar" aria-hidden="true"><i style={{width:`${Math.min(1, m.next ? m.value / m.next : 1) * 100}%`}}/></i></span>
+            <b>{medalNumber(m.value)}</b></li>
+        ))}</ul>
+        {!p.box && <p className="hint">Their Box isn't shared yet, so its medals and milestones are missing.</p>}
+        <button className="btn wide" onClick={()=>leave()}>Close</button>
+      </div>
+    </div>
+  );
+}
+
 function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, shared, cloud, setBoard, notify}) {
   const [tab, setTab] = useState("standings");
   // Each year is a season that starts from zero; "all" is every week ever
@@ -6064,7 +6202,9 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
     { key: "standings", label: "Standings", icon: "medal" },
     { key: "history",   label: "History",   icon: "list" },
     { key: "shiny",     label: "Shiny Log", icon: "sparkle" },
+    { key: "medals",    label: "Medals",    icon: "trophy" },
   ];
+  const medals = useMedals(fullBoard, roster, shared), [profile, setProfile] = useState(null), profiled = profile && medals.players.find(p => p.name === profile);
 
   return (
     <div>
@@ -6189,6 +6329,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
 
       {tab === "history" && (
         <div>
+          {fullBoard.weeks.length > 0 && <MedalPlayers medals={medals} onPick={setProfile}/>}
           {seasonPicker}
           {recentWeeks.length === 0 ? (
             <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
@@ -6203,7 +6344,9 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
         </div>
       )}
 
-      {tab === "shiny" && <ShinyLog board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} {...shiny}/>}
+      {tab === "shiny" && <ShinyLog board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} medals={medals} {...shiny}/>}
+      {tab === "medals" && <MedalsTab medals={medals} onPick={setProfile}/>}
+      {profiled && <PlayerProfile player={profiled} medals={medals} onClose={()=>setProfile(null)}/>}
 
     </div>
   );
@@ -6249,6 +6392,7 @@ function App() {
   const cloud = useCloud(roster, setRoster, (...args) => showToast(...args), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
   useWeekPhotos(roster, cloud, gameLoaded);
+  useShareTotals(roster, cloud, shared, gameLoaded);
   const group = useGroupWeek(gameLoaded ? shared : null);
 
   // ── Moving around ──

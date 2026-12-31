@@ -381,7 +381,7 @@ button:disabled { cursor: not-allowed; }
 .from-list b { display: block; font-size: 16px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .from-list i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .from-list b, .from-bar { font-weight: 800; }
-@media (max-width: 359px) { .board-tabs .chip > :first-child, .add-tabs .chip > :first-child { display: none; } }
+@media (max-width: 519px) { .board-tabs .chip > :first-child { display: none; } .chips.board-tabs { gap: 0; } .board-tabs .chip { font-size: 14px; } } @media (max-width: 359px) { .board-tabs .chip { padding: 6px 2px; font-size: 13px; } .add-tabs .chip > :first-child { display: none; } }
 /* A chip row where every choice must show: smaller chips instead of scrolling */
 /* The Box's quick filters stay in one row on a phone */
 @media (max-width: 419px) { .quick-filters { gap: 5px; } .quick-filters .chip { padding: 6px 8px; font-size: 13px; } }
@@ -415,6 +415,26 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 .player-shinies .latest { display: flex; gap: 6px; } .player-shinies .many { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 800; }
 .shiny-open { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
 .shiny-open label { flex: 1 1 150px; min-width: 0; margin: 0; }
+/* Medals: a ribbon behind a round face. Gold for leading a count; milestones go from none to bronze, silver, gold and master */
+.award { position: relative; display: inline-flex; justify-content: center; flex-shrink: 0; } .award::before { content: ""; position: absolute; bottom: 0; width: 56%; height: 48%; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+.award-face { position: relative; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--gold-line); background: var(--gold); color: var(--on-gold); }
+.award[data-tier="0"]::before { background: var(--border-strong); } .award[data-tier="0"] > .award-face { border: 2px dashed var(--border-strong); background: var(--surface); color: var(--text-secondary); }
+.award[data-tier="1"] > .award-face { border-color: var(--bronze-line); background: var(--bronze); color: var(--on-bronze); } .award[data-tier="2"] > .award-face { border-color: var(--white-line); background: var(--white); color: var(--on-white); }
+.medal-players { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-bottom: 14px; } .medal-players button { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text-primary); box-shadow: var(--shadow-card); }
+.medal-players b { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; } .medal-count { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--text-secondary); } .medal-count > i { color: var(--gold-icon); }
+.medal-cols, .medal-cols > div { display: grid; gap: 14px; min-width: 0; } .medal-cols .card { min-width: 0; } .medal-scroll { overflow-x: auto; }
+.medal-row { display: flex; align-items: center; gap: 9px; line-height: 1.25; } .medal-row small { display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary); } .medal-table td { white-space: nowrap; } .medal-table td > i { margin-right: 3px; vertical-align: -2px; }
+.medal-table .whose { display: none; }
+@media (max-width: 599px) { /* A medal's words on one line and everyone's number under them, so nobody is off the screen */
+  .medal-table[data-named] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .medal-table[data-named], .medal-table[data-named] tbody { display: block; }
+  .medal-table[data-named] tr { display: flex; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--border); } .medal-table[data-named] tr > th { flex: 1 0 100%; padding: 2px 0 6px; border: none; } .medal-table[data-named] tr > td { flex: 1 1 0; padding: 0 4px; border: none; text-align: center; font-size: 16px; }
+  .medal-table[data-named] .whose { display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+}
+.player-profile { padding: 16px 12px; } .player-profile > div { max-width: 460px; padding: 16px; } .player-profile h3 { margin: 18px 0 8px; font-size: 16px; } .player-profile .btn { margin-top: 16px; }
+.profile-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .profile-head .player-face { width: 84px; height: 84px; } .profile-head h2 { font-size: 22px; font-weight: 800; overflow-wrap: anywhere; } .profile-head p { margin: 0; color: var(--text-secondary); font-weight: 700; }
+.medal-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; } .medal-grid > li { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 10px 4px 8px; border-radius: var(--radius-control); background: var(--surface-alt); text-align: center; font-size: 13px; line-height: 1.25; } .medal-grid small { font-size: 13px; color: var(--text-secondary); }
+.milestones { list-style: none; } .milestones > li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); } .milestones > li > span:nth-child(2) { flex: 1; min-width: 0; } .milestones b { font-size: 15px; } .milestones small { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 13px; color: var(--text-secondary); }
+.milestone-bar { display: block; height: 6px; margin-top: 5px; border-radius: 99px; background: var(--surface-alt); overflow: hidden; } .milestone-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--gold-line); }
 .board-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .board-table th, .board-table td { padding: 8px 6px; border-top: 1px solid var(--border); text-align: right; font-weight: 600; }
 .board-table thead th { border-top: none; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
@@ -848,7 +868,7 @@ details > summary { cursor: pointer; min-height: 44px; font-weight: 800; padding
   .dt-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 0 20px; align-items: start; }
   .dt-cols > * { grid-column: 1; } .dt-cols > .dt-team { grid-column: 2; grid-row: 1 / 4; } .dt-cols > .dt-raise { grid-column: 1 / -1; grid-row: 4; }
   .dt-raise .raise-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start; }
-  .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 16px; align-items: start; } .board-more { grid-column: 1 / -1; columns: 2; column-gap: 16px; } .board-more > * { break-inside: avoid; }
+  .medal-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .board-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 16px; align-items: start; } .board-more { grid-column: 1 / -1; columns: 2; column-gap: 16px; } .board-more > * { break-inside: avoid; }
   .player-shinies[open] { grid-column: 1 / -1; }
 }
 @media (min-width: 1400px) {
@@ -893,6 +913,7 @@ main:focus { outline: none; }
 <script src="./sync.js"></script>
 <script src="./matchpoint.js"></script>
 <script src="./photos.js"></script>
+<script src="./medals.js"></script>
 <script src="./cloud.js"></script>
 <script src="./safedata.js"></script>
 <script src="./scanparse.js"></script>
