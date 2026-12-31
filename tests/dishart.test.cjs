@@ -53,5 +53,6 @@ test("every dish has the address of its picture in the game, and no two share it
   const urls = game.recipes.map(r => Art.pictureUrl(r.name));
   for (const url of urls) assert.match(url, /^https:\/\/raw\.githubusercontent\.com\/nerolis-lab\/nerolis-lab\/[0-9a-f]{40}\/frontend\/public\/images\/recipe\/[a-z]+\.png$/);
   assert.equal(new Set(urls).size, urls.length);
+  assert.deepEqual(Object.values(Art.MIXED).map(n => Art.pictureUrl(n).split("/").pop()), ["mixedcurry.png", "mixedsalad.png", "mixedjuice.png"]);
   assert.match(Art.pictureUrl("Clodsire Éclair"), /clodsireeclair\.png$/);
 });

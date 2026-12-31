@@ -254,6 +254,8 @@
   const PICTURES = "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/ab14a7058ffe75ede8cb71e387e971d01146d70c/frontend/public/images/recipe/";
   const pictureFile = name => (/Naan and Curry/.test(name) ? "seedbombnaancurry" : name.normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase()) + ".png";
   const pictureUrl = name => PICTURES + pictureFile(name);
+  // Each kind of dish has a plain one in the game, what comes out when no recipe does
+  const MIXED = { "Curries & Stews": "Mixed Curry", "Salads": "Mixed Salad", "Desserts & Drinks": "Mixed Juice" };
   function dishSvg(recipe) {
     const { pieces, color, own: touches } = lookOf(recipe);
     return wrap(100, shadow + SHAPES[shapeOf(recipe)](pieces, color, touches));
@@ -284,5 +286,5 @@
     + c(50, 49, 9.500, "#fff") + p("M40.500 49a9.500 9.500 0 0 1 19 0z", "#E4483B") + l("M40.500 49h19", "#2B2E33", 2) + c(50, 49, 9.500, "none", `stroke="#2B2E33" stroke-width="1.600"`) + c(50, 49, 3, "#fff", `stroke="#2B2E33" stroke-width="1.800"`)
     + p("M33 30 30 12l11 8 9-13 9 13 11-8-3 18z", "#FFE27A", `stroke="#E39A16" stroke-width="2" stroke-linejoin="round"`) + c(50, 23, 2.600, "#E4483B") + c(40, 25, 2, "#3C93EA") + c(60, 25, 2, "#3C93EA"));
 
-  root.DishArt = { ingredient, berry, dish: dishSvg, pictureUrl, island, trophy, shapeOf, lookOf, PIECES, INGREDIENTS, BERRIES, ISLANDS };
+  root.DishArt = { ingredient, berry, dish: dishSvg, pictureUrl, MIXED, island, trophy, shapeOf, lookOf, PIECES, INGREDIENTS, BERRIES, ISLANDS };
 })(typeof self !== "undefined" ? self : globalThis);

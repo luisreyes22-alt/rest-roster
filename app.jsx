@@ -3514,7 +3514,13 @@ function Race({rows, me, up}) {
 const PlaceName = ({place, short}) => place ? <span className="place"><IslandPicture name={place.island} size={22} named={short}/>{short ? place.bonus !== null && `+${place.bonus}%` : placeText(place)}</span> : null;
 // The kind of dish someone's Snorlax wants this week
 const DISH_TYPE_ICON = {"Curries & Stews": "cooking-pot", "Salads": "bowl-food", "Desserts & Drinks": "cake"};
-const DishType = ({type}) => <span className="place"><span aria-hidden="true" style={{width:22,display:"inline-flex",justifyContent:"center"}}><Icon name={DISH_TYPE_ICON[type] || "cooking-pot"} size={18}/></span><span>{type}</span></span>;
+// The game's picture of each kind of dish (its Mixed Curry, Salad and Juice); an icon stands in if it can't load
+function DishTypePicture({type, size}) {
+  const [broken, setBroken] = useState(""), name = window.DishArt.MIXED[type];
+  if (!name || broken === name) return <span className="dish-type" aria-hidden="true" style={{width:size,height:size}}><Icon name={DISH_TYPE_ICON[type] || "cooking-pot"} size={Math.round(size * .7)}/></span>;
+  return <img className="dish-type" key={name} src={window.DishArt.pictureUrl(name)} alt="" width={size} height={size} crossOrigin="anonymous" decoding="async" onError={()=>setBroken(name)} style={{width:size,height:size}}/>;
+}
+const DishType = ({type}) => <span className="place"><DishTypePicture type={type} size={22}/><span>{type}</span></span>;
 const placeText = p => p && p.island + (p.bonus !== null ? ` +${p.bonus}%` : "");
 // A season's points and the weeks won, always both and always apart: a tied week is shared, so they can differ
 const wonText = n => n === 1 ? "1 week won" : `${n} weeks won`;
@@ -3669,7 +3675,7 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
       <header className="hero">
         <span className="tag"><Icon name="calendar-blank" size={14}/>{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
         <h1>{week.island && <IslandPicture name={week.island} size={36}/>}<span>{week.island || "Your week"}</span></h1>
-        <p className={meal && "hero-dish"}>{meal && <span className="dish-tile" aria-hidden="true"><Icon name={DISH_TYPE_ICON[meal]} size={22}/></span>}<span>{meal || "Choose your island to get your Dream Team"}</span></p>
+        <p className={meal && "hero-dish"}>{meal && <DishTypePicture type={meal} size={36}/>}<span>{meal || "Choose your island to get your Dream Team"}</span></p>
         {now?.at >= 0 && <p className="hero-stand"><span className="medal" data-place={now.at + 1}>{now.at + 1}</span><span><b>{placeWord(now.at + 1)} place</b>{now.text.replace("You're ", "").replace(/^./, c => c.toUpperCase())} · {daysLeftText(now.daysLeft).toLowerCase()}</span></p>}
       </header>
 
