@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v133 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v134 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -908,6 +908,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   down than the rest of the page, so it's looked for anywhere on a still screen that has the little card, which says whose it is (name, level
   and RP), and never asked for when missing. One whose rest wasn't recorded only gets the date, if it's in the Box. The label is white on a
   color and often isn't read, so a lone date on the page counts. Edit has it too, to fill in or correct. The PC scanner shares the rule.
+- 2026-12-31 (v134): **This is my whole Box** in a recording scan (Luis: 527 here, 437 in the game). What no scan took leaves the Box
+  (`ScanParse.leftOut`), after a list to untick, the total to compare with the game's, a question, and a copy in the downloads. A scan that
+  isn't decided or complete keeps everyone it could be. One saved twice takes one scan, so its copy goes (`settleTwins`). More recordings add up.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.

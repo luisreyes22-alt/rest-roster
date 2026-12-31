@@ -246,3 +246,20 @@ test("a Date Met goes to the one on the card, and never to one of two alike", ()
   const patch = P.ownedPatch({ metOn: "2024-07-20" }, a, game);
   assert.deepEqual(P.changes(patch, a), [{ field: "metOn", from: null, to: "2024-07-20" }]);
 });
+
+test("the whole Box: who no scan took is left out, and whoever a doubtful scan could be stays", () => {
+  const box = [{ id: "a", name: "Fluff", rp: 1692 }, { id: "b", name: "Pinto", rp: 2114 }, { id: "c", name: "Momo", rp: 934 }, { id: "d", name: "Nick", rp: 500 }, { id: "e", name: "Bob", rp: 700 }];
+  const rows = [{ p: { name: "Fluff", rp: 1700 }, owned: box[0] }, { p: { name: "Zed", rp: 10 }, isNew: true }, { p: { name: "Pimto", rp: 2200 } }, { p: { name: "X", rp: 1 }, candidates: [box[3]] }];
+  const { gone, unclear } = P.leftOut(rows, box);
+  assert.deepEqual([gone.map(p => p.id), unclear.map(p => p.id)], [["c", "e"], ["b", "d"]]);
+});
+
+test("the whole Box: each scan takes one of the copies, the closest, and different ones still ask", () => {
+  const twin = (id, level, nature = "Jolly") => ({ ...owned, id, level, rp: level * 10, nature, species: "Cresselia" });
+  const s = { ...scan, level: 50, rp: 500, sub70: "Helping Speed S" }, [a, b, c] = [twin("a", 40), twin("b", 50), twin("c", 50, "Bold")];
+  const row = { p: s, candidates: [a, b] };
+  assert.equal(P.settleTwins([row], []).get(row).id, "b");
+  assert.equal(P.settleTwins([row], ["b"]).get(row).id, "a");
+  const other = { p: { ...s, nature: "Calm" }, candidates: [a, b, c] };
+  assert.equal(P.settleTwins([other], []).size, 0);
+});
