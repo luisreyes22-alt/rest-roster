@@ -225,3 +225,24 @@ test("the PC scanner names ingredients from the measurements it takes", () => {
   const mean = look("mean"), honey = look("Honey");
   assert.equal(nameOf(mean.map((m, i) => (m + honey[i] * 0.7) * 800)), "Honey");
 });
+
+test("Date Met is read wherever it shows, and only a day that can be", () => {
+  const day = (t, now = "2026-12-31") => P.parseDay(t, now);
+  for (const t of ["2024/07/20", "Jul 20, 2024", "20 July 2024", "07/20/2024", "20/07/2024", "Date Met 2024 / 7 / 20"]) assert.equal(day(t), "2024-07-20", t);
+  for (const t of ["2024/02/30", "2019/07/20", "2027/01/05", "12,024", "Lv. 20"]) assert.equal(day(t), null, t);
+  const s = screen(), at = (...more) => P.parseRead({ ...s, lines: [...s.lines, ...more] }, game).metOn;
+  assert.equal(at(), undefined);
+  assert.equal(at({ t: "Date Met", x: 100, y: 2160 }, { t: "2024/07/20", x: 470, y: 2163 }), "2024-07-20");
+  assert.equal(at({ t: "Dale Met", x: 100, y: 2160 }, { t: "2024/07/20", x: 100, y: 2230 }), "2024-07-20");
+  assert.equal(at({ t: "2024/07/20", x: 470, y: 2163 }), "2024-07-20", "its label can be missed");
+  assert.equal(at({ t: "2024/07/20", x: 470, y: 2163 }, { t: "2025/07/20", x: 470, y: 2263 }), undefined, "two dates: neither");
+});
+
+test("a Date Met goes to the one on the card, and never to one of two alike", () => {
+  const card = { name: "Fluff", level: 40, rp: 1692 }, a = { id: "a", ...card, species: "Whimsicott" };
+  assert.equal(P.matchCard(card, [a, { ...a, id: "b", rp: 1500 }]).owned.id, "a");
+  assert.deepEqual(P.matchCard(card, [a, { ...a, id: "b" }]).candidates.map(p => p.id), ["a", "b"]);
+  assert.deepEqual(P.matchCard(card, [{ ...a, name: "Bob" }]), { kind: "unsure", candidates: [] });
+  const patch = P.ownedPatch({ metOn: "2024-07-20" }, a, game);
+  assert.deepEqual(P.changes(patch, a), [{ field: "metOn", from: null, to: "2024-07-20" }]);
+});

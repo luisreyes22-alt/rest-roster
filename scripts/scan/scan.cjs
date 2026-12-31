@@ -187,7 +187,7 @@ function vote(c) {
   c.p = p;
 }
 
-const READ = [...P.FIELDS, ...P.ING_FIELDS];
+const READ = [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL];
 const SUBS = [10, 25, 50, 70, 80].map(s => "sub" + s);
 function sameIndividual(c, p) {
   const known = SUBS.filter(s => c.p[s] && p[s]);

@@ -847,6 +847,7 @@ function PokemonStats({pokemon, power, barMax, atLevel, mintTotal, onUpdateIngre
         <div><span className="tag">Nature</span>{pokemon.nature || "Not filled in"}</div>
         <NatureEffects nature={pokemon.nature} minted={pokemon.minted}/>
       </div>
+      {pokemon.metOn && <div className="row" style={{marginTop:14}}><span className="tag">Date Met</span><span>{fullDay(pokemon.metOn)}</span></div>}
     </React.Fragment>
   );
   return (
@@ -1223,6 +1224,7 @@ function NapPickList({picks, onOpen}) {
 
 // ── Events and Good Sleep Days ───────────────────────────────────────────────
 // Dates are game days, "YYYY-MM-DD" (events.js)
+const fullDay = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {timeZone: "UTC", month: "short", day: "numeric", year: "numeric"});
 const dayLabel = (d, long) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {timeZone: "UTC", weekday: long ? "long" : "short", month: "short", day: "numeric"});
 const daysUntil = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
 const whenLabel = (start, end, today) => {
@@ -1982,13 +1984,14 @@ const EMPTY_FORM = {
   species: "", name: "", level: "", rp: "", freqMins: "", freqSecs: "",
   carryLimit: "", nature: "", mainSkill: "", mainSkillLevel: "1",
   sub10: "", sub25: "", sub50: "", sub70: "", sub80: "",
-  ing30: "", ing60: "", isShiny: false, minted: false
+  ing30: "", ing60: "", metOn: "", isShiny: false, minted: false
 };
 
 const RECORD_STEPS = [
   ["eye", "Open a Pokémon", "Scroll until Frequency is right below its small picture. Two ingredients should show beside it"],
   ["record", "Record the screen", "Start your phone's recorder and swipe through your Pokémon, a second on each one"],
   ["video-camera", "Choose the video", "Stop recording and pick it here. Screenshots work too, several at once"],
+  ["calendar-blank", "Want its Date Met too?", "While you record, scroll down until you see it and stay a second"],
 ];
 
 // How the scan is going, for the bar at the top. It's kept outside React's state because it changes
@@ -2064,10 +2067,12 @@ function RecordingScan({roster, onApply}) {
   // What each Pokémon found is, unless the user says otherwise
   const P = window.ScanParse;
   const cards = React.useMemo(() => (result ? result.found : []).map(c => {
-    const m = P.matchRoster(c.p, roster);
+    const m = c.dateOnly ? P.matchCard(c.p, roster) : P.matchRoster(c.p, roster);
     const options = m.kind === "owned" ? [m.owned] : m.candidates || [];
-    return {...c, kind: m.kind, options, guesses: m.kind === "owned" ? [] : P.guessSpecies(c.p, GAME)};
-  }), [result, roster]);
+    return {...c, kind: m.kind, options, guesses: m.kind === "owned" || c.dateOnly ? [] : P.guessSpecies(c.p, GAME)};
+  }).filter(c => !c.dateOnly || c.options.length), [result, roster]);
+  const strangers = result ? result.found.filter(c => c.dateOnly && !cards.some(x => x.key === c.key)) : [];
+  const patchOf = (c, owned) => P.ownedPatch(c.dateOnly ? {metOn: c.p.metOn} : c.p, owned, GAME);
   const pickOf = c => {
     const x = {as: c.kind === "owned" ? c.options[0].id : c.kind === "new" ? "new" : "", species: c.guesses.length === 1 ? c.guesses[0] : "", ...picks[c.key]};
     const owned = roster.find(p => p.id === x.as);
@@ -2079,7 +2084,7 @@ function RecordingScan({roster, onApply}) {
     x.markShiny = !!owned && !owned.isShiny && x.looks && x.isShiny;
     x.missing = P.missing(c.p, x.species).filter(f => f !== "mainSkill");
     x.empty = P.emptySlots(c.p, x.species) ? P.FIELDS.filter(f => f.startsWith("sub") && !c.p[f]) : [];
-    x.changes = owned ? P.changes(P.ownedPatch(c.p, owned, GAME), owned).filter(h => !["specialty", "berry"].includes(h.field))
+    x.changes = owned ? P.changes(patchOf(c, owned), owned).filter(h => !["specialty", "berry"].includes(h.field))
       .concat(x.markShiny ? [{field: "isShiny", from: "no", to: true}] : []) : [];
     x.ready = owned ? x.changes.length > 0 : x.as === "new" && !!GAME.species[x.species] && !x.missing.length;
     x.on = x.ready && (picks[c.key]?.on ?? true);
@@ -2106,10 +2111,10 @@ function RecordingScan({roster, onApply}) {
       .then(v => { if (live) setLooks(s => x.lookKey in s ? s : {...s, [x.lookKey]: v}); });
     return () => { live = false; };
   }, [lookFor.map(r => r.x.lookKey).join()]);
-  const FIELD = {level: "Level", rp: "RP", frequency: "Frequency", nature: "Nature", name: "Name", species: "Species", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "Mint used", isShiny: "Shiny"};
+  const FIELD = {level: "Level", rp: "RP", frequency: "Frequency", nature: "Nature", name: "Name", species: "Species", carryLimit: "Carry Limit", mainSkill: "Main Skill", mainSkillLevel: "Main Skill level", minted: "Mint used", isShiny: "Shiny", metOn: "Date Met"};
   const ingredientsSeen = (c, x) => Object.entries(P.ingredientsOf(c.p, x.species, {}, GAME));
   const nice = f => FIELD[f] || f.replace(/^sub(\d\d)$/, "Lv. $1 Sub Skill");
-  const value = v => v === true ? "yes" : typeof v === "number" ? v.toLocaleString() : String(v ?? "empty");
+  const value = v => v === true ? "yes" : /^\d{4}-\d\d-\d\d$/.test(v) ? fullDay(v) : typeof v === "number" ? v.toLocaleString() : String(v ?? "empty");
 
   // A new one, as it would go into the Box
   const entryOf = (c, x, i, stamp) => {
@@ -2126,7 +2131,7 @@ function RecordingScan({roster, onApply}) {
       if (x.owned) {
         if (taken.has(x.owned.id)) return null;
         taken.add(x.owned.id);
-        const patch = {...P.ownedPatch(c.p, x.owned, GAME), ...(x.markShiny && {isShiny: true})};
+        const patch = {...patchOf(c, x.owned), ...(x.markShiny && {isShiny: true})};
         return {...x.owned, ...patch, _update: Object.keys(patch)};
       }
       return entryOf(c, x, i, stamp);
@@ -2155,6 +2160,7 @@ function RecordingScan({roster, onApply}) {
         <div style={{fontSize:14,color:"var(--text-secondary)",lineHeight:1.5}}>
           {cards.length ? [chosen.length && `${chosen.length} to save`, same.length && `${same.length} already up to date`].filter(Boolean).join(" · ")
             : "Each one needs its Frequency, subskills and Nature on screen at the same time, with its small picture at the top."}
+          {strangers.length > 0 && <div>Saw the Date Met of {strangers.map(c => c.p.name).join(", ")}, but not the rest of the page. Record it all to add it.</div>}
           {result.problems.length > 0 && <div style={{color:"var(--warn)"}}>Couldn't open: {result.problems.join(", ")}</div>}
         </div>
         {!cards.length && <button className="btn wide" style={{marginTop:12}} onClick={()=>setResult(null)}>Try again</button>}
@@ -2176,6 +2182,7 @@ function RecordingScan({roster, onApply}) {
                   {ingredientsSeen(c, x).length < 2 && <span>Some ingredients weren't visible. You can fill them in later.</span>}
                 </div>
               )}
+              {x.as === "new" && c.p.metOn && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Date Met: {fullDay(c.p.metOn)}</div>}
               {x.as === "new" && x.empty.length > 0 && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Empty slots: {x.empty.map(nice).join(", ")}</div>}
               {x.as === "new" && x.missing.length > 0 && <div style={{fontSize:14,color:"var(--warn)"}}>Couldn't read: {x.missing.map(nice).join(", ")}. Record it again to add it.</div>}
               {c.kind !== "owned" && (
@@ -2184,7 +2191,7 @@ function RecordingScan({roster, onApply}) {
                     <select aria-label="Who is this?" value={x.as} onChange={e=>set(c, {as: e.target.value})}>
                       <option value="">Who is this?</option>
                       {c.options.map(o => <option key={o.id} value={o.id}>{o.name} ({o.species}, Lv. {o.level})</option>)}
-                      <option value="new">A new Pokémon</option>
+                      {!c.dateOnly && <option value="new">A new Pokémon</option>}
                     </select>
                   )}
                   {x.as === "new" && (
@@ -2285,6 +2292,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
         sub80: editTarget.subskills?.[80]?.name || "",
         ing30: editTarget.ingredients?.["30"] || "",
         ing60: editTarget.ingredients?.["60"] || "",
+        metOn: editTarget.metOn || "",
         isShiny: !!editTarget.isShiny,
         minted: !!editTarget.minted,
       });
@@ -2324,6 +2332,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
       nature: form.nature,
       subskills,
       ingredients,
+      ...(form.metOn && {metOn: form.metOn}),
       isShiny: !!form.isShiny,
       minted: !!form.minted
     };
@@ -2514,6 +2523,10 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
               {GAME && Object.keys(GAME.mainSkills).sort().map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <span className="hint" style={{display:"block",marginTop:6,fontWeight:500}}>Filled in for you. Change it only if the game shows another one.</span>
+          </label>
+          <label className="field">Date Met
+            <input type="date" min="2023-06-01" max={today()} value={form.metOn} onChange={e=>set("metOn", e.target.value)}/>
+            <span className="hint" style={{display:"block",marginTop:6,fontWeight:500}}>Optional. Scan fills it in if your recording shows it.</span>
           </label>
           {check("isShiny", "It's shiny", "sparkle")}
           {check("minted", "I used a mint on it", "leaf", "Its Nature has no effect.")}

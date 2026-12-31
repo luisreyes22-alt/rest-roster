@@ -29,6 +29,8 @@ a screen recording (or screenshots) of their pages right on your phone: choose t
 what it found and save. Keep each Pokemon still for a second with its two ingredients in view: Scan reads the Lv. 30 and
 Lv. 60 ones too, even while they're locked. While it reads you can use the rest of DrowsyCraft: a bar at the top shows how far it is, and tapping
 it takes you back. If you open another app, it continues when you come back. On a Windows computer it can also read your phone live through Phone Link, ingredients included.
+To save a Pokemon's **Date Met** too, scroll down until you see it and stay a second, with its small picture still at the top.
+It's optional: without it, everything else is saved the same, and you can type it under **Edit**.
 The game writes nothing about shinies, so Scan compares the colors of each Pokemon's small picture with its normal and
 shiny pictures: when they clearly look shiny, **It's shiny** comes ticked (or, for one already in your Box, **Mark it shiny**).
 When it can't tell, as with grey Pokemon or shinies that barely change color, the tick is yours to set.
@@ -339,6 +341,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-31 (Date Met)**: Scan reads the day you met a Pokémon if your recording scrolls down to it, and its page in your Box shows it.
 - **2026-12-31 (your weeks)**: The app keeps a private photo of each week, with your Pokémon's levels and your suggested team, to look back on later.
 - **2026-12-30 (your Pokémon on the Board)**: Each player has their own Pokémon on the Board: happy with a crown in first place, sad in last, and celebrating if they won last week.
 - **2026-12-31 (how each week ended)**: History shows the winners' Pokémon, and tapping a week opens each player's final Drowsy Power, island and dish. The week's chart has your Pokémon as its points.

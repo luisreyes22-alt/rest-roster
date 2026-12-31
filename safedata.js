@@ -18,6 +18,7 @@ function shape(p) {
   if (!isNumber(p.level)) fix.level = 0;
   for (const k of ["rp", "carryLimit", "mainSkillLevel"]) if (p[k] != null && !isNumber(p[k])) fix[k] = 0;
   for (const k of ["nature", "frequency", "specialty", "berry", "mainSkill"]) if (p[k] != null && typeof p[k] !== "string") fix[k] = "";
+  if (p.metOn && !/^\d{4}-\d\d-\d\d$/.test(p.metOn)) fix.metOn = "";
   if (p.subskills != null) {
     const bad = v => v != null && !(isObject(v) && (v.name == null || typeof v.name === "string"));
     if (!isObject(p.subskills)) fix.subskills = {};
