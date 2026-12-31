@@ -5567,23 +5567,24 @@ function WeekChart({scores, week, me, order}) {
     return () => see.disconnect();
   }, [shown]);
   if (!shown) return null;
-  const H = 200, left = 38, right = 58, top = 18, bottom = 24, most = Math.max(...lines.map(l => Math.max(l.last[1], l.to || 0)));
+  const H = 200, left = 38, right = w > 460 ? 104 : 58, top = 18, bottom = 24, most = Math.max(...lines.map(l => Math.max(l.last[1], l.to || 0)));
   const unit = 10 ** Math.floor(Math.log10(most)), step = [0.5, 1, 2, 5].map(n => n * unit).find(n => most / n <= 4), max = Math.ceil(most / step) * step;
   const x = d => left + (w - left - right) * d / 7, y = n => H - bottom - (H - top - bottom) * n / max;
   const path = list => list.map(([d, n], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(n).toFixed(1)}`).join("");
-  // Names beside where each line ends, pushed apart when they'd touch
-  const names = lines.map(l => ({...l, at: y(l.to || l.last[1])})).sort((a, b) => a.at - b.at);
-  names.forEach((l, i) => { if (i) l.at = Math.max(l.at, names[i - 1].at + 16); });
-  names.reduceRight((below, l) => (l.at = Math.min(l.at, below), l.at - 16), H - bottom);
-  // Each point is the player's Pokémon, the last one bigger and with the face for their place. A dot for who has no drawing
+  // Each line ends in its player's Pokémon, with the face for their place now and, where there's room, their name. The points
+  // stay as dots: with everyone almost level, a drawing on each hides the lines. Who has no drawing gets the name alone
   const face = l => !!window.DishArt.playerFace(l.name, "mid"), places = lines.map(l => 1 + lines.filter(o => o.last[1] > l.last[1]).length);
-  const mood = l => window.DishArt.moodOf(places[lines.indexOf(l)], places), mineLast = [...lines].sort((a, b) => (a.name === me) - (b.name === me));
-  // Who's almost level that day goes side by side, or one would hide the other
-  const near = days.flatMap((_, i) => {
-    const all = mineLast.filter(face).flatMap(l => l.points.filter(p => p[0] === i + 1).map(p => ({l, n: p[1], last: p === l.last}))).sort((a, b) => a.n - b.n), size = all.some(p => p.last) ? 30 : 20, groups = [];
-    all.forEach((p, k) => { if (k && y(all[k - 1].n) - y(p.n) < size * .8) groups[groups.length - 1].push(p); else groups.push([p]); });
-    return groups.flatMap(g => g.map((p, k) => ({...p, left: x(i + 1) + (k - (g.length - 1) / 2) * size * .55, top: y(p.n)})));
-  }).sort((a, b) => a.last - b.last || mineLast.indexOf(a.l) - mineLast.indexOf(b.l));
+  const mineLast = [...lines].sort((a, b) => (a.name === me) - (b.name === me));
+  const gap = lines.some(face) ? Math.min(34, (H - top - bottom) / lines.length) : 16, size = gap - 4;
+  const ends = lines.map((l, i) => ({...l, face: face(l), mood: window.DishArt.moodOf(places[i], places), x: x(l.to ? 7 : l.last[0]), y: y(l.to || l.last[1])})).sort((a, b) => a.y - b.y);
+  // The ones that would touch are spread around the middle of them all, inside the chart
+  const middle = g => Math.min(H - bottom - (g.length - 1) * gap / 2, Math.max(top + (g.length - 1) * gap / 2, g.reduce((t, l) => t + l.y, 0) / g.length));
+  const groups = [];
+  for (const l of ends) {
+    groups.push([l]);
+    for (let n = groups.length; n > 1 && middle(groups[n - 1]) - middle(groups[n - 2]) < (groups[n - 1].length + groups[n - 2].length) * gap / 2; n--) groups.splice(n - 2, 2, [...groups[n - 2], ...groups[n - 1]]);
+  }
+  for (const g of groups) g.forEach((l, i) => { l.at = middle(g) + (i - (g.length - 1) / 2) * gap; });
   const move = e => { const r = box.current.getBoundingClientRect(), d = Math.round((e.clientX - r.left - left) / (w - left - right) * 7); setOn(d >= 1 && d <= 7 ? d : null); };
   const said = on && lines.map(l => [l, (l.points.find(p => p[0] === on) || [])[1]]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   return (
@@ -5597,12 +5598,13 @@ function WeekChart({scores, week, me, order}) {
           {mineLast.map(l => <g key={l.name} style={{color: l.color}}>
             {l.to && <path d={path([l.last, [7, l.to]])} className="pace-line"/>}
             <path d={path([[0, 0], ...l.points])} className="line"/>
-            {!face(l) && l.points.map(([d, n]) => <circle key={d} cx={x(d)} cy={y(n)} r={d === l.last[0] || d === on ? 5 : 3}/>)}
+            {l.points.map(([d, n]) => <circle key={d} cx={x(d)} cy={y(n)} r={d === l.last[0] || d === on ? 5 : 3}/>)}
           </g>)}
-          {names.map(l => <text key={l.name} x={x(l.to ? 7 : l.last[0]) + (face(l) && !l.to ? 18 : 9)} y={l.at + 4} className="who" data-me={l.name === me || undefined}>{l.name.length > 7 ? l.name.slice(0, 6) + "…" : l.name}</text>)}
+          {ends.filter(l => l.face).map(l => <path key={l.name} d={`M${l.x + 6} ${l.y}L${l.x + 15} ${l.at}`} className="lead" style={{color: l.color}}/>)}
+          {ends.filter(l => !l.face || w > 460).map(l => <text key={l.name} x={l.x + (l.face ? size + 22 : 9)} y={l.at + 4} className="who" data-me={l.name === me || undefined}>{l.name.length > 7 ? l.name.slice(0, 6) + "…" : l.name}</text>)}
         </svg>}
-        {w > 0 && near.map(({l, n, last, left, top}) => (
-          <span key={l.name + n + left} className="chart-face" data-last={last || undefined} style={{left, top, color: l.color}}><PlayerFace name={l.name} mood={last ? mood(l) : "mid"}/></span>))}
+        {w > 0 && ends.filter(l => l.face).map(l => (
+          <span key={l.name} className="chart-face" style={{left: l.x + 15 + size / 2, top: l.at, width: size, height: size, color: l.color}}><PlayerFace name={l.name} mood={l.mood}/></span>))}
         {on && said.length > 0 && <div className="chart-tip" style={x(on) > w / 2 ? {right: w - x(on) + 10} : {left: x(on) + 10}}><b>{dayName(days[on - 1])}</b>{said.map(([l, n]) => <span key={l.name}><i style={{background: l.color}}/>{l.name}<b>{powerText(n)}</b></span>)}</div>}
       </div>
     </figure>
