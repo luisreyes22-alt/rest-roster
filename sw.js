@@ -1,5 +1,5 @@
 // DrowsyCraft Service Worker — offline-first cache strategy
-const CACHE_NAME = "sleep-optimizer-v133";
+const CACHE_NAME = "sleep-optimizer-v134";
 
 const ASSETS = [
   "./",

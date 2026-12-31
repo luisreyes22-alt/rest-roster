@@ -226,11 +226,13 @@
     return c.toDataURL("image/jpeg", 0.8);
   }
 
+  let keys = 0;
+  const newKey = () => "s" + ++keys;
   // Counts every reading of a Pokemon and keeps the most common value of each field
   function remember(found, p, src) {
     const P = root.ScanParse;
     let c = found.find(x => P.sameScan(x.p, p));
-    if (!c) found.push(c = { key: "s" + (found.length + 1), votes: {}, reads: 0, p, picture: thumbnail(src) });
+    if (!c) found.push(c = { key: newKey(), votes: {}, reads: 0, p, picture: thumbnail(src) });
     c.reads++;
     // The small picture's colors, to tell a shiny (shinylook.js)
     const seen = root.ShinyLook && root.ShinyLook.seenIn(src);
@@ -255,11 +257,12 @@
 
   // files: recordings and/or screenshots. onProgress({ part: 0..1, found: [names], phase }).
   // Returns { found: [{ key, p, picture, reads, colors }] }. dateOnly: only its card and its Date Met were seen. Stops early, keeping what it has, if signal aborts.
-  async function scanFiles(files, { game, onProgress = () => {}, signal = {} }) {
+  // into: what an earlier call found, to add to it.
+  async function scanFiles(files, { into = [], game, onProgress = () => {}, signal = {} }) {
     onProgress({ phase: "loading", part: 0, found: [] });
     await loadReader();
     const worker = await root.Tesseract.createWorker("eng", 1);
-    const found = [], problems = [], met = []; // met: Date Mets, each with the card on top
+    const found = into.filter(c => !c.dateOnly), problems = [], met = into.filter(c => c.dateOnly).map(c => ({ ...c.p, picture: c.picture })); // met: Date Mets, each with the card on top
     let pages = 0;
     const canvas = document.createElement("canvas"), g = canvas.getContext("2d", { willReadFrequently: true });
     const show = (src, w, h) => { canvas.width = W; canvas.height = Math.round(h * W / w); g.drawImage(src, 0, 0, W, canvas.height); return findBars(g.getImageData(0, 0, W, canvas.height).data, W, canvas.height); };
@@ -326,9 +329,9 @@
     for (const { metOn, picture, ...card } of met) {
       const c = root.ScanParse.byCard(card, found, x => x.p);
       if (c) c.p.metOn = metOn;
-      else if (!found.some(x => x.p.rp === card.rp && x.p.level === card.level)) found.push({ key: "s" + (found.length + 1), p: { ...card, metOn }, picture, reads: 1, dateOnly: true });
+      else if (!found.some(x => x.p.rp === card.rp && x.p.level === card.level)) found.push({ key: newKey(), p: { ...card, metOn }, picture, reads: 1, dateOnly: true });
     }
-    return { found, problems, pages };
+    return { found, problems, pages, stopped: !!signal.aborted };
   }
 
   root.ScanReader = { scanFiles, findBars, fieldsOf, nameOf, ingredientAt, readIngredients };

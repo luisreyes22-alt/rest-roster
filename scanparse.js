@@ -302,9 +302,39 @@ function matchCard(card, roster) {
   if (sure) return { kind: "owned", owned: sure };
   return { kind: "unsure", candidates: roster.filter(p => p.level <= card.level && distance(norm(p.name), norm(card.name)) <= 1).slice(0, 8) };
 }
+// ── The whole Box ──
+// Copies of one Pokemon saved twice can't be told apart, and here it doesn't matter which one stays:
+// each scan takes one, the closest, and only what no scan took is left over. rows: [{ p, candidates }],
+// the unsure ones. taken: ids that others are already. Returns Map row -> owned.
+function settleTwins(rows, taken) {
+  const used = new Set(taken), out = new Map();
+  const who = p => JSON.stringify([norm(p.name), p.species, p.nature || null, subsOf(p)]);
+  for (const r of rows) {
+    const left = r.candidates.filter(c => !used.has(c.id));
+    const off = c => Math.abs(c.level - r.p.level) * 1e5 + Math.abs((c.rp || 0) - r.p.rp);
+    const near = left.slice().sort((a, b) => off(a) - off(b));
+    const looks = c => c.nature === r.p.nature && subsOf(r.p).every((s, i) => s === subsOf(c)[i]) && norm(c.name) === norm(r.p.name);
+    const same = near.filter(looks);
+    if (!same.length || same.some(c => who(c) !== who(same[0]))) continue;
+    out.set(r, same[0]); used.add(same[0].id);
+  }
+  return out;
+}
+// What a scan of the whole Box says is no longer there. rows: every one found, as { p, owned, isNew, candidates }:
+// owned (who it is) or isNew once that's decided. One still undecided may be any that looks like it, so those stay.
+function leftOut(rows, roster) {
+  const seen = new Set(rows.filter(r => r.owned).map(r => r.owned.id)), unclear = new Set();
+  for (const r of rows) {
+    if (r.owned || r.isNew) continue;
+    for (const o of roster) if (!seen.has(o.id) && ((r.candidates || []).some(c => c.id === o.id) || distance(norm(o.name), norm(r.p.name)) <= 1 || +o.rp === r.p.rp)) unclear.add(o.id);
+  }
+  const rest = roster.filter(o => !seen.has(o.id));
+  return { gone: rest.filter(o => !unclear.has(o.id)), unclear: rest.filter(o => unclear.has(o.id)) };
+}
+
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { OPTIONAL, parseDay, metSpot, metOn, byCard, matchCard, speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
+const api = { settleTwins, leftOut, OPTIONAL, parseDay, metSpot, metOn, byCard, matchCard, speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);

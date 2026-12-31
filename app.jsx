@@ -2022,12 +2022,15 @@ function ScanBar({onOpen}) {
 }
 
 // Reads a recording or screenshots on this device and lets the user approve what was found.
-function RecordingScan({roster, onApply}) {
+function RecordingScan({roster, onApply, onSaveCopy}) {
   const [work, setWork] = useState(null);     // {part, found, phase} while reading
   const [result, setResult] = useState(null); // {found, problems, pages}
   const [picks, setPicks] = useState({});     // key -> {on, as, species, isShiny}
   const [looks, setLooks] = useState({});     // "scan|key|species" -> whether its colors look shiny (true/false/null)
   const [error, setError] = useState("");
+  const [whole, setWhole] = useState(false);  // the recording has the whole Box: what isn't in it goes
+  const [stay, setStay] = useState({});       // id -> true: it isn't in the recording, but it stays
+  const [asking, setAsking] = useState(false);
   const abort = useRef(null), input = useRef(null);
   useEffect(() => () => { abort.current?.abort(); scanNow.set(null); }, []);
   useEffect(() => {
@@ -2045,18 +2048,20 @@ function RecordingScan({roster, onApply}) {
 
   async function start(files) {
     if (!files.length) return;
+    const before = result; // another recording adds to what the first ones found
     const ctrl = abort.current = new AbortController();
-    setError(""); setResult(null); setPicks({}); setWork({part: 0, found: [], phase: "loading"});
+    setError(""); setResult(null); if (!before) { setPicks({}); setStay({}); } setWork({part: 0, found: [], phase: "loading"});
     // Keeps the screen on. The phone lets go of it when another app opens, so ask again on return.
     let lock = null;
     const stayOn = async () => { if (!document.hidden) try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not essential */ } };
     await stayOn();
     document.addEventListener("visibilitychange", stayOn);
     try {
-      const r = await window.ScanReader.scanFiles(files, {game: GAME, signal: ctrl.signal, onProgress: setWork});
-      if (abort.current === ctrl) setResult({...r, at: Date.now()});
+      const r = await window.ScanReader.scanFiles(files, {into: before?.found, game: GAME, signal: ctrl.signal, onProgress: setWork});
+      if (abort.current === ctrl) setResult({...r, problems: [...(before?.problems || []), ...r.problems], at: before?.at || Date.now()});
     } catch (e) {
       console.error(e);
+      if (before) setResult(before);
       setError("The reader couldn't start. The first time, it needs an internet connection.");
     }
     document.removeEventListener("visibilitychange", stayOn);
@@ -2066,11 +2071,16 @@ function RecordingScan({roster, onApply}) {
 
   // What each Pokémon found is, unless the user says otherwise
   const P = window.ScanParse;
-  const cards = React.useMemo(() => (result ? result.found : []).map(c => {
+  const cards = React.useMemo(() => { const list = (result ? result.found : []).map(c => {
     const m = c.dateOnly ? P.matchCard(c.p, roster) : P.matchRoster(c.p, roster);
     const options = m.kind === "owned" ? [m.owned] : m.candidates || [];
     return {...c, kind: m.kind, options, guesses: m.kind === "owned" || c.dateOnly ? [] : P.guessSpecies(c.p, GAME)};
-  }).filter(c => !c.dateOnly || c.options.length), [result, roster]);
+  }).filter(c => !c.dateOnly || c.options.length);
+    // Two copies of one Pokémon are no question when the whole Box is there: the extra one goes
+    if (whole) P.settleTwins(list.filter(c => c.kind === "unsure" && !c.dateOnly).map(c => ({c, p: c.p, candidates: c.options})), list.filter(c => c.kind === "owned").map(c => c.options[0].id))
+      .forEach((owned, {c}) => { c.kind = "owned"; c.options = [owned]; });
+    return list;
+  }, [result, roster, whole]);
   const strangers = result ? result.found.filter(c => c.dateOnly && !cards.some(x => x.key === c.key)) : [];
   const patchOf = (c, owned) => P.ownedPatch(c.dateOnly ? {metOn: c.p.metOn} : c.p, owned, GAME);
   const pickOf = c => {
@@ -2100,6 +2110,8 @@ function RecordingScan({roster, onApply}) {
   );
   const rows = cards.map(c => ({c, x: pickOf(c)}));
   const chosen = rows.filter(r => r.x.on);
+  const {gone: absent, unclear} = whole && result ? P.leftOut(rows.map(({c, x}) => ({p: c.p, owned: x.owned, isNew: x.as === "new" && x.on, candidates: c.options})), roster) : {gone: [], unclear: []};
+  const gone = absent.filter(p => !stay[p.id]), total = roster.length - gone.length + chosen.filter(r => !r.x.owned).length;
   // One that looks shiny stays in view even unticked, so it can be ticked again
   const same = rows.filter(r => r.x.owned && !r.x.changes.length && !(r.x.looks && !r.x.owned.isShiny));
   const shown = rows.filter(r => !same.includes(r));
@@ -2136,10 +2148,19 @@ function RecordingScan({roster, onApply}) {
       }
       return entryOf(c, x, i, stamp);
     }).filter(Boolean);
-    onApply(entries);
-    setResult(null); setPicks({});
+    if (gone.length) onSaveCopy();
+    onApply(entries, gone.map(p => p.id));
+    setResult(null); setPicks({}); setStay({}); setAsking(false); setWhole(false);
   }
 
+  const wholeCheck = roster.length > 0 && (
+    <label className="check">
+      <input type="checkbox" checked={whole} onChange={e=>setWhole(e.target.checked)}/>
+      <Icon name="package" size={17}/>
+      <span>This is my whole Box<span className="hint">Those that aren't in the recording leave your Box. You see who before anything is removed</span></span>
+    </label>
+  );
+  const picker = <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>;
 
   if (work) return (
     <div className="card scan-card" role="status" aria-live="polite">
@@ -2212,10 +2233,41 @@ function RecordingScan({roster, onApply}) {
           </div>
         </div>
       ))}
+      {cards.length > 0 && (whole ? (
+        <section className="card scan-card" aria-label="Not in the recording">
+          <h2 className="card-title">{absent.length ? `${absent.length} not in the recording` : "Everyone is in the recording"}</h2>
+          <p style={{fontSize:14,margin:"0 0 8px"}}>{`Your Box goes from ${roster.length} to ${total} Pokémon. Check that the game shows the same number.`}</p>
+          {(result.stopped || result.problems.length > 0) && <p style={{fontSize:14,color:"var(--warn)",margin:"0 0 8px"}}>The reading didn't finish, so some may be missing here.</p>}
+          {unclear.length > 0 && <p style={{fontSize:14,margin:"0 0 8px"}}>{`These stay, because someone above still has to be decided: ${unclear.map(p => p.name).join(", ")}`}</p>}
+          {absent.length > 0 && (
+            <details open={absent.length <= 12}>
+              <summary>See who leaves. Untick one to keep it</summary>
+              {absent.map(p => (
+                <label key={p.id} className="check">
+                  <input type="checkbox" checked={!stay[p.id]} onChange={e=>setStay({...stay, [p.id]: !e.target.checked})}/>
+                  <PokemonSprite species={p.species} size={32} isShiny={p.isShiny}/>
+                  <span><NameLv p={p}/><span className="hint">{p.name !== p.species && `${p.species} · `}RP {(+p.rp || 0).toLocaleString()}</span></span>
+                </label>
+              ))}
+            </details>
+          )}
+          {picker}
+          <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Add another recording</button>
+          {wholeCheck}
+        </section>
+      ) : wholeCheck && <div className="card scan-card">{wholeCheck}</div>)}
+      {asking && (
+        <Ask title={gone.length === 1 ? "Remove 1 Pokémon from your Box?" : `Remove ${gone.length} Pokémon from your Box?`} onClose={()=>setAsking(false)}
+          actions={[["Yes, remove them", apply], ["Cancel", ()=>setAsking(false)]]}
+          details={gone.length > roster.length / 2 && <p style={{color:"var(--warn)"}}>That's more than half of your Box.</p>}>
+          {`Your Box goes from ${roster.length} to ${total} Pokémon. A copy of it as it is now goes to your downloads first.`}
+        </Ask>
+      )}
       {cards.length > 0 && (
         <div className="scan-card">
-          {chosen.length > 0 && <button className="btn wide" onClick={apply}>Save {chosen.length} to my Box</button>}
-          <button className="btn quiet wide" style={{marginTop:8}} onClick={()=>setResult(null)}>{chosen.length ? "Discard" : "Done"}</button>
+          {gone.length > 0 ? <button className="btn wide" onClick={()=>setAsking(true)}>{chosen.length ? `Save ${chosen.length} and remove ${gone.length}` : `Remove ${gone.length}`}</button>
+            : chosen.length > 0 && <button className="btn wide" onClick={apply}>Save {chosen.length} to my Box</button>}
+          <button className="btn quiet wide" style={{marginTop:8}} onClick={()=>setResult(null)}>{chosen.length || gone.length ? "Discard" : "Done"}</button>
         </div>
       )}
     </div>
@@ -2225,7 +2277,8 @@ function RecordingScan({roster, onApply}) {
     <div className="card scan-card">
       <div className="display" style={{fontSize:17,fontWeight:700,marginBottom:8}}>From a screen recording</div>
       <Steps list={RECORD_STEPS}/>
-      <input ref={input} type="file" accept="video/*,image/*" multiple style={{display:"none"}} onChange={e=>{ const f = [...e.target.files]; e.target.value = ""; start(f); }}/>
+      {wholeCheck && <div style={{marginTop:14}}>{wholeCheck}</div>}
+      {picker}
       <button className="btn wide" style={{marginTop:12}} onClick={()=>input.current.click()}><Icon name="video-camera" size={17}/> Choose files</button>
       <div style={{fontSize:14,color:"var(--text-secondary)",marginTop:8}}>It's read on this device. Nothing is uploaded.</div>
       {error && <div role="alert" style={{fontSize:14,color:"var(--warn)",marginTop:8}}>{error}</div>}
@@ -2241,7 +2294,7 @@ const SCAN_STEPS = [
 // Steps with a drawing each: [icon, title, text]
 const Steps = ({list}) => <ol className="how">{list.map(([icon, title, text]) => <li key={title}><span><Icon name={icon} size={24}/></span><div><b>{title}</b><p>{text}</p></div></li>)}</ol>;
 
-function ScanTab({panel, scanning, onConnect, roster, onApply}) {
+function ScanTab({panel, scanning, onConnect, roster, onApply, onSaveCopy}) {
   // On a computer the live scanner comes first; on a wide screen both ways sit side by side
   return (
     <div>
@@ -2258,13 +2311,13 @@ function ScanTab({panel, scanning, onConnect, roster, onApply}) {
             )}
           </div>
         )}
-        <div><RecordingScan roster={roster} onApply={onApply}/></div>
+        <div><RecordingScan roster={roster} onApply={onApply} onSaveCopy={onSaveCopy}/></div>
       </div>
     </div>
   );
 }
 
-function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, onApplyScan, scanning, scanPanel, onScan, tab, setTab}) {
+function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, onApplyScan, onSaveCopy, scanning, scanPanel, onScan, tab, setTab}) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState("");
   const [sessionCount, setSessionCount] = useState(0);
@@ -2428,7 +2481,7 @@ function AddView({onSave, onCompareAdd, onUndo, editTarget, onDoneEdit, roster, 
           ))}
         </div>
       )}
-      {!isEdit && <div hidden={tab !== "scan"}><ScanTab roster={roster} onApply={onApplyScan} panel={scanPanel} scanning={scanning} onConnect={onScan}/></div>}
+      {!isEdit && <div hidden={tab !== "scan"}><ScanTab roster={roster} onApply={onApplyScan} onSaveCopy={onSaveCopy} panel={scanPanel} scanning={scanning} onConnect={onScan}/></div>}
 
       {(isEdit || tab === "manual") && (
       <React.Fragment>
@@ -6370,16 +6423,17 @@ function App() {
   const putBack = (list, item, at) => list.some(x => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)];
 
   // Adds a scan or a file to the roster, and lets it be undone
-  function applyPlan(plan, update, msg, fromScan) {
+  function applyPlan(plan, update, msg, fromScan, gone = []) {
+    const leaves = new Set(gone), whole = roster;
     const added = new Set(plan.news.map(p => p.id));
     const before = new Map(update ? plan.changed.map(p => [p.id, roster.find(o => o.id === p.id)]) : []);
-    if (added.size || before.size) window.Sound.play("save");
-    setRoster(prev => plan.apply(prev, update));
+    if (added.size || before.size || leaves.size) window.Sound.play("save");
+    setRoster(prev => plan.apply(prev, update).filter(p => !leaves.has(p.id)));
     const found = !fromScan ? [] : plan.apply(roster, update).filter(p => p.isShiny && (added.has(p.id) || (before.has(p.id) && !before.get(p.id).isShiny)));
     // More than a few at once is someone filling in their Box, not what they found today: the Board asks about those
     const unlog = found.length <= 3 ? logNew(found) : null;
     if (unlog) setNewShiny(found[0]);
-    showToast(unlog ? `${msg} · ${unlog.count} in the Shiny Log` : msg, (added.size || before.size) && (() => { unlog?.undo(); setRoster(prev => prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p)); }));
+    showToast(unlog ? `${msg} · ${unlog.count} in the Shiny Log` : msg, (added.size || before.size || leaves.size) && (() => { unlog?.undo(); setRoster(prev => leaves.size ? whole : prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p)); }));
   }
 
   // ── Shiny Log from the Box ──
@@ -6540,9 +6594,10 @@ function App() {
     setScan("off");
   }
 
-  function applyScan(entries) {
+  // gone: the ids of those that weren't in a recording of the whole Box
+  function applyScan(entries, gone = []) {
     const plan = window.Formulas.planImport(roster, vetEntries(entries).valid);
-    applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated`, true);
+    applyPlan(plan, true, `${plan.news.length} added · ${plan.changed.length} updated${gone.length ? ` · ${gone.length} removed` : ""}`, true, gone);
   }
 
   function scannerPanel() {
@@ -6843,7 +6898,7 @@ function App() {
           <div hidden={view !== VIEWS.ADD || !!editTarget}>
             <ErrorGuard>
               <AddView onSave={saveToRoster} onCompareAdd={addToCompare} onUndo={undoSave} roster={roster} tab={addTab} setTab={setAddTab}
-                onApplyScan={applyScan} scanning={scan !== "off"} scanPanel={delivery || view !== VIEWS.ADD ? null : scannerPanel()} onScan={toggleScan}/>
+                onApplyScan={applyScan} onSaveCopy={exportRoster} scanning={scan !== "off"} scanPanel={delivery || view !== VIEWS.ADD ? null : scannerPanel()} onScan={toggleScan}/>
             </ErrorGuard>
           </div>
         )}
