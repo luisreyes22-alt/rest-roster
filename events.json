@@ -71,6 +71,20 @@
         "Dream Shards from sleep research x1.5.",
         "The Candy Cram-o-matic is open."
       ]
+    },
+    {
+      "id": "new-moon-day-21",
+      "name": "New Moon Day",
+      "start": "2027-01-07",
+      "end": "2027-01-10",
+      "link": "https://www.pokemonsleep.net/en/news/343732313839303034393531383436393137/",
+      "extras": [
+        { "kind": "pokemon", "value": "+3", "text": "friendship points with each Darkrai you meet" }
+      ],
+      "notes": [
+        "Darkrai may appear on every island, only in the first sleep research of the day. The new moon is on Jan 8.",
+        "The day's first snack time fills Pokémon up less. Shiny Pokémon may appear."
+      ]
     }
   ]
 }
