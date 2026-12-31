@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<meta name="theme-color" content="#FFFFFF" id="theme-color-meta"/>
+<meta name="theme-color" content="#FFFDF9" id="theme-color-meta"/>
 <title>DrowsyCraft · Pokémon Sleep companion</title>
 <meta name="description" content="A free, unofficial helper for Pokémon Sleep: keep your Box, see who to raise, and get the best Dream Team for this week's island."/>
 <meta property="og:type" content="website"/>
@@ -31,25 +31,27 @@
    chose, green is better than before, gold is winning, shiny or look at this, blue is information, and red only
    the button that confirms a removal. Text pairs meet 4.5:1 contrast. */
 :root {
-  --bg: #F6F4EF; --sky: #EAE5F2; /* the page, and the color it starts from at the top */
-  --surface: #FFFFFF;
-  --surface-alt: #F4F1EB;
-  --border: #E4DFD5;
-  --border-strong: #B7B0A3;
-  --text-primary: #1E2A44;
-  --text-secondary: #55617A;
-  --text-muted: #5F6A80;
+  --bg: #FAF6EE; --sky: #F3E7E4; /* the page, and the color it starts from at the top */
+  --surface: #FFFDF9;
+  --surface-alt: #F7F0E4;
+  --border: #EBE0CF;
+  --border-strong: #BCAA93;
+  --text-primary: #1B243B;
+  --text-secondary: #6E493A;
+  --text-muted: #7A5748;
   --accent: #6A45B8;        /* what can be tapped, and what is chosen */
   --accent-deep: #4E2F92;   /* a button being pressed */
   --accent-strong: #6A45B8; /* the same, as text */
   --accent-soft: #EEE8FB;
   --on-accent: #FFFFFF;
   --on-danger: #FFFFFF;
-  --behind-mon: #EFEAF6;    /* the circle behind a Pokemon; lighter than the others at night, or the dark ones get lost */
-  --bubble: #F1ECE2;        /* circles behind Pokemon, berries and ingredients */
+  --behind-mon: #F3EAF1;    /* the circle behind a Pokemon; lighter than the others at night, or the dark ones get lost */
+  /* What's behind each screen's drawing, from the owner's palette. Only a background: too pale for words or icons by day */
+  --art-events: #F5DFA0; --art-plan: #B4C0D6; --art-dishes: #F0BFC8; --art-missing: #DDC3B0; --art-compare: #E3BFD5; --art-seeds: #BFDFB6; --art-go: #E8CFA9; --art-nap: #A9CBE3; --art-settings: #CBD2DE;
+  --bubble: #F5EBDB;        /* circles behind Pokemon, berries and ingredients */
   --event-a: #F6EDFF; --event-b: #D9C2FF; --event-dot: #FFFFFF; --event-line: #7445C7; /* behind event Pokemon */
   --info: #1F62AD;
-  --info-bg: #E8F0FA;
+  --info-bg: #E6F0F7;
   --danger: #B3261A;
   --danger-bg: #FBE9E6;
   --gold: #FFE471; --gold-line: #D9971A; --on-gold: #63300C; --gold-icon: #8F5B00; /* gold-line is a border: too pale for an icon on white */
@@ -61,60 +63,61 @@
   --specialty-all: #5A6478;
   --ball-red: #E4483B; --ball-blue: #2F7FD6; --ball-black: #3A3D42; --ball-purple: #7B3FA8; --ball-yellow: #FFCB2E; --ball-pink: #F07CB8; --ball-white: #FFFFFF; --ball-line: #2B2E33; /* Snorlax's rank, the same day and night */
   --bronze: #F6D3B0; --bronze-line: #B8733A; --on-bronze: #5A2E0C; /* third place; first is gold, second is white */
-  --champion: #FFF3CF;      /* behind the week's winner */
-  --race: #A9B2C3;          /* the bar of who isn't first and isn't you */
-  --seg-on: #FFFFFF;        /* the chosen part of a .seg */
+  --champion: #FCF0CB;      /* behind the week's winner */
+  --race: #B9AA9A;          /* the bar of who isn't first and isn't you */
+  --seg-on: #FFFDF9;        /* the chosen part of a .seg */
   --from-dishes: #C06A38;   /* strength from dishes, beside berries and skills */
-  --hero: #27324B; --on-hero: #FFFFFF; --on-hero-soft: #D9E2F3; /* Home's picture, the same day and night: its wall and the text on it */
+  --hero: #283756; --on-hero: #FFFFFF; --on-hero-soft: #D9E2F3; /* Home's picture, the same day and night: its wall and the text on it */
   /* Types, the same day and night, with a white drawing on top */
   --type-normal: #8C8F92; --type-fire: #F0642B; --type-water: #2F8BE6; --type-electric: #D9A400; --type-grass: #43A82A; --type-ice: #2FB3D1; --type-fighting: #E08600; --type-poison: #9A4FD0; --type-ground: #A8763A;
   --type-flying: #6FA6DF; --type-psychic: #EE5C80; --type-bug: #93A01E; --type-rock: #A39F6C; --type-ghost: #70487A; --type-dragon: #5566DC; --type-dark: #55494A; --type-steel: #5A9DC0; --type-fairy: #E083DC; --on-type: #FFFFFF;
   --line-1: #6A45B8; --line-2: #1F7FB8; --line-3: #C06A38; --line-4: #B03A78; /* the Board's chart: this person, then the others. Checked for color blindness */
   --gain: #0B7A43; --gain-bg: #E4F5EA;   /* better than before, and nothing else */
   --warn: #8F5B00; --warn-bg: #FFF4D9;   /* look at this: something missing, wrong or not counted */
-  --quiet: #ECE8F3;         /* a button that isn't the main one */
+  --quiet: #F1E8DB;         /* a button that isn't the main one */
   color-scheme: light;
   --radius-sm: 10px;
   --radius-card: 20px;
   --radius-control: 14px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(38, 32, 62, 0.05), 0 6px 20px rgba(38, 32, 62, 0.06);
-  --shadow-card-hover: 0 2px 4px rgba(38, 32, 62, 0.08), 0 10px 28px rgba(38, 32, 62, 0.10);
+  --shadow-card: 0 1px 2px rgba(84, 56, 36, 0.05), 0 6px 20px rgba(84, 56, 36, 0.06);
+  --shadow-card-hover: 0 2px 4px rgba(84, 56, 36, 0.08), 0 10px 28px rgba(84, 56, 36, 0.10);
 }
 [data-theme="dark"] {
-  --bg: #0B1730; --sky: #1B2C59;
-  --surface: #14264A;
-  --surface-alt: #1D3460;
-  --border: #263F70;
-  --border-strong: #5672A8;
-  --text-primary: #F3F6FD;
-  --text-secondary: #B9C7E2;
-  --text-muted: #A3B4D4;
+  --bg: #1B243B; --sky: #2A3655;
+  --surface: #283756;
+  --surface-alt: #33446A;
+  --border: #3E4F77;
+  --border-strong: #7083AC;
+  --text-primary: #FAF6EE;
+  --text-secondary: #CBD3E5;
+  --text-muted: #B6C1D8;
   --accent: #C3B0FF;
   --accent-deep: #A892F0;
   --accent-strong: #CDBDFF;
-  --accent-soft: #373A70;
+  --accent-soft: #474879;
   --on-accent: #1F1540;
   --on-danger: #FFFFFF;
-  --bubble: #28437A; --behind-mon: #4A6BAE;
+  --art-events: #7D6C48; --art-plan: #627290; --art-dishes: #84566B; --art-missing: #6E5550; --art-compare: #7B5F86; --art-seeds: #52765F; --art-go: #75614F; --art-nap: #4A779E; --art-settings: #556483;
+  --bubble: #3D5080; --behind-mon: #536C9C;
  --gold-icon: #FFC65C;
-  --event-a: #7A5BC4; --event-b: #46307F; --event-dot: #FFE9A8; --event-line: #C9ADFF;
-  --info: #8FC4FF;
-  --info-bg: #1C3A68;
+  --event-a: #7A5BC4; --event-b: #46307F; --event-dot: #FFE9A8; --event-line: #D6C0FF;
+  --info: #9CCBFF;
+  --info-bg: #2F4C72;
   --danger: #C93A2B;
-  --danger-bg: #14264A;
+  --danger-bg: #283756;
   --specialty-berries: #56CFD6;
   --specialty-ingredients: #F0A77B;
   --specialty-skills: #A9B4FF;
   --specialty-all: #C9D3E8;
-  --champion: #3A3750;
-  --race: #5F7DB5;
-  --seg-on: #2E4B80;
+  --champion: #4B4752;
+  --race: #7F95BF;
+  --seg-on: #3C5284;
   --from-dishes: #F0A77B;
-  --line-1: #9883F7; --line-2: #16ABB9; --line-3: #BD852B; --line-4: #D43478;
-  --gain: #6FE0A0; --gain-bg: #1A4152;
-  --warn: #FFC65C; --warn-bg: #373450;
-  --quiet: #263F70;
+  --line-1: #9883F7; --line-2: #16ABB9; --line-3: #BD852B; --line-4: #DB4A86;
+  --gain: #86E3AF; --gain-bg: #28504F;
+  --warn: #FFC65C; --warn-bg: #4A4452;
+  --quiet: #3E4F77;
   color-scheme: dark;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.20), 0 4px 14px rgba(0, 0, 0, 0.16);
   --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 22px rgba(0, 0, 0, 0.24);
@@ -560,6 +563,17 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .sheet-foot button:not(.btn) { white-space: nowrap; min-width: 44px; min-height: 46px; justify-content: center; background: var(--quiet); color: var(--text-primary); border: none; border-radius: 99px; padding: 8px 14px; font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 359px) { .sheet-foot button:not(.btn) { padding: 8px 11px; } .sheet-foot { gap: 5px; padding-left: 8px; padding-right: 8px; } }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+/* A screen's drawing (menu-art.webp: nine, three to a row). Its circle takes 5/6 of the square, the rest is for what comes out of it */
+.screen-art { display: block; flex-shrink: 0; width: 88px; aspect-ratio: 1; background: url(./menu-art.webp) 0 0 / 300% 300% no-repeat; }
+.more-sheet .screen-art { margin: -16px 0 -3px; } .home-shortcut .screen-art { width: 78px; margin: -4px 0 -6px; }
+/* The top of those screens: a card with the drawing coming out of it, which arrives with a hop */
+.page-head[data-art] { position: relative; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; min-height: 124px; margin: 14px 0 20px; padding: 14px 138px 14px 16px; border-radius: 22px; background: linear-gradient(100deg, var(--surface) 25%, var(--art) 85%); box-shadow: var(--shadow-card); }
+.page-head[data-art="events"] { --art: var(--art-events); } .page-head[data-art="plan"] { --art: var(--art-plan); } .page-head[data-art="dishes"] { --art: var(--art-dishes); } .page-head[data-art="missing"] { --art: var(--art-missing); } .page-head[data-art="compare"] { --art: var(--art-compare); } .page-head[data-art="seeds"] { --art: var(--art-seeds); } .page-head[data-art="go"] { --art: var(--art-go); } .page-head[data-art="nap"] { --art: var(--art-nap); } .page-head[data-art="settings"] { --art: var(--art-settings); }
+.page-head[data-art] > div { flex: none !important; width: 100%; }
+.page-head[data-art] .screen-art { position: absolute; right: -4px; top: 50%; width: 152px; margin-top: -76px; animation: arrive .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes arrive { 0% { opacity: 0; transform: translateY(26px) scale(.7) rotate(-9deg); } 60% { opacity: 1; transform: translateY(-7px) scale(1.04) rotate(3deg); } 100% { transform: none; } }
+@media (max-width: 359px) { .page-head[data-art] { padding-right: 114px; } .page-head[data-art] .screen-art { width: 126px; margin-top: -63px; } }
+@media (min-width: 900px) { .page-head[data-art] { min-height: 150px; margin-top: 18px; padding: 18px 230px 18px 28px; } .page-head[data-art] h1 { font-size: 34px; } .page-head[data-art] .screen-art { right: 18px; width: 198px; margin-top: -99px; } }
 /* Over the sky, a quiet button needs a surface of its own to be seen */
 [data-theme="light"] :is(.page-head .btn.quiet, .page-head .back, .box-tools > .btn, .over-sky) { background: var(--surface); box-shadow: var(--shadow-card); }
 .page-head h1 { font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
@@ -575,7 +589,6 @@ button.bubble[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--accent); }
 .best-row > button { flex: 1 1 0; min-width: 0; max-width: 110px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: none; background: none; color: var(--text-primary); }
 .best-row > button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; letter-spacing: -0.02em; }
 .home-shortcut { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-height: 44px; padding: 10px 2px 8px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; }
-.home-shortcut > span { width: 42px; height: 42px; border-radius: 50%; background: var(--bubble); --icon-bg: var(--bubble); color: var(--accent-strong); display: grid; place-items: center; }
 .home-row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 8px 4px; background: none; border: none; border-top: 1px solid var(--border); color: var(--text-primary); font-size: 14px; font-weight: 700; line-height: 1.3; text-align: left; }
 .home-row:first-child { border-top: none; }
 .seed { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
@@ -766,9 +779,10 @@ details > summary { cursor: pointer; min-height: 44px; font-weight: 800; padding
 .app-nav a[data-main] > span:first-child { background: var(--accent); --icon-bg: var(--accent); color: var(--on-accent); }
 .more-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: none; border-radius: 99px; background: var(--quiet); color: var(--text-primary); font-size: 14px; font-weight: 800; } .more-button[data-active] { background: var(--accent-soft); color: var(--accent-strong); }
 .more-sheet h2 { margin: 0 0 8px; font-size: 14px; font-weight: 800; color: var(--text-secondary); }
-.more-sheet section { margin-bottom: 18px; } .more-sheet section > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.more-sheet a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: var(--radius-control); background: var(--surface-alt); color: var(--text-primary); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; } .more-sheet a[aria-current] { background: var(--accent-soft); color: var(--accent-strong); }
-.more-sheet a > span { color: var(--accent-strong); --icon-bg: var(--surface-alt); height: 24px; }
+.more-sheet section { margin-bottom: 14px; } .more-sheet section > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; padding-top: 10px; }
+.more-sheet a { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 2px 8px; border: 1px solid var(--border); border-bottom-width: 3px; border-radius: var(--radius-control); background: var(--surface-alt); color: var(--text-primary); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; } .more-sheet a[aria-current] { background: var(--accent-soft); color: var(--accent-strong); }
+.more-sheet section[data-one] { display: inline-block; width: calc((100% - 16px) / 3); margin-right: 8px; vertical-align: top; } .more-sheet section[data-one] > div { grid-template-columns: 1fr; }
+.more-sheet a > span { color: var(--accent-strong); --icon-bg: var(--surface-alt); height: 24px; margin-top: 12px; }
 
 /* A scan in progress, on every screen but its own */
 .scan-bar { display: block; width: 100%; padding: 9px 16px 10px; border: none; border-bottom: 1px solid var(--border); background: var(--info-bg); color: var(--text-primary); font-size: 14px; font-weight: 700; text-align: left; min-height: 44px; }

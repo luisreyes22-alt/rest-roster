@@ -11,7 +11,7 @@ formula but leaves out bonuses that don't help your team, like Sleep EXP or Drea
 
 What to do next. With an empty Box it walks you through the first steps; after that, from the top: this week's island, how the
 **Board** stands (if you play in it), what to do this week, your last Dream Team, events, and your strongest Pokemon (tap "in your Box"
-to open it). The bar at the bottom has Home, Box, Add, Dream Team and Board; **More**, at the top, has every other screen. On a
+to open it). The bar at the bottom has Home, Box, Add, Dream Team and Board; **More**, at the top, has every other screen, each with its drawing. On a
 computer the menu on the left has them all. The phone's Back button goes back one screen. **Open Pokémon Sleep** opens the game on
 Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the App Store**. Computers don't show it.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and

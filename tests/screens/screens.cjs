@@ -487,6 +487,10 @@ test("A phone's bar has the Board; More has the rest, and Back closes it", async
     await more.click();
     await sheet.getByRole("link", { name: "Missing" }).waitFor();
     assert.strictEqual(await sheet.getByRole("link", { name: "Board" }).count(), 0);
+    // Every screen there has its own drawing
+    const art = await sheet.locator("a .screen-art").evaluateAll(all => all.map(e => e.style.backgroundPosition));
+    assert.strictEqual(art.length, await sheet.getByRole("link").count());
+    assert.strictEqual(new Set(art).size, art.length);
     await page.goBack();
     await sheet.waitFor({ state: "detached" });
     await more.click();
@@ -499,6 +503,17 @@ test("A phone's bar has the Board; More has the rest, and Back closes it", async
     await title("Board");
     await page.getByLabel("Your Drowsy Power today").waitFor();
   });
+});
+
+test("The screens in More open with their own drawing", async t => {
+  const seen = new Set();
+  for (const at of ["events", "plan", "dishes", "missing", "compare", "seeds", "go", "nap", "settings"]) await open(t, { at: "#" + at }, async page => {
+    const art = page.locator(".page-head[data-art] .screen-art");
+    seen.add(await art.evaluate(e => e.style.backgroundPosition));
+    const [words, pic] = await Promise.all([page.locator(".page-head[data-art] h1").evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; }), art.evaluate(e => e.getBoundingClientRect().left)]);
+    assert.ok(words <= pic + 16, `${at}: the title runs into the drawing`);
+  });
+  assert.strictEqual(seen.size, 9);
 });
 
 test("To do: a raise says its Dream Shards, and how far they get with what they have", async t => {
