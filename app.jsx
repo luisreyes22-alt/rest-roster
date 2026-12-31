@@ -214,16 +214,24 @@ function ScreenLink({to, onGo, children, ...rest}) {
   );
 }
 
-// inner: a page the sidebar doesn't list, so a computer needs its Back too
-function PageHead({title, children, onBack, inner, right}) {
+// The owner's drawings, one for each screen that isn't in the phone's bar, all in menu-art.webp: three to a row, in this order
+const SCREEN_ART = ["events", "plan", "dishes", "missing", "compare", "seeds", "go", "nap", "settings"];
+const hasArt = view => SCREEN_ART.includes(view);
+function ScreenArt({of}) {
+  const at = SCREEN_ART.indexOf(of);
+  return <i className="screen-art" aria-hidden="true" style={{backgroundPosition: `${at % 3 * 50}% ${Math.floor(at / 3) * 50}%`}}/>;
+}
+// inner: a page the sidebar doesn't list, so a computer needs its Back too. art: the screen whose drawing goes beside the title
+function PageHead({title, children, onBack, inner, right, art}) {
   return (
-    <div className="page-head">
+    <div className="page-head" data-art={art}>
       {onBack && <button className="back" data-inner={inner || undefined} onClick={onBack}><Icon name="caret-left" size={16}/> Back</button>}
       <div style={{flex:1,minWidth:0}}>
         <h1 className="display">{title}</h1>
         {children && <div className="hint" style={{fontSize:14}}>{children}</div>}
       </div>
       {right}
+      {art && <ScreenArt of={art}/>}
     </div>
   );
 }
@@ -898,10 +906,10 @@ function MoreSheet({groups, view, go, onClose}) {
     <div className="ask more-sheet" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label="More screens" tabIndex={-1} onKeyDown={onKey}>
         {groups.map(([title, list]) => (
-          <section key={title} aria-label={title}>
+          <section key={title} aria-label={title} data-one={list.length === 1 || undefined}>
             <h2>{title}</h2>
             <div>{list.map(n => (
-              <ScreenLink key={n.id} to={n.id} onGo={go} aria-current={view === n.id ? "page" : undefined}><span><Icon name={n.icon} size={24}/></span>{n.label}</ScreenLink>
+              <ScreenLink key={n.id} to={n.id} onGo={go} aria-current={view === n.id ? "page" : undefined}>{hasArt(n.id) ? <ScreenArt of={n.id}/> : <span><Icon name={n.icon} size={24}/></span>}{n.label}</ScreenLink>
             ))}</div>
           </section>
         ))}
@@ -1500,7 +1508,7 @@ function EventsView({roster, onBack, onGo, onOpen}) {
   const exp = SLEEP_EXP * nightsExp;
   return (
     <div className="narrow work">
-      <PageHead title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
+      <PageHead art={VIEWS.EVENTS} title="Events" onBack={onBack}>Full moons and what's on in the game</PageHead>
       <EventCalendar events={events} moons={[gsd, after]} today={today}/>
 
       <div className="work-cols">
@@ -1659,14 +1667,14 @@ function NapIslandView({roster, onBack, onGoAdd, onOpen, notify}) {
   }
   if (roster.length === 0) return (
     <div className="narrow">
-      <PageHead title="Nap Island" onBack={onBack}/>
+      <PageHead art={VIEWS.NAP} title="Nap Island" onBack={onBack}/>
       <Empty title="Nobody to send yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here who to send to Nap Island.</Empty>
     </div>
   );
   const ago = daysUntil(today, pick.since);
   return (
     <div className="narrow nap-page">
-      <PageHead title="Nap Island" onBack={onBack}>Who is there, and who to send</PageHead>
+      <PageHead art={VIEWS.NAP} title="Nap Island" onBack={onBack}>Who is there, and who to send</PageHead>
 
       <div className="chips seg" role="group" aria-label="Relaxing Nap Ticket">
         <button className="chip" aria-pressed={!ticket} onClick={()=>setTicket(false)}>No ticket</button>
@@ -2642,7 +2650,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
     const repeats = Object.entries(counts).some(([sp, n]) => n > 1 && GAME.species[sp]);
     return (
       <div className="narrow compare-pick">
-        <PageHead title="Compare" onBack={onBack}>{repeats ? "Tap one you have several of and choose which, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
+        <PageHead art={VIEWS.COMPARE} title="Compare" onBack={onBack}>{repeats ? "Tap one you have several of and choose which, or search for any." : "Search for the Pokémon you want to compare."}</PageHead>
         {compared.length === 1 && (
           <React.Fragment>
             <ComparePicked compared={compared} onChange={onChange}/>
@@ -2661,7 +2669,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
 
   if (compared.length === 0) return (
     <div className="narrow">
-      <PageHead title="Compare" onBack={onBack}/>
+      <PageHead art={VIEWS.COMPARE} title="Compare" onBack={onBack}/>
       <Empty title="Nothing to compare yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here which one to raise.</Empty>
     </div>
   );
@@ -2681,7 +2689,7 @@ function CompareView({compared, roster, onChange, onAddToRoster, rosterIds, onCl
   const top = Object.fromEntries(COLS.map(([k]) => [k, Math.max(...ranked.map(r => Math.round(r.power[k])))]));
   return (
     <div className="compare-page">
-      <PageHead title="Compare" onBack={onBack}/>
+      <PageHead art={VIEWS.COMPARE} title="Compare" onBack={onBack}/>
       <ComparePicked compared={compared} onChange={list => { onChange(list); if (list.length === 0) setAdding(false); }}>
         <button className="chip" onClick={()=>setAdding(a => !a)} aria-expanded={pickerOpen} aria-pressed={pickerOpen}>
           <Icon name={pickerOpen ? "check-circle" : "plus-circle"} size={16}/> {pickerOpen ? "Done" : "Add"}
@@ -2793,13 +2801,13 @@ function SeedsView({roster, onBack, onGoAdd, onOpen}) {
   const list = ranked.filter(r => r.pokemon.id !== first?.id), count = all || SEEDS_SHOWN, shown = list.slice(0, count), more = Math.min(SEEDS_SHOWN, list.length - shown.length);
   if (roster.length === 0) return (
     <div className="narrow">
-      <PageHead title="Seeds & Mints" onBack={onBack}/>
+      <PageHead art={VIEWS.SEEDS} title="Seeds & Mints" onBack={onBack}/>
       <Empty title="Nobody to use them on yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here who gets the most from a seed or a mint.</Empty>
     </div>
   );
   return (
     <div className="narrow seeds-page">
-      <PageHead title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
+      <PageHead art={VIEWS.SEEDS} title="Seeds & Mints" onBack={onBack}>Who gets the most from them</PageHead>
       <div className="chips fit seg" role="group" aria-label="What you have">
         {Object.entries(SEED_ITEMS).map(([k, v]) => <button key={k} className="chip" aria-pressed={item === k} onClick={()=>show({item: k, all: false})}>{v.label}</button>)}
       </div>
@@ -3308,7 +3316,7 @@ function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, showB
   const box = useRef(), board = useRef(), [sure, setSure] = useState(false);
   return (
     <div className="narrow work settings">
-      <PageHead title="Settings" onBack={onBack}/>
+      <PageHead art={VIEWS.SETTINGS} title="Settings" onBack={onBack}/>
       <div className="work-cols">
         <div>
           <h2 className="bar">Your Box</h2>
@@ -3633,9 +3641,9 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
   const best = React.useMemo(() => [...roster].sort(ROSTER_SORTS.score.cmp).slice(0, 5), [roster]);
   const today = window.SleepEvents.gameDay(), planned = window.SleepEvents.eventToPlan(today);
   // This week's screens that aren't in the phone's bar; the rest are in More
-  const shortcut = (icon, title, view) => (
+  const shortcut = (title, view) => (
     <ScreenLink className="home-shortcut" to={view} onGo={onGo}>
-      <span><Icon name={icon} size={24}/></span>{title}
+      <ScreenArt of={view}/>{title}
     </ScreenLink>
   );
   const help = (
@@ -3714,9 +3722,9 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
       </section>
       <HomeEvents key={planned?.id} e={planned} today={today} roster={roster} onGo={onGo}/>
       <nav className="home-shortcuts" aria-label="Other screens">
-        {shortcut("map-trifold", "Island plan", VIEWS.PLAN)}
-        {shortcut("cooking-pot", "Dishes", VIEWS.DISHES)}
-        {shortcut("plant", "Seeds & Mints", VIEWS.SEEDS)}
+        {shortcut("Island plan", VIEWS.PLAN)}
+        {shortcut("Dishes", VIEWS.DISHES)}
+        {shortcut("Seeds & Mints", VIEWS.SEEDS)}
       </nav>
 
       <section className="card home-best">
@@ -3830,13 +3838,13 @@ function MissingView({roster, onBack, onGoAdd, onOpen}) {
   const copies = React.useMemo(() => roster.reduce((m, p) => { m[p.species] = (m[p.species] || 0) + 1; return m; }, {}), [roster]);
   if (roster.length === 0) return (
     <div className="narrow">
-      <PageHead title="Missing" onBack={onBack}/>
+      <PageHead art={VIEWS.MISSING} title="Missing" onBack={onBack}/>
       <Empty title="Nothing to check yet" action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here which ingredients and berries you still need someone for.</Empty>
     </div>
   );
   return (
     <div className="narrow seeds-page">
-      <PageHead title="Missing" onBack={onBack}>Who to raise or look for next</PageHead>
+      <PageHead art={VIEWS.MISSING} title="Missing" onBack={onBack}>Who to raise or look for next</PageHead>
       <div className="chips fit seg" role="group" aria-label="Show">
         {[["ingredients", "Ingredients"], ["berries", "Berries"]].map(([k, label]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={()=>choose(k)}>{label}</button>)}
       </div>
@@ -4891,7 +4899,7 @@ function DishesView({roster, onBack, onGoAdd, onOpen, onChangeWeek}) {
   const toggle = dish => { dishMemory.open = dish === open && !wide ? "" : dish; setOpen(dishMemory.open); };
   if (roster.length === 0) return (
     <div className="narrow">
-      <PageHead title="Dishes" onBack={onBack}/>
+      <PageHead art={VIEWS.DISHES} title="Dishes" onBack={onBack}/>
       <Empty action="Add Pokémon" onAction={onGoAdd}>Add the Pokémon you have in the game, then see here the best team for each dish.</Empty>
     </div>
   );
@@ -4903,7 +4911,7 @@ function DishesView({roster, onBack, onGoAdd, onOpen, onChangeWeek}) {
   const events = weekEvents(week.island).here.filter(e => !eventOff(week, e.id)).map(e => e.name);
   return (
     <div className="narrow dishes-page">
-      <PageHead title="Dishes" onBack={onBack}>The best team from your Box for each dish</PageHead>
+      <PageHead art={VIEWS.DISHES} title="Dishes" onBack={onBack}>The best team from your Box for each dish</PageHead>
       <div className="chips seg" role="group" aria-label="Kind of dish">
         {Object.entries(DISH_TYPE_TO_KEY).map(([label, key]) => <button key={key} className="chip" aria-pressed={meal===key} onClick={()=>{ dishMemory.meal = key; setMeal(key); }}>{label}</button>)}
       </div>
@@ -4989,7 +4997,7 @@ function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
   const boost = window.SleepEvents.candyBoost(today), raises = useRaises(roster, week, open !== week.island || !now || now.partial, boost?.on ? boostPlan(boost.kind, today) : undefined);
   if (roster.length < 5) return (
     <div className="narrow">
-      <PageHead title="Island plan" onBack={onBack}/>
+      <PageHead art={VIEWS.PLAN} title="Island plan" onBack={onBack}/>
       <Empty action="Add Pokémon" onAction={onGoAdd}>Add at least five Pokémon, then see here how strong your team is on each island and who to build next.</Empty>
     </div>
   );
@@ -5008,7 +5016,7 @@ function IslandPlanView({roster, onBack, onGoAdd, onOpen}) {
   const shown = builds.slice(0, most ? undefined : BUILDS_SHOWN);
   return (
     <div className="narrow work">
-      <PageHead title="Island plan" onBack={onBack}>Your best team on each island, and who to build next</PageHead>
+      <PageHead art={VIEWS.PLAN} title="Island plan" onBack={onBack}>Your best team on each island, and who to build next</PageHead>
       {(plan === false || now === false) && <div className="card" role="alert">The plan couldn't be worked out. Reload the app and try again.</div>}
       <div className="work-cols"><div>
       {now !== false && <details className="card area-table" open={tableOpen}>
@@ -5110,7 +5118,7 @@ function WhoCanGoView({roster, onBack, onOpen, onCompare, notify}) {
   const list = found ? found.list : [];
   return (
     <div className="narrow work">
-      <PageHead title="Who can go" onBack={onBack}>Another of yours does their job better</PageHead>
+      <PageHead art={VIEWS.GO} title="Who can go" onBack={onBack}>Another of yours does their job better</PageHead>
       <details className="rules">
         <summary>How they're chosen</summary>
         <ul>
@@ -6594,7 +6602,8 @@ function App() {
   ].map(([title, ids]) => [title, ids.map(screen)]);
   // The phone's bar: the Board is what's opened most, so it has a place; for who has none, Missing does
   const TABS = [VIEWS.HOME, VIEWS.ROSTER, VIEWS.ADD, VIEWS.TEAM, showBoard ? VIEWS.BOARD : VIEWS.MISSING].map(id => ({...screen(id), main: id === VIEWS.ADD}));
-  const MORE = GROUPS.map(([title, list]) => [title, list.filter(n => !TABS.some(t => t.id === n.id))]).filter(([, list]) => list.length);
+  // In More, the groups with a single screen go last, side by side, so it all fits without scrolling
+  const MORE = GROUPS.map(([title, list]) => [title, list.filter(n => !TABS.some(t => t.id === n.id))]).filter(([, list]) => list.length).sort((a, b) => (a[1].length === 1) - (b[1].length === 1));
   // Editing starts from the Box, so that's the one lit up
   const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view, inMore = !TABS.some(t => t.id === lit);
   if (gameError) return (

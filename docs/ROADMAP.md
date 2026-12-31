@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v127 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v128 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -888,6 +888,10 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   `player-faces.webp`): happy in first, sad in last, neutral in between, and celebrating for who won last week, instead of the cup.
   The crown over first is ours (`DishArt.crown`), and the place stays as a small number on the corner. Nobody is sad in second, so with
   someone yet to post there's no last. Who has no drawing keeps the medal, and the cup if they win.
+- 2026-12-31 (v128): The owner's nine drawings (`menu-art.webp`, one for each screen that isn't in the phone's bar) take the place of the line icons in
+  More and in Home's shortcuts, and top their own screens: a card with the title and the drawing coming out of it, which hops in once when the screen opens.
+  The words inside two drawings ("Events", "Who can go") were taken off, because the title is right beside them and changes with the language. In More, My Box and
+  App go last, side by side, so everything fits without scrolling. The computer's sidebar keeps its small icons, where a drawing can't be made out.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.

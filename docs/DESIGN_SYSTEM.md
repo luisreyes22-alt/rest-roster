@@ -58,7 +58,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `.tiles`, `.tile` | The Box grid |
 | `.sheet`, `.sheet-foot`, `.back` | A Pokémon's page over the screen, with its bottom bar |
 | `.home-shortcut`, `.steps` | Home shortcuts (hidden on a computer, where the sidebar has them) and first steps |
-| `ScreenLink`, `MoreSheet`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the phone's screens that aren't in its bar, in the sidebar's groups; the keyboard skip link |
+| `ScreenLink`, `MoreSheet`, `.skip-link` | Screen links are real `<a href="#view">` so they open in a new tab; the phone's screens that aren't in its bar, in the sidebar's groups, each with the owner's drawing; the keyboard skip link |
+| `ScreenArt` (`.screen-art`), `PageHead art` (`.page-head[data-art]`) | The owner's drawing of a screen (`menu-art.webp`), in More, Home's shortcuts and the card at the top of that screen. A new screen shows its icon in More, and a plain title, until it has one |
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
 | `.home-page.with-board`, `.home-board`, `.home-ranks` | Home of someone who plays in the Board: it goes first, with everyone's place |
 | `.camp` | Good Camp Ticket switch, and one per event in Dream Team |
@@ -105,7 +106,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.heads-up` | Something to know before doing it, with the attention icon |
 | `WeekChart`, `YearMap` | The week's numbers as lines (`--line-1` is always you, the rest in the Board's order), with the same in a table; a square for each week of a season |
 | `EventCalendar` | Four weeks with a bar for each event |
-| `Sparks`, `ShinyMoment`, `.moved-up` | The only three things that move: winning the week, a new shiny and going up a place. Once each, under two seconds, never with reduced motion |
+| `Sparks`, `ShinyMoment`, `.moved-up` | With a screen's drawing hopping in, the only things that move: winning the week, a new shiny and going up a place. Once each, under two seconds, never with reduced motion |
 | `MatchCard` | Match Point: a word, a range for each player and what to do. Only where `#matchpoint` was opened |
 | `.toast` | What just happened, above the tab bar; `data-bad` when something failed. One icon, no symbols in the text |
 | `Notice`, `.notice-line` | Stays until dealt with. What went wrong always shows; the others one at a time (`dataNotices`) |
