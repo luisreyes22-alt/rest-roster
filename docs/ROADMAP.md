@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v137 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v138 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -916,7 +916,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   (`ShinyLook.compare`), after taking off the tint of a video or a night filter with the color of the empty circle. On made-up screens of all
   255 species that have a shiny picture, as a compressed video shows them, it told 254 shinies and every normal one; the old way, 138, with 10
   mistakes. The old way stays for when those pictures don't load or don't fit. An evolved one is compared as what it is now.
-- 2026-12-31 (v137): A recording scan skipped Pokémon (Luis: 320 of 437). Two of the same species in a row are almost the same screen (0.4 of
+- 2026-12-31 (v138): A recording scan skipped Pokémon (Luis: 320 of 437). Two of the same species in a row are almost the same screen (0.4 of
   difference, and a new one needed 1.2), so only the first was read. Now the words of the little card count too (`cardMark`). It also looks more
   often while the screen moves, and reads one that passed too fast to look still if its numbers agree with each other (`glimpse`), since
   mid-swipe the card and the page can be of two. On a made-up video of 12 of one species at 0.4 to 1.2 s each: 12 found, before 6.
@@ -925,3 +925,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
 - 2026-12-31 (v135): New Moon Day #21 in Events (Jan 7 to 9), from the official news. It has no team bonus, so Dream Team doesn't change;
   the new version is for its lines in `spanish.txt` and an event's dates, which mixed both languages ("jue, Jan 7 – Sat, 9 ene").
+- 2026-12-31 (v137): Medals on the Board (Omar's idea): one for whoever leads each count, shiny and Box counts by type included, and milestones that don't
+  depend on the others. Nobody could see anyone else's Box, so each app shares only its totals, never which Pokémon. They're in `boards/main/weeks/totals`,
+  beside the weeks, because firestore.rules already lets the group read and write there, and because older versions of the app drop what they don't know when
+  they save the Board's text. Shinies are counted from the Shiny Log, which was already shared. "Power" in the idea is counted as RP (2,000) and level (50).

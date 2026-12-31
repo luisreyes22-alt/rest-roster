@@ -317,6 +317,11 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Log a week by hand** (folded under the standings) is there for corrections; give it the season it belongs to.
 - **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
   sit in a second column beside the standings.
+- **Medals**: everyone's numbers side by side, with a medal for whoever leads each one: most shinies, most Pokémon, most with 2,000 RP or
+  more, most at Lv. 50, most with a gold sub skill, most weeks won, and one for each type, shiny or not. A tie shares it, and it changes hands when
+  someone passes. Tap a player there or in History to see their medals and their **milestones** (bronze, silver, gold and master), which don't depend on
+  anyone else. Shiny Log has **Shinies by type** too. Your group sees the totals of your Box, never which Pokémon are in it; each player's
+  arrive the first time they open the app. Shinies are counted from the Shiny Log.
 - A copy of the whole Board (weeks and shinies) is in **Settings**.
 - **Who won each week** (in History) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island and
   kind of dish. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
@@ -346,6 +351,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2026-12-31 (nobody skipped)**: Scan no longer skips Pokémon when several of the same species go one after the other, and keeps up with faster swipes.
+- **2026-12-31 (medals)**: The Board has medals for whoever has the most shinies, the most of each type, the most gold sub skills and more, and each player has a profile with theirs.
 - **2026-12-31 (shinies)**: Scan recognizes many more shinies, also those that barely change, like Quaxly, Combusken or Snom.
 - **2026-12-31 (your whole Box)**: Record all your Pokémon and tick **This is my whole Box** to take out the ones you no longer have.
 - **2026-12-31 (Date Met)**: Scan reads the day you met a Pokémon if your recording scrolls down to it, and its page in your Box shows it.
