@@ -68,7 +68,7 @@ ones to the address in both `index.html` and `sw.js`.
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |
 | `.seed-list` | The Seeds & Mints list: two columns from 1100 px, the rest go under it |
 | `.chip` | Choices, filters and tabs inside a screen, with `aria-pressed`; 44 px tall |
-| `.hero` | Home's picture with the week, and the island and kind of dish, each with its drawing (`IslandPicture`, `.dish-tile`). Text stays on its left side, over the wall |
+| `.hero` | Home's picture with the week, and the island and kind of dish, each with its drawing (`IslandPicture`, `DishTypePicture`). Text stays on its left side, over the wall |
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, lavender for you |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
 | `StrengthADay` (`.strength`), `StrengthTap` (`.strength-tap`) | "142,000 strength a day"; the second one opens to show its parts |
