@@ -345,6 +345,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-31 (nobody skipped)**: Scan no longer skips Pokémon when several of the same species go one after the other, and keeps up with faster swipes.
 - **2026-12-31 (shinies)**: Scan recognizes many more shinies, also those that barely change, like Quaxly, Combusken or Snom.
 - **2026-12-31 (your whole Box)**: Record all your Pokémon and tick **This is my whole Box** to take out the ones you no longer have.
 - **2026-12-31 (Date Met)**: Scan reads the day you met a Pokémon if your recording scrolls down to it, and its page in your Box shows it.

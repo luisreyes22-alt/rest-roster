@@ -219,6 +219,18 @@
   }
   const difference = (a, b) => { if (!a || !b || a.length !== b.length) return 999; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 
+  // The words of the little card (RP, level, name), in more detail. Two of the same species one after the
+  // other are almost the same screen: the brightness map can't tell them apart, and this can.
+  function cardMark(src) {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 24;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(src, 216, 158, 384, 144, 0, 0, 64, 24);
+    const d = g.getImageData(0, 0, 64, 24).data, o = new Uint8Array(64 * 24);
+    for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+    return o;
+  }
+  const sameCard = (a, b) => { if (!a || !b) return false; let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 32) n++; return n < 4; };
+  const sameScreen = (a, b) => !!a && !!b && difference(a.all, b.all) < 1.2 && sameCard(a.card, b.card);
+
   // The little card with the Pokemon's picture, to recognize it when reviewing
   function thumbnail(src) {
     const c = document.createElement("canvas"); c.width = 300; c.height = 92;
@@ -271,6 +283,13 @@
       const p = await readPage(worker, canvas, bars, game);
       return p.name && p.level && p.rp ? remember(found, p, canvas) : null;
     };
+    // One that was on screen for a moment only. The card and the page could be of two different ones, mid-swipe:
+    // it counts only if its numbers agree with each other, as they do for one real Pokemon.
+    const glimpse = async ({ picture, bars }) => {
+      pages++;
+      const P = root.ScanParse, p = await readPage(worker, picture, bars, game);
+      if (p.name && p.level && p.rp && !P.missing(p).length && P.guessSpecies(p, game).length) remember(found, p, picture);
+    };
     const lookUnder = async (c, bars) => {
       const day = await readMet(worker, canvas, Math.round(bars.extra + 270));
       if (day) { c.votes.metOn = { [day]: { v: day, n: 1 } }; c.p.metOn = day; }
@@ -285,7 +304,7 @@
     try {
       await worker.setParameters(BLOCK);
       for (let i = 0; i < files.length && !signal.aborted; i++) {
-        const tell = inner => onProgress({ phase: "reading", part: (i + inner) / files.length, found: found.map(c => c.p.name) });
+        const tell = inner => onProgress({ phase: "reading", part: (i + inner) / files.length, found: [...found.map(c => c.p), ...met.filter(m => !root.ScanParse.byCard(m, found, x => x.p))].map(p => p.name) });
         tell(0);
         try {
           if (files[i].type.startsWith("image/")) {
@@ -300,22 +319,34 @@
             Object.assign(v, { muted: true, playsInline: true, preload: "auto" });
             await within(20000, (ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error("video")); v.src = url; });
             const length = v.duration;
-            let last = null, done = null, again = 0;
-            for (let t = 0; t < length && !signal.aborted; t += 0.3) {
+            let last = null, done = null, again = 0, step = 0.25, passing = null; // step: seconds to the next look, shorter while the screen moves; passing: a page seen once so far
+            for (let t = 0; t < length && !signal.aborted; t += step) {
               // Phones stop videos while another app is open: wait, then try that moment again
               let left = document.hidden;
               const leaving = () => { left = true; };
               document.addEventListener("visibilitychange", leaving);
               try { await within(8000, ok => { v.onseeked = ok; v.currentTime = t; }); }
-              catch { if (left) { await shown(signal); t -= 0.3; } continue; }
+              catch { if (left) { await shown(signal); t -= step; } continue; }
               finally { document.removeEventListener("visibilitychange", leaving); }
               const bars = show(v, v.videoWidth, v.videoHeight);
               tell(t / length);
-              const sig = signature(canvas), still = difference(sig, last) < 1.2;
+              const sig = { all: signature(canvas), card: cardMark(canvas) }, still = sameScreen(sig, last);
               last = sig;
-              if (!still) continue;
+              step = still ? 0.25 : 0.12;
+              if (!still) {
+                const gone = passing;
+                passing = null;
+                if (bars && !sameScreen(sig, done)) {
+                  const picture = document.createElement("canvas"); picture.width = canvas.width; picture.height = canvas.height;
+                  picture.getContext("2d", { willReadFrequently: true }).drawImage(canvas, 0, 0);
+                  passing = { picture, bars };
+                }
+                if (gone) await glimpse(gone);
+                continue;
+              }
+              passing = null;
               // Read each still screen twice, so one bad reading can be outvoted
-              if (difference(sig, done) >= 1.2) { done = sig; again = 0; } else if (++again > 1) continue;
+              if (!sameScreen(sig, done)) { done = sig; again = 0; } else if (++again > 1) continue;
               if (!bars) { if (!again) await lookDown(); continue; }
               const seen = await look(bars);
               // A long phone may show it under the Nature already
@@ -334,5 +365,5 @@
     return { found, problems, pages, stopped: !!signal.aborted };
   }
 
-  root.ScanReader = { scanFiles, findBars, fieldsOf, nameOf, ingredientAt, readIngredients };
+  root.ScanReader = { sameCard, scanFiles, findBars, fieldsOf, nameOf, ingredientAt, readIngredients };
 })(typeof self !== "undefined" ? self : globalThis);
