@@ -96,6 +96,21 @@
     F.setDoc(weekOf(user.uid), { text, at: F.serverTimestamp() }).catch(onError);
   }
 
+  // ── A photo of each week (photos.js) ── private like the Box: users/{uid}/weeks/{monday}
+  const photosOf = uid => F.collection(db, "users", uid, "weeks");
+  function writePhoto(user, monday, data) {
+    return F.setDoc(F.doc(photosOf(user.uid), monday), { ...data, at: F.serverTimestamp() }, { merge: true });
+  }
+  // A finished week this device still had: what the account already has of it stays. Needs internet
+  function addPhoto(user, monday, data) {
+    const ref = F.doc(photosOf(user.uid), monday);
+    return F.runTransaction(db, async t => { if (!(await t.get(ref)).exists()) t.set(ref, { ...data, at: F.serverTimestamp() }); });
+  }
+  async function readPhotos(user) {
+    const found = (await F.getDocsFromServer(photosOf(user.uid))).docs.map(d => [d.id, root.Photos.unpack(d.data())]);
+    return Object.fromEntries(found.filter(([, photo]) => photo));
+  }
+
   // An account whose deletion never finished is used again
   function keepAccount(user, onError) {
     F.setDoc(weekOf(user.uid), { deleted: F.deleteField() }, { merge: true }).catch(onError);
@@ -141,10 +156,10 @@
     // Tells the other devices this is a deletion, so they keep their Box
     await F.setDoc(weekOf(user.uid), { deleted: true }, { merge: true });
     const name = await forgetOnBoard(user);
-    const snap = await F.getDocs(pokemonOf(user.uid));
-    for (let i = 0; i < snap.docs.length; i += 400) {
+    const docs = [...(await F.getDocs(pokemonOf(user.uid))).docs, ...(await F.getDocs(photosOf(user.uid))).docs];
+    for (let i = 0; i < docs.length; i += 400) {
       const batch = F.writeBatch(db);
-      snap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+      docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
       await batch.commit();
     }
     await F.deleteDoc(weekOf(user.uid));
@@ -312,7 +327,7 @@
     keepToken(null);
   }
 
-  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, keepAccount, listen, stop, signOut, deleteAccount,
+  root.Cloud = { ready: !!CONFIG, savedUser, signIn, isAllowed, readAll, write, writeWeek, writePhoto, addPhoto, readPhotos, keepAccount, listen, stop, signOut, deleteAccount,
     currentUser, playerName, changeBoard, listenBoard, listenBoardWeek, readPastWeeks, postPower, listenWeekInfo, fillPlace, setPlace,
     reminderState, setReminder, refreshReminder };
 })(typeof self !== "undefined" ? self : globalThis);

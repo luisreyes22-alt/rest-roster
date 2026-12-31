@@ -506,6 +506,39 @@ function useCloud(roster, setRoster, notify, onForgotten) {
   return {...cloud, ready: C.ready, signIn, signOut, deleteAccount, choose, dismissRefused};
 }
 
+// ── A photo of each week ──
+// How the Box, the team and the week were, one for each Board week (photos.js): private, and with nothing to do. With an account
+// they go to users/{uid}/weeks/{monday}, and here only this week's stays; without one they're kept on this device.
+const PHOTOS_KEY = "pks_photos_v1", PHOTO_WAIT = 3000;
+const keptPhotos = () => { const all = store.json(PHOTOS_KEY); return all && typeof all === "object" && !Array.isArray(all) ? all : {}; };
+const dropPhoto = monday => { const {[monday]: gone, ...rest} = keptPhotos(); store.set(PHOTOS_KEY, JSON.stringify(rest)); };
+function useWeekPhotos(roster, cloud, ready) {
+  const [week, setWeek] = useState(openWeek), [team, setTeam] = useState(null), sent = useRef("");
+  useEffect(() => {
+    const take = () => setWeek(openWeek()), found = e => setTeam(e.detail);
+    window.addEventListener("pks-week-saved", take); window.addEventListener("pks-week-arrived", take); window.addEventListener("pks-team-found", found);
+    return () => { window.removeEventListener("pks-week-saved", take); window.removeEventListener("pks-week-arrived", take); window.removeEventListener("pks-team-found", found); };
+  }, []);
+  // Not while the account is being read or they're choosing which Box to keep: this one may not be the one that stays
+  const synced = ["synced", "saving", "offline"].includes(cloud.status), settled = synced || cloud.status === "off";
+  useEffect(() => {
+    if (!ready || !settled) return;
+    const timer = setTimeout(() => {
+      const S = window.Sync, P = window.Photos, C = window.Cloud, now = new Date(), monday = S.postingWeek(now);
+      const photo = P.take({roster, week, team, events: weekEvents(week.island).here.filter(e => !eventOff(week, e.id)).map(e => e.id), now});
+      if (!photo) return;
+      const all = P.put(keptPhotos(), monday, photo), text = JSON.stringify(all);
+      if (text !== store.get(PHOTOS_KEY)) store.set(PHOTOS_KEY, text); // with no room left it isn't kept: the Box goes first
+      const user = synced && C.currentUser();
+      if (!user) return;
+      const failed = e => console.warn("Week photo:", e), mark = user.uid + monday + S.hash(JSON.stringify(all[monday]));
+      if (mark !== sent.current) { sent.current = mark; C.writePhoto(user, monday, P.pack(all[monday])).catch(e => { sent.current = ""; failed(e); }); }
+      for (const old of Object.keys(all)) if (old !== monday) C.addPhoto(user, old, P.pack(all[old])).then(() => dropPhoto(old)).catch(failed);
+    }, PHOTO_WAIT);
+    return () => clearTimeout(timer);
+  }, [roster, week, team, ready, settled, synced]);
+}
+
 // ── The shared Board ──
 // For people signed in to sync: the Board lives in the cloud (boards/main) for the whole group,
 // mirrored in the same place on the device as before. The first time a device joins, the Board it
@@ -3320,7 +3353,7 @@ function Setting({icon, title, children, on, action, disabled, onClick}) {
     : <div className="set">{pic}{words}{action && <button className="btn quiet small" disabled={disabled} aria-label={`${action}: ${title}`} onClick={onClick}>{action}</button>}</div>;
 }
 // What isn't for every day: copies, sync, notifications, look and sound. What deletes goes last
-function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, showBoard, shared, notify, onExportBoard, onImportBoard, theme, onTheme, sound, onSound, onScan, scanning}) {
+function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, onExportPhotos, showBoard, shared, notify, onExportBoard, onImportBoard, theme, onTheme, sound, onSound, onScan, scanning}) {
   const box = useRef(), board = useRef(), [sure, setSure] = useState(false);
   return (
     <div className="narrow work settings">
@@ -3331,6 +3364,7 @@ function SettingsView({onBack, cloud, roster, savedAt, onExport, onImport, showB
           <div className="card set-list">
             <Setting icon="download" title="Save a copy" action="Save" disabled={!roster.length} onClick={onExport}>{roster.length.toLocaleString()} Pokémon in a file{savedAt ? `. Last saved ${shortDate(window.Sync.groupDay(new Date(savedAt)))}` : ""}</Setting>
             <Setting icon="upload" title="Bring in a saved copy" action="Choose" onClick={()=>box.current?.click()}>It asks before changing any you already have</Setting>
+            <Setting icon="calendar-blank" title="Your weeks" action="Save" onClick={onExportPhotos}>How your Box and your team were each week, in a file. Your group doesn't see it</Setting>
             {CAN_SCAN && <Setting icon="device-mobile" title="PC scanner" action={scanning ? "Disconnect" : "Connect"} onClick={onScan}>Reads your Pokémon through Phone Link</Setting>}
           </div>
           {showBoard && (
@@ -4052,6 +4086,9 @@ function useRaises(roster, week, wait, boost) {
     }, 400);
     return () => { clearTimeout(timer); worker?.terminate(); };
   }, [key, wait, known]);
+  useEffect(() => { // for the week's photo
+    if (known && now.team) window.dispatchEvent(new CustomEvent("pks-team-found", {detail: {island: week.island, meal: week.meal, total: now.total, berries: now.berries, skills: now.skills, event: now.event, team: now.team}}));
+  }, [known, key]);
   return !ready || mine && now.error ? false : now || null;
 }
 // The plan for every island (DreamTeam.islandPlan), kept on this device until the Box, the pot or the recipe levels change.
@@ -6143,6 +6180,7 @@ function App() {
   const boardUnsaved  = useSaved(BOARD_KEY, board, setBoard, readBoard);
   const cloud = useCloud(roster, setRoster, (...args) => showToast(...args), name => setBoard(b => window.Sync.removePlayer(b, name)));
   const shared = useSharedBoard(cloud, board, setBoard);
+  useWeekPhotos(roster, cloud, gameLoaded);
   const group = useGroupWeek(gameLoaded ? shared : null);
 
   // ── Moving around ──
@@ -6548,6 +6586,17 @@ function App() {
     showToast("Shiny logged");
   }
 
+  // The account has every week; this device, the ones still to go up or all of them without an account
+  async function exportPhotos() {
+    const user = cloud.user && window.Cloud.currentUser();
+    try {
+      const there = user ? await window.Cloud.readPhotos(user) : {}, all = {...there, ...keptPhotos()};
+      if (!Object.keys(all).length) return showToast("No weeks kept yet. The first one is kept by itself in a moment");
+      downloadFile(`pks-weeks-${today()}.json`, JSON.stringify(window.Photos.toFile(all), null, 2));
+      showToast("Copy saved to your downloads");
+    } catch (e) { console.warn("Week photo:", e); showToast("Couldn't get your weeks. Try again with internet.", null, true); }
+  }
+
   function exportBoard() {
     downloadFile(`pks-board-${today()}.json`, JSON.stringify(board, null, 2));
   }
@@ -6762,7 +6811,7 @@ function App() {
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField} onDone={didIt}/>
         )}
         {view === VIEWS.SETTINGS && (
-          <SettingsView onBack={()=>goBack(VIEWS.HOME)} cloud={cloud} roster={roster} savedAt={backup.at} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster}
+          <SettingsView onBack={()=>goBack(VIEWS.HOME)} cloud={cloud} roster={roster} savedAt={backup.at} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster} onExportPhotos={exportPhotos}
             showBoard={showBoard} shared={shared} notify={showToast} onExportBoard={()=>{ exportBoard(); showToast("Copy saved to your downloads"); }} onImportBoard={importBoard}
             theme={theme} onTheme={()=>setTheme(t => t === "dark" ? "light" : "dark")} sound={soundOn} onSound={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}
             onScan={toggleScan} scanning={scan !== "off"}/>
