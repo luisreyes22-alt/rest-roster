@@ -3490,6 +3490,17 @@ function HomeRow({icon, onClick, children}) {
     </button>
   );
 }
+// A player's Pokémon with a face for how they're doing: first, mid, last or party. Nothing for who has no drawing
+function PlayerFace({name, mood}) {
+  const at = window.DishArt.playerFace(name, mood);
+  return at ? <span className="player-face" data-mood={mood} aria-hidden="true"><i style={{backgroundPosition:at}}/>{mood === "first" && <span className="player-crown" dangerouslySetInnerHTML={{__html: window.DishArt.crown()}}/>}</span> : null;
+}
+// Someone's place: their face with the number on its left corner, or only the number for who has no drawing
+function PlaceFace({name, place, mood, won}) {
+  const face = !!window.DishArt.playerFace(name, mood);
+  const medal = <span className="medal" data-place={place || undefined}>{place || "–"}{won && !face && <Icon name="crown" size={18}/>}</span>;
+  return face ? <span className="place-face"><PlayerFace name={name} mood={mood}/>{medal}</span> : medal;
+}
 // Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, dish, left, right, fair (Sync.fairScores)}
 function Race({rows, me, up}) {
   return (
@@ -3497,7 +3508,7 @@ function Race({rows, me, up}) {
       {rows.map(r => (
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
           <span className="race-top">
-            <span className="medal" data-place={r.place || undefined}>{r.place || "–"}{r.won && <Icon name="crown" size={18}/>}</span>
+            <PlaceFace name={r.name} place={r.place} mood={r.won ? "party" : window.DishArt.moodOf(r.place, rows.map(x => x.place))} won={r.won}/>
             <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}{r.gap && <small>{r.gap}</small>}</span>
             <span className="race-value">{r.value}{r.rank}</span>
           </span>
@@ -3526,16 +3537,18 @@ const placeText = p => p && p.island + (p.bonus !== null ? ` +${p.bonus}%` : "")
 const wonText = n => n === 1 ? "1 week won" : `${n} weeks won`;
 const FairNote = ({fair}) => Object.keys(fair).length > 0 && <p className="hint" style={{fontSize:13,marginTop:8}}>Fair score is the number without the area bonus, to compare different islands. It's only for reference: the highest Drowsy Power wins.</p>;
 const PaceNote = ({children}) => <p className="pace"><Icon name="trend-up" size={20}/><span>{children}</span></p>;
-// All Monday, the first day of a new week: who won the one that just closed, with our cup
+// All Monday, the first day of a new week: who won the one that just closed
 function Champion({week, scores, meta, me}) {
   const S = window.Sync, names = S.winnersOf(scores || []);
   if (!names.length || S.boardDay(new Date()) !== S.addDays(week, 7)) return null;
   const mine = names.includes(me), power = Math.max(...scores.map(s => s.power)), place = names.length === 1 && S.placeOf(meta, names[0]);
+  const faces = names.filter(n => window.DishArt.playerFace(n, "party")); // celebrating, or our cup if nobody who won has a drawing
   const second = Math.max(0, ...scores.filter(s => s.power < power).map(s => s.power));
   return (
     <section className="champion" data-mine={mine || undefined} aria-label="Last week's winner">
       {mine && <Sparks/>}
-      <span aria-hidden="true" dangerouslySetInnerHTML={{__html: window.DishArt.trophy()}}/>
+      {faces.length ? <span className="champion-faces" data-many={faces.length > 1 || undefined}>{faces.map(n => <PlayerFace key={n} name={n} mood="party"/>)}</span>
+        : <span aria-hidden="true" dangerouslySetInnerHTML={{__html: window.DishArt.trophy()}}/>}
       <div>
         <span className="tag"><Icon name="calendar-blank" size={14}/>{S.weekLabel(week)}</span>
         <h2>{mine && names.length === 1 ? "You won the week!" : `${window.SleepEvents.listed(names.map(n => n === me ? "You" : n))} ${names.length > 1 ? "tied for the week!" : "won the week!"}`}</h2>
@@ -3595,7 +3608,7 @@ function HomeBoard({shared, now, board, onGo}) {
       {ranked.length > 0 && <Race up={up} me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: powerText(s.power), where: S.placeOf(meta, s.name) && <PlaceName short place={S.placeOf(meta, s.name)}/>, rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
       {pace && <PaceNote>{pace}</PaceNote>}
       <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.BOARD)}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
-      {closed && <p className="last-week"><Icon name="crown" size={16}/>Last week: {closed.winners.map(n => n === shared.name ? "you" : n).join(" and ")} won{closed.scores && ` with ${powerText(Math.max(...Object.values(closed.scores)))}`}</p>}
+      {closed && <p className="last-week">{closed.winners.some(n => window.DishArt.playerFace(n, "party")) ? closed.winners.map(n => <PlayerFace key={n} name={n} mood="party"/>) : <Icon name="crown" size={16}/>}Last week: {closed.winners.map(n => n === shared.name ? "you" : n).join(" and ")} won{closed.scores && ` with ${powerText(Math.max(...Object.values(closed.scores)))}`}</p>}
     </section>
   );
 }

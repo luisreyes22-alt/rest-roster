@@ -34,6 +34,23 @@ test("every island has its own scene, Expert Mode has a mark, and a new one stil
   for (const svg of [...all, Art.trophy()]) assert.ok(svg.startsWith("<svg") && !/NaN|undefined|null/.test(svg));
 });
 
+test("each player on the Board has four faces of their own, and who has none gets nothing", () => {
+  const all = Object.keys(Art.PLAYERS).flatMap(n => Art.MOODS.map(m => Art.playerFace(n, m)));
+  assert.equal(new Set(all).size, Object.keys(Art.PLAYERS).length * 4);
+  for (const at of all) assert.match(at, /^[\d.]+% [\d.]+%$/);
+  for (const name of ["Ana", "constructor", ""]) assert.equal(Art.playerFace(name, "mid"), "");
+});
+
+test("first is happy, last cries, and nobody cries in second or without a number", () => {
+  const moods = places => places.map(p => Art.moodOf(p, places));
+  assert.deepEqual(moods([1, 2, 3]), ["first", "mid", "last"]);
+  assert.deepEqual(moods([1, 2, 0]), ["first", "mid", "mid"]); // someone hasn't posted
+  assert.deepEqual(moods([1, 1, 3]), ["first", "first", "last"]);
+  assert.deepEqual(moods([1, 2, 2]), ["first", "mid", "mid"]);
+  assert.deepEqual(moods([1, 2, 3, 4]), ["first", "mid", "mid", "last"]);
+  assert.deepEqual(moods([0, 0, 0]), ["mid", "mid", "mid"]);
+});
+
 test("every dish of the game has its own look, made of pieces that exist", () => {
   const drawings = new Set();
   for (const r of game.recipes) {

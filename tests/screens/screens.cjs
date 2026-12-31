@@ -19,7 +19,7 @@ const SIZES = { "phone, light": [375, 812, "light"], "small phone, dark": [320, 
 // Each screen's address and what the tab says there
 const SCREENS = { home: "DrowsyCraft · Pokémon Sleep companion", roster: "Box", add: "Add Pokémon", team: "Dream Team", missing: "Missing", compare: "Compare", seeds: "Seeds & Mints", nap: "Nap Island",
   events: "Events", board: "Board", plan: "Island plan", go: "Who can go", dishes: "Dishes" };
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 
 // Several at once, each with its own browser storage
 describe("screens", { concurrency: 4 }, () => {
@@ -606,6 +606,20 @@ test("Compare: a species opens its copies, to choose one by one", async t => {
     assert.strictEqual(await page.locator(".compare-picked .chip").count(), 0);
     await copies.getByRole("button", { name: "Choose all 2" }).click();
     await page.getByRole("table").waitFor();
+    await looksRight(page);
+  });
+});
+
+test("Board: each player's Pokémon has the face for their place, and who has none keeps the medal", async t => {
+  for (const size of Object.keys(SIZES)) await open(t, { size, signedIn: true }, async page => {
+    const faces = async list => { await list.locator(".player-face").first().waitFor(); return list.locator("li").evaluateAll(all => all.map(li => li.querySelector(".player-face")?.dataset.mood || "medal")); };
+    await page.evaluate(() => { Object.assign(window.DishArt.PLAYERS, { Ana: "Drowzee", Ben: "Indeedee", Cai: "Whismur" }); location.hash = "board"; });
+    assert.deepStrictEqual(await faces(page.locator(".race").first()), ["first", "mid", "last"]);
+    assert.deepStrictEqual(await page.locator(".race").first().locator(".medal").allInnerTexts(), ["1", "2", "3"]);
+    assert.deepStrictEqual(await faces(page.locator(".race").nth(1)), ["party", "mid", "last"]); // last week, with its winner celebrating
+    await looksRight(page);
+    await page.evaluate(() => { delete window.DishArt.PLAYERS.Ana; location.hash = "home"; });
+    assert.deepStrictEqual(await faces(page.locator(".home-board .race")), ["first", "medal", "last"]);
     await looksRight(page);
   });
 });

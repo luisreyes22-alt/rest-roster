@@ -286,5 +286,16 @@
     + c(50, 49, 9.500, "#fff") + p("M40.500 49a9.500 9.500 0 0 1 19 0z", "#E4483B") + l("M40.500 49h19", "#2B2E33", 2) + c(50, 49, 9.500, "none", `stroke="#2B2E33" stroke-width="1.600"`) + c(50, 49, 3, "#fff", `stroke="#2B2E33" stroke-width="1.800"`)
     + p("M33 30 30 12l11 8 9-13 9 13 11-8-3 18z", "#FFE27A", `stroke="#E39A16" stroke-width="2" stroke-linejoin="round"`) + c(50, 23, 2.600, "#E4483B") + c(40, 25, 2, "#3C93EA") + c(60, 25, 2, "#3C93EA"));
 
-  root.DishArt = { ingredient, berry, dish: dishSvg, pictureUrl, MIXED, island, trophy, shapeOf, lookOf, PIECES, INGREDIENTS, BERRIES, ISLANDS };
+  // ── The Board's players: the owner's drawings, all in player-faces.webp ─────
+  // One row for each Pokémon, one column for each mood. The crown over who's first is ours
+  const crown = () => `<svg viewBox="-24 -28 48 32" width="100%" height="100%" aria-hidden="true" focusable="false">` + p("M-17 0-21-19-9-11 0-25 9-11 21-19 17 0C8 3-8 3-17 0z", "#FFD23F", `stroke="#A8660C" stroke-width="2.800" stroke-linejoin="round"`) + p("M-13-3.500-15-11-8-6z", "#FFF3B0") + c(0, -6.500, 3.300, "#E4483B") + c(-10, -4.500, 2.200, "#3C93EA") + c(10, -4.500, 2.200, "#3C93EA") + "</svg>";
+  const FACES = ["Drowzee", "Indeedee", "Whismur"], MOODS = ["first", "mid", "last", "party"];
+  // Whose is each one, by their name on the Board. Who isn't here keeps the medal with their place
+  const PLAYERS = { Luis: "Drowzee", Omar: "Indeedee", Jeriel: "Whismur" };
+  // Where a player's face is in the picture, as a background-position; "" for who has none
+  const playerFace = (name, mood) => Object.hasOwn(PLAYERS, name) ? `${MOODS.indexOf(mood) / (MOODS.length - 1) * 100}% ${FACES.indexOf(PLAYERS[name]) / (FACES.length - 1) * 100}%` : "";
+  // First is happy, tied or not. Last cries from third place down, so second is never last while someone hasn't posted
+  const moodOf = (place, places) => place === 1 ? "first" : place > 2 && place === Math.max(...places) ? "last" : "mid";
+
+  root.DishArt = { playerFace, moodOf, crown, FACES, MOODS, PLAYERS, ingredient, berry, dish: dishSvg, pictureUrl, MIXED, island, trophy, shapeOf, lookOf, PIECES, INGREDIENTS, BERRIES, ISLANDS };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -336,6 +336,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2026-12-30 (your Pokémon on the Board)**: Each player has their own Pokémon on the Board: happy with a crown in first place, sad in last, and celebrating if they won last week.
 - **2026-12-30 (each one's dish)**: What Snorlax wants to eat is now yours alone: before, one player's choice changed it for the whole group. The Board shows each player's.
 - **2026-12-29 (lavender)**: Buttons, what's chosen and your place on the Board are lavender instead of pink.
 - **2026-12-29 (welcome)**: A new drawing welcomes you, day and night, and stays until you tap.
