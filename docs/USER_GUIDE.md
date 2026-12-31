@@ -356,7 +356,7 @@ then set both in Dream Team.
 - **2026-12-31 (Date Met)**: Scan reads the day you met a Pokémon if your recording scrolls down to it, and its page in your Box shows it.
 - **2026-12-31 (your weeks)**: The app keeps a private photo of each week, with your Pokémon's levels and your suggested team, to look back on later.
 - **2026-12-30 (your Pokémon on the Board)**: Each player has their own Pokémon on the Board: happy with a crown in first place, sad in last, and celebrating if they won last week.
-- **2026-12-31 (how each week ended)**: History shows the winners' Pokémon, and tapping a week opens each player's final Drowsy Power, island and dish. The week's chart has your Pokémon as its points.
+- **2026-12-31 (how each week ended)**: History shows the winners' Pokémon, and tapping a week opens each player's final Drowsy Power, island and dish. The week's chart ends each line with that player's Pokémon.
 - **2026-12-30 (each one's dish)**: What Snorlax wants to eat is now yours alone: before, one player's choice changed it for the whole group. The Board shows each player's.
 - **2026-12-29 (lavender)**: Buttons, what's chosen and your place on the Board are lavender instead of pink.
 - **2026-12-29 (welcome)**: A new drawing welcomes you, day and night, and stays until you tap.
