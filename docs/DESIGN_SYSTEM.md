@@ -23,7 +23,8 @@ how to use them; it doesn't repeat their values.
 
 | What | Day | Night |
 |---|---|---|
-| Page | white cards on warm white, lilac at the top | midnight blue, a little lighter at the top |
+| Page | ivory cards on dream cream (`#FAF6EE`), a little pinker at the top; second texts in cozy brown (`#6E493A`) | midnight navy (`#1B243B`) with cards in soft navy (`#283756`) |
+| Behind a screen's drawing (`--art-*`) | the owner's pastel for that screen, only as a background: they're too pale for words or icons | the same, deeper |
 | Our drawings | awake, only at the top of Home | asleep, only at the top of Home |
 | What you can tap, and what is chosen (`--accent`) | purple | lavender |
 | Better than before (`--gain`), and nothing else | green | light green |

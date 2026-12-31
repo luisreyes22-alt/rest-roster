@@ -6247,7 +6247,7 @@ function App() {
     document.documentElement.setAttribute("data-theme", theme);
     store.set("pks_theme", theme);
     const meta = document.getElementById("theme-color-meta");
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#14264A" : "#FFFFFF");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#283756" : "#FFFDF9");
   }, [theme]);
 
   function showToast(msg, undo, bad) {
