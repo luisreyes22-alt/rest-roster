@@ -373,10 +373,11 @@
 
   // ── Search ─────────────────────────────────────────────────────────────────
   // The game's rule: one legendary (it calls them Special Pokemon) per team, except Latias with Latios
-  function legal(team) {
-    const l = team.filter(m => m.legendary).map(m => m.species);
+  function together(species) {
+    const l = species.filter(s => LEGENDARY.has(s));
     return l.length < 2 || (l.length === 2 && l.includes("Latias") && l.includes("Latios"));
   }
+  const legal = team => together(team.map(m => m.species));
 
   // Who they chose for a dish ("" for the strongest team). Of two that can't go together, the one chosen last stays.
   const keptFor = (week, dish, byId) => ((week.kept || {})[dish] || []).map(id => byId.get(id)).filter(Boolean)
@@ -745,6 +746,28 @@
     return [...out.values()];
   }
 
+  // A team they chose themselves, as it is: nobody is changed, and one to five can be on it. Returns {ids, team: the same shape as plan's,
+  // adds: {id: what the team would lose without it}, seats: [{out: id, or null for a free spot, options: [{id, strength: what the change
+  // adds}], the best first}], steps: [{kind, id, gain, ...}] what one more step on each (Formulas.nextSteps) adds}, all in strength a day.
+  function check(game, roster, week, ids) {
+    F.setGame(game);
+    const base = makeContext(game, { ...week, goal: "strength", excluded: [] }), known = new Map(roster.map(p => [p.id, p]));
+    const all = roster.map(p => prepare(p, base)).filter(Boolean), byId = new Map(all.map(m => [m.id, m]));
+    const team = [...new Set(ids)].map(id => byId.get(id)).filter(Boolean).slice(0, TEAM_SIZE), total = t => t.length ? evaluate(t, base).total : 0, now = total(team);
+    const others = all.filter(m => !team.includes(m));
+    const seat = (out, rest) => ({ out, options: others.map(m => [...rest, m]).filter(legal).map(t => ({ id: t[t.length - 1].id, strength: total(t) - now })).sort((a, b) => b.strength - a.strength) });
+    const without = m => team.filter(x => x !== m);
+    return {
+      ids: team.map(m => m.id),
+      team: team.length ? { ...describe(base, { dish: null, team, locked: [], bench: [], times: 0, passed: null }, potRoom(week), false), dish: null, kinds: ["mine"] } : null,
+      adds: Object.fromEntries(team.map(m => [m.id, now - total(without(m))])),
+      seats: [...team.map(m => seat(m.id, without(m))), ...(team.length < TEAM_SIZE ? [seat(null, team)] : [])],
+      steps: team.flatMap(m => F.nextSteps(known.get(m.id)).map(({ options, ...s }) => ({ ...s, id: m.id,
+        gain: options.reduce((t, p) => t + Math.max(0, total(team.map(x => x === m ? prepare(p, base) : x)) - now), 0) / options.length })))
+        .filter(s => s.gain > now * WORTH_IT).sort((a, b) => b.gain - a.gain),
+    };
+  }
+
   // Changing one member at a time, by strength a day. Two of the same id are the same Pokemon before and after a step.
   function swapper(ctx) {
     const total = t => legal(t) ? evaluate(t, ctx).total : -1;
@@ -936,5 +959,5 @@
     return out.slice(0, 3);
   }
 
-  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers, napPicks };
+  root.DreamTeam = { RECIPE_LEVELS, USUAL_LEVEL, levelOf, potRoom, CAMP, plan, evaluate, prepare, makeContext, bestFor, tastyFactor, DISH_FIRST, dishTeams, raises, raisesElsewhere, islandPlan, eventIslands, newcomers, napPicks, check, together, TEAM_SIZE };
 })(typeof self !== "undefined" ? self : globalThis);

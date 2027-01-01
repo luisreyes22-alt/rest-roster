@@ -18,7 +18,7 @@
     const estimates = Object.fromEntries(Object.entries(week.estimates || {}).filter(([d]) => days.includes(d)));
     return { day: S.boardDay(now), totals: totalsOf(rows),
       setup: { island: week.island || "", berries: (week.berries || []).filter(Boolean), bonus: week.bonus || "", meal: week.meal || "", pot: +week.pot || 0, area: area >= 0 ? area : null,
-        campUntil: week.campUntil || 0, events: events || [], shards: week.have?.shards ?? null, kept: week.kept?.[week.dish || ""] || [], estimates },
+        campUntil: week.campUntil || 0, events: events || [], shards: week.have?.shards ?? null, kept: week.kept?.[week.dish || ""] || [], mine: week.mine || [], estimates },
       box: rows,
       team: team && team.island === week.island && team.meal === week.meal && team.team?.length
         ? { island: team.island, meal: team.meal, total: Math.round(team.total), berries: Math.round(team.berries), skills: Math.round(team.skills), event: Math.round(team.event || 0), ids: team.team } : null };
