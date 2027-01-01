@@ -435,18 +435,71 @@
   // A shiny logged from someone's Box gets its Pokémon's id, so no two devices log it twice and evolving it
   // doesn't make it new.
   const shinyId = pokemonId => "shiny_box_" + pokemonId;
-  // The shinies in a player's Box that their log doesn't have. One typed by hand counts for one of the same
-  // line (lineOf: Vaporeon and Eevee are the same). One taken out of the log isn't offered again.
-  function shiniesToLog(board, player, roster, lineOf) {
-    const log = board.shinyLog || [], ids = new Set([...log.map(s => s.id), ...(board.removed || [])]), byHand = {};
-    for (const s of log) if (s.player === player && !String(s.id).startsWith("shiny_box_")) { const l = lineOf(s.species); byHand[l] = (byHand[l] || 0) + 1; }
-    return roster.filter(p => p.isShiny && !ids.has(shinyId(p.id))).filter(p => { const l = lineOf(p.species); return byHand[l] > 0 ? !byHand[l]-- : true; });
+  // A player's log against the shinies in their Box, one by one: several of the same species are several. An entry
+  // is its Pokémon's by id; after that Pokémon came back with another id (scanned again), by its mark (markOf: line,
+  // nature and sub skills, kept in the entry), or else by species and then line, each entry standing for only one.
+  // Two with different marks are never the same. Returns {logged, inBox, linked and pairs: [{entry, pokemon, sure}],
+  // missing: in the Box and not in the log, extra: [{entry, repeat}]: in the log and not in the Box; repeat: the log
+  // has others of its line and as many as the Box, so it's likely one of them again}.
+  function matchLog(board, player, roster, lineOf, markOf = () => null) {
+    const mine = (board.shinyLog || []).filter(s => s.player === player), box = roster.filter(p => p.isShiny), out = new Set(board.removed || []);
+    const byId = new Map(box.map(p => [shinyId(p.id), p])), linked = mine.filter(s => byId.has(s.id)).map(entry => ({ entry, pokemon: byId.get(entry.id) }));
+    const taken = new Set(linked.map(l => l.entry.id));
+    let free = box.filter(p => !taken.has(shinyId(p.id))), left = mine.filter(s => !byId.has(s.id));
+    left = [...left.filter(s => s.date), ...left.filter(s => !s.date)]; // one with its day is worth more than one without
+    const pairs = [], differ = (s, p) => s.mark && markOf(p) && s.mark !== markOf(p);
+    for (const [sure, is] of [[true, (s, p) => s.mark && s.mark === markOf(p)], [false, (s, p) => s.species === p.species && !differ(s, p)], [false, (s, p) => lineOf(s.species) === lineOf(p.species) && !differ(s, p)]])
+      left = left.filter(entry => {
+        const pokemon = free.find(p => is(entry, p));
+        if (!pokemon) return true;
+        pairs.push({ entry, pokemon, sure });
+        free = free.filter(p => p !== pokemon);
+        return false;
+      });
+    const all = [...linked, ...pairs];
+    return { logged: mine.length, inBox: box.length, linked, pairs, missing: free.filter(p => !out.has(shinyId(p.id))),
+      // Without a single shiny here this Box says nothing about the log
+      extra: !box.length ? [] : left.filter(s => !s.keep).map(entry => ({ entry, repeat: all.some(l => lineOf(l.pokemon.species) === lineOf(entry.species) && !differ(entry, l.pokemon)) })) };
+  }
+  // Entries whose Pokémon has another id now go with it, keeping their day
+  function relinkShinies(board, pairs, markOf = () => null) {
+    return pairs.reduce((b, { entry, pokemon }) => {
+      const id = shinyId(pokemon.id), at = b.shinyLog.findIndex(s => s.id === entry.id), mark = markOf(pokemon);
+      if (at < 0 || b.shinyLog.some(s => s.id === id)) return b;
+      const removed = [...new Set([...(b.removed || []).filter(r => r !== id), entry.id])];
+      return { ...b, removed, shinyLog: b.shinyLog.map((s, i) => i === at ? { ...s, id, ...(mark ? { mark } : {}) } : s) };
+    }, board);
+  }
+  // The log as its player left it after looking at matchLog. add, skip: Pokémon to log or not to offer again;
+  // drop, keep: entries to take out or not to ask about again.
+  function tidyLog(board, player, match, { add = [], skip = [], drop = [], keep = [] }, lineOf, markOf = () => null) {
+    let b = relinkShinies(board, match.pairs, markOf);
+    b = logShinies(b, player, add, "", skip, markOf);
+    // A repeat that had its day gives it to the one that stays, when it's clear which one that is
+    const day = new Map(), marks = new Map(match.linked.map(l => [l.entry.id, markOf(l.pokemon)]));
+    for (const s of drop.filter(s => s.date && match.extra.some(x => x.repeat && x.entry.id === s.id))) {
+      const could = match.linked.filter(l => !l.entry.date && !day.has(l.entry.id) && lineOf(l.pokemon.species) === lineOf(s.species) && (!s.mark || s.mark === markOf(l.pokemon)));
+      if (could.length === 1) day.set(could[0].entry.id, s.date);
+    }
+    const kept = new Set(keep.map(s => s.id));
+    b = { ...b, shinyLog: b.shinyLog.map(s => {
+      const more = { ...(marks.get(s.id) && marks.get(s.id) !== s.mark ? { mark: marks.get(s.id) } : {}), ...(day.has(s.id) ? { date: day.get(s.id) } : {}), ...(kept.has(s.id) ? { keep: true } : {}) };
+      return Object.keys(more).length ? { ...s, ...more } : s;
+    }) };
+    return drop.reduce((x, s) => removeShiny(x, s.id), b);
+  }
+  // One player's log as it was in `old`, with everything else as it is now
+  function undoLog(board, old, player) {
+    const of = b => (b.shinyLog || []).filter(s => s.player === player), touched = new Set([...of(board), ...of(old)].map(s => s.id));
+    const before = new Set(old.removed || []), { removed, ...rest } = board;
+    const marks = [...new Set([...before, ...(removed || []).filter(r => !touched.has(r))])];
+    return { ...rest, ...(marks.length ? { removed: marks } : {}), shinyLog: [...board.shinyLog.filter(s => s.player !== player), ...of(old)], shinyBaseCounts: old.shinyBaseCounts };
   }
   // The Board with those Pokémon in the player's log. date: the day they were found, "" if it isn't known;
   // then they come out of the count "before the log", which already had them. skip: ones not to offer again.
-  function logShinies(board, player, list, date, skip = []) {
+  function logShinies(board, player, list, date, skip = [], markOf = () => null) {
     const log = board.shinyLog || [], ids = new Set(list.map(p => shinyId(p.id)));
-    const news = list.filter(p => !log.some(s => s.id === shinyId(p.id))).map(p => ({ id: shinyId(p.id), player, species: p.species, date, note: "" }));
+    const news = list.filter(p => !log.some(s => s.id === shinyId(p.id))).map(p => ({ id: shinyId(p.id), player, species: p.species, date, note: "", ...(markOf(p) ? { mark: markOf(p) } : {}) }));
     const { removed: before, ...rest } = board, had = (board.shinyBaseCounts || {})[player] || 0;
     const removed = [...new Set([...(before || []).filter(r => !ids.has(r)), ...skip.map(p => shinyId(p.id))])];
     return { ...rest, shinyLog: [...log, ...news], ...(removed.length ? { removed } : {}),
@@ -473,7 +526,7 @@
     return { kind, number, name: `${kind} ${number}`, next: i + 1 < ranks.length ? { name: rankName(i + 1).join(" "), left: ranks[i + 1] - strength } : null };
   }
 
-  root.Sync = { shinyId, shiniesToLog, logShinies, removeShiny, restoreShiny, rankOf,
+  root.Sync = { shinyId, matchLog, relinkShinies, tidyLog, undoLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, weekPlaces, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };

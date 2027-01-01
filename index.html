@@ -415,6 +415,10 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 .player-shinies .latest { display: flex; gap: 6px; } .player-shinies .many { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 800; }
 .shiny-open { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
 .shiny-open label { flex: 1 1 150px; min-width: 0; margin: 0; }
+.many-open { position: sticky; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 8; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); } .many-open > p { flex: 1 0 100%; font-weight: 800; }
+.many-open .btn { min-height: 46px; padding: 0 14px; font-size: 14px; }
+.log-and-box h3 { font-size: 15px; font-weight: 800; margin: 14px 0 2px; } .log-and-box h3 + .hint { font-size: 14px; margin-bottom: 8px; }
+.shiny-tile.leaves[aria-pressed=true] { border-color: var(--danger); background: var(--surface-alt); } .shiny-tile.leaves[aria-pressed=true] > span { text-decoration: line-through; } .shiny-tile.leaves[aria-pressed=false] { opacity: 1; }
 /* Medals: a ribbon behind a round face. Gold for leading a count; milestones go from none to bronze, silver, gold and master */
 .award { position: relative; display: inline-flex; justify-content: center; flex-shrink: 0; } .award::before { content: ""; position: absolute; bottom: 0; width: 56%; height: 48%; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
 .award-face { position: relative; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--gold-line); background: var(--gold); color: var(--on-gold); }
@@ -839,7 +843,7 @@ details > summary { cursor: pointer; min-height: 44px; font-weight: 800; padding
   .sheet { align-items: center; }
   .sheet > div { max-height: 92vh; max-width: 960px; border-radius: 18px; overflow: hidden; }
   .sheet-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; align-items: start; } .sheet-cols > div + div > :first-child > .bar { margin-top: 0; }
-  .save-bar { bottom: 20px; }
+  .save-bar, .many-open { bottom: 20px; }
 }
 
 @media (min-width: 1100px) {

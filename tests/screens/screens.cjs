@@ -581,6 +581,39 @@ test("Shiny Log: each player's list is folded until their name is tapped", async
   });
 });
 
+test("Shiny Log: repeats are found against the Box, and several are dated or removed at once", async t => {
+  const box = BOX.map((p, i) => ({ ...p, isShiny: i < 3 })), entry = (id, species, date = "") => ({ id, player: "Ana", species, date, note: "" });
+  const log = [...box.slice(0, 2).map(p => entry("shiny_box_" + p.id, p.species)), entry("shiny_box_old", box[0].species), entry("shiny_box_gone", "Smeargle", "2026-12-05")];
+  for (const size of ["phone, light", "small phone, dark", "computer, light"]) await open(t, { size, signedIn: true, box }, async page => {
+    await page.evaluate(log => localStorage.setItem("test_shinies", JSON.stringify(log)), log);
+    await page.reload();
+    await enter(page);
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.locator("#my-power").waitFor();
+    await page.getByRole("button", { name: "Shiny Log" }).click();
+    const card = page.locator(".log-and-box"), mine = page.locator(".player-shinies", { hasText: "Ana" });
+    await card.getByText("4 in your log, 3 shiny in your Box.").waitFor();
+    assert.deepStrictEqual(await card.locator(".leaves").evaluateAll(all => all.map(e => e.getAttribute("aria-pressed"))), ["false", "true"]);
+    await looksRight(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/a-${size.replace(/\W+/g, "-")}.png`, fullPage: true });
+    await card.getByRole("button", { name: "Add 1 · Take out 1" }).click();
+    await card.waitFor({ state: "detached" });
+    await mine.getByText("4 shinies").waitFor();
+    await mine.locator("summary").click();
+    await mine.getByRole("button", { name: "Select several" }).click();
+    await mine.getByRole("button", { name: /Smeargle/ }).click();
+    await mine.locator(".shiny-tile").nth(1).click();
+    await mine.getByText("2 selected").waitFor();
+    await looksRight(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/b-${size.replace(/\W+/g, "-")}.png`, fullPage: true });
+    await mine.getByRole("button", { name: "Remove" }).click();
+    await mine.getByRole("button", { name: "Tap again to remove" }).click();
+    await mine.getByText("2 shinies").waitFor();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await mine.getByText("4 shinies").waitFor();
+  });
+});
+
 test("Medals: who leads each count, a player's own from History too, and only totals sent to the group", async t => {
   for (const size of ["phone, light", "small phone, dark", "computer, light"]) await open(t, { size, signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();

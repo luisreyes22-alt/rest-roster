@@ -322,7 +322,7 @@ const lineOf = n => { while (game.species[n]?.evolvesFrom) n = game.species[n].e
 const logged = (id, player, species) => ({ id, player, species, date: "2026-12-01" });
 const box = [{ id: "p1", species: "Vaporeon", isShiny: true }, { id: "p2", species: "Pikachu", isShiny: true }, { id: "p3", species: "Ralts" }];
 const shinyBoard = more => ({ players: ["Ana", "Ben"], weeks: [], shinyLog: [], shinyBaseCounts: {}, ...more });
-const waiting = b => S.shiniesToLog(b, "Ana", box, lineOf).map(p => p.id);
+const waiting = b => S.matchLog(b, "Ana", box, lineOf).missing.map(p => p.id);
 
 test("the Box's shinies that aren't in the log are offered once", () => {
   assert.deepStrictEqual(waiting(shinyBoard()), ["p1", "p2"]);
@@ -336,7 +336,7 @@ test("the Box's shinies that aren't in the log are offered once", () => {
 
 test("one line logged once by hand stands for only one in the Box", () => {
   const two = [{ id: "x", species: "Eevee", isShiny: true }, { id: "y", species: "Jolteon", isShiny: true }];
-  assert.deepStrictEqual(S.shiniesToLog(shinyBoard({ shinyLog: [logged("s1", "Ana", "Eevee")] }), "Ana", two, lineOf).map(p => p.id), ["y"]);
+  assert.deepStrictEqual(S.matchLog(shinyBoard({ shinyLog: [logged("s1", "Ana", "Eevee")] }), "Ana", two, lineOf).missing.map(p => p.id), ["y"]);
 });
 
 test("old shinies come out of the count before the log, new ones don't", () => {
@@ -359,6 +359,42 @@ test("a shiny taken out of the log stays out, on every device, until it's undone
 test("two devices logging the same Pokémon keep one", () => {
   const base = shinyBoard(), one = S.logShinies(base, "Ana", [box[0]], "2026-12-27"), other = S.logShinies(base, "Ana", [box[0]], "2026-12-28");
   assert.deepStrictEqual(S.mergeChanges(base, other, one).shinyLog.map(s => s.date), ["2026-12-27"]);
+});
+
+// Each Pokémon's mark here is what its id starts with, so "a" and "a2" are the same one scanned twice
+const markOf = p => p.id[0], shiny = (id, species) => ({ id, species, isShiny: true });
+const match = (b, box) => S.matchLog(b, "Ana", box, lineOf, markOf);
+test("several shinies of one species are several, and each keeps its place in the log", () => {
+  const two = [shiny("a", "Eevee"), shiny("b", "Eevee")], b = S.logShinies(shinyBoard(), "Ana", two, "", [], markOf), m = match(b, two);
+  assert.deepStrictEqual([b.shinyLog.length, m.linked.length, m.missing.length, m.extra.length], [2, 2, 0, 0]);
+  // A third one, with another mark, is new even though its species is in the log
+  assert.deepStrictEqual(match(b, [...two, shiny("c", "Eevee")]).missing.map(p => p.id), ["c"]);
+  assert.deepStrictEqual(match(b, [two[0], shiny("c", "Eevee")]).missing.map(p => p.id), ["c"]);
+});
+
+test("a shiny scanned again under another id goes with its own entry, by its mark", () => {
+  const b = ["a", "b"].reduce((x, id, i) => S.logShinies(x, "Ana", [shiny(id, "Eevee")], "2026-12-0" + (i + 1), [], markOf), shinyBoard());
+  const m = match(b, [shiny("b2", "Jolteon"), shiny("a2", "Eevee")]);
+  assert.deepStrictEqual(m.pairs.map(x => [x.entry.id, x.pokemon.id, x.sure]), [["shiny_box_a", "a2", true], ["shiny_box_b", "b2", true]]);
+  const after = S.relinkShinies(b, m.pairs, markOf);
+  assert.deepStrictEqual(after.shinyLog.map(s => [s.id, s.date]), [["shiny_box_a2", "2026-12-01"], ["shiny_box_b2", "2026-12-02"]]);
+  assert.strictEqual(S.mergeChanges(b, after, b).shinyLog.length, 2);
+  assert.strictEqual(S.mergeChanges(b, b, after).shinyLog.length, 2);
+});
+
+test("repeats in the log are told from shinies that left the Box, and taken out with an undo", () => {
+  const old = { id: "shiny_box_a", player: "Ana", species: "Eevee", date: "2026-12-01", note: "" };
+  const b = shinyBoard({ shinyLog: [old, logged("shiny_box_z", "Ana", "Ralts"), logged("shiny_box_a2", "Ana", "Eevee"), logged("s9", "Ben", "Eevee")].map(s => s.id === "shiny_box_a2" ? { ...s, date: "" } : s), removed: ["week_1"] });
+  const box2 = [shiny("a2", "Eevee"), shiny("p", "Pikachu")], m = match(b, box2);
+  assert.deepStrictEqual(m.extra.map(x => [x.entry.id, x.repeat]).sort(), [["shiny_box_a", true], ["shiny_box_z", false]]);
+  const after = S.tidyLog(b, "Ana", m, { add: m.missing, drop: [old], keep: [m.extra.find(x => !x.repeat).entry] }, lineOf, markOf);
+  // The repeat's day goes to the one that stays; the one kept isn't asked about again
+  assert.strictEqual(after.shinyLog.find(s => s.id === "shiny_box_a2").date, "2026-12-01");
+  assert.deepStrictEqual([match(after, box2).logged, match(after, box2).missing.length, match(after, box2).extra.length], [3, 0, 0]);
+  const back = S.undoLog(after, b, "Ana"), list = x => x.shinyLog.map(s => S.canon(s)).sort();
+  assert.deepStrictEqual([list(back), back.removed], [list(b), b.removed]);
+  // A Box with no shinies says nothing about the log
+  assert.deepStrictEqual(match(b, []).extra, []);
 });
 
 // ── Snorlax's rank ──
