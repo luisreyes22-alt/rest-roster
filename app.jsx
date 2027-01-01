@@ -1280,7 +1280,7 @@ function useEventIslands(e, today, roster, week) {
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({eventIslands: bonuses, roster, week});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key, known]);
   return !ready || now?.error ? false : now || null;
 }
@@ -4099,11 +4099,13 @@ function CampSwitch({week, onChange}) {
   );
 }
 
+// Stops a search nobody waits for anymore. One stopped while its file is still loading says it failed, which isn't an answer.
+function stopWorker(worker) { if (worker) { worker.onerror = worker.onmessage = null; worker.terminate(); } }
 function useDreamTeam(roster, week, ready) {
   const [answer, setAnswer] = useState({});
   const worker = useRef(null);
   const request = useRef(0);
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => stopWorker(worker.current), []);
   useEffect(() => {
     if (!ready) { request.current++; setAnswer({}); return; }
     const id = ++request.current;
@@ -4138,7 +4140,7 @@ function useTeamCheck(roster, question, ids, ready) {
       worker.postMessage({game: GAME});
       worker.postMessage({check: ids, roster, week: question});
     }, 100);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [ask, roster, question]);
   return {found: !ask ? null : answer && answer.found, busy: !!ask && !mine};
 }
@@ -4173,7 +4175,7 @@ function useRaises(roster, week, wait, boost) {
       worker.postMessage({game: GAME});
       worker.postMessage({raise: true, roster, week: JSON.parse(ask)});
     }, 400);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [key, wait, known]);
   useEffect(() => { // for the week's photo
     if (known && now.team) window.dispatchEvent(new CustomEvent("pks-team-found", {detail: {island: week.island, meal: week.meal, total: now.total, berries: now.berries, skills: now.skills, event: now.event, team: now.team}}));
@@ -4200,7 +4202,7 @@ function useIslandPlan(roster, wait) { // wait: only what is already known
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({islandPlan: true, roster, week: JSON.parse(ask)});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key, wait, known]);
   return !ready || now?.error ? false : now;
 }
@@ -4228,7 +4230,7 @@ function useNapPicks(roster, wait) {
       worker.postMessage({game: GAME});
       worker.postMessage({napPicks: true, roster, week: JSON.parse(ask)});
     }, 400);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [key, wait, known]);
   return !ready || now?.error ? false : now && now.picks;
 }
@@ -4253,7 +4255,7 @@ function useNewcomers(roster, list) {
       worker.postMessage({game: GAME});
       worker.postMessage({newcomers: list, roster, week});
     }, 500);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [ask, roster]);
   return !ready ? false : answer && answer.ask === ask && answer.roster === roster ? answer.found : null;
 }
@@ -5259,7 +5261,7 @@ function useDishTeams(roster, week, meal, wait) {
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({dishTeams: true, roster, week: JSON.parse(ask)});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key]);
   return now?.error ? false : now;
 }
@@ -5671,24 +5673,57 @@ function lineOf(species) {
   while (GAME.species[name]?.evolvesFrom) name = GAME.species[name].evolvesFrom;
   return plainText(name).trim();
 }
-// Shinies already in this person's Box that their log doesn't have: they go in with one button
-function ShiniesFromBox({waiting, before, onLog}) {
-  const [out, setOut] = useState([]); // ids left out
-  const chosen = waiting.filter(p => !out.includes(p.id));
+// What tells one Pokémon from another of its species, whatever its level: nature and the five sub skills in order.
+// Shortened, because the group's log keeps it. Null when any is missing: then it proves nothing.
+function markOf(p) {
+  const subs = SLOT_LEVELS.map(lv => p.subskills?.[lv]?.name).filter(Boolean);
+  if (!p.nature || subs.length < SLOT_LEVELS.length) return null;
+  let h = 5381n;
+  for (const c of [lineOf(p.species), p.nature, ...subs].join("|")) h = (h * 33n ^ BigInt(c.codePointAt(0))) & 0xffffffffffffn;
+  return h.toString(36);
+}
+// Shinies that are in the Box twice: the same mark and the same RP
+const shinyTwins = roster => {
+  const seen = new Set(), key = p => markOf(p) && `${markOf(p)} ${+p.rp || ""}`;
+  return [...new Set(roster.filter(p => p.isShiny && key(p) && (seen.has(key(p)) || !seen.add(key(p)))).map(p => p.species))];
+};
+// Where this person's log and their Box don't agree: what to add and what to take out, all with one button
+function LogAndBox({match, twins, before, onTidy}) {
+  const {missing, extra} = match;
+  const [out, setOut] = useState([]); // Pokémon left out of the log, by id
+  const [picks, setPicks] = useState({}); // entries tapped: whether to take them out. Likely repeats start marked.
+  const goes = x => picks[x.entry.id] ?? x.repeat;
+  const add = missing.filter(p => !out.includes(p.id)), drop = extra.filter(goes).map(x => x.entry);
+  const does = [add.length && `Add ${add.length}`, drop.length && `Take out ${drop.length}`].filter(Boolean).join(" · ") || "Leave it like this";
   return (
-    <section className="card" style={{marginBottom:16}}>
-      <h2 className="card-title" style={{marginBottom:2}}>Shiny in your Box, not in your log</h2>
-      <p className="hint" style={{fontSize:14,marginBottom:10}}>Tap any you don't want in the log.
-        They go in without a date{before > 0 ? ", and come out of your count from before the log" : ""}.</p>
-      <div className="shiny-grid">
-        {waiting.map(p => (
-          <button key={p.id} className="shiny-tile" aria-pressed={!out.includes(p.id)} onClick={()=>setOut(l => l.includes(p.id) ? l.filter(x => x !== p.id) : [...l, p.id])}>
-            <PokemonSprite species={p.species} size={48} isShiny/><span>{p.species}</span>
-          </button>
-        ))}
-      </div>
-      <button className="btn wide" style={{marginTop:12}} onClick={()=>onLog(chosen, waiting.filter(p => out.includes(p.id)))}>
-        <Icon name="sparkle" size={18}/> {chosen.length ? `Add ${chosen.length === 1 ? chosen[0].species : `${chosen.length} shinies`}` : "Don't add any"}</button>
+    <section className="card log-and-box" style={{marginBottom:16}}>
+      <h2 className="card-title" style={{marginBottom:2}}>Your log and your Box</h2>
+      <p className="hint" style={{fontSize:14,marginBottom:10}}>{match.logged + before} in your log, {match.inBox} shiny in your Box.</p>
+      {twins.length > 0 && <p className="hint" style={{fontSize:14,marginBottom:10}}>{window.SleepEvents.listed(twins)} {twins.length > 1 ? "are" : "is"} in your Box twice, with the same nature, sub skills and RP. Remove the extra one from your Box first.</p>}
+      {missing.length > 0 && <>
+        <h3>In your Box, not in your log</h3>
+        <p className="hint">Marked ones go into the log{before > 0 ? ", and come out of your count from before the log" : ""}.</p>
+        <div className="shiny-grid">
+          {missing.map(p => (
+            <button key={p.id} className="shiny-tile" aria-pressed={!out.includes(p.id)} onClick={()=>setOut(l => l.includes(p.id) ? l.filter(x => x !== p.id) : [...l, p.id])}>
+              <PokemonSprite species={p.species} size={48} isShiny/><span>{p.species}</span><span className="hint">{p.rp ? `${(+p.rp).toLocaleString("en-US")} RP` : `Lv. ${p.level}`}</span>
+            </button>
+          ))}
+        </div>
+      </>}
+      {extra.length > 0 && <>
+        <h3>In your log, not in your Box</h3>
+        <p className="hint">Marked ones come out of the log. The ones marked now look like repeats: every one of that Pokémon in your Box already has its place.</p>
+        <div className="shiny-grid">
+          {extra.map(x => (
+            <button key={x.entry.id} className="shiny-tile leaves" aria-pressed={goes(x)} onClick={()=>setPicks(l => ({...l, [x.entry.id]: !goes(x)}))}>
+              <PokemonSprite species={x.entry.species} size={48} isShiny/><span>{x.entry.species}</span><span className="hint">{x.entry.date ? shortDate(x.entry.date) : "No date"}</span>
+            </button>
+          ))}
+        </div>
+      </>}
+      {(missing.length > 0 || extra.length > 0) && <button className="btn wide" style={{marginTop:12}} onClick={()=>onTidy(match, {add, skip: missing.filter(p => out.includes(p.id)), drop, keep: extra.filter(x => !goes(x)).map(x => x.entry)})}>
+        <Icon name="sparkle" size={18}/> {does}</button>}
     </section>
   );
 }
@@ -5726,14 +5761,17 @@ function ShinyLogForm({board, me, onAdd}) {
   );
 }
 // One player's shinies, folded so the lists don't fill the screen: newest first and the ones without a date last.
-// Tapping one opens its date and Remove.
+// Tapping one opens its date and Remove; Select several does both for many at once.
 const SHINIES_SHOWN = 12;
 function PlayerShinies({player, entries, before, onDate, onRemove}) {
-  const [open, setOpen] = useState(null), [all, setAll] = useState(false);
+  const [open, setOpen] = useState(null), [all, setAll] = useState(false), [many, setMany] = useState(null), [day, setDay] = useState(""); // many: ids, while selecting
   const sorted = entries.map((s, i) => [s, i]).sort(([a, i], [b, j]) => (b.date || "").localeCompare(a.date || "") || j - i).map(([s]) => s);
-  const shown = all || sorted.length <= SHINIES_SHOWN ? sorted : sorted.slice(0, SHINIES_SHOWN);
-  const one = entries.find(s => s.id === open);
-  const twice = [...new Set(entries.filter((s, i) => entries.some((x, k) => k < i && x.species === s.species && (x.date || "") === (s.date || ""))).map(s => s.species))];
+  const shown = all || many || sorted.length <= SHINIES_SHOWN ? sorted : sorted.slice(0, SHINIES_SHOWN);
+  const one = !many && entries.find(s => s.id === open), chosen = many ? entries.filter(s => many.includes(s.id)).map(s => s.id) : [];
+  const flip = id => setMany(l => l.includes(id) ? l.filter(x => x !== id) : [...l, id]);
+  // Two from the Box are two different Pokémon: only one typed by hand can be a repeat
+  const byHand = s => !String(s.id).startsWith("shiny_box_");
+  const twice = [...new Set(entries.filter((s, i) => entries.some((x, k) => k < i && x.species === s.species && (x.date || "") === (s.date || "") && (byHand(s) || byHand(x)))).map(s => s.species))];
   const [Fold, Head] = entries.length ? ["details", "summary"] : ["section", "div"]; // nothing to open without shinies
   return (
     <Fold className="card fold player-shinies">
@@ -5747,7 +5785,7 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
       {twice.length > 0 && <p className="hint" style={{fontSize:14,marginBottom:10}}>{window.SleepEvents.listed(twice)} {twice.length > 1 ? "are" : "is"} here more than once with the same date, or without one. If it's a repeat, open it and remove it.</p>}
       <div className="shiny-grid">
         {shown.map(s => (
-          <button key={s.id} className="shiny-tile" aria-expanded={open === s.id} onClick={()=>setOpen(o => o === s.id ? null : s.id)}>
+          <button key={s.id} className="shiny-tile" {...(many ? {"aria-pressed": many.includes(s.id)} : {"aria-expanded": open === s.id})} onClick={()=>many ? flip(s.id) : setOpen(o => o === s.id ? null : s.id)}>
             <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span><span className="hint">{s.date ? shortDate(s.date) : "No date"}</span>
           </button>
         ))}
@@ -5755,21 +5793,32 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
       {one && (
         <div className="shiny-open">
           <label>{one.species}, found on
-            <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(one.date || "") ? one.date : ""} onChange={e=>onDate(one.id, e.target.value)}/></label>
-          <RemoveButton key={one.id} className="btn danger" style={{minHeight:46,padding:"0 14px",fontSize:14}} onRemove={()=>{ setOpen(null); onRemove(one.id); }}/>
+            <input type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(one.date || "") ? one.date : ""} onChange={e=>onDate([one.id], e.target.value)}/></label>
+          <RemoveButton key={one.id} className="btn danger" style={{minHeight:46,padding:"0 14px",fontSize:14}} onRemove={()=>{ setOpen(null); onRemove([one.id]); }}/>
         </div>
       )}
+      {many && (
+        <div className="shiny-open many-open" role="group" aria-label="Selected shinies">
+          <p role="status">{chosen.length ? `${chosen.length} selected` : "Tap the ones you want"}</p>
+          <label>Date for all of them
+            <input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
+          <button className="btn quiet" disabled={!chosen.length || !day} onClick={()=>{ onDate(chosen, day); setMany([]); setDay(""); }}>Set date</button>
+          {chosen.length > 0 && <RemoveButton key={chosen.join()} className="btn danger" onRemove={()=>{ setMany([]); onRemove(chosen); }}/>}
+        </div>
+      )}
+      {entries.length > 1 && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>{ setOpen(null); setMany(l => l ? null : []); }}>{many ? "Done" : "Select several"}</button>}
       {shown.length < sorted.length && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setAll(true)}>Show {sorted.length - shown.length} more</button>}
     </Fold>
   );
 }
-function ShinyLog({board, me, roster, medals, onAdd, onLog, onDate, onRemove}) {
-  const S = window.Sync, waiting = me ? S.shiniesToLog(board, me, roster, lineOf) : [];
+function ShinyLog({board, me, roster, medals, onAdd, onTidy, onDate, onRemove}) {
+  const match = React.useMemo(() => me ? window.Sync.matchLog(board, me, roster, lineOf, markOf) : null, [board, me, roster]);
+  const twins = React.useMemo(() => me ? shinyTwins(roster) : [], [me, roster]);
   const count = p => board.shinyLog.filter(s => s.player === p).length + (board.shinyBaseCounts?.[p] || 0);
   const players = [...board.players].sort((a, b) => (b === me) - (a === me) || count(b) - count(a));
   return (
     <div>
-      {waiting.length > 0 && <ShiniesFromBox waiting={waiting} before={board.shinyBaseCounts?.[me] || 0} onLog={onLog}/>}
+      {match && (match.missing.length > 0 || match.extra.length > 0 || twins.length > 0) && <LogAndBox match={match} twins={twins} before={board.shinyBaseCounts?.[me] || 0} onTidy={onTidy}/>}
       {me && <p className="hint" style={{fontSize:14,margin:"0 2px 12px"}}>A shiny you add or scan into your Box goes into your log by itself.</p>}
       <div className="card-grid">
         {players.map(p => <PlayerShinies key={p} player={p} entries={board.shinyLog.filter(s => s.player === p)} before={board.shinyBaseCounts?.[p] || 0} onDate={onDate} onRemove={onRemove}/>)}
@@ -6836,42 +6885,38 @@ function App() {
     setRoster(prev => plan.apply(prev, update).filter(p => !leaves.has(p.id)));
     const found = !fromScan ? [] : plan.apply(roster, update).filter(p => p.isShiny && (added.has(p.id) || (before.has(p.id) && !before.get(p.id).isShiny)));
     // More than a few at once is someone filling in their Box, not what they found today: the Board asks about those
-    const unlog = found.length <= 3 ? logNew(found) : null;
+    const unlog = found.length <= 3 ? logNew(found, leaves) : null;
     if (unlog) setNewShiny(found[0]);
     showToast(unlog ? `${msg} · ${unlog.count} in the Shiny Log` : msg, (added.size || before.size || leaves.size) && (() => { unlog?.undo(); setRoster(prev => leaves.size ? whole : prev.filter(p => !added.has(p.id)).map(p => before.get(p.id) || p)); }));
   }
 
   // ── Shiny Log from the Box ──
-  // Puts back a log as it was before those Pokémon went in
-  const unlogShinies = (list, old) => setBoard(prev => {
-    const ids = new Set(list.map(p => window.Sync.shinyId(p.id))), marks = (prev.removed || []).filter(r => !ids.has(r) || (old.removed || []).includes(r));
-    const {removed, ...rest} = prev;
-    return {...rest, ...(marks.length ? {removed: marks} : {}), shinyLog: prev.shinyLog.filter(s => !ids.has(s.id) || old.shinyLog.some(x => x.id === s.id)), shinyBaseCounts: old.shinyBaseCounts};
-  });
-  // Shinies that just came into the Box, with today's date. Returns {count, undo}, or null if none was new to
-  // the log or this person isn't on the shared Board (then the Shiny Log offers them later).
-  function logNew(list) {
-    const S = window.Sync, ids = new Set(list.map(p => p.id)), old = board;
-    if (!shared?.name || shared.broken || !list.length) return null;
-    const fresh = {...board, removed: (board.removed || []).filter(r => !list.some(p => S.shinyId(p.id) === r))};
-    const news = S.shiniesToLog(fresh, shared.name, [...roster.filter(p => !ids.has(p.id)), ...list], lineOf).filter(p => ids.has(p.id));
-    if (!news.length) return null;
-    setBoard(prev => S.logShinies(prev, shared.name, news, S.groupDay(new Date())));
-    return {count: news.length, undo: () => unlogShinies(news, old)};
+  // Shinies that just came into the Box, with today's date; one the log had under another id keeps its place and day.
+  // gone: ids leaving the Box in the same save. Returns {count, undo}, or null if none was new to the log or this
+  // person isn't on the shared Board (then the Shiny Log offers them later).
+  function logNew(list, gone = new Set()) {
+    const S = window.Sync, ids = new Set(list.map(p => p.id)), old = board, me = shared?.name;
+    if (!me || shared.broken || !list.length) return null;
+    const match = S.matchLog(board, me, [...roster.filter(p => !ids.has(p.id) && !gone.has(p.id)), ...list], lineOf, markOf);
+    const pairs = match.pairs.filter(x => ids.has(x.pokemon.id) && (x.sure || !String(x.entry.id).startsWith("shiny_box_")));
+    const had = new Set([...match.linked, ...pairs].map(x => x.pokemon.id)), news = list.filter(p => p.isShiny && !had.has(p.id));
+    if (!news.length && !pairs.length) return null;
+    setBoard(prev => S.logShinies(S.relinkShinies(prev, pairs, markOf), me, news, S.groupDay(new Date()), [], markOf));
+    return news.length ? {count: news.length, undo: () => setBoard(prev => S.undoLog(prev, old, me))} : null;
   }
-  function logFromBox(list, skip) {
-    const old = board;
-    setBoard(prev => window.Sync.logShinies(prev, shared.name, list, "", skip));
-    showToast(list.length ? `${list.length} in the Shiny Log` : "They won't be offered again", () => unlogShinies([...list, ...skip], old));
+  function tidyLog(match, choice) {
+    const old = board, me = shared.name, {add, drop} = choice;
+    setBoard(prev => window.Sync.tidyLog(prev, me, match, choice, lineOf, markOf));
+    showToast([add.length && `${add.length} added`, drop.length && `${drop.length} taken out`].filter(Boolean).join(" · ") || "They won't be asked about again", () => setBoard(prev => window.Sync.undoLog(prev, old, me)));
   }
-  function dateShiny(id, date) {
-    setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => s.id === id ? {...s, date} : s)}));
+  function dateShinies(ids, date) {
+    setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => ids.includes(s.id) ? {...s, date} : s)}));
   }
-  function removeShiny(id) {
-    const entry = board.shinyLog.find(s => s.id === id);
-    if (!entry) return;
-    setBoard(prev => window.Sync.removeShiny(prev, id));
-    showToast(`${entry.species} removed from the log`, () => setBoard(prev => window.Sync.restoreShiny(prev, entry)));
+  function removeShinies(ids) {
+    const gone = board.shinyLog.filter(s => ids.includes(s.id));
+    if (!gone.length) return;
+    setBoard(prev => ids.reduce(window.Sync.removeShiny, prev));
+    showToast(`${gone.length === 1 ? gone[0].species : `${gone.length} shinies`} removed from the log`, () => setBoard(prev => gone.reduce(window.Sync.restoreShiny, prev)));
   }
 
   function saveToRoster(pokemon) {
@@ -7295,7 +7340,7 @@ function App() {
         )}
         {view === VIEWS.BOARD && (
           <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
-            shiny={{onAdd: addShiny, onLog: logFromBox, onDate: dateShiny, onRemove: removeShiny}} roster={roster}
+            shiny={{onAdd: addShiny, onTidy: tidyLog, onDate: dateShinies, onRemove: removeShinies}} roster={roster}
             shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
         </ErrorGuard>

@@ -308,8 +308,10 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Fair score**: each number without that person's area bonus (1,550,000 with +55% is 1,000,000), to compare players on different
   islands. It shows once their bonus is typed, and it's only for reference: the highest Drowsy Power wins the week. It doesn't correct
   for favorite berries or for how strong each Box is.
-- **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. The ones you already
-  had show up there to add with one button. Tap a player to open their list, and a shiny to change its date or remove it. **Log a shiny by hand** is for
+- **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. When your log and
+  your Box don't agree, **Your log and your Box** shows what to add and what to take out, all with one button and an Undo. Likely repeats come marked;
+  a shiny that isn't in your Box anymore doesn't, and you decide. Having several shinies of the same species is fine: each one counts.
+  Tap a player to open their list, and a shiny to change its date or remove it, or **Select several** to do it to many at once. **Log a shiny by hand** is for
   whoever doesn't keep their Box here.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
@@ -355,6 +357,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2027-01-01 (Shiny Log and Box)**: The Shiny Log finds its repeats by comparing itself with your Box, and you can date or remove several shinies at once.
 - **2027-01-01 (my team)**: Dream Team has **My team**: put in the five you're using, change them when you want, and see how they do and which changes help. The recommended teams are now one line each, easier to compare.
 - **2026-12-31 (no repeats)**: Scan no longer adds the same Pokémon twice when its level is read wrong.
 - **2026-12-31 (nobody skipped)**: Scan no longer skips Pokémon when several of the same species go one after the other, and keeps up with faster swipes.
