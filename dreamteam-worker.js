@@ -12,6 +12,11 @@ onmessage = ({ data }) => {
     } catch (e) { console.error(e); postMessage({ error: true }); }
     return;
   }
+  if (data.check) { // a team they chose themselves
+    try { postMessage({ found: DreamTeam.check(game, data.roster, data.week, data.check) }); }
+    catch (e) { console.error(e); postMessage({ error: true }); }
+    return;
+  }
   if (data.dishTeams) { // the best team for every dish of one kind
     try { postMessage({ found: DreamTeam.dishTeams(game, data.roster, data.week, found => postMessage({ found, partial: true })) }); }
     catch (e) { console.error(e); postMessage({ error: true }); }

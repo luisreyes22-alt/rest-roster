@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v141 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v142 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -925,6 +925,11 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2026-12-31 (v140): In Luis's whole Box, "Lv. 25 Name" was sometimes read as "Lv. 2" and "5 Name", and the same Pokémon was saved twice (7 of
   441). Such a level is now looked for among the ten it can be, by what fits its RP and frequency (`fixLevel`), and two reads with the same RP,
   nature and five sub skills are one Pokémon whatever level they say.
+- 2027-01-01 (v141): Dream Team has a third part, **My team** (Luis: to put in the team they're using, whatever is recommended, change it and see an
+  analysis of it). It's `week.mine`, so it syncs and stays from week to week; `DreamTeam.check` works it out as it is: its strength beside the
+  strongest's, what it lacks, the changes of one that add the most and who to raise on it. Those on it count as used in Nap Island and Who can go.
+  The recommended teams are easier to look at: each is one line to compare, before the details, and the five are short rows that open with a tap.
+  Keeping or swapping on a recommended team is now **With your changes**, so "my team" is only one thing.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
@@ -934,7 +939,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   depend on the others. Nobody could see anyone else's Box, so each app shares only its totals, never which Pokémon. They're in `boards/main/weeks/totals`,
   beside the weeks, because firestore.rules already lets the group read and write there, and because older versions of the app drop what they don't know when
   they save the Board's text. Shinies are counted from the Shiny Log, which was already shared. "Power" in the idea is counted as RP (2,000) and level (50).
-- 2027-01-01 (v141): After a whole-Box scan, Pokémon that left and came back had new ids, so the Shiny Log offered shinies it already had and they were
+- 2027-01-01 (v142): After a whole-Box scan, Pokémon that left and came back had new ids, so the Shiny Log offered shinies it already had and they were
   logged twice. The log is now compared with the Box one Pokémon at a time (`matchLog`): by id, then by a mark kept in each entry (nature and the
   five sub skills, hashed), then by species, each entry standing for only one. So several shinies of one species stay several (the owner has some).
   RP isn't in the mark because it changes with the level; it tells when the Box itself holds the same one twice. Nothing leaves the log

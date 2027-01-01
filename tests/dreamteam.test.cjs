@@ -379,3 +379,26 @@ test("Dishes: every dish of a kind comes with a team, the same one Dream Team gi
     }
   }
 });
+
+test("a team they chose is checked as it is: same strength as the day's, and each change adds what it says", () => {
+  const { check, together } = globalThis.DreamTeam, ids = ["raichu", "golem", "clefable", "dodrio", "mewtwo"], week = { ...WEEK, excluded: ["golem"] };
+  const c = check(game, everyone, week, ids), strength = ids => day(ids.map(id => everyone.find(p => p.id === id)), { ...WEEK, goal: "strength" }).total;
+  assert.deepStrictEqual([...c.team.members.map(m => m.id)], ids); // also who is left out of the recommended ones
+  assert.ok(Math.abs(c.team.total - strength(ids)) < 1e-6);
+  assert.ok(Math.abs(c.adds.golem - (c.team.total - strength(ids.filter(id => id !== "golem")))) < 1e-6);
+  const seat = c.seats.find(s => s.out === "golem"), best = seat.options[0];
+  assert.ok(Math.abs(strength(ids.map(id => id === "golem" ? best.id : id)) - c.team.total - best.strength) < 1e-6);
+  assert.ok(!seat.options.some(o => ["darkrai", "latias", "latios"].includes(o.id)), "two legendaries on a team");
+  assert.ok(c.seats.find(s => s.out === "mewtwo").options.some(o => o.id === "darkrai"));
+  assert.ok(together(["Latias", "Latios", "Golem"]) && !together(["Latias", "Mewtwo"]));
+  assert.ok(c.steps.length > 0 && c.steps.every(s => ids.includes(s.id) && s.gain > 0));
+});
+
+test("a team they chose can have fewer than five, and someone who is gone from the Box is left out", () => {
+  const { check } = globalThis.DreamTeam, c = check(game, everyone, WEEK, ["raichu", "gone", "raichu"]);
+  assert.deepStrictEqual([...c.ids], ["raichu"]);
+  assert.equal(c.seats.find(s => s.out === null).options.length, everyone.length - 1);
+  const none = check(game, everyone, WEEK, []);
+  assert.equal(none.team, null);
+  assert.equal(none.seats.length, 1);
+});

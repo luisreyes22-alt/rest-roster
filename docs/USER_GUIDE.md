@@ -150,8 +150,8 @@ The five Pokémon that give Snorlax the most strength this week, which is what y
 Set the island (and its favorite berries, on Greengrass), what Snorlax wants to eat, your pot size and your recipes' usual
 level; they're remembered. Choose Monday to Saturday or Sunday, when the pot is double.
 
-**Strongest team** adds up a day's berries, skills and dishes. Each team is five faces in a row with its strength and how it
-compares with the strongest: in an event, the event's own team (purple, with two or more Pokémon that get its bonus) and the
+**Strongest team** adds up a day's berries, skills and dishes. Each team is one line with its five and how far it is from the
+strongest: in an event, the **Event team** (purple, with two or more Pokémon that get its bonus) and the
 best one **Without the event**; **Biggest dish**, the team for the biggest dish you can cook every day; and **Another
 option**. A team that would repeat another isn't listed twice. A small purple badge marks who gets the event's bonus. Tap a
 team to see its members and **What it cooks**: how often it can make each dish. Save ingredients for the first ones, since
@@ -170,8 +170,13 @@ The strength counts your area bonus on that island once you've typed it (in Isla
 Expert Mode), and says so when it's missing. Under it is what it's made of: berries, skills, dishes, the event and your bonus. It doesn't count ingredients
 already in your bag. It's for this week's kind of dish, so it isn't the same number as in Island plan, which is an average of all three.
 
-Under each member are four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
-change what you're looking at (the strongest team or one dish), as **Your team**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
+**My team** is the five you're using, whatever is recommended. Tap **Choose my team** and pick them from your Box, or **Use as my team** on any
+recommended one. It stays from week to week until you change it. You see its strength beside your strongest team's, what it does well and what it
+lacks, the changes of one Pokémon that add the most (each with its button, and **Undo**), what each one brings, who to raise on it and what it cooks.
+Tap someone's picture to change them for another: the list says how much strength each one would add or take away.
+
+Each member is a row with what it brings. Tap it for the details and four buttons: **Keep**, **Swap**, **Leave out** and **Details**. Keeping and swapping only
+change what you're looking at (the strongest team or one dish), as **With your changes**, with the best one still there to compare; **Back to the best team** undoes them there. Swapping keeps the other
 four so they don't move. Leaving someone out counts for every team; tap their name under **Left out** to bring them back.
 On a computer the team sits in a second column beside the dishes and their ingredients.
 
@@ -353,6 +358,7 @@ then set both in Dream Team.
 ## Session log
 
 - **2027-01-01 (Shiny Log and Box)**: The Shiny Log finds its repeats by comparing itself with your Box, and you can date or remove several shinies at once.
+- **2027-01-01 (my team)**: Dream Team has **My team**: put in the five you're using, change them when you want, and see how they do and which changes help. The recommended teams are now one line each, easier to compare.
 - **2026-12-31 (no repeats)**: Scan no longer adds the same Pokémon twice when its level is read wrong.
 - **2026-12-31 (nobody skipped)**: Scan no longer skips Pokémon when several of the same species go one after the other, and keeps up with faster swipes.
 - **2026-12-31 (medals)**: The Board has medals for whoever has the most shinies, the most of each type, the most gold sub skills and more, and each player has a profile with theirs.
