@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v139 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v140 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -922,6 +922,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   mid-swipe the card and the page can be of two. On a made-up video of 12 of one species at 0.4 to 1.2 s each: 12 found, before 6.
 - 2026-12-31 (v138): The week's chart has each Pokémon only at the end of its line, one under another, and small dots on the days (Luis: a drawing on every
   point piled up with everyone almost level). On a phone the drawing stands for the name; on a computer both show.
+- 2026-12-31 (v140): In Luis's whole Box, "Lv. 25 Name" was sometimes read as "Lv. 2" and "5 Name", and the same Pokémon was saved twice (7 of
+  441). Such a level is now looked for among the ten it can be, by what fits its RP and frequency (`fixLevel`), and two reads with the same RP,
+  nature and five sub skills are one Pokémon whatever level they say.
 - 2026-12-29: Board news looks every 15 minutes. GitHub started 2 of about 65 scheduled runs on the first day, none by day, so each run now
   starts the next, after the 15-minute wait timer of the `board-wait` environment, which keeps no machine busy. Without the timer
   it stops with an error instead of running nonstop, and the schedule is only there to start it again.
