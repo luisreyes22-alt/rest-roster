@@ -65,7 +65,9 @@ ones to the address in both `index.html` and `sw.js`.
 | `.home-page` | Home from 1100 px: shortcuts on top, week and strongest left, to-do right |
 | `.home-page.with-board`, `.home-board`, `.home-ranks` | Home of someone who plays in the Board: it goes first, with everyone's place |
 | `.camp` | Good Camp Ticket switch, and one per event in Dream Team |
-| `.dish-teams`, `.team-row`, `.faces`, `.face-event` | Dream Team: a dish's teams, five faces to a row; `data-event` is the event's team (dashed `--event-line`), `aria-pressed` the one shown |
+| `TeamPicks` (`.team-pick`), `.dish-pick`, `.faces`, `.face-event` | Dream Team's choices: a team in one line, with a bar beside the best one's, and a dish with its team; `data-event` marks the event's, `aria-pressed` the one shown |
+| `MemberRow` (`.member`), `BringsLine` | Someone on a team: a row with what it brings in small, which opens with a tap |
+| `.slot`, `TeamPicker`, `TeamVersus`, `TeamNotes`, `TeamChanges` | My team: its five spots to tap, the list to choose from, its bar beside the strongest's, what it does well (green) or lacks (gold), and the changes that add the most |
 | `.dish-list`, `.dish-row` | Dishes: a dish, how often its team makes it, what it takes and its five faces; open, what they find and bring |
 | `.menu-dish` | Dream Team: a dish the team cooks, how often, and a small box for its recipe level |
 | `.seed` | Someone in Seeds & Mints; `data-best` on the first |

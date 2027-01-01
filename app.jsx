@@ -4052,7 +4052,7 @@ function DishPicture({name, size}) {
 // This week's plan. The search runs in a worker (dreamteam-worker.js); this only collects
 // the week's settings, which are remembered, and shows the answer.
 const WEEK_KEY = "pks_week_v1";
-const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [] }; // kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: "strength" or "dish"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go; estimates: {day: {island, strength, bonus}}, what the strongest team was expected to add that day, before the bonus
+const EMPTY_WEEK = { island: "", berries: ["", "", ""], meal: "", bonus: "", pot: 69, dish: "", kept: {}, excluded: [], campUntil: 0, goal: "strength", recipeLevel: "", recipeLevels: {}, areaBonus: {}, have: {}, keep: [], mine: [] }; // mine: ids of the team they're using, which stays from week to week; kept: {dish: ids they chose for it}; campUntil: when the Good Camp Ticket ends; goal: the part of Dream Team they look at, "strength", "dish" or "mine"; recipeLevel: their usual one, recipeLevels: {dish: its own}; have: {shards, candy: {first of the line: how many}}; keep: ids never to let go; estimates: {day: {island, strength, bonus}}, what the strongest team was expected to add that day, before the bonus
 const dishTypeOf = meal => Object.keys(DISH_TYPE_TO_KEY).find(k => DISH_TYPE_TO_KEY[k] === meal) || "";
 // The team they kept for strength was for that week: another island, dish type or berries starts over
 const withPatch = (week, patch) => ({...week, ...patch,
@@ -4120,6 +4120,27 @@ function useDreamTeam(roster, week, ready) {
     return () => clearTimeout(timer);
   }, [roster, week, ready]);
   return answer;
+}
+
+// The team they chose themselves (DreamTeam.check), worked out off the page: {ids, team, adds, seats, steps}, null until it's known,
+// or false when it can't be. While a new one is worked out it gives the one before, with busy
+function useTeamCheck(roster, question, ids, ready) {
+  const ask = ready && question.goal ? JSON.stringify(ids) : "", [answer, setAnswer] = useState(null);
+  const mine = answer && answer.ask === ask && answer.roster === roster && answer.question === question;
+  useEffect(() => {
+    if (!ask) return;
+    let worker;
+    const timer = setTimeout(() => {
+      const say = found => setAnswer({ask, roster, question, found});
+      worker = new Worker("./dreamteam-worker.js");
+      worker.onmessage = ({data}) => { worker.terminate(); say(data.error ? false : data.found); };
+      worker.onerror = () => say(false);
+      worker.postMessage({game: GAME});
+      worker.postMessage({check: ids, roster, week: question});
+    }, 100);
+    return () => { clearTimeout(timer); worker?.terminate(); };
+  }, [ask, roster, question]);
+  return {found: !ask ? null : answer && answer.found, busy: !!ask && !mine};
 }
 
 // Who to raise for this week's strongest team (DreamTeam.raises), worked out off the page and kept on this device
@@ -4211,8 +4232,8 @@ function useNapPicks(roster, wait) {
   }, [key, wait, known]);
   return !ready || now?.error ? false : now && now.picks;
 }
-// Who is on this week's team: the strongest one (useRaises) and those they chose to keep on it
-const thisWeeksTeam = (week, raises) => new Set([...(raises && raises.team || []), ...((week.kept || {})[""] || [])]);
+// Who is on this week's team: the strongest one (useRaises), those they chose to keep on it, and the team they're using
+const thisWeeksTeam = (week, raises) => new Set([...(raises && raises.team || []), ...((week.kept || {})[""] || []), ...(week.mine || [])]);
 // ── Keep it? ─────────────────────────────────────────────────────────────────
 // What each new Pokémon would bring to their teams (DreamTeam.newcomers), off the page: {id: {now, later}}, null until it's
 // known, or false if it can't be. list: the new ones, not in the Box yet.
@@ -4549,21 +4570,48 @@ function Brings({member: m, pokemon: p}) {
   );
 }
 
-function DreamMember({member, pokemon, byId, sunday, onOpen, onPin, onLeaveOut, onSwap}) {
+// The same as Brings in one line, for a closed row
+function BringsLine({member: m, pokemon: p}) {
+  return (
+    <span className="brings-line" aria-hidden="true">
+      <span data-favorite={m.favorite || undefined}><BerryIcon name={p.berry} size={18}/>{shortNumber(m.berries)}{m.favorite && <Icon name="heart" size={11}/>}</span>
+      {(m.finds || []).map(([name, n]) => <span key={name}><IngredientIcon name={name} size={18}/>{n}</span>)}
+      {m.does && <span><Icon name={DOES[m.does.kind]} size={15}/>{m.skill > 0 ? shortNumber(m.skill) : m.does.times >= 0.75 ? `${Math.round(m.does.times)}x` : "<1x"}</span>}
+    </span>
+  );
+}
+// Someone on a team: a row that opens with a tap. note: at its right; children: what's inside, under what it brings
+function MemberRow({member, pokemon, open, onToggle, note, children}) {
+  return (
+    <li className="member" data-open={open || undefined}>
+      <button className="member-top" aria-expanded={open} onClick={onToggle}>
+        <span className="face"><PokemonSprite species={pokemon.species} size={46} isShiny={pokemon.isShiny}/>{member.boosted && <span className="face-event"><Icon name="calendar-star" size={12}/></span>}</span>
+        <span className="member-name">
+          <b><NameLv p={pokemon}/>{member.locked && <span className="kept" title="Kept in this team"><Icon name="lock-simple" size={14}/><span className="sr-only">Kept in this team</span></span>}</b>
+          {!open && <BringsLine member={member} pokemon={pokemon}/>}
+          {open && pokemon.name !== pokemon.species && <small>{pokemon.species}</small>}
+        </span>
+        {note}
+        <Icon name={open ? "caret-up" : "caret-down"} size={14}/>
+      </button>
+      {open && (
+        <div className="member-in">
+          {member.boosted && <p className="member-event"><Icon name="calendar-star" size={16}/> {member.skillLevel > (pokemon.mainSkillLevel || 1) ? `Main skill Lv. ${member.skillLevel} with the event` : "Event bonus"}</p>}
+          <Brings member={member} pokemon={pokemon}/>
+          {children}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function DreamMember({open, onToggle, member, pokemon, byId, sunday, onOpen, onPin, onLeaveOut, onSwap}) {
   const [panel, setPanel] = useState("");
   const tool = (icon, label, on, click) => (
     <button className="chip" onClick={click} aria-label={`${label} ${pokemon.name}`} aria-pressed={on}><Icon name={icon} size={19}/> {label}</button>
   );
   return (
-    <div className="card member">
-      <div className="member-top">
-        <PokemonSprite species={pokemon.species} size={48} isShiny={pokemon.isShiny}/>
-        <div style={{flex:1,minWidth:0}}>
-          <h3>{pokemon.name} <span className="lv" style={{whiteSpace:"nowrap"}}>Lv.{"\u00a0"}{pokemon.level}</span>{pokemon.name !== pokemon.species && <small> {pokemon.species}</small>}{member.locked && <span className="kept" title="Kept in this team"><Icon name="lock-simple" size={14}/><span className="sr-only">Kept in this team</span></span>}</h3>
-          {member.boosted && <p className="member-event"><Icon name="calendar-star" size={16}/> {member.skillLevel > (pokemon.mainSkillLevel || 1) ? `Main skill Lv. ${member.skillLevel} with the event` : "Event bonus"}</p>}
-        </div>
-      </div>
-      <Brings member={member} pokemon={pokemon}/>
+    <MemberRow member={member} pokemon={pokemon} open={open} onToggle={onToggle}>
       <div className="dt-tools">
         {tool(member.locked ? "lock-simple-open" : "lock-simple", member.locked ? "Free" : "Keep", undefined, onPin)}
         {tool("arrows-left-right", "Swap", panel === "swap", ()=>setPanel(p => p === "swap" ? "" : "swap"))}
@@ -4593,7 +4641,7 @@ function DreamMember({member, pokemon, byId, sunday, onOpen, onPin, onLeaveOut, 
           <button className="btn quiet" style={{minHeight:44,padding:"8px 16px",fontSize:14}} onClick={onOpen}>Open {pokemon.name}</button>
         </div>
       )}
-    </div>
+    </MemberRow>
   );
 }
 
@@ -4607,7 +4655,7 @@ function howOften(times, sunday) {
 }
 
 // One of a dish's teams, as its five Pokémon in a row, so several fit on the screen
-const TEAM_NAMES = {yours: "Your team", best: "Best team", usual: "Without the event", other: "Another option", dish: "Biggest dish"};
+const TEAM_NAMES = {yours: "With your changes", best: "Best team", usual: "Without the event", other: "Another option", dish: "Biggest dish"};
 const teamName = (team, events, forStrength) => team.kinds[0] === "yours" && team.kinds.includes("best") ? "You already use the best team" : team.strongest ? "Strongest overall" : team.kinds[0] === "best" && !forStrength ? "Best for this dish" : team.kinds[0] === "event" ? `${events} team` : forStrength && team.kinds[0] === "best" ? "Strongest team" : TEAM_NAMES[team.kinds[0]];
 const versusText = v => Math.abs(v) < 0.005 ? "about as strong" : `${Math.max(1, Math.round(Math.abs(v) * 100))}% ${v < 0 ? "weaker" : "stronger"}`;
 
@@ -4627,25 +4675,33 @@ function TeamFaces({members, byId, size}) {
   );
 }
 
-function TeamRow({team, on, byId, events, sunday, forStrength, onPick}) {
-  const boosted = team.members.filter(m => m.boosted).length;
-  const best = team.kinds.includes("best");
-  const notes = [forStrength && team.biggest && `Cooks ${team.biggest}`, !best && (forStrength ? `${versusText(team.versusBest)} than the best`.replace("strong than", "strong as") : `${versusText(team.versusBest)} overall`),
-    boosted > 0 && `${boosted} with the event's bonus`, best && team.kinds.includes("usual") && "the same without the event"].filter(Boolean);
+// One of the teams to choose from, in a line: what it is, its five and how it does beside the best. mine: it's also the one they're using
+function TeamPick({name, event, members, byId, share, value, said, on, mine, onPick}) {
   return (
-    <button className="team-row" aria-pressed={on} data-event={team.kinds.includes("event") || undefined} onClick={onPick}
-      aria-label={`${teamName(team, events, forStrength)}: ${team.members.filter(m => byId.has(m.id)).map(m => byId.get(m.id).name).join(", ")}`}>
-      <span className="team-row-head">
-        <b>{team.kinds.includes("event") && <Icon name="calendar-star" size={16}/>}{teamName(team, events, forStrength)}</b>
-        <span>{forStrength ? <StrengthADay n={team.total} when={sunday ? "on Sunday" : "a day"}/> : howOften(team.times, sunday)}</span>
-      </span>
-      <TeamFaces members={team.members} byId={byId} size={50}/>
-      <span className="team-row-foot">
-        {!forStrength && <StrengthADay n={team.total} when={sunday ? "on Sunday" : "a day"}/>}
-        {!forStrength && notes.length > 0 && " · "}
-        {forStrength ? notes.join(" · ").replace(/^./, c => c.toUpperCase()) || "The most strength for Snorlax" : notes.join(" · ")}
-      </span>
+    <button className="team-pick" aria-pressed={on} data-event={event || undefined} onClick={onPick}
+      aria-label={`${name}: ${members.filter(m => byId.has(m.id)).map(m => byId.get(m.id).name).join(", ")}. ${said}`}>
+      <span className="team-pick-name">{event && <Icon name="calendar-star" size={15}/>}<b>{name}</b>{mine && <small><Icon name="user" size={12}/> My team</small>}</span>
+      <TeamFaces members={members} byId={byId} size={32}/>
+      <span className="team-pick-value">{value}</span>
+      {share > 0 && <span className="team-pick-bar"><span style={{width:`${Math.min(100, share * 100)}%`}}/></span>}
     </button>
+  );
+}
+const lessText = v => Math.abs(v) < 0.005 ? "same" : `${v < 0 ? "−" : "+"}${Math.max(1, Math.round(Math.abs(v) * 100))}%`;
+const sameFive = (a, b) => a.length === b.length && a.every(id => b.includes(id));
+// The five of a kind of team, as TeamPicks. The best one says its strength (or how often it cooks the dish), and the others how far they are
+function TeamPicks({teams, team, byId, events, sunday, forStrength, mine, label, onPick, children}) {
+  return (
+    <div className="team-picks" role="group" aria-label={label}>
+      {teams.map(t => {
+        const event = t.kinds.includes("event"), best = t.kinds.includes("best");
+        return <TeamPick key={t.kinds[0]} name={t.kinds[0] === "event" ? "Event team" : t.kinds[0] === "best" && !forStrength ? "Best team" : teamName(t, events, forStrength)} event={event} members={t.members} byId={byId} on={t === team}
+          mine={mine.length > 0 && sameFive(t.members.map(m => m.id), mine)} share={forStrength ? 1 + t.versusBest : 0}
+          value={forStrength ? best ? roughly(t.total) : lessText(t.versusBest) : howOften(t.times, sunday)}
+          said={forStrength ? best ? `${roughly(t.total)} strength ${sunday ? "on Sunday" : "a day"}` : `${versusText(t.versusBest)} than the best`.replace("strong than", "strong as") : howOften(t.times, sunday)} onPick={()=>onPick(t)}/>;
+      })}
+      {children}
+    </div>
   );
 }
 
@@ -4685,6 +4741,151 @@ function tidyTeams(teams, forStrength) {
   const top = Math.max(...list.map(t => t.total));
   return forStrength ? list : list.map(t => t.kinds[0] === "other" && t.total === top && t.versusBest >= 0.005 ? {...t, strongest: true} : t);
 }
+// ── My team ──────────────────────────────────────────────────────────────────
+// Who goes in a spot of the team they're using. seat: the spot tapped; a filled one is changed for someone else and it closes,
+// and the empty ones are filled one after another. check: useTeamCheck's answer, which says what each one would add
+function TeamPicker({roster, ids, seat, check, by, onChange, onClose}) {
+  const frame = useRef(), [look, setLook] = useState(NO_LOOK), [count, setCount] = useState(TEAM_PAGE), [out] = useState(ids[seat]);
+  const leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), byId = new Map(roster.map(p => [p.id, p]));
+  const size = window.DreamTeam.TEAM_SIZE, rest = ids.filter(id => id !== out), old = byId.get(out);
+  const known = check && sameFive(check.ids, ids) && check.seats.find(s => s.out === (out || null)), gains = new Map((known ? known.options : []).map(o => [o.id, o.strength * by]));
+  const list = React.useMemo(() => {
+    const power = new Map(roster.map(p => [p.id, powerOf(p).total]));
+    return roster.filter(p => p.id !== out && fitsLook(p, look)).sort((a, b) => out ? (gains.get(b.id) ?? -Infinity) - (gains.get(a.id) ?? -Infinity) || power.get(b.id) - power.get(a.id) : power.get(b.id) - power.get(a.id));
+  }, [roster, look, out, !!out && !!known]);
+  const tap = p => {
+    if (out) { leave(() => onChange(ids.map(id => id === out ? p.id : id))); return; }
+    onChange(ids.includes(p.id) ? ids.filter(id => id !== p.id) : [...ids, p.id]);
+  };
+  const title = old ? `Change ${old.name}` : "Who's on your team?";
+  return (
+    <div className="ask filters team-picker" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKey}>
+        <div className="filters-head"><h2>{title}</h2>{!old && <b aria-live="polite">{ids.length} of {size}</b>}</div>
+        <div className="team-picker-top">
+          {!old && (
+            <div className="faces">
+              {Array.from({length: size}, (_, i) => byId.get(ids[i])).map((p, i) => p
+                ? <button key={p.id} className="slot" aria-label={`Take ${p.name} out`} onClick={()=>onChange(ids.filter(id => id !== p.id))}><PokemonSprite species={p.species} size={44} isShiny={p.isShiny}/><Icon name="x-circle" size={16}/></button>
+                : <span key={i} className="slot" data-empty={true}/>)}
+            </div>
+          )}
+          <input type="search" value={look.text} onChange={e=>{ setLook({...look, text: e.target.value}); setCount(TEAM_PAGE); }} aria-label="Search your Box" placeholder="Name or species"/>
+          <QuickFilters look={look} shiny={roster.some(p => p.isShiny)} onChange={next=>{ setLook(next); setCount(TEAM_PAGE); }}/>
+        </div>
+        <div className="filters-body">
+          {list.length === 0 && <p className="hint" style={{padding:"16px 0",margin:0}}>Nobody matches.</p>}
+          <ul className="picker-list">
+            {list.slice(0, count).map(p => {
+              const on = rest.includes(p.id), alone = !on && !window.DreamTeam.together([...rest.map(id => byId.get(id).species), p.species]), full = !out && !on && ids.length >= size, n = gains.get(p.id);
+              return (
+                <li key={p.id}>
+                  <button aria-pressed={out ? undefined : on} disabled={alone || full || !!out && on} onClick={()=>tap(p)}>
+                    <PokemonSprite species={p.species} size={42} isShiny={p.isShiny}/>
+                    <span className="member-name"><b><NameLv p={p}/></b><small>{alone ? "Only one legendary in each team" : on && out ? "Already on your team" : p.name !== p.species ? p.species : p.mainSkill}</small></span>
+                    {on ? <Icon name="check-fat" size={20}/> : n !== undefined && !alone && <span className="picker-gain" data-up={n >= 50 || undefined}>{n >= 50 ? "+" : n <= -50 ? "−" : ""}{roughly(Math.abs(n))}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {list.length > count && <button className="btn quiet wide" style={{marginTop:10}} onClick={()=>setCount(count + TEAM_PAGE)}>Show more ({shortNumber(list.length - count)} left)</button>}
+        </div>
+        <div className="picker-foot">
+          <p className="hint">{out ? "How much strength a day your team would gain or lose with each one." : ids.length >= size ? "Your team is complete. Take someone out to add another." : "The number is the strength a day each one would add."}</p>
+          <button className={old ? "btn quiet wide" : "btn wide"} onClick={()=>leave()}>{old ? "Cancel" : "Done"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+const TEAM_PAGE = 40;
+
+// What their team does well and what it lacks, one line each
+function TeamNotes({team, byId, adds, by, events, sunday}) {
+  const members = team.members.filter(m => byId.has(m.id)), name = m => byId.get(m.id).name, all = members.length, favorite = members.filter(m => m.favorite).length, boosted = members.filter(m => m.boosted).length;
+  const healers = members.filter(m => m.does && m.does.kind === "energy").map(name), meals = Math.round(team.menu.reduce((t, d) => t + d.times, 0) * 10) / 10;
+  const least = all > 1 && [...members].sort((a, b) => adds[a.id] - adds[b.id])[0];
+  const notes = [
+    ["favorite", favorite >= all / 2, `${favorite} of ${all} have a favorite berry`, favorite >= all / 2 ? "" : "The favorites count double on this island."],
+    ["energy", !team.tired, team.tired ? "Nobody here restores the team's energy" : healers.length ? `${window.SleepEvents.listed(healers)} can restore the team's energy` : "The team restores its own energy", team.tired ? "The estimate already counts them slowing down." : ""],
+    ["meals", meals >= 2, meals >= 2.95 ? `Cooks all 3 meals ${sunday ? "on Sunday" : "a day"}` : meals > 0 ? `Cooks ${meals} of 3 meals ${sunday ? "on Sunday" : "a day"}` : "Not enough ingredients for a full recipe", meals < 2 ? "Someone who finds more ingredients would help." : ""],
+    events && ["event", boosted > 0, boosted ? `${boosted} with the event's bonus` : "Nobody gets the event's bonus", ""],
+    least && ["least", null, `${name(least)} adds the least: ${roughly(Math.max(0, adds[least.id] * by))} strength ${sunday ? "on Sunday" : "a day"}`, ""],
+  ].filter(Boolean);
+  return (
+    <ul className="team-notes">
+      {notes.map(([key, good, text, more]) => (
+        <li key={key} data-good={good === null ? undefined : good}><Icon name={good === null ? "info" : good ? "check-fat" : "warning"} size={18}/><span><b>{text}</b>{more && <small>{more}</small>}</span></li>
+      ))}
+    </ul>
+  );
+}
+
+// Their total beside the strongest team's
+function TeamVersus({total, best, byId, ids}) {
+  const top = Math.max(total, best.total), v = total / best.total - 1, missing = best.members.filter(m => !ids.includes(m.id) && byId.has(m.id));
+  const bar = (name, n, kind) => <li data-kind={kind}><span>{name}</span><b>{roughly(n)}</b><span className="versus-bar" aria-hidden="true"><span style={{width:`${n / top * 100}%`}}/></span></li>;
+  return (
+    <div className="team-versus">
+      <ul>{bar("My team", total, "mine")}{bar("Strongest team", best.total)}</ul>
+      <p><b>{missing.length === 0 ? "You already use the best team" : `${versusText(v)} than your strongest team`.replace("strong than", "strong as")}</b></p>
+      {missing.length > 0 && <div className="versus-missing"><span>Not on yours:</span><TeamFaces members={missing} byId={byId} size={34}/></div>}
+    </div>
+  );
+}
+
+// The changes of one Pokémon that add the most, each with its button
+const CHANGES_SHOWN = 3, CHANGE_WORTH = 0.01; // under 1% it's smaller than the estimate's own error
+const apart = list => list.reduce((all, o) => all.some(x => x.id === o.id || x.out === o.out) ? all : [...all, o], []); // not the same one twice, in or out
+function TeamChanges({check, by, byId, sunday, onChange}) {
+  const ids = check.ids, open = check.seats.find(s => s.out === null), when = sunday ? "on Sunday" : "a day";
+  const options = (open ? open.options.slice(0, CHANGES_SHOWN).map(o => ({out: null, ...o})) : apart(check.seats.flatMap(s => s.options.slice(0, 2 * CHANGES_SHOWN).map(o => ({out: s.out, ...o}))).filter(o => o.strength > check.team.total * CHANGE_WORTH).sort((a, b) => b.strength - a.strength)).slice(0, CHANGES_SHOWN))
+    .filter(o => byId.has(o.id) && (!o.out || byId.has(o.out)));
+  return (
+    <section className="card" aria-label="Changes that help">
+      <h2 className="card-title">{open ? "Who to add" : "Changes that help"}</h2>
+      {options.length === 0 ? <p className="hint" style={{fontSize:14}}>{open ? "Nobody else in your Box can join." : "No single change from your Box makes it clearly stronger."}</p> : (
+        <ul className="team-changes">
+          {options.map(o => {
+            const p = byId.get(o.id), was = o.out && byId.get(o.out);
+            return (
+              <li key={(o.out || "") + o.id}>
+                <span className="change-faces">{was && <React.Fragment><PokemonSprite species={was.species} size={34} isShiny={was.isShiny}/><Icon name="arrow-right" size={14}/></React.Fragment>}<PokemonSprite species={p.species} size={42} isShiny={p.isShiny}/></span>
+                <span className="change-text"><b>{was ? `${p.name} in for ${was.name}` : p.name}</b><span>{o.strength >= 0 ? "+" : "−"}{roughly(Math.abs(o.strength * by))} strength {when}</span></span>
+                <button className="btn quiet" aria-label={was ? `Change ${was.name} for ${p.name}` : `Add ${p.name}`} onClick={()=>onChange(was ? ids.map(id => id === o.out ? o.id : id) : [...ids, o.id])}>{was ? "Change" : "Add"}</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {options.length > 1 && <p className="hint" style={{fontSize:14,marginTop:8}}>Each one counts on its own: after one, the others change.</p>}
+    </section>
+  );
+}
+
+// What a team cooks, with each recipe's level to type
+function TeamMenu({team, sunday, week, onSave}) {
+  return (
+    <section aria-label="Menu" className="card" style={{marginTop:16}}>
+      <h2 className="card-title">What it cooks</h2>
+      {team.menu.length === 0 && <p className="hint" style={{fontSize:14}}>Not enough ingredients for a full recipe. Its strength is all from berries and skills.</p>}
+      {team.menu.map(d => (
+        <div key={d.name} className="menu-dish">
+          <DishPicture name={d.name} size={48}/>
+          <span style={{flex:1,minWidth:0}}>
+            <b style={{display:"block",lineHeight:1.25}}>{d.name}</b>
+            <span style={{color:"var(--text-secondary)"}}>{howOften(d.times, sunday).replace(/^./, c => c.toUpperCase())}{d.needsPotSkill ? ", when a skill makes the pot bigger" : ""}</span>
+          </span>
+          <label>Lv. <LevelInput aria-label={`Your level for ${d.name}`} value={week.recipeLevels[d.name]} placeholder={String(d.level)}
+            onSave={v=>{ const {[d.name]: _, ...rest} = week.recipeLevels; onSave({recipeLevels: v ? {...rest, [d.name]: v} : rest}); }}/></label>
+        </div>
+      ))}
+      {team.menu.length > 0 && <p className="hint" style={{fontSize:14,marginTop:8}}>{team.menu.length > 1 ? "Save ingredients for the first ones: they add the most. " : ""}If a dish has another level in your game, set it here.</p>}
+    </section>
+  );
+}
+
 function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, group}) {
   const [week, setWeek] = useState(openWeek);
   useEffect(() => {
@@ -4707,8 +4908,8 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const edit = () => { before.current = week; setEditing(true); };
   const chose = useRef(false); // they chose this week's island or dish here, so the Board has them too
   // Choosing which dish to look at doesn't need a new search
-  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, areaBonus, have, keep: keptForever, estimates, ...asked} = week;
-  const goal = savedGoal === "dish" ? "dish" : "strength", forStrength = goal === "strength";
+  const {dish, team: teamKind, campUntil, skipEvent, skipEvents, goal: savedGoal, areaBonus, have, keep: keptForever, estimates, mine: savedMine, ...asked} = week;
+  const goal = savedGoal === "dish" ? "dish" : "strength", forStrength = goal === "strength", onMine = savedGoal === "mine"; // theirs is compared with the strongest
   const camp = campOn(week);
   // Events count by themselves where they apply, unless they're turned off
   const {here, away} = weekEvents(week.island), counted = here.filter(e => !eventOff(week, e.id));
@@ -4717,6 +4918,11 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const {plan: found, busy, more, error} = useDreamTeam(roster, question, ready);
   const bonus = areaOf(week, week.island), by = withArea(week, week.island);
   const plan = React.useMemo(() => found && {...found, options: found.options.map(o => ({...o, teams: tidyTeams((o.teams || []).map(t => teamWithArea(by, t)), forStrength)}))}, [found, by, forStrength]);
+  const mine = (savedMine || []).filter(id => roster.some(p => p.id === id)).slice(0, window.DreamTeam.TEAM_SIZE);
+  const {found: check, busy: checking} = useTeamCheck(roster, question, mine, ready && forStrength && (onMine || mine.length > 0));
+  const [picking, setPicking] = useState(null), [undo, setUndo] = useState(null), [openMember, setOpenMember] = useState(""); // picking: the spot being filled; undo: the five before a change made for them
+  const setMine = (ids, patch) => { setUndo(null); change({...patch, mine: ids}); };
+  const swapMine = (ids, patch) => { setMine(ids, patch); setUndo({ids: mine, now: ids}); };
   // A Candy Boost that is on or about to start is chosen by itself
   const [boostPick, setBoostPick] = useState(raiseBoost), setBoostKind = k => { raiseBoost = k; setBoostPick(k); };
   const boostKind = boostPick ?? (window.SleepEvents.candyBoost(window.SleepEvents.gameDay())?.kind || "");
@@ -4730,9 +4936,11 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const teamTop = useRef(null);
   // Events for some helpers only, which are the ones with a team of their own
   const eventNames = counted.filter(e => (e.bonus.rules || []).some(r => r.types || r.species || r.specialties)).map(e => e.name).join(" and ");
+  const best = forStrength ? teams.find(t => t.kinds.includes("best")) : null, checked = check && check.team && sameFive(check.ids, mine) ? teamWithArea(by, check.team) : null;
   useEffect(() => { // for Home
-    if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), versus: team.versusBest || 0, total: sunday ? 0 : team.plain.total, berries: team.plain.berries, skills: team.plain.skills, event: team.plain.event, events: counted.map(e => e.name).join(" and "), members: team.members.map(({id, boosted}) => ({id, boosted}))}));
-  }, [team, busy]);
+    if (onMine) { if (checked && best && !busy && !checking) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: "", name: "My team", versus: check.team.total / best.plain.total - 1, total: sunday ? 0 : check.team.total, berries: check.team.berries, skills: check.team.skills, event: check.team.event, events: counted.map(e => e.name).join(" and "), members: checked.members.map(({id, boosted}) => ({id, boosted}))})); }
+    else if (team && !busy) store.set(TEAM_KEY, JSON.stringify({island: week.island, meal: week.meal, dish: option.dish || "", name: teamName(team, eventNames, forStrength), versus: team.versusBest || 0, total: sunday ? 0 : team.plain.total, berries: team.plain.berries, skills: team.plain.skills, event: team.plain.event, events: counted.map(e => e.name).join(" and "), members: team.members.map(({id, boosted}) => ({id, boosted}))}));
+  }, [team, busy, onMine, check, checking]);
 
   if (roster.length === 0) return (
     <div className="narrow">
@@ -4747,7 +4955,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   const pick = (o, t) => {
     change({dish: o.dish || "", team: t.kinds[0]});
     // On a phone the team is below the list
-    if (window.innerWidth < 1100) setTimeout(() => teamTop.current?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}), 60);
+    if (window.innerWidth < 1100) setTimeout(() => teamTop.current?.scrollIntoView({block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}), 60);
   };
   const keep = list => change({dish: option.dish || "", team: list.length ? "yours" : "best", kept: {...week.kept, [option.dish || ""]: list}});
   const favorites = !island ? [] : needsBerries ? week.berries.filter(Boolean) : island.berries;
@@ -4755,12 +4963,13 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
   // Their island on the Board, when it isn't this one
   const theirs = group.info?.island, other = GAME.islands[theirs] && theirs !== week.island ? theirs : "";
   const pill = {padding:"8px 14px",borderRadius:"var(--radius-pill)",fontSize:14,fontWeight:700,background:"var(--surface-alt)",border:"1px solid var(--border-strong)",color:"var(--text-primary)"};
+  const mineApart = forStrength && !!checked && !!best && mine.length === window.DreamTeam.TEAM_SIZE && !teams.some(t => sameFive(t.members.map(m => m.id), mine));
   const passed = team?.passed && byId.get(team.passed.id);
   const listNames = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
 
   const [conditions] = useState(conditionsOpen);
   const conditionsText = [sunday ? "Sunday" : "Monday to Saturday", camp && "camp ticket", ...counted.map(e => e.name)].filter(Boolean).join(" · ") + (here.length > counted.length ? ` · ${here.length - counted.length} event off` : "");
-  const showing = ready && !editing && !!team;
+  const open = ready && !editing, showing = open && !onMine && !!team, showingMine = open && onMine;
   const busyStyle = {opacity:busy?0.55:1,transition:"opacity .15s"};
   // What the estimate leaves out, said only when it applies
   const notCounted = ["ingredients already in your bag", bonus === null && "your area bonus (not typed yet)", !camp && "a camp ticket",
@@ -4768,9 +4977,9 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
 
   return (
     <div className="dt-page">
-      <PageHead title="Dream Team">{forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</PageHead>
+      <PageHead title="Dream Team">{onMine ? "The five you're using, and how they do this week" : forStrength ? "The teams that give Snorlax the most strength this week" : "The biggest dishes you can cook this week, with teams for each"}</PageHead>
 
-      <div className={showing ? "dt-cols" : undefined}>
+      <div className={showing || showingMine ? "dt-cols" : undefined}>
       <div>
       <section aria-label="This week" className={"card" + (editing || !ready ? " dt-editing" : "")} style={{marginBottom:16}}>
         {editing || !ready ? (
@@ -4798,9 +5007,9 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
                 <button className="btn quiet" style={{minHeight:44,padding:"8px 14px",fontSize:14}} onClick={()=>change(groupPatch({island: other}))}>Use it</button>
               </div>
             )}
-            <div className="chips seg" role="group" aria-label="What to look for" style={{marginTop:14,marginBottom:0}}>
-              {[["strength", "Strongest team"], ["dish", "Biggest dish"]].map(([v, label]) => (
-                <button key={v} className="chip" style={{flex:"1 1 0"}} aria-pressed={goal===v} onClick={()=>change({goal: v, team: ""})}>{label}</button>
+            <div className="chips seg dt-switch" role="group" aria-label="What to look for" style={{marginTop:14,marginBottom:0}}>
+              {[["strength", "Strongest team", "barbell"], ["dish", "Biggest dish", "cooking-pot"], ["mine", "My team", "user"]].map(([v, label, icon]) => (
+                <button key={v} className="chip" aria-pressed={(onMine ? "mine" : goal)===v} onClick={()=>{ setUndo(null); setOpenMember(""); change({goal: v, team: ""}); }}><Icon name={icon} size={18}/>{label}</button>
               ))}
             </div>
             <details className="conditions" open={conditions} onToggle={e=>{ conditionsOpen = e.currentTarget.open; }}>
@@ -4845,9 +5054,109 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
           Your team couldn't be calculated. Reload the app and try again.
         </div>
       )}
-      {ready && !editing && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>{forStrength ? "Finding your strongest teams…" : "Finding your biggest dishes…"}</div>}
+      {ready && !editing && !onMine && !plan && busy && <div role="status" style={{textAlign:"center",padding:40,color:"var(--text-secondary)"}}>{forStrength ? "Finding your strongest teams…" : "Finding your biggest dishes…"}</div>}
+
+      {showing && (
+        <section className="dt-choose" aria-label={forStrength ? "Teams to compare" : "Your biggest dishes"} aria-busy={!!busy} style={busyStyle}>
+          {forStrength || !option.dish ? (
+            <React.Fragment>
+              {!forStrength && <p className="heads-up-note">No team from your Box can supply a full recipe by itself. These are your strongest teams.</p>}
+              <h2 className="bar">{teams.length > 1 || mineApart ? "Teams to compare" : "Only one team"}</h2>
+              <TeamPicks teams={teams} team={team} byId={byId} events={eventNames} sunday={sunday} forStrength mine={mine} label="Teams" onPick={t=>pick(option, t)}>
+                {mineApart && <TeamPick name="My team" members={checked.members} byId={byId} share={checked.total / best.total} value={lessText(checked.total / best.total - 1)} said={`${versusText(checked.total / best.total - 1)} than the best`.replace("strong than", "strong as")} on={false} onPick={()=>change({goal: "mine"})}/>}
+              </TeamPicks>
+            </React.Fragment>
+          ) : (
+            <React.Fragment>
+              <h2 className="bar">Your biggest dishes</h2>
+              <div className="dish-picks">
+                {options.map(o => {
+                  const on = o === option, first = o.teams.find(t => t.kinds.includes("best")) || o.teams[0];
+                  return (
+                    <section key={o.dish} className="dish-pick" data-on={on || undefined} aria-label={o.dish}>
+                      <button aria-pressed={on} onClick={()=>pick(o, o.teams[0])}>
+                        <DishPicture name={o.dish} size={60}/>
+                        <span className="dish-pick-text">
+                          <b>{o.dish}</b>
+                          <small>{howOften(first.times, sunday).replace(/^./, c => c.toUpperCase())} · {roughly(first.total)} strength</small>
+                          {o.needsPotSkill && <small>Only when a skill makes the pot bigger</small>}
+                          {!(on && o.teams.length > 1) && <TeamFaces members={first.members} byId={byId} size={32}/>}
+                        </span>
+                      </button>
+                      {on && o.teams.length > 1 && <TeamPicks teams={o.teams} team={team} byId={byId} events={eventNames} sunday={sunday} mine={mine} label={`Teams for ${o.dish}`} onPick={t=>pick(o, t)}/>}
+                    </section>
+                  );
+                })}
+              </div>
+            </React.Fragment>
+          )}
+          {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,margin:"10px 0 0"}}>Looking for other teams…</p>}
+          {forStrength && !week.recipeLevel && <p className="hint" style={{fontSize:14,margin:"10px 0 0"}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
+        </section>
+      )}
 
       </div>
+
+      {showingMine && mine.length === 0 && (
+        <div className="dt-team">
+          <Empty title="Which team are you using?" action="Choose my team" onAction={()=>setPicking(0)} other={best && ["Start with the strongest team", ()=>swapMine(best.members.map(m => m.id))]}>Put in the five you have in the game. You'll see their strength, what they lack and which changes help.</Empty>
+        </div>
+      )}
+      {showingMine && mine.length > 0 && (
+        <div className="dt-team" aria-busy={checking} style={{opacity:checking?0.6:1,transition:"opacity .15s"}}>
+          {undo && <div role="status" className="team-undo"><Icon name="check-fat" size={18}/><span>Your team changed.</span>{undo.ids.length > 0 && <button className="btn quiet" onClick={()=>setMine(undo.ids)}>Undo</button>}</div>}
+          <section className="card team-sum" aria-label="Strength">
+            <div className="faces team-slots">
+              {Array.from({length: window.DreamTeam.TEAM_SIZE}, (_, i) => byId.get(mine[i])).map((p, i) => p
+                ? <button key={p.id} className="slot" aria-label={`Change ${p.name}`} onClick={()=>setPicking(i)}><PokemonSprite species={p.species} size={52} isShiny={p.isShiny}/><Icon name="pencil-simple" size={12}/></button>
+                : <button key={i} className="slot" data-empty={true} aria-label="Add someone to your team" onClick={()=>setPicking(mine.length)}><Icon name="plus" size={20}/></button>)}
+            </div>
+            {checked ? (
+              <React.Fragment>
+                <p className="total"><Icon name="barbell" size={26}/> {roughly(checked.total)} <small>strength {sunday ? "on Sunday" : "a day"}</small></p>
+                <StrengthParts {...checked.plain} eventName={counted.map(e => e.name).join(" and ")} bonus={bonus} island={week.island} onPlan={inPlan(week.island) ? onGoPlan : undefined}/>
+                {!inPlan(week.island) && <AreaBonus island={week.island} week={week} onSave={change}/>}
+              </React.Fragment>
+            ) : check === false ? <p role="alert">Your team couldn't be calculated. Reload the app and try again.</p> : <p role="status" className="hint">Looking at your team…</p>}
+          </section>
+          {checked && (
+            <section className="card" aria-label="How it does" style={{marginBottom:12}}>
+              <h2 className="card-title">How it does</h2>
+              {best && !busy ? <TeamVersus total={checked.total} best={best} byId={byId} ids={mine}/> : <p role="status" className="hint" style={{fontSize:14}}>Finding your strongest team to compare…</p>}
+              <TeamNotes team={checked} byId={byId} adds={check.adds} by={by} events={eventNames} sunday={sunday}/>
+            </section>
+          )}
+          {checked && <TeamChanges check={check} by={by} byId={byId} sunday={sunday} onChange={swapMine}/>}
+        </div>
+      )}
+      {showingMine && checked && (
+        <div className="dt-more" aria-busy={checking} style={{opacity:checking?0.6:1,transition:"opacity .15s"}}>
+          <h2 className="bar">What each one brings</h2>
+          <ul className="card members">
+            {checked.members.filter(m => byId.has(m.id)).map(m => (
+              <MemberRow key={m.id} member={m} pokemon={byId.get(m.id)} open={openMember === m.id} onToggle={()=>setOpenMember(openMember === m.id ? "" : m.id)}>
+                <p className="member-adds">Without {byId.get(m.id).name}, your team loses <b>{roughly(Math.max(0, check.adds[m.id] * by))}</b> strength {sunday ? "on Sunday" : "a day"}.</p>
+                <div className="dt-tools three">
+                  <button className="chip" aria-label={`Change ${byId.get(m.id).name}`} onClick={()=>setPicking(mine.indexOf(m.id))}><Icon name="arrows-left-right" size={19}/> Change</button>
+                  <button className="chip" aria-label={`Take ${byId.get(m.id).name} out`} onClick={()=>swapMine(mine.filter(id => id !== m.id))}><Icon name="x-circle" size={19}/> Take out</button>
+                  <button className="chip" aria-label={`Open ${byId.get(m.id).name}`} onClick={()=>onOpen(m.id)}><Icon name="info" size={19}/> Details</button>
+                </div>
+              </MemberRow>
+            ))}
+          </ul>
+          {check.steps.some(s => byId.has(s.id)) && (
+            <section aria-label="Who to raise on it" style={{marginTop:20}}>
+              <h2 className="bar">Who to raise on it</h2>
+              <ul className="raise-list" style={listStyle}>
+                {check.steps.filter(s => byId.has(s.id)).slice(0, CHANGES_SHOWN).map(s => <RaiseRow key={s.id + s.kind} step={s} pokemon={byId.get(s.id)} gain={<React.Fragment><Icon name="barbell" size={15} style={{verticalAlign:"-2px"}}/> {`+${roughly(s.gain * by)} strength ${sunday ? "on Sunday" : "a day"}`}</React.Fragment>} more={[s.kind === "candy" && `${shortNumber(s.shards)} Dream Shards.`]} onOpen={onOpen} onDone={onDone}/>)}
+              </ul>
+            </section>
+          )}
+          <TeamMenu team={checked} sunday={sunday} week={week} onSave={change}/>
+          <p className="hint" style={{fontSize:14,lineHeight:1.5,margin:"16px 0"}}>Estimates assume a full night's sleep{sunday ? " and count what the team saves during the week" : ""}. Not counted: {listNames(notCounted)}.</p>
+        </div>
+      )}
+      {picking !== null && <TeamPicker roster={roster} ids={mine} seat={picking} check={check} by={by} onChange={ids=>setMine(ids)} onClose={()=>setPicking(null)}/>}
 
       {showing && (
         <div className="dt-team" aria-busy={!!busy} style={busyStyle}>
@@ -4859,17 +5168,19 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
             {kept.length > 0 && <button className="btn quiet" onClick={()=>keep([])} style={{minHeight:44,padding:"8px 14px",fontSize:14}}>Back to the best team</button>}
           </div>
           <TeamStrength team={team} sunday={sunday} bonus={bonus} island={week.island} events={counted.map(e => e.name).join(" and ")} onPlan={onGoPlan} week={week} onSave={change}><TeamFaces members={members} byId={byId} size={52}/></TeamStrength>
+          {sameFive(ids, mine) ? <p className="team-used"><Icon name="check-fat" size={18}/> This is the team you're using</p>
+            : <button className="btn quiet wide team-use" onClick={()=>swapMine(ids, {goal: "mine", team: ""})}><Icon name="user" size={18}/> Use as my team</button>}
           {team.tired && (
             <div style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:10}}>
               Nobody here restores the team's energy. The estimate already counts them slowing down.
             </div>
           )}
-          {members.map(m => (
-            <DreamMember key={m.id} member={m} pokemon={byId.get(m.id)} byId={byId} sunday={sunday} onOpen={()=>onOpen(m.id)}
+          <ul className="card members">{members.map(m => (
+            <DreamMember key={m.id} open={openMember === m.id} onToggle={()=>setOpenMember(openMember === m.id ? "" : m.id)} member={m} pokemon={byId.get(m.id)} byId={byId} sunday={sunday} onOpen={()=>onOpen(m.id)}
               onPin={()=>keep(m.locked ? kept.filter(x => x !== m.id) : [...kept, m.id])}
               onLeaveOut={()=>change({excluded: [...week.excluded, m.id]})}
               onSwap={id=>keep(ids.map(x => x === m.id ? id : x))}/>
-          ))}
+          ))}</ul>
           {passed && (
             <p className="hint" style={{fontSize:14,margin:"0 0 12px",lineHeight:1.5}}>
               {passed.name} would score a little higher, but {team.passed.berry} isn't a favorite berry this week, so it was left out.
@@ -4892,61 +5203,7 @@ function DreamTeamView({roster, onGoAdd, onOpen, onGoPlan, onGoDishes, onDone, g
       )}
       {showing && (
         <div className="dt-more" aria-busy={!!busy} style={busyStyle}>
-          {forStrength ? (
-            <React.Fragment>
-              <h2 className="bar">{teams.length > 1 ? "Teams to compare" : "Only one team"}</h2>
-              <div className="team-rows" role="group" aria-label="Teams" style={{marginBottom:14}}>
-                {teams.map(t => <TeamRow key={t.kinds[0]} team={t} on={t === team} byId={byId} events={eventNames} sunday={sunday} forStrength onPick={()=>pick(option, t)}/>)}
-              </div>
-              {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
-              {!week.recipeLevel && <p className="hint" style={{fontSize:14,marginBottom:16}}>Recipes count as Lv. {window.DreamTeam.USUAL_LEVEL} until you set yours in Change week. It can change which team wins.</p>}
-            </React.Fragment>
-          ) : option.dish ? (
-            <React.Fragment>
-              <h2 className="bar">Your biggest dishes</h2>
-              {options.map(o => (
-                <section key={o.dish} className="card dish-teams" aria-label={o.dish}>
-                  <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:8}}>
-                    <DishPicture name={o.dish} size={64}/>
-                    <div style={{flex:1,minWidth:0}}>
-                      <h3 className="display" style={{fontSize:16,fontWeight:700,lineHeight:1.25}}>{o.dish}</h3>
-                      <div style={{fontSize:14,color:"var(--text-secondary)"}}>{o.size} ingredients · {shortNumber(o.value)} base strength</div>
-                      {o.needsPotSkill && <div style={{fontSize:14,color:"var(--text-secondary)"}}>Only when a skill makes the pot bigger</div>}
-                    </div>
-                  </div>
-                  <div className="team-rows" role="group" aria-label={`Teams for ${o.dish}`}>
-                    {o.teams.map(t => <TeamRow key={t.kinds[0]} team={t} on={t === team} byId={byId} events={eventNames} sunday={sunday} onPick={()=>pick(o, t)}/>)}
-                  </div>
-                </section>
-              ))}
-              {more && <p role="status" className="hint" style={{textAlign:"center",fontSize:14,marginBottom:16}}>Looking for other teams…</p>}
-            </React.Fragment>
-          ) : (
-            <div style={{background:"var(--warn-bg)",border:"1px solid var(--warn)",color:"var(--warn)",borderRadius:"var(--radius-control)",padding:"12px 14px",fontSize:14,marginBottom:16}}>
-              No team from your Box can supply a full recipe by itself. These are your strongest teams.
-              <div className="team-rows" style={{marginTop:10}}>
-                {teams.map(t => <TeamRow key={t.kinds[0]} team={t} on={t === team} byId={byId} events={eventNames} sunday={sunday} onPick={()=>pick(option, t)}/>)}
-              </div>
-            </div>
-          )}
-          {forStrength && (
-            <section aria-label="Menu" className="card" style={{marginTop:16}}>
-              <h2 className="card-title">What it cooks</h2>
-              {team.menu.length === 0 && <p className="hint" style={{fontSize:14}}>Not enough ingredients for a full recipe. Its strength is all from berries and skills.</p>}
-              {team.menu.map(d => (
-                <div key={d.name} className="menu-dish">
-                  <DishPicture name={d.name} size={48}/>
-                  <span style={{flex:1,minWidth:0}}>
-                    <b style={{display:"block",lineHeight:1.25}}>{d.name}</b>
-                    <span style={{color:"var(--text-secondary)"}}>{howOften(d.times, sunday).replace(/^./, c => c.toUpperCase())}{d.needsPotSkill ? ", when a skill makes the pot bigger" : ""}</span>
-                  </span>
-                  <label>Lv. <LevelInput aria-label={`Your level for ${d.name}`} value={week.recipeLevels[d.name]} placeholder={String(d.level)}
-                    onSave={v=>{ const {[d.name]: _, ...rest} = week.recipeLevels; change({recipeLevels: v ? {...rest, [d.name]: v} : rest}); }}/></label>
-                </div>
-              ))}
-              {team.menu.length > 0 && <p className="hint" style={{fontSize:14,marginTop:8}}>{team.menu.length > 1 ? "Save ingredients for the first ones: they add the most. " : ""}If a dish has another level in your game, set it here.</p>}
-            </section>
-          )}
+          {forStrength && <TeamMenu team={team} sunday={sunday} week={week} onSave={change}/>}
           {option.dish && (
             <section aria-label="Ingredients" className="card" style={{marginTop:16}}>
               <h2 className="card-title">For {option.dish}</h2>
@@ -5229,7 +5486,7 @@ function WhoCanGoView({roster, onBack, onOpen, onCompare, notify}) {
   const small = roster.length < 5, checked = small || plan && !plan.partial, keep = (week.keep || []).filter(id => roster.some(p => p.id === id));
   const found = React.useMemo(() => {
     if (!checked) return null;
-    const used = [...keep, ...(week.nap || []).map(s => s.id), ...Object.values(week.kept || {}).flat(), ...(store.json(TEAM_KEY)?.members || []).map(m => m.id), ...keptRaises().flatMap(r => [...(r.team || []), ...(r.steps || []).map(s => s.id)]),
+    const used = [...keep, ...(week.nap || []).map(s => s.id), ...Object.values(week.kept || {}).flat(), ...(week.mine || []), ...(store.json(TEAM_KEY)?.members || []).map(m => m.id), ...keptRaises().flatMap(r => [...(r.team || []), ...(r.steps || []).map(s => s.id)]),
       ...(small ? [] : [...plan.islands.flatMap(i => Object.values(i.teams).flat()), ...plan.builds.map(b => b.id)])];
     return window.Formulas.canGo(roster, new Set(used));
   }, [roster, checked, plan, week]);

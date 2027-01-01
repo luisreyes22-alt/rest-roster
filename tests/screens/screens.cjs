@@ -243,16 +243,74 @@ test("Dream Team: the same five kept and best are one team, conditions are folde
     await best.getByText("Strongest team", { exact: true }).waitFor();
     assert.strictEqual(await page.getByRole("group", { name: "Cooking day" }).isVisible(), false);
     await raise.locator("li").first().waitFor();
-    assert.ok((await page.locator(".dt-team .faces").first().boundingBox()).y < 480, "the team starts too low");
-    for (let i = 0; i < 5; i++) { await page.locator(".member").getByRole("button", { name: /^Keep / }).first().click(); await page.waitForFunction(n => document.querySelectorAll(".kept").length === n && !document.querySelector(".dt-team[aria-busy=true]"), i + 1); }
+    assert.ok((await page.locator(".team-pick[aria-pressed=true] .faces").boundingBox()).y < 480, "the team starts too low");
+    for (let i = 0; i < 5; i++) { for (const row of await page.locator(".member").all()) { if (await row.locator(".kept").count()) continue; if (await row.locator(".member-top").getAttribute("aria-expanded") === "false") await row.locator(".member-top").click(); break; } await page.locator(".member").getByRole("button", { name: /^Keep / }).first().click(); await page.waitForFunction(n => document.querySelectorAll(".kept").length === n && !document.querySelector(".dt-team[aria-busy=true]"), i + 1); }
     await best.getByText("You already use the best team").waitFor();
-    assert.strictEqual(await page.locator(".team-row", { hasText: "Strongest team" }).count(), 0);
+    assert.strictEqual(await page.locator(".team-pick", { hasText: "Strongest team" }).count(), 0);
     await page.getByRole("button", { name: "Biggest dish", exact: true }).click();
     await best.getByText("Best for this dish").waitFor();
     await raise.locator("li").first().waitFor();
     await looksRight(page);
   });
 });
+
+test("Dream Team: My team is put in by hand, analyzed, changed and undone, and stays", async t => {
+  for (const size of ["phone, light", "small phone, dark", "computer, light"]) await open(t, { size, at: "#team" }, async page => {
+    const team = async () => (await saved(page, "pks_week_v1")).mine, strong = async () => numbers(await page.locator(".team-sum .total").innerText())[0];
+    const settled = () => page.waitForFunction(() => document.querySelector(".team-notes") && !document.querySelector(".dt-team[aria-busy=true]"));
+    await page.getByRole("button", { name: "My team", exact: true }).click();
+    await page.getByRole("button", { name: "Choose my team" }).click();
+    const picker = page.getByRole("dialog"), rows = picker.locator(".picker-list button");
+    for (let i = 0; i < 5; i++) { await rows.nth(i + 8).click(); await picker.getByText(`${i + 1} of 5`).waitFor(); }
+    assert.ok(await rows.first().isDisabled(), "a sixth one could go in");
+    await looksRight(page);
+    await picker.getByRole("button", { name: "Done" }).click();
+    await picker.waitFor({ state: "detached" });
+    await settled();
+    const five = await team(), before = await strong();
+    assert.strictEqual(five.length, 5);
+    await page.getByText(/than your strongest team/).waitFor();
+    await looksRight(page);
+    const change = page.getByRole("region", { name: "Changes that help" }).getByRole("listitem").first(), more = numbers(await change.locator(".change-text").innerText())[0];
+    const was = await page.locator(".team-sum .total").innerText();
+    await change.getByRole("button").click();
+    await page.waitForFunction(was => { const now = document.querySelector(".team-sum .total"); return now && now.innerText !== was; }, was);
+    await settled();
+    assert.ok(Math.abs(await strong() - before - more) <= 1100, `${before} + ${more} is ${await strong()}`);
+    await page.getByRole("button", { name: "Undo" }).click();
+    const kept = first => page.waitForFunction(([five, first]) => { const now = JSON.parse(localStorage.getItem("pks_week_v1")).mine; return now.length === 5 && (now[0] === five[0]) === first && five.slice(1).every(id => now.includes(id)); }, [five, first]);
+    await kept(true);
+    await page.locator(".team-slots .slot").first().click(); // change one: the most strength first, and it closes
+    await picker.locator(".picker-gain").first().waitFor();
+    await rows.first().click();
+    await picker.waitFor({ state: "detached" });
+    await kept(false);
+    await settled();
+    await page.locator(".member-top").first().click();
+    await page.getByText(/^Without /).waitFor();
+    await looksRight(page);
+    await page.getByRole("button", { name: "Strongest team", exact: true }).click(); // beside the recommended ones
+    await page.locator(".team-pick", { hasText: "My team" }).waitFor();
+    await page.getByRole("button", { name: "Use as my team" }).click();
+    await page.getByText("You already use the best team").waitFor();
+    await page.reload(); await enter(page);
+    await page.getByText("You already use the best team").waitFor();
+  });
+});
+
+test("in Spanish: My team has no English sentences", t => open(t, { at: "#team", week: { ...WEEK, goal: "mine", mine: BOX.slice(4, 9).map(p => p.id) } }, async page => {
+  await page.evaluate(() => { localStorage.setItem("pks_lang", "es"); });
+  await page.reload(); await enter(page);
+  await page.getByText("Cambios que ayudan").waitFor();
+  await page.locator(".member-top").first().click();
+  await page.locator(".team-slots .slot").first().click();
+  await page.locator(".picker-gain").first().waitFor();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByRole("button", { name: "Sacar a" }).first().click();
+  await page.getByText("A quién añadir").waitFor();
+  const left = (await page.evaluate(() => [...window.Spanish.missing])).filter(m => /\b(the|your|you|with|from|and|this|is|are|for|of|it|not|by|team|strength|change)\b/i.test(m));
+  assert.deepStrictEqual(left, []);
+}));
 
 test("Dishes: each dish with its five, what they find, and back to the same place", async t => {
   await open(t, { at: "#dishes" }, async page => {
