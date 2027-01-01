@@ -1280,7 +1280,7 @@ function useEventIslands(e, today, roster, week) {
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({eventIslands: bonuses, roster, week});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key, known]);
   return !ready || now?.error ? false : now || null;
 }
@@ -4099,11 +4099,13 @@ function CampSwitch({week, onChange}) {
   );
 }
 
+// Stops a search nobody waits for anymore. One stopped while its file is still loading says it failed, which isn't an answer.
+function stopWorker(worker) { if (worker) { worker.onerror = worker.onmessage = null; worker.terminate(); } }
 function useDreamTeam(roster, week, ready) {
   const [answer, setAnswer] = useState({});
   const worker = useRef(null);
   const request = useRef(0);
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => stopWorker(worker.current), []);
   useEffect(() => {
     if (!ready) { request.current++; setAnswer({}); return; }
     const id = ++request.current;
@@ -4138,7 +4140,7 @@ function useTeamCheck(roster, question, ids, ready) {
       worker.postMessage({game: GAME});
       worker.postMessage({check: ids, roster, week: question});
     }, 100);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [ask, roster, question]);
   return {found: !ask ? null : answer && answer.found, busy: !!ask && !mine};
 }
@@ -4173,7 +4175,7 @@ function useRaises(roster, week, wait, boost) {
       worker.postMessage({game: GAME});
       worker.postMessage({raise: true, roster, week: JSON.parse(ask)});
     }, 400);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [key, wait, known]);
   useEffect(() => { // for the week's photo
     if (known && now.team) window.dispatchEvent(new CustomEvent("pks-team-found", {detail: {island: week.island, meal: week.meal, total: now.total, berries: now.berries, skills: now.skills, event: now.event, team: now.team}}));
@@ -4200,7 +4202,7 @@ function useIslandPlan(roster, wait) { // wait: only what is already known
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({islandPlan: true, roster, week: JSON.parse(ask)});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key, wait, known]);
   return !ready || now?.error ? false : now;
 }
@@ -4228,7 +4230,7 @@ function useNapPicks(roster, wait) {
       worker.postMessage({game: GAME});
       worker.postMessage({napPicks: true, roster, week: JSON.parse(ask)});
     }, 400);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [key, wait, known]);
   return !ready || now?.error ? false : now && now.picks;
 }
@@ -4253,7 +4255,7 @@ function useNewcomers(roster, list) {
       worker.postMessage({game: GAME});
       worker.postMessage({newcomers: list, roster, week});
     }, 500);
-    return () => { clearTimeout(timer); worker?.terminate(); };
+    return () => { clearTimeout(timer); stopWorker(worker); };
   }, [ask, roster]);
   return !ready ? false : answer && answer.ask === ask && answer.roster === roster ? answer.found : null;
 }
@@ -5259,7 +5261,7 @@ function useDishTeams(roster, week, meal, wait) {
     worker.onerror = () => setAnswer({key, error: true});
     worker.postMessage({game: GAME});
     worker.postMessage({dishTeams: true, roster, week: JSON.parse(ask)});
-    return () => worker.terminate();
+    return () => stopWorker(worker);
   }, [key]);
   return now?.error ? false : now;
 }

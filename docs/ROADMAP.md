@@ -944,3 +944,5 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   five sub skills, hashed), then by species, each entry standing for only one. So several shinies of one species stay several (the owner has some).
   RP isn't in the mark because it changes with the level; it tells when the Box itself holds the same one twice. Nothing leaves the log
   without the player's tap, since it can also be a shiny they sent away. Several can be dated or removed at once.
+  Also fixed: on a slow device "Who to raise" could vanish from Dream Team until the app was reopened, because a search stopped while its file was
+  still loading reported an error, and that was kept as the answer (`stopWorker`).
