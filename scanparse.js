@@ -284,9 +284,23 @@ function ownedPatch(scan, owned, game) {
   return patch;
 }
 
+// "Lv. 25 Momo" is sometimes read as "Lv. 2" and "5 Momo", or "! Momo". A level under 10 that fits no species with
+// its RP and frequency, next to a name with something in front, is looked for among the ten it can be.
+function fixLevel(scan, game) {
+  const m = scan.level < 10 && String(scan.name || "").match(/^[^\p{L}\p{N}]*(\d?)[^\p{L}\p{N}]*\s+(\S.*)$/u);
+  if (!m || missing(scan).some(f => f !== "mainSkill")) return scan;
+  F.setGame(game);
+  const fits = level => Object.keys(game.species).some(n => fitsSpecies({ ...scan, level }, n, { 30: scan.ing30, 60: scan.ing60 }, game));
+  if (fits(scan.level)) return scan;
+  const could = (m[1] ? [+m[1]] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).map(d => scan.level * 10 + d).filter(fits);
+  return could.length === 1 ? { ...scan, level: could[0], name: m[2] } : scan;
+}
+
 // The same Pokemon seen again, even if its name was misread once.
 function sameScan(a, b) {
   const subs = SUB_FIELDS.filter(s => a[s] && b[s]);
+  // Same RP, nature and five subskills: one of the two levels was misread
+  if (a.rp === b.rp && a.nature && a.nature === b.nature && subs.length === 5 && subs.every(s => a[s] === b[s])) return true;
   if (a.rp === b.rp && a.nature && a.nature === b.nature && a.level === b.level && subs.filter(s => a[s] === b[s]).length >= 3) return true;
   if (norm(a.name) !== norm(b.name) || (a.rp !== b.rp && a.nature !== b.nature)) return false;
   return subs.length ? subs.every(s => a[s] === b[s]) : a.rp === b.rp;
@@ -334,7 +348,7 @@ function leftOut(rows, roster) {
 
 const SUB_FIELDS = ["sub10", "sub25", "sub50", "sub70", "sub80"];
 
-const api = { settleTwins, leftOut, OPTIONAL, parseDay, metSpot, metOn, byCard, matchCard, speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
+const api = { fixLevel, settleTwins, leftOut, OPTIONAL, parseDay, metSpot, metOn, byCard, matchCard, speciesNow, descendants, ING_FIELDS, ingredientsOf, guessSpecies, ownedPatch, sameScan, evolvedInto, evolutionPatch, norm, distance, pick, parseFrequency, parseRead, missing, emptySlots, matchRoster, patchFrom, changes, FIELDS };
 
 root.ScanParse = api;
 })(typeof self !== "undefined" ? self : globalThis);

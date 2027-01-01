@@ -271,3 +271,15 @@ test("two of the same species in a row are two: the words of their cards tell th
   assert.equal(sameCard(card, next), false);
   assert.equal(sameCard(card, null), false);
 });
+
+test("a level cut in two is put back together, and the Pokemon doesn't count twice", () => {
+  const scan = { name: "Fluff", level: 40, rp: 1692, frequency: "36 mins 52 secs", carryLimit: 25, mainSkill: "Charge Energy S", mainSkillLevel: 3, nature: "Hardy",
+    sub10: "Skill Trigger M", sub25: "Inventory Up S", sub50: "Helping Speed S", sub70: "Ingredient Finder S", sub80: "Sleep EXP Bonus" };
+  for (const name of ["0 Fluff", "'0 Fluff", "! Fluff"]) {
+    const cut = { ...scan, level: 4, name }, fixed = P.fixLevel(cut, game);
+    assert.deepEqual([fixed.level, fixed.name], [40, "Fluff"], name);
+    assert.ok(P.sameScan(scan, cut), "even if it couldn't be put back");
+  }
+  assert.equal(P.fixLevel(scan, game), scan);
+  assert.equal(P.fixLevel({ ...scan, level: 4, name: "7 Fluff" }, game).level, 4, "47 doesn't fit either");
+});

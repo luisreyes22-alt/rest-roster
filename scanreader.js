@@ -252,7 +252,7 @@
     if (p.noEffect) c.noEffect = true;
     for (const f of [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL]) if (p[f] != null) { const v = (c.votes[f] ||= {}); (v[p[f]] ||= { v: p[f], n: 0 }).n++; }
     const best = {};
-    for (const f of [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL]) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n); if (o.length) best[f] = o[0].v; }
+    for (const f of [...P.FIELDS, ...P.ING_FIELDS, ...P.OPTIONAL]) { const o = Object.values(c.votes[f] || {}).sort((a, b) => b.n - a.n || (f === "level" ? b.v - a.v : 0)); if (o.length) best[f] = o[0].v; }
     if (c.noEffect) best.noEffect = true;
     c.p = best;
     return c;
@@ -280,14 +280,14 @@
     const show = (src, w, h) => { canvas.width = W; canvas.height = Math.round(h * W / w); g.drawImage(src, 0, 0, W, canvas.height); return findBars(g.getImageData(0, 0, W, canvas.height).data, W, canvas.height); };
     const look = async bars => {
       pages++;
-      const p = await readPage(worker, canvas, bars, game);
+      const p = root.ScanParse.fixLevel(await readPage(worker, canvas, bars, game), game);
       return p.name && p.level && p.rp ? remember(found, p, canvas) : null;
     };
     // One that was on screen for a moment only. The card and the page could be of two different ones, mid-swipe:
     // it counts only if its numbers agree with each other, as they do for one real Pokemon.
     const glimpse = async ({ picture, bars }) => {
       pages++;
-      const P = root.ScanParse, p = await readPage(worker, picture, bars, game);
+      const P = root.ScanParse, p = P.fixLevel(await readPage(worker, picture, bars, game), game);
       if (p.name && p.level && p.rp && !P.missing(p).length && P.guessSpecies(p, game).length) remember(found, p, picture);
     };
     const lookUnder = async (c, bars) => {
