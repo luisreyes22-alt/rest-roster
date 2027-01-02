@@ -308,11 +308,15 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
 - **Fair score**: each number without that person's area bonus (1,550,000 with +55% is 1,000,000), to compare players on different
   islands. It shows once their bonus is typed, and it's only for reference: the highest Drowsy Power wins the week. It doesn't correct
   for favorite berries or for how strong each Box is.
-- **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with the day. When your log and
+- **Shiny Log**: a shiny you add, scan or mark in your Box goes into your log by itself, with its Date Met or, if it isn't known, asking if you found it today. When your log and
   your Box don't agree, **Your log and your Box** shows what to add and what to take out, all with one button and an Undo. Likely repeats come marked;
   a shiny that isn't in your Box anymore doesn't, and you decide. Having several shinies of the same species is fine: each one counts.
   Tap a player to open their list, and a shiny to change its date or remove it, or **Select several** to do it to many at once. **Log a shiny by hand** is for
   whoever doesn't keep their Box here.
+- **Which ones did you find that day?** (on the Board and in Shiny Log): shinies that went in by themselves have the day they were logged. Tap the ones with the right
+  date; the rest stay in your log without one. Until you answer, they don't count for any week.
+- **Shinies of the week**: under each player's island and dish, the shinies they found that week; nothing shows if there were none. They come from
+  the Shiny Log by their date, so there's nothing else to note, and changing a date or removing a shiny there changes its week too.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
 - **Seasons**: each year starts from zero. Standings and History show this year's season, or the last one until the new one has its first week; tap another year or
@@ -330,8 +334,8 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   anyone else. Shiny Log has **Shinies by type** too. Your group sees the totals of your Box, never which Pokémon are in it; each player's
   arrive the first time they open the app. Shinies are counted from the Shiny Log.
 - A copy of the whole Board (weeks and shinies) is in **Settings**.
-- **Who won each week** (in History) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island and
-  kind of dish. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
+- **Who won each week** (in History) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island,
+  kind of dish and shinies found that week. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
@@ -357,6 +361,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2027-01-01 (shinies of the week)**: The Board shows the shinies each player found this week, and History the ones of every week. Once, it asks which dates are right, and a new shiny asks if you found it today.
 - **2027-01-01 (Shiny Log and Box)**: The Shiny Log finds its repeats by comparing itself with your Box, and you can date or remove several shinies at once.
 - **2027-01-01 (my team)**: Dream Team has **My team**: put in the five you're using, change them when you want, and see how they do and which changes help. The recommended teams are now one line each, easier to compare.
 - **2026-12-31 (no repeats)**: Scan no longer adds the same Pokémon twice when its level is read wrong.

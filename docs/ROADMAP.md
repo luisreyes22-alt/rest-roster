@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v144 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v145 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -949,3 +949,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2027-01-01 (v144): v143 taken back the same night (Luis). It showed the week's shinies on the Board and in History, read from the Shiny Log by date, but many
   entries carry the day they were logged and not the day they were found, so far too many showed up as this week's. The app is as in v142. The dates have to be
   right before it comes back; the code is in PR 128.
+- 2027-01-01 (v145): The shinies of the week are back (v143), read from the Shiny Log by date (`weekShinies`) and not copied into the closed week, so a corrected date
+  corrects its week. Only with a date that can be trusted: one from the Box dated since v98 is asked about once (`unsureShinies`), each player answers for
+  their own, and the ones not found that day stay without a date. A new one asks if it was found today, unless Scan read its Date Met. Phones on an older
+  version still log the day by themselves, and those are asked about too. Until 4 a.m. a shiny counts for the day before, like the numbers.

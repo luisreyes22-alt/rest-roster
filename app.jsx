@@ -742,6 +742,18 @@ function ShinyMoment({species, onEnd}) {
   useEffect(() => { const t = setTimeout(onEnd, 1900); return () => clearTimeout(t); }, []);
   return <div className="shiny-moment" aria-hidden="true"><span><Sparks/><PokemonSprite species={species} size={150} isShiny/></span></div>;
 }
+// A shiny that just came into the Box may be from another day. Closing it leaves the question on the Board.
+function FoundToday({entries, onConfirm, onClose}) {
+  if (!entries.length) return null;
+  const ids = entries.map(s => s.id), one = entries.length === 1;
+  const answer = found => () => { onClose(); onConfirm(ids, found); };
+  return (
+    <Ask title={one ? `Did you find ${entries[0].species} today?` : "Did you find them today?"} onClose={onClose}
+      actions={[[one ? "Yes, today" : "Yes, all of them", answer(ids)], [one ? "No, another day" : "No, none of them", answer([])], ...(one ? [] : [["Only some", onClose]])]}>
+      {one ? "If you did, it shows on the Board with this week's." : `${window.SleepEvents.listed(entries.map(s => s.species))}. The ones you found today show on the Board with this week's.`}
+    </Ask>
+  );
+}
 // Says what just happened, above the tab bar. bad: something went wrong.
 function Toast({msg, onUndo, bad}) {
   return (
@@ -3627,7 +3639,7 @@ function Race({rows, me, up}) {
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
           <span className="race-top">
             <PlaceFace name={r.name} place={r.place} mood={r.won ? "party" : window.DishArt.moodOf(r.place, rows.map(x => x.place))} won={r.won}/>
-            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}{r.gap && <small>{r.gap}</small>}</span>
+            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}<WeekShinies list={r.shinies}/>{r.gap && <small>{r.gap}</small>}</span>
             <span className="race-value">{r.value}{r.rank}</span>
           </span>
           {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
@@ -3638,6 +3650,9 @@ function Race({rows, me, up}) {
     </ol>
   );
 }
+// The shinies someone found in a week, as pictures; nothing if there were none
+const WeekShinies = ({list}) => list?.length ? <span className="week-shinies" role="img" aria-label={`Shinies: ${list.map(s => s.species).join(", ")}`}>
+  {list.map(s => <span key={s.id} title={s.species}><PokemonSprite species={s.species} size={34} isShiny/></span>)}</span> : null;
 // "Taupe Hollow +55%": the island someone plays on and their area bonus there
 // short: only the picture and the bonus, where the name would take three lines
 const PlaceName = ({place, short}) => place ? <span className="place"><IslandPicture name={place.island} size={22} named={short}/>{short ? place.bonus !== null && `+${place.bonus}%` : placeText(place)}</span> : null;
@@ -5727,9 +5742,30 @@ function LogAndBox({match, twins, before, onTidy}) {
     </section>
   );
 }
+// Shinies that have the day they were logged: their player taps the ones found that day, and the rest stay without a date
+function ShinyDates({entries, onConfirm}) {
+  const [found, setFound] = useState([]);
+  const flip = id => setFound(l => l.includes(id) ? l.filter(x => x !== id) : [...l, id]);
+  const yes = entries.filter(s => found.includes(s.id)).length, no = entries.length - yes;
+  return (
+    <section className="card shiny-dates" style={{marginBottom:16}}>
+      <h2 className="card-title" style={{marginBottom:2}}>Which ones did you find that day?</h2>
+      <p className="hint" style={{fontSize:14,marginBottom:10}}>These have the day they went into the log, not always the day you found them. Tap the ones with the right date. The rest stay in your log without one.</p>
+      <div className="shiny-grid">
+        {[...entries].sort((a, b) => b.date.localeCompare(a.date)).map(s => (
+          <button key={s.id} className="shiny-tile" aria-pressed={found.includes(s.id)} onClick={()=>flip(s.id)}>
+            <PokemonSprite species={s.species} size={48} isShiny/><span>{s.species}</span><span className="hint">{shortDate(s.date)}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn wide" style={{marginTop:12}} onClick={()=>onConfirm(entries.map(s => s.id), found)}>
+        <Icon name="check-circle" size={18}/> {!yes ? "None of them" : !no ? "All of them" : `${yes} right · ${no} without a date`}</button>
+    </section>
+  );
+}
 // By hand: for whoever doesn't keep their Box here
 function ShinyLogForm({board, me, onAdd}) {
-  const empty = () => ({...EMPTY_SHINY_FORM, player: me || "", date: window.Sync.groupDay(new Date())});
+  const empty = () => ({...EMPTY_SHINY_FORM, player: me || "", date: window.Sync.boardDay(new Date())});
   const [form, setForm] = useState(empty);
   function set(k,v){ setForm(prev=>({...prev,[k]:v})); }
   const valid = form.player && form.species;
@@ -5811,13 +5847,14 @@ function PlayerShinies({player, entries, before, onDate, onRemove}) {
     </Fold>
   );
 }
-function ShinyLog({board, me, roster, medals, onAdd, onTidy, onDate, onRemove}) {
+function ShinyLog({board, me, roster, medals, unsure, onAdd, onTidy, onDate, onConfirm, onRemove}) {
   const match = React.useMemo(() => me ? window.Sync.matchLog(board, me, roster, lineOf, markOf) : null, [board, me, roster]);
   const twins = React.useMemo(() => me ? shinyTwins(roster) : [], [me, roster]);
   const count = p => board.shinyLog.filter(s => s.player === p).length + (board.shinyBaseCounts?.[p] || 0);
   const players = [...board.players].sort((a, b) => (b === me) - (a === me) || count(b) - count(a));
   return (
     <div>
+      {unsure.length > 0 && <ShinyDates entries={unsure} onConfirm={onConfirm}/>}
       {match && (match.missing.length > 0 || match.extra.length > 0 || twins.length > 0) && <LogAndBox match={match} twins={twins} before={board.shinyBaseCounts?.[me] || 0} onTidy={onTidy}/>}
       {me && <p className="hint" style={{fontSize:14,margin:"0 2px 12px"}}>A shiny you add or scan into your Box goes into your log by itself.</p>}
       <div className="card-grid">
@@ -6114,7 +6151,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
   const myRank = rankOn(here?.island, mine);
-  const pace = chaseText(scores, shared.name), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
+  const pace = chaseText(scores, shared.name), shinies = S.weekShinies(fullBoard, week), prevShinies = S.weekShinies(fullBoard, prev), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -6142,7 +6179,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         <Race me={shared.name} rows={players.map(name => {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
-            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet",
+            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet", shinies: shinies[name],
             left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && <StrengthADay about n={S.paceOf(score, week)}/>, fair: fair[name]};
         })}/>
         {pace && <PaceNote>{pace}</PaceNote>}
@@ -6183,7 +6220,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
           <Race me={shared.name} rows={sorted.map(s => ({name: s.name, won: winners.includes(s.name), place: sorted.filter(x => x.power > s.power).length + 1,
-            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, shinies: prevShinies[s.name], rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
         )}
         {prevMeta.island && !prevMeta.places && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}</p>}
       </section>
@@ -6290,10 +6327,11 @@ function WeekCard({w, onRemove}) {
   );
 }
 // A finished week over the screen: who won it and, for each player, their last number, their island and their kind of dish
-function WeekSummary({w, me, onRemove, onClose}) {
+function WeekSummary({w, board, me, onRemove, onClose}) {
   const S = window.Sync, frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), [editing, setEditing] = useState(false);
   const places = S.weekPlaces(w), scores = Object.entries(w.scores || {}).map(([name, power]) => ({name, power})).sort((a, b) => b.power - a.power);
-  const place = n => places?.[n]?.island ? places[n] : null;
+  const place = n => places?.[n]?.island ? places[n] : null, shinies = S.weekShinies(board, S.mondayOfWeek(w));
+  const others = Object.keys(shinies).filter(n => !(n in (w.scores || {}))); // who found one without posting a number, or whose number wasn't noted
   return (
     <div className="ask week-summary" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label={`Week of ${weekName(w)}`} tabIndex={-1} onKeyDown={onKey}>
@@ -6306,8 +6344,9 @@ function WeekSummary({w, me, onRemove, onClose}) {
         </WeekWinner>
         {scores.length ? <Race me={me} rows={scores.map(s => ({name: s.name, won: w.winners.includes(s.name), place: scores.filter(x => x.power > s.power).length + 1, share: s.power / Math.max(1, scores[0].power),
           gap: w.winners.length > 1 && w.winners.includes(s.name) ? "Tie" : gapText(scores, s.name), value: powerText(s.power), rank: <Rank island={playedOn(w, places, s.name)} power={s.power}/>,
-          where: places && (place(s.name) ? <PlaceName place={place(s.name)}/> : "Island not noted"), dish: places && (places[s.name]?.dishType ? <DishType type={places[s.name].dishType}/> : "Dish not noted")}))}/>
+          where: places && (place(s.name) ? <PlaceName place={place(s.name)}/> : "Island not noted"), dish: places && (places[s.name]?.dishType ? <DishType type={places[s.name].dishType}/> : "Dish not noted"), shinies: shinies[s.name]}))}/>
           : !w.winnerRP && <p className="hint">{notNoted("Numbers not noted")}</p>}
+        {others.length > 0 && <ul className="other-shinies">{others.map(n => <li key={n}><b>{n}</b><WeekShinies list={shinies[n]}/></li>)}</ul>}
         {w.note && <p className="hint">{w.note}</p>}
         {editing && <RemoveButton className="btn danger wide" onRemove={()=>leave(() => { onRemove(); onClose(); })}/>}
         <button className="btn wide" onClick={()=>leave()}>Close</button>
@@ -6512,6 +6551,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
     { key: "shiny",     label: "Shiny Log", icon: "sparkle" },
     { key: "medals",    label: "Medals",    icon: "trophy" },
   ];
+  const unsure = shared && shared.name && !shared.broken ? S.unsureShinies(fullBoard, shared.name) : [];
   const medals = useMedals(fullBoard, roster, shared), [profile, setProfile] = useState(null), profiled = profile && medals.players.find(p => p.name === profile);
 
   return (
@@ -6529,6 +6569,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
       {tab === "standings" && (
         <div className="board-cols">
           <div>
+            {unsure.length > 0 && <ShinyDates entries={unsure} onConfirm={shiny.onConfirm}/>}
             {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
               : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
               : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
@@ -6643,7 +6684,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
             <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
           ) : (<React.Fragment>
             <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
-            {seenWeek && <WeekSummary w={seenWeek} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
+            {seenWeek && <WeekSummary w={seenWeek} board={fullBoard} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
             <div className="card-grid">
               {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
             </div></React.Fragment>
@@ -6652,7 +6693,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
         </div>
       )}
 
-      {tab === "shiny" && <ShinyLog board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} medals={medals} {...shiny}/>}
+      {tab === "shiny" && <ShinyLog unsure={unsure} board={fullBoard} me={shared && !shared.broken ? shared.name : null} roster={roster} medals={medals} {...shiny}/>}
       {tab === "medals" && <MedalsTab medals={medals} onPick={setProfile}/>}
       {profiled && <PlayerProfile player={profiled} medals={medals} onClose={()=>setProfile(null)}/>}
 
@@ -6675,6 +6716,7 @@ function App() {
   const [editTarget, setEditTarget] = useState(null);
   const [toast, setToast]           = useState(null); // {msg, undo}
   const [newShiny, setNewShiny]     = useState(null); // {species, id}
+  const [dayAsked, setDayAsked]     = useState([]); // entries just logged from the Box: were they found today?
   const [updateReady, setUpdateReady] = useState(false);
   const [soundOn, setSoundOn] = useState(() => window.Sound.isOn());
   // Bells on a Good Sleep Day's full moon, once that day, when sounds are on
@@ -6891,7 +6933,7 @@ function App() {
   }
 
   // ── Shiny Log from the Box ──
-  // Shinies that just came into the Box, with today's date; one the log had under another id keeps its place and day.
+  // Shinies that just came into the Box, with their Date Met or today's date (until 4 a.m. it's still the day before, like the week); one the log had under another id keeps its place and day.
   // gone: ids leaving the Box in the same save. Returns {count, undo}, or null if none was new to the log or this
   // person isn't on the shared Board (then the Shiny Log offers them later).
   function logNew(list, gone = new Set()) {
@@ -6901,7 +6943,8 @@ function App() {
     const pairs = match.pairs.filter(x => ids.has(x.pokemon.id) && (x.sure || !String(x.entry.id).startsWith("shiny_box_")));
     const had = new Set([...match.linked, ...pairs].map(x => x.pokemon.id)), news = list.filter(p => p.isShiny && !had.has(p.id));
     if (!news.length && !pairs.length) return null;
-    setBoard(prev => S.logShinies(S.relinkShinies(prev, pairs, markOf), me, news, S.groupDay(new Date()), [], markOf));
+    setBoard(prev => S.logShinies(S.relinkShinies(prev, pairs, markOf), me, news, S.boardDay(new Date()), [], markOf));
+    setDayAsked(news.filter(p => !p.metOn).map(p => S.shinyId(p.id)));
     return news.length ? {count: news.length, undo: () => setBoard(prev => S.undoLog(prev, old, me))} : null;
   }
   function tidyLog(match, choice) {
@@ -6910,7 +6953,13 @@ function App() {
     showToast([add.length && `${add.length} added`, drop.length && `${drop.length} taken out`].filter(Boolean).join(" · ") || "They won't be asked about again", () => setBoard(prev => window.Sync.undoLog(prev, old, me)));
   }
   function dateShinies(ids, date) {
-    setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => ids.includes(s.id) ? {...s, date} : s)}));
+    setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => ids.includes(s.id) ? {...s, date, sure: !!date} : s)}));
+  }
+  // Which of these shinies were found on the day the log gave them; the others lose it
+  function confirmShinies(ids, found) {
+    const S = window.Sync, old = new Map(board.shinyLog.filter(s => ids.includes(s.id)).map(s => [s.id, s])), met = new Map(roster.filter(p => p.metOn).map(p => [S.shinyId(p.id), p.metOn]));
+    setBoard(prev => S.confirmDates(prev, ids, found, s => met.get(s.id)));
+    showToast("Dates saved", () => setBoard(prev => ({...prev, shinyLog: prev.shinyLog.map(s => old.get(s.id) || s)})));
   }
   function removeShinies(ids) {
     const gone = board.shinyLog.filter(s => ids.includes(s.id));
@@ -7256,6 +7305,7 @@ function App() {
       {minting && <MintAsk pokemon={minting[0]} change={minting[1]} onClose={()=>setMinting(null)} onYes={()=>{ applyIt(...minting); setMinting(null); }}/>}
       {more && <MoreSheet groups={MORE} view={view} go={go} onClose={()=>window.history.back()}/>}
       {newShiny && <ShinyMoment key={newShiny.id} species={newShiny.species} onEnd={()=>setNewShiny(null)}/>}
+      {!newShiny && shared?.name && <FoundToday entries={window.Sync.unsureShinies(board, shared.name).filter(s => dayAsked.includes(s.id))} onConfirm={confirmShinies} onClose={()=>setDayAsked([])}/>}
       {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
 
       <div style={{position:"sticky",top:0,zIndex:20}}>
@@ -7340,7 +7390,7 @@ function App() {
         )}
         {view === VIEWS.BOARD && (
           <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
-            shiny={{onAdd: addShiny, onTidy: tidyLog, onDate: dateShinies, onRemove: removeShinies}} roster={roster}
+            shiny={{onAdd: addShiny, onTidy: tidyLog, onDate: dateShinies, onConfirm: confirmShinies, onRemove: removeShinies}} roster={roster}
             shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
         </ErrorGuard>
