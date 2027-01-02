@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v146 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v147 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -956,3 +956,9 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
 - 2027-01-02 (v146): A player said they got lost in the app. It opens on the Board (Luis), and only there: for who has one, Home is "My week", in Menu, so there
   aren't two starts. More was a button at the top with names only; now it's Menu, in the phone's bar where Home was, with a line saying what each screen is for. The
   Board's first part has just this week and the last one; the standings, seasons and stats joined History as Season. A link to a screen still opens that screen.
+- 2027-01-02 (v147): The Board after an audit of Standings, what the group uses most (Luis approved all seven). The season's points are back on This week: one line on a phone
+  (`SeasonStrip`), the whole card beside the week on a computer. Season is called Standings again and starts with the points; its weeks are folded, as the squares
+  already open each one, and the players' medals are only in Medals. On a phone each player takes two lines and the rest opens with a tap (`RaceTap`), so three fit
+  without scrolling. A number from an earlier day than the newest one says so (`Sync.olderNumbers`). The Board remembers its part until the app is opened again, and
+  Back goes from any part to This week (`useBoardTab`). New chart of the season's points, week by week (`SeasonChart`, `Sync.pointsByWeek`). "Edit" on a week only removed
+  it, so now it says Remove, with its two taps.

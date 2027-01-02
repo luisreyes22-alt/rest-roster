@@ -1026,10 +1026,10 @@ function useWide(from = 1100) {
   return wide;
 }
 // Removing takes two taps
-function RemoveButton({onRemove, ...rest}) {
+function RemoveButton({onRemove, what = "Remove", ...rest}) {
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  return <button {...rest} data-sure={sure || undefined} aria-label={sure ? "Tap again to remove" : "Remove"} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Remove?" : "Remove"}</button>;
+  return <button {...rest} data-sure={sure || undefined} aria-label={sure ? "Tap again to remove" : what} onClick={()=>sure ? onRemove() : setSure(true)}><Icon name="trash" size={18}/> {sure ? "Remove?" : "Remove"}</button>;
 }
 
 // ── Levelling up ─────────────────────────────────────────────────────────────
@@ -3642,15 +3642,45 @@ function PlaceFace({name, place, mood, won}) {
   const medal = <span className="medal" data-place={place || undefined}>{place || "–"}{won && !face && <Icon name="crown" size={18}/>}</span>;
   return face ? <span className="place-face"><PlayerFace name={name} mood={mood}/>{medal}</span> : medal;
 }
-// Everyone's place, first to last. rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, dish, left, right, fair (Sync.fairScores)}
-function Race({rows, me, up}) {
+// On a phone, someone's place in two lines, so everyone fits without scrolling: the rest opens with a tap
+function RaceTap({r, me, mood, open, onOpen}) {
+  return (
+    <li data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
+      <button className="race-tap" aria-expanded={open} onClick={onOpen}>
+        <span className="race-top">
+          <PlaceFace name={r.name} place={r.place} mood={mood} won={r.won}/>
+          <span className="race-lines">
+            <span><span className="race-name">{r.name}</span>{r.spot}<span className="race-value">{r.value}</span></span>
+            <span><small>{r.place ? r.gap || (r.won ? "Won the week" : "In the lead") : "Not posted yet"}</small>{r.rankShort}<Icon name={open ? "caret-up" : "caret-down"} size={14}/></span>
+            {r.older && <span><OlderNumber day={r.older}/></span>}
+          </span>
+        </span>
+        <WeekShinies list={r.shinies}/>
+        {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
+      </button>
+      {open && <div className="race-more">
+        {r.where && <p>{r.where}</p>}{r.dish && <p>{r.dish}</p>}{r.rank && <p>{r.rank}</p>}
+        {r.right && <p>{r.right}</p>}{r.place > 0 && r.left && <p>{r.left}</p>}
+        {r.fair && <p><b>Fair score {powerText(r.fair.score)}</b>{r.fair.first && " · the highest"}</p>}
+        {r.fair && <FairNote fair={{[r.name]: r.fair}}/>}
+      </div>}
+    </li>
+  );
+}
+// Someone's number from before the newest one: it can't be compared as it is
+const OlderNumber = ({day}) => <span className="older"><Icon name="clock" size={14}/>{`${dayName(day)}'s number`}</span>;
+// Everyone's place, first to last. tap: on a phone, in short (RaceTap). rows: {name, place (0 without a number), share (0 to 1 of the first one's), value, rank, gap, where, dish, left, right, fair (Sync.fairScores), older (the day of a number that isn't from the newest one's),
+// spot and rankShort (the place and the rank, in short)}
+function Race({rows, me, up, tap}) {
+  const narrow = !useWide(900), [open, setOpen] = useState("");
+  if (tap && narrow) return <ol className="race" data-tap data-up={up || undefined}>{rows.map(r => <RaceTap key={r.name} r={r} me={me} mood={r.won ? "party" : window.DishArt.moodOf(r.place, rows.map(x => x.place))} open={open === r.name} onOpen={()=>setOpen(open === r.name ? "" : r.name)}/>)}</ol>;
   return (
     <ol className="race" data-up={up || undefined}>
       {rows.map(r => (
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
           <span className="race-top">
             <PlaceFace name={r.name} place={r.place} mood={r.won ? "party" : window.DishArt.moodOf(r.place, rows.map(x => x.place))} won={r.won}/>
-            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}<WeekShinies list={r.shinies}/>{r.gap && <small>{r.gap}</small>}</span>
+            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}<WeekShinies list={r.shinies}/>{r.gap && <small>{r.gap}</small>}{r.older && <OlderNumber day={r.older}/>}</span>
             <span className="race-value">{r.value}{r.rank}</span>
           </span>
           {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
@@ -3757,7 +3787,7 @@ function HomeBoard({shared, now, board, onGo}) {
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
       {ranked.length > 0 && <Race up={up} me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: powerText(s.power), where: S.placeOf(meta, s.name) && <PlaceName short place={S.placeOf(meta, s.name)}/>, rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
       {pace && <PaceNote>{pace}</PaceNote>}
-      <button className="btn wide" style={{marginTop:10}} onClick={()=>onGo(VIEWS.BOARD)}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
+      <button className="btn wide" style={{marginTop:10}} onClick={()=>{ boardTab = "week"; onGo(VIEWS.BOARD); }}>{scores && at < 0 ? "Post my number" : "Open the Board"}</button>
       {closed && <p className="last-week">{closed.winners.some(n => window.DishArt.playerFace(n, "party")) ? closed.winners.map(n => <PlayerFace key={n} name={n} mood="party"/>) : <Icon name="crown" size={16}/>}Last week: {closed.winners.map(n => n === shared.name ? "you" : n).join(" and ")} won{closed.scores && ` with ${powerText(Math.max(...Object.values(closed.scores)))}`}</p>}
     </section>
   );
@@ -5904,9 +5934,20 @@ function chaseText(scores, name) {
     : `To pass ${c.rival}, add about ${roughly(c.need)} strength a day until Sunday. You're adding ${roughly(c.pace)}.`;
   return text + since;
 }
+// Where each line's name goes at its end ("at"): the ones that would touch are spread around the middle of them all, inside the
+// chart. ends: [{y}], from the top down
+function spreadEnds(ends, gap, top, bottom) {
+  const middle = g => Math.min(bottom - (g.length - 1) * gap / 2, Math.max(top + (g.length - 1) * gap / 2, g.reduce((t, l) => t + l.y, 0) / g.length));
+  const groups = [];
+  for (const l of ends) {
+    groups.push([l]);
+    for (let n = groups.length; n > 1 && middle(groups[n - 1]) - middle(groups[n - 2]) < (groups[n - 1].length + groups[n - 2].length) * gap / 2; n--) groups.splice(n - 2, 2, [...groups[n - 2], ...groups[n - 1]]);
+  }
+  for (const g of groups) g.forEach((l, i) => { l.at = middle(g) + (i - (g.length - 1) / 2) * gap; });
+}
+const compact = n => n.toLocaleString("en-US", {notation: "compact", maximumSignificantDigits: 3});
 // The week as a line for each player, and dashed where each would end on Sunday at their pace. Always the same color for the
 // same person: lavender is this one, the others go in the Board's order. Day by day, under it, has the numbers.
-const compact = n => n.toLocaleString("en-US", {notation: "compact", maximumSignificantDigits: 3});
 function WeekChart({scores, week, me, order}) {
   const S = window.Sync, box = useRef(), [w, setW] = useState(0), [on, setOn] = useState(null);
   const days = S.weekDays(week), others = order.filter(n => n !== me);
@@ -5933,14 +5974,7 @@ function WeekChart({scores, week, me, order}) {
   const mineLast = [...lines].sort((a, b) => (a.name === me) - (b.name === me));
   const gap = lines.some(face) ? Math.min(34, (H - top - bottom) / lines.length) : 16, size = gap - 4;
   const ends = lines.map((l, i) => ({...l, face: face(l), mood: window.DishArt.moodOf(places[i], places), x: x(l.to ? 7 : l.last[0]), y: y(l.to || l.last[1])})).sort((a, b) => a.y - b.y);
-  // The ones that would touch are spread around the middle of them all, inside the chart
-  const middle = g => Math.min(H - bottom - (g.length - 1) * gap / 2, Math.max(top + (g.length - 1) * gap / 2, g.reduce((t, l) => t + l.y, 0) / g.length));
-  const groups = [];
-  for (const l of ends) {
-    groups.push([l]);
-    for (let n = groups.length; n > 1 && middle(groups[n - 1]) - middle(groups[n - 2]) < (groups[n - 1].length + groups[n - 2].length) * gap / 2; n--) groups.splice(n - 2, 2, [...groups[n - 2], ...groups[n - 1]]);
-  }
-  for (const g of groups) g.forEach((l, i) => { l.at = middle(g) + (i - (g.length - 1) / 2) * gap; });
+  spreadEnds(ends, gap, top, H - bottom);
   const move = e => { const r = box.current.getBoundingClientRect(), d = Math.round((e.clientX - r.left - left) / (w - left - right) * 7); setOn(d >= 1 && d <= 7 ? d : null); };
   const said = on && lines.map(l => [l, (l.points.find(p => p[0] === on) || [])[1]]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   return (
@@ -5962,6 +5996,53 @@ function WeekChart({scores, week, me, order}) {
         {w > 0 && ends.filter(l => l.face).map(l => (
           <span key={l.name} className="chart-face" style={{left: l.x + 15 + size / 2, top: l.at, width: size, height: size, color: l.color}}><PlayerFace name={l.name} mood={l.mood}/></span>))}
         {on && said.length > 0 && <div className="chart-tip" style={x(on) > w / 2 ? {right: w - x(on) + 10} : {left: x(on) + 10}}><b>{dayName(days[on - 1])}</b>{said.map(([l, n]) => <span key={l.name}><i style={{background: l.color}}/>{l.name}<b>{powerText(n)}</b></span>)}</div>}
+      </div>
+    </figure>
+  );
+}
+// The season as a line for each player: their points, adding up week by week. With a single week there's nothing to compare yet
+function SeasonChart({board, me}) {
+  const S = window.Sync, box = useRef(), [w, setW] = useState(0), [on, setOn] = useState(null);
+  const steps = S.pointsByWeek(board.weeks, board.players), shown = steps.length > 1, others = board.players.filter(n => n !== me);
+  useEffect(() => {
+    if (!box.current) return;
+    const see = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    see.observe(box.current);
+    return () => see.disconnect();
+  }, [shown]);
+  if (!shown) return null;
+  const last = steps[steps.length - 1].points, H = 210, left = 30, right = w > 460 ? 104 : 58, top = 18, bottom = 24, most = Math.max(...Object.values(last));
+  const step = [1, 2, 5, 10, 20, 50].find(n => most / n <= 5) || 100, max = Math.max(1, Math.ceil(most / step)) * step;
+  const x = i => left + (w - left - right) * i / steps.length, y = n => H - bottom - (H - top - bottom) * n / max;
+  const places = board.players.map(p => 1 + board.players.filter(o => last[o] > last[p]).length);
+  const lines = board.players.map((name, i) => {
+    const slot = name === me ? 1 : 2 + others.indexOf(name);
+    return {name, points: last[name], color: slot > 4 ? "var(--race)" : `var(--line-${slot})`, face: !!window.DishArt.playerFace(name, "mid"), mood: window.DishArt.moodOf(places[i], places),
+      path: `M${x(0)} ${y(0)}` + steps.map((s, k) => `L${x(k + 1).toFixed(1)} ${y(s.points[name]).toFixed(1)}`).join(""), y: y(last[name])};
+  });
+  const gap = lines.some(l => l.face) ? Math.min(34, (H - top - bottom) / lines.length) : 16, size = gap - 4, end = x(steps.length);
+  const ends = [...lines].sort((a, b) => a.y - b.y);
+  spreadEnds(ends, gap, top, H - bottom);
+  // A month under its first week, where there's room
+  const months = steps.map((s, i) => { const monday = S.mondayOfWeek(s.week); return monday && [monday.slice(0, 7), i]; }).filter((m, i, all) => m && m[0] !== all[i - 1]?.[0])
+    .reduce((kept, m) => kept.length && x(m[1] + 1) - x(kept[kept.length - 1][1] + 1) < 34 ? kept : [...kept, m], []);
+  const move = e => { const r = box.current.getBoundingClientRect(), i = Math.round((e.clientX - r.left - left) / (w - left - right) * steps.length); setOn(i >= 1 && i <= steps.length ? i : null); };
+  const said = on && steps[on - 1];
+  return (
+    <figure className="week-chart">
+      <figcaption>Points, week by week</figcaption>
+      <div ref={box} onPointerMove={move} onPointerDown={move} onPointerLeave={()=>setOn(null)}>
+        {w > 0 && <svg width={w} height={H} role="img" aria-label={lines.map(l => `${l.name}: ${countText(l.points, "point")}`).join(". ")}>
+          {Array.from({length: Math.round(max / step) + 1}, (_, i) => <g key={i}><line x1={left} x2={end} y1={y(i * step)} y2={y(i * step)} className="grid"/><text x={left - 6} y={y(i * step) + 4} textAnchor="end">{i * step}</text></g>)}
+          {months.map(([m, i]) => <text key={m} x={x(i + 1)} y={H - 6} textAnchor="middle">{MONTH_NAMES[+m.slice(5) - 1].slice(0, 3)}</text>)}
+          {on && <line x1={x(on)} x2={x(on)} y1={top} y2={H - bottom} className="cross"/>}
+          {[...lines].sort((a, b) => (a.name === me) - (b.name === me)).map(l => <g key={l.name} style={{color: l.color}}><path d={l.path} className="line"/><circle cx={end} cy={l.y} r={5}/>{on && <circle cx={x(on)} cy={y(said.points[l.name])} r={4}/>}</g>)}
+          {ends.filter(l => l.face).map(l => <path key={l.name} d={`M${end + 6} ${l.y}L${end + 15} ${l.at}`} className="lead" style={{color: l.color}}/>)}
+          {ends.filter(l => !l.face || w > 460).map(l => <text key={l.name} x={end + (l.face ? size + 22 : 9)} y={l.at + 4} className="who" data-me={l.name === me || undefined}>{l.name.length > 7 ? l.name.slice(0, 6) + "…" : l.name}</text>)}
+        </svg>}
+        {w > 0 && ends.filter(l => l.face).map(l => (
+          <span key={l.name} className="chart-face" style={{left: end + 15 + size / 2, top: l.at, width: size, height: size, color: l.color}}><PlayerFace name={l.name} mood={l.mood}/></span>))}
+        {on && <div className="chart-tip" style={x(on) > w / 2 ? {right: w - x(on) + 10} : {left: x(on) + 10}}><b>{weekName(said.week)}</b>{[...lines].sort((a, b) => said.points[b.name] - said.points[a.name]).map(l => <span key={l.name}><i style={{background: l.color}}/>{l.name}<b>{said.points[l.name]}</b></span>)}</div>}
       </div>
     </figure>
   );
@@ -6119,8 +6200,9 @@ function MatchCard({shared, scores, week, weeks, players, team, step, onHide}) {
   );
 }
 
-function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
-  const S = window.Sync, C = window.Cloud;
+// todo: the row to what to do this week. standings: the season's, beside last week on a computer
+function BoardWeek({shared, board, fullBoard, setBoard, notify, roster, todo, standings}) {
+  const S = window.Sync, C = window.Cloud, wide = useWide(900);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
   const week = S.postingWeek(new Date(now)), prev = S.addDays(week, -7);
@@ -6164,7 +6246,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
   const myRank = rankOn(here?.island, mine);
-  const pace = chaseText(scores, shared.name), shinies = S.weekShinies(fullBoard, week), prevShinies = S.weekShinies(fullBoard, prev), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
+  const pace = chaseText(scores, shared.name), shinies = S.weekShinies(fullBoard, week), prevShinies = S.weekShinies(fullBoard, prev), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []), older = S.olderNumbers(scores, week);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -6189,19 +6271,20 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
               onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{ if (e.key === "Enter") post(); }} style={{flex:1,minWidth:0}}/>
             <button className="btn" onClick={post} disabled={!typed} style={{padding:"10px 22px"}}>Post</button>
           </div>
-          <p className="hint">Snorlax's strength right now. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.</p>
+          <p className="hint">{wide ? `Snorlax's strength right now. The week closes ${revealWords(reveal)}, and whoever is ahead then wins it.` : `Closes ${revealWords(reveal)}`}</p>
         </div>
         {up && <MovedUp place={myPlace}/>}
-        <Race up={up} me={shared.name} rows={players.map(name => {
+        <Race tap up={up} me={shared.name} rows={players.map(name => {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
-            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet", shinies: shinies[name],
+            value: power != null ? powerText(power) : "–", older: older[name], spot: <PlaceName short place={place}/>, rankShort: <Rank island={place?.island} power={power} short/>, rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet", shinies: shinies[name],
             left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && <StrengthADay about n={S.paceOf(score, week)}/>, fair: fair[name]};
         })}/>
         {pace && <PaceNote>{pace}</PaceNote>}
+        {todo}
         <WeekChart scores={scores} week={week} me={shared.name} order={fullBoard.players}/>
         <DayByDay scores={scores} week={week}/>
-        <FairNote fair={fair}/>
+        {wide && <FairNote fair={fair}/>}
         <div style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:16}}>
           <div className="field" style={{flex:"1 1 200px",minWidth:0,marginBottom:0}}>
             <label htmlFor="my-island">Your island</label>
@@ -6236,11 +6319,12 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         </div>
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
-          <Race me={shared.name} rows={sorted.map(s => ({name: s.name, won: winners.includes(s.name), place: sorted.filter(x => x.power > s.power).length + 1,
-            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, shinies: prevShinies[s.name], rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
+          <Race tap me={shared.name} rows={sorted.map(s => ({name: s.name, won: winners.includes(s.name), place: sorted.filter(x => x.power > s.power).length + 1,
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, shinies: prevShinies[s.name], spot: <PlaceName short place={S.placeOf(prevMeta, s.name)}/>, rankShort: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power} short/>, rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
         )}
         {prevMeta.island && !prevMeta.places && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}</p>}
       </section>
+      {wide && standings}
       </div></div>
     </React.Fragment>
   );
@@ -6318,12 +6402,12 @@ function SeasonRecap({board, year}) {
 
 // ── History ──
 const WEEKS_SHOWN = 9;
-// One finished week. What isn't known is said in gray, so every card has the same lines; removing it is behind Edit
+// One finished week. What isn't known is said in gray, so every card has the same lines
 const notNoted = text => <span className="none">{text}</span>;
 // Where someone played a finished week. Before v131 only the island it was won on was kept
 const playedOn = (w, places, name) => places ? places[name]?.island || "" : w.island;
 function WeekCard({w, onRemove}) {
-  const [editing, setEditing] = useState(false), places = window.Sync.weekPlaces(w), none = notNoted;
+  const places = window.Sync.weekPlaces(w), none = notNoted;
   // Winners who tied can have had different ones
   const theirs = (k, known) => known ? [known] : [...new Set(w.winners.map(n => places?.[n]?.[k]).filter(Boolean))];
   const islands = theirs("island", w.island), dishes = theirs("dishType", w.dishType), faces = w.winners.filter(n => window.DishArt.playerFace(n, "party"));
@@ -6331,7 +6415,7 @@ function WeekCard({w, onRemove}) {
     <section className="card week-card">
       <div className="week-top">
         <h2>{weekName(w)}</h2>
-        <button className="link" aria-expanded={editing} aria-label={`Edit the week of ${weekName(w)}`} onClick={()=>setEditing(v => !v)}>{editing ? "Done" : "Edit"}</button>
+        <RemoveButton className="btn danger small" what={`Remove the week of ${weekName(w)}`} onRemove={onRemove}/>
       </div>
       <p className="week-won">{faces.length ? faces.map(n => <PlayerFace key={n} name={n} mood="party"/>) : <Icon name="crown" size={18}/>}{w.winners.join(" & ")}</p>
       {islands.length ? islands.map(i => <p key={i} className="hint place"><IslandPicture name={i} size={24}/>{i}</p>) : <p className="hint">{none("Island not noted")}</p>}
@@ -6340,13 +6424,12 @@ function WeekCard({w, onRemove}) {
         {Object.entries(w.scores).sort((a, b) => b[1] - a[1]).map(([n, v]) => <li key={n}><span>{n}</span><Rank island={playedOn(w, places, n)} power={v} short/><span>{powerText(v)}</span></li>)}</ul>
         : <p className="hint">{w.winnerRP || w.closenessMargin ? [w.winnerRP && powerText(w.winnerRP), w.closenessMargin].filter(Boolean).join(" · ") : none("Numbers not noted")}</p>}
       {w.note && <p className="hint">{w.note}</p>}
-      {editing && <RemoveButton className="btn danger wide" onRemove={onRemove}/>}
     </section>
   );
 }
 // A finished week over the screen: who won it and, for each player, their last number, their island and their kind of dish
 function WeekSummary({w, board, me, onRemove, onClose}) {
-  const S = window.Sync, frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), [editing, setEditing] = useState(false);
+  const S = window.Sync, frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave());
   const places = S.weekPlaces(w), scores = Object.entries(w.scores || {}).map(([name, power]) => ({name, power})).sort((a, b) => b.power - a.power);
   const place = n => places?.[n]?.island ? places[n] : null, shinies = S.weekShinies(board, S.mondayOfWeek(w));
   const others = Object.keys(shinies).filter(n => !(n in (w.scores || {}))); // who found one without posting a number, or whose number wasn't noted
@@ -6366,9 +6449,8 @@ function WeekSummary({w, board, me, onRemove, onClose}) {
           : !w.winnerRP && <p className="hint">{notNoted("Numbers not noted")}</p>}
         {others.length > 0 && <ul className="other-shinies">{others.map(n => <li key={n}><b>{n}</b><WeekShinies list={shinies[n]}/></li>)}</ul>}
         {w.note && <p className="hint">{w.note}</p>}
-        {editing && <RemoveButton className="btn danger wide" onRemove={()=>leave(() => { onRemove(); onClose(); })}/>}
         <button className="btn wide" onClick={()=>leave()}>Close</button>
-        {!editing && <button className="link" onClick={()=>setEditing(true)}>Edit this week</button>}
+        <RemoveButton className="btn danger wide" what="Remove this week" onRemove={()=>leave(() => { onRemove(); onClose(); })}/>
       </div>
     </div>
   );
@@ -6530,14 +6612,46 @@ function PlayerProfile({player: p, medals, onClose}) {
   );
 }
 
+// The part of the Board they were in, until the app is opened again
+let boardTab = "week";
+// Opening a part from This week is a step in the history, so the phone's Back button returns to This week instead of leaving the Board
+function useBoardTab() {
+  const at = () => window.history.state || {}, [tab, setTab] = useState(() => at().tab || boardTab);
+  useEffect(() => {
+    if (!at().tab) window.history.replaceState({...at(), tab}, "");
+    const onPop = e => { if (e.state?.view === VIEWS.BOARD && e.state.tab) { boardTab = e.state.tab; setTab(e.state.tab); } };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  function pick(to) {
+    if (to === tab) return;
+    const state = at();
+    if (to === "week" && state.over) return window.history.back();
+    if (tab === "week") window.history.pushState({...state, tab: to, over: true, deep: (state.deep || 0) + 1}, "");
+    else window.history.replaceState({...state, tab: to}, "");
+    boardTab = to; setTab(to);
+  }
+  return [tab, pick];
+}
+// The season's points in one line, at the top of This week on a phone; a tap opens the standings
+function SeasonStrip({season, standings, onOpen}) {
+  return (
+    <button className="card season-strip" aria-label={`${season} season: ${standings.map(s => `${s.player} ${s.points}`).join(", ")}`} onClick={onOpen}>
+      <span><b>{season}</b><small>points</small></span>
+      <span>{standings.map(s => <span key={s.player}>{window.DishArt.playerFace(s.player, "mid") ? <PlayerFace name={s.player} mood="mid"/> : <small>{s.player}</small>}<b>{s.points}</b></span>)}</span>
+      <Icon name="caret-right" size={14}/>
+    </button>
+  );
+}
+
 function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, shared, cloud, setBoard, notify}) {
-  const [tab, setTab] = useState("week");
+  const [tab, setTab] = useBoardTab(), wide = useWide(900);
   // Each year is a season that starts from zero; "all" is every week ever
   const S = window.Sync, current = S.seasonNow();
   const [picked, setSeason] = useState(null);
   const seasons = [...new Set([current, ...fullBoard.weeks.map(S.seasonOf).filter(Boolean)])].sort((a, b) => b - a);
   // Until the new season has its first week, the Board opens on the last one that has any
-  const season = picked ?? (seasons.find(y => fullBoard.weeks.some(w => S.seasonOf(w) === y)) || current);
+  const latest = seasons.find(y => fullBoard.weeks.some(w => S.seasonOf(w) === y)) || current, season = picked ?? latest;
   const inSeason = y => ({...fullBoard, weeks: fullBoard.weeks.filter(w => S.seasonOf(w) === y)});
   const board = season === "all" ? fullBoard : inSeason(season);
   const champions = seasons.filter(y => y < current).map(y => {
@@ -6551,10 +6665,24 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
       ))}
     </div>
   );
-  const closed = season !== "all" && window.Sync.groupDay(new Date()).slice(0, 4) > String(season); // over on the calendar too
-  const standings = computeStandings(board);
+  // Everyone's points in a season, on Standings and, on a computer, beside this week
+  const pointsCard = (of, more) => {
+    const from = of === "all" ? fullBoard : inSeason(of), standings = computeStandings(from), most = Math.max(1, ...standings.map(s => s.points));
+    const closed = of !== "all" && S.groupDay(new Date()).slice(0, 4) > String(of); // over on the calendar too
+    return (
+      <section className="card" style={{marginBottom:16}}>
+        <h2 className="card-title">{of === "all" ? "All-time standings" : of === current ? `${of} season` : `${of} season${closed ? ", final" : ""}`}</h2>
+        <Race me={shared && shared.name} rows={standings.map(s => ({name: s.player, place: s.points > 0 ? standings.filter(x => x.points > s.points).length + 1 : 0, share: s.points / most,
+          value: countText(s.points, "point"), left: wonText(s.wins)}))}/>
+        {standings.some(s => s.points !== s.wins) && <p className="hint" style={{marginTop:8}}>A tied week is shared: each one gets part of its point.</p>}
+        {of !== "all" && of < current && <p className="hint" style={{marginTop:8}}>{closed ? `The ${of} season is over.` : `Every week of ${of} is in. This week already counts for ${current}.`}</p>}
+        {standings.every(s => s.points === 0) && <p className="hint">{of === current && fullBoard.weeks.length ? `The ${of} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>}
+        {more}
+      </section>
+    );
+  };
+  const todo = roster.length > 0 && <HomeRow icon="list" onClick={()=>onGo(VIEWS.HOME)}>See what to do this week</HomeRow>;
   const dishCounts = computeDishCounts(board);
-  const maxPoints = Math.max(1, ...standings.map(s=>s.points));
   const recentWeeks = [...board.weeks].reverse();
   const [weeksShown, setWeeksShown] = useState(WEEKS_SHOWN), shownWeeks = recentWeeks.slice(0, weeksShown);
   const [seen, setSeen] = useState(null), seenWeek = seen && fullBoard.weeks.find(w => w.id === seen); // the week open over the screen
@@ -6565,7 +6693,7 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
 
   const TABS = [
     { key: "week",      label: "This week", icon: "calendar-blank" },
-    { key: "season",    label: "Season",    icon: "medal" },
+    { key: "season",    label: "Standings", icon: "medal" },
     { key: "shiny",     label: "Shiny Log", icon: "sparkle" },
     { key: "medals",    label: "Medals",    icon: "trophy" },
   ];
@@ -6574,7 +6702,7 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
 
   return (
     <div>
-      <PageHead title="Board">{countText(fullBoard.weeks.length, "week")} of results</PageHead>
+      <PageHead title="Board">{(wide || tab !== "week") && `${countText(fullBoard.weeks.length, "week")} of results`}</PageHead>
 
       <div className="chips seg board-tabs" role="group" aria-label="Board" style={{marginBottom:16}}>
         {TABS.map(t => (
@@ -6586,10 +6714,12 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
 
       {tab === "week" && (
         <div>
-          {roster.length > 0 && <section className="card board-todo"><HomeRow icon="list" onClick={()=>onGo(VIEWS.HOME)}>See what to do this week</HomeRow></section>}
+          {!(shared && shared.name) && todo && <section className="card board-todo">{todo}</section>}
+          {!wide && fullBoard.weeks.length > 0 && <SeasonStrip season={latest} standings={computeStandings(inSeason(latest))} onOpen={()=>{ setSeason(null); setTab("season"); }}/>}
           {unsure.length > 0 && <ShinyDates entries={unsure} onConfirm={shiny.onConfirm}/>}
           {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
-            : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
+            : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster} todo={todo && <div className="board-todo">{todo}</div>}
+                standings={fullBoard.weeks.length > 0 && pointsCard(latest, <button className="btn quiet wide" style={{marginTop:12}} onClick={()=>{ setSeason(null); setTab("season"); }}>See the whole season</button>)}/>
             : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
             : <BoardJoin cloud={cloud}/>}
         </div>
@@ -6597,23 +6727,10 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
 
       {tab === "season" && (
         <div>
-          {fullBoard.weeks.length > 0 && <MedalPlayers medals={medals} onPick={setProfile}/>}
           {seasonPicker}
           <div className="board-cols">
           <div>
-            <section className="card" style={{marginBottom:16}}>
-              <h2 className="card-title">
-                {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season${closed ? ", final" : ""}`}</h2>
-              <Race me={shared && shared.name} rows={standings.map(s => ({name: s.player, place: s.points > 0 ? standings.filter(x => x.points > s.points).length + 1 : 0, share: s.points / maxPoints,
-                value: countText(s.points, "point"), left: wonText(s.wins)}))}/>
-              {standings.some(s => s.points !== s.wins) && <p className="hint" style={{marginTop:8}}>A tied week is shared: each one gets part of its point.</p>}
-              {season !== "all" && season < current && <p className="hint" style={{marginTop:8}}>{closed ? `The ${season} season is over.` : `Every week of ${season} is in. This week already counts for ${current}.`}</p>}
-              {standings.every(s=>s.points===0) && (
-                <p className="hint">
-                  {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>
-              )}
-            </section>
-
+            {pointsCard(season)}
             {champions.length > 0 && (
               <section className="card" style={{marginBottom:16}}>
                 <h2 className="card-title">Champions</h2>
@@ -6627,16 +6744,11 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
                 ))}
               </section>
             )}
-
-            <details className="card fold" style={{marginBottom:16}}>
-              <summary>Log a week by hand</summary>
-              <WeekEntryForm board={board} onAdd={onAddWeek}/>
-            </details>
           </div>
           <div>
+            {S.pointsByWeek(board.weeks, board.players).length > 1 && <section className="card season-chart"><SeasonChart board={board} me={shared && shared.name}/></section>}
             {/* A finished season, or the last one while the new one has no weeks yet */}
             {season !== "all" && (season < current || board.weeks.length === 0) && <SeasonRecap board={fullBoard} year={season < current ? season : current - 1}/>}
-
           </div>
           </div>
           {recentWeeks.length === 0 ? (
@@ -6644,11 +6756,14 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
           ) : (<React.Fragment>
             <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
             {seenWeek && <WeekSummary w={seenWeek} board={fullBoard} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
-            <div className="card-grid">
-              {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
-            </div></React.Fragment>
+            <details className="card fold week-list">
+              <summary>Every week, one by one</summary>
+              <div className="card-grid">
+                {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
+              </div>
+              {shownWeeks.length < recentWeeks.length && <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>setWeeksShown(n => n + WEEKS_SHOWN)}>Show {Math.min(WEEKS_SHOWN, recentWeeks.length - shownWeeks.length)} more weeks</button>}
+            </details></React.Fragment>
           )}
-          {shownWeeks.length < recentWeeks.length && <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>setWeeksShown(n => n + WEEKS_SHOWN)}>Show {Math.min(WEEKS_SHOWN, recentWeeks.length - shownWeeks.length)} more weeks</button>}
           <div className="board-stats">
           <div className="board-more">
             <section className="card" style={{marginBottom:16}}>
@@ -6711,6 +6826,10 @@ function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, rost
             )}
           </div>
           </div>
+          <details className="card fold" style={{marginBottom:16}}>
+            <summary>Log a week by hand</summary>
+            <WeekEntryForm board={board} onAdd={onAddWeek}/>
+          </details>
         </div>
       )}
 

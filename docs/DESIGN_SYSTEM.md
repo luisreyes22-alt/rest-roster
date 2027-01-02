@@ -76,6 +76,8 @@ ones to the address in both `index.html` and `sw.js`.
 | `.hero` | Home's picture with the week, and the island and kind of dish, each with its drawing (`IslandPicture`, `DishTypePicture`). Text stays on its left side, over the wall |
 | `Race` (`.race`, `.medal`) | Everyone's place with a bar beside the first one's: gold for the first, lavender for you |
 | `PlayerFace` (`.player-face`), `PlaceFace` (`.place-face`) | A player's Pokémon with a face for how they're doing (`DishArt.playerFace`, `player-faces.webp`); the second one, in `Race`, has the medal small on its corner, or only the medal for who has no drawing |
+| `RaceTap` (`.race[data-tap]`), `OlderNumber` (`.older`) | `Race` on a phone, in the Board: two lines each, the rest with a tap; and the day of a number that isn't from the newest one's, on gold |
+| `SeasonStrip` (`.season-strip`) | The season's points in one line, at the top of This week on a phone |
 | `PaceNote` (`.pace`) | What it takes to pass someone, on light blue |
 | `StrengthADay` (`.strength`), `StrengthTap` (`.strength-tap`) | "142,000 strength a day"; the second one opens to show its parts |
 | `TeamStrength` (`.team-sum`), `StrengthParts` | A team's total and how much comes from berries, skills and dishes, and of it, from the event and the area bonus |

@@ -366,7 +366,7 @@ test("Board: on Monday it gives no pace, and it opens on the last season with we
     await page.getByText(/Your pace shows from Tuesday/).waitFor();
     assert.strictEqual(await page.getByText("At your pace").count(), 0);
     assert.strictEqual(await page.getByText(/^About .* a day$/).count(), 0);
-    await page.getByRole("button", { name: "Season", exact: true }).click();
+    await page.getByRole("button", { name: "Standings", exact: true }).click();
     assert.strictEqual(await page.getByRole("button", { name: "2026", exact: true }).getAttribute("aria-pressed"), "true");
     await looksRight(page);
   });
@@ -437,8 +437,11 @@ test("What Snorlax wants to eat is each player's own: it stays, everyone sees it
   await open(t, { signedIn: true, week: curries }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
     await page.locator("#my-power").waitFor();
+    const open = name => page.locator(".race").first().locator(".race-tap", { has: page.locator(".race-name", { hasText: new RegExp("^" + name) }) }).click(); // one at a time
     const row = name => page.locator(".race").first().locator("li").filter({ has: page.locator(".race-name", { hasText: new RegExp("^" + name) }) });
+    await open("Ben");
     await row("Ben").getByText("Salads").waitFor();
+    await open("Ana");
     await row("Ana").getByText("Dish not chosen yet").waitFor();
     await looksRight(page);
     assert.strictEqual(await meal(page), "curry"); // not Ben's, nor the one an older version wrote for the group
@@ -450,7 +453,9 @@ test("What Snorlax wants to eat is each player's own: it stays, everyone sees it
     await page.getByRole("button", { name: "Curries & Stews" }).click();
     await page.getByRole("button", { name: "Show my Dream Team" }).click();
     await page.evaluate(() => { location.hash = "board"; });
+    await open("Ana");
     await row("Ana").getByText("Curries & Stews").waitFor();
+    await open("Ben");
     await row("Ben").getByText("Salads").waitFor();
     await page.waitForTimeout(500);
     assert.strictEqual(await meal(page), "curry");
@@ -710,7 +715,9 @@ test("Medals: who leads each count, a player's own from History too, and only to
     await looksRight(page);
     assert.deepStrictEqual(await page.locator(".medal-scroll").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
     assert.deepStrictEqual(await page.locator(".board-tabs .chip").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
-    await page.getByRole("button", { name: "Season", exact: true }).click();
+    await page.getByRole("button", { name: "Standings", exact: true }).click();
+    assert.strictEqual(await page.locator(".medal-players").count(), 0); // only in Medals
+    await page.getByRole("button", { name: "Medals", exact: true }).click();
     await page.locator(".medal-players").getByRole("button", { name: /Ben/ }).click();
     const profile = page.getByRole("dialog", { name: "Ben's medals" });
     await profile.getByText("Master Shiny Hunter").waitFor();
@@ -763,14 +770,16 @@ test("Match Point: hidden until its link is opened; in words, with not spending 
   });
 });
 
-test("History: a square for each week opens how it ended, Back closes it, and removing one is behind Edit", async t => {
+test("History: a square for each week opens how it ended, Back closes it, and removing one takes two taps", async t => {
   await open(t, { signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByRole("button", { name: "Season", exact: true }).click();
+    await page.getByRole("button", { name: "Standings", exact: true }).click();
     const cards = page.locator(".week-card"), squares = page.locator(".map-year button");
+    await squares.first().waitFor();
+    assert.strictEqual(await cards.first().isVisible(), false); // folded
+    await page.getByText("Every week, one by one").click();
     await cards.first().waitFor();
     assert.strictEqual(await squares.count(), await cards.count());
-    assert.strictEqual(await page.getByRole("button", { name: "Remove" }).count(), 0);
     const summary = page.getByRole("dialog");
     await squares.last().click(); // the week that just closed, with each one's island and dish
     await summary.getByText("Ben won the week!").waitFor();
@@ -781,17 +790,45 @@ test("History: a square for each week opens how it ended, Back closes it, and re
     await summary.waitFor({ state: "detached" });
     await squares.first().click(); // from before it was kept: what's known of the whole week
     await summary.locator(".champion").getByText("Cyan Beach").waitFor();
-    await summary.getByRole("button", { name: "Edit this week" }).click();
-    await summary.getByRole("button", { name: "Remove" }).click();
+    await summary.getByRole("button", { name: "Remove this week" }).click();
     await summary.getByRole("button", { name: "Tap again to remove" }).click();
     await summary.waitFor({ state: "detached" });
     assert.strictEqual(await squares.count(), 2);
     await page.getByRole("button", { name: "Undo" }).click();
     await page.waitForFunction(() => document.querySelectorAll(".map-year button").length === 3);
     assert.strictEqual(await summary.count(), 0);
-    await cards.first().getByRole("button", { name: /^Edit the week/ }).click();
-    await cards.first().getByRole("button", { name: "Remove" }).waitFor();
+    await cards.first().getByRole("button", { name: /^Remove the week of/ }).waitFor();
     await looksRight(page);
+  });
+});
+
+test("Board: the three fit on a phone without scrolling, with the season's points; a part is remembered and Back returns to This week", async t => {
+  await open(t, { signedIn: true }, async page => {
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    await page.getByRole("button", { name: "Got it" }).click();
+    const part = name => page.waitForFunction(n => document.querySelector(".board-tabs [aria-pressed=true]")?.textContent.trim() === n, name);
+    await page.locator(".race").first().locator("[data-first]").waitFor();
+    const last = await page.locator(".race").first().locator("li").last().boundingBox(), bar = await page.locator(".app-nav .tabs").boundingBox();
+    assert.ok(last.y + last.height <= bar.y, `the last player ends at ${last.y + last.height}, under the bar at ${bar.y}`);
+    await page.getByRole("button", { name: "2026 season: Ben 3, Ana 0, Cai 0" }).click();
+    await part("Standings");
+    await page.getByRole("img", { name: "Ana: 0 points. Ben: 3 points. Cai: 0 points" }).waitFor();
+    await looksRight(page);
+    await page.getByRole("button", { name: "Shiny Log" }).click();
+    await page.goBack();
+    await part("This week");
+    await page.getByRole("button", { name: "Standings", exact: true }).click();
+    await page.locator(".app-nav .tabs").getByRole("link", { name: "Box" }).click();
+    await page.waitForFunction(() => location.hash === "#roster");
+    await page.locator(".app-nav .tabs").getByRole("link", { name: "Board" }).click();
+    await part("Standings");
+    await page.goBack(); // to the Box, then the Board's Standings, then This week
+    await page.waitForFunction(() => location.hash === "#roster");
+    await page.goBack();
+    await part("Standings");
+    await page.getByRole("button", { name: "This week", exact: true }).click();
+    await part("This week");
+    assert.strictEqual(await page.evaluate(() => location.hash), "#board");
   });
 });
 
@@ -809,7 +846,7 @@ test("Shinies of the week: on the Board beside each player, and in the week open
     assert.strictEqual(await row("Ben").locator(".week-shinies").count(), 0);
     await looksRight(page);
     if (process.env.SHOTS) await week.screenshot({ path: `${process.env.SHOTS}/board-${size.replace(/\W+/g, "-")}.png` });
-    await page.getByRole("button", { name: "Season", exact: true }).click();
+    await page.getByRole("button", { name: "Standings", exact: true }).click();
     await page.locator(".map-year button").last().click();
     const summary = page.getByRole("dialog");
     await summary.locator(".race > li").first().getByRole("img", { name: "Shinies: Togepi" }).waitFor();

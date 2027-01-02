@@ -324,23 +324,23 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   the Shiny Log by their date, so there's nothing else to note, and changing a date or removing a shiny there changes its week too.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
-- **Seasons**: each year starts from zero. **Season** shows this year's season, or the last one until the new one has its first week; tap another year or
+- **Seasons**: each year starts from zero. **Standings** shows this year's season, or the last one until the new one has its first week; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
   **Champions** lists the winner of each finished year.
 - **Season recap**: when a season ends, the Board shows who won it, by how much and since when they led, and each player's best
   streak, island and month. It's there until the new season has its first week; after that, tap the year. The best week shows up
   for seasons where most weeks have their number.
-- **Log a week by hand** (folded under the standings) is there for corrections; give it the season it belongs to.
-- **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked. On a computer they
-  sit in a second column beside the standings.
+- **Points, week by week** (in Standings) draws how each player's points add up over the season, from its second week on.
+- **Log a week by hand** (folded at the end of Standings) is there for corrections; give it the season it belongs to.
+- **Streaks, Wins by island, Dish types and Top Drowsy Power** follow the season you picked.
 - **Medals**: everyone's numbers side by side, with a medal for whoever leads each one: most shinies, most Pokémon, most with 2,000 RP or
   more, most at Lv. 50, most with a gold sub skill, most weeks won, and one for each type, shiny or not. A tie shares it, and it changes hands when
-  someone passes. Tap a player there or in Season to see their medals and their **milestones** (bronze, silver, gold and master), which don't depend on
+  someone passes. Tap a player there to see their medals and their **milestones** (bronze, silver, gold and master), which don't depend on
   anyone else. Shiny Log has **Shinies by type** too. Your group sees the totals of your Box, never which Pokémon are in it; each player's
   arrive the first time they open the app. Shinies are counted from the Shiny Log.
 - A copy of the whole Board (weeks and shinies) is in **Settings**.
-- **Who won each week** (in Season) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island,
-  kind of dish and shinies found that week. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
+- **Who won each week** (in Standings) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island,
+  kind of dish and shinies found that week. Weeks from before this was kept show only what was noted. **Remove** takes a week out, with two taps. **Every week, one by one** opens the same as a list.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
 past weeks. Without signing in, the Board stays on your device and one person logs each week by hand.
@@ -366,6 +366,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2027-01-02 (Standings)**: The Board shows the season's points as soon as it opens, and on a phone the three of you fit without scrolling: tap a player for the rest. Season is Standings again, with a chart of the points, and a number from another day says which.
 - **2027-01-02 (easier to find)**: The app opens on the Board. Menu, in the bar at the bottom, lists every other screen and what it's for. Home is now My week, and the Board keeps this week apart from the season.
 - **2027-01-01 (shinies of the week)**: The Board shows the shinies each player found this week, and History the ones of every week. Once, it asks which dates are right, and a new shiny asks if you found it today.
 - **2027-01-01 (Shiny Log and Box)**: The Shiny Log finds its repeats by comparing itself with your Box, and you can date or remove several shinies at once.
