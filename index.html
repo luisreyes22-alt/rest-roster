@@ -362,8 +362,6 @@ button:disabled { cursor: not-allowed; }
 .place-face { position: relative; flex-shrink: 0; margin: 2px 2px 2px 0; } .race > [data-first] .place-face { margin-top: 6px; } .place-face > .medal { position: absolute; left: -8px; bottom: -8px; width: 22px; height: 22px; font-size: 13px; }
 .home-board .place-face .player-face { width: 43px; height: 43px; } .home-board .race-name .place { white-space: nowrap; } .last-week .player-face { width: 40px; height: 40px; }
 .champion .player-face { width: 104px; height: 104px; } .champion-faces[data-many] { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; place-content: center; } .champion-faces[data-many] .player-face { width: 50px; height: 50px; }
-/* The shinies each one found that week, under their dish */
-.week-shinies { display: flex; flex-wrap: wrap; gap: 8px 9px; margin: 7px 0 4px; } .other-shinies { list-style: none; display: grid; gap: 6px; margin-top: 10px; } .other-shinies > li { display: flex; align-items: center; gap: 14px; padding: 6px 12px; border-radius: var(--radius-control); background: var(--surface-alt); }
 /* The smallest phones: the number under the name, or the words beside it get split */
 @media (max-width: 359px) { .home-board .place-face .player-face { width: 38px; height: 38px; } .home-board .race-top { gap: 7px; } .race:not(.home-board .race) .player-face { width: 48px; height: 48px; } .race:not(.home-board .race) .race-top { flex-wrap: wrap; } .race:not(.home-board .race) .race-name { flex-basis: 60%; } .race:not(.home-board .race) .race-value { flex: 1 0 100%; flex-direction: row; justify-content: space-between; align-items: center; } }
 /* What to do with a member: four quiet buttons under a line, icon over name */
