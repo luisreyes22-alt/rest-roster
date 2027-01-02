@@ -324,6 +324,33 @@ const box = [{ id: "p1", species: "Vaporeon", isShiny: true }, { id: "p2", speci
 const shinyBoard = more => ({ players: ["Ana", "Ben"], weeks: [], shinyLog: [], shinyBaseCounts: {}, ...more });
 const waiting = b => S.matchLog(b, "Ana", box, lineOf).missing.map(p => p.id);
 
+test("a week's shinies are each player's own, by date, Monday to Sunday", () => {
+  const found = (id, player, date) => ({ id, player, species: "Shuckle", date });
+  const b = shinyBoard({ shinyLog: [found("sun", "Ana", "2027-01-03"), found("mon", "Ana", "2026-12-28"), found("ben", "Ben", "2027-01-01"), found("before", "Ana", "2026-12-27"), found("after", "Ana", "2027-01-04"), found("none", "Ben", ""), found("typed", "Ben", "Jan 1")] });
+  const ids = week => Object.fromEntries(Object.entries(S.weekShinies(b, week)).map(([n, l]) => [n, l.map(s => s.id)]));
+  assert.deepStrictEqual(ids("2026-12-28"), { Ana: ["mon", "sun"], Ben: ["ben"] });
+  assert.deepStrictEqual([ids("2026-11-02"), ids(null)], [{}, {}]);
+  // A shiny from the Box goes in the week of its Date Met, when it's known
+  const met = S.logShinies(shinyBoard(), "Ana", [{ ...box[0], metOn: "2026-10-05" }, box[1]], "2027-01-01");
+  assert.deepStrictEqual(met.shinyLog.map(s => s.date), ["2026-10-05", "2027-01-01"]);
+});
+
+test("a shiny with the day it was logged counts for a week only once its player says it was found then", () => {
+  const auto = (id, player, date, more) => ({ id: "shiny_box_" + id, player, species: "Shuckle", date, ...more });
+  const b = shinyBoard({ shinyLog: [auto("a", "Ana", "2026-12-31"), auto("b", "Ana", "2027-01-01"), auto("c", "Ana", "2026-12-30"), auto("old", "Ana", "2026-12-20"), auto("ben", "Ben", "2027-01-01"), { ...logged("hand", "Ana", "Eevee"), date: "2026-12-29" }] });
+  const ids = (x, week = "2026-12-28") => Object.fromEntries(Object.entries(S.weekShinies(x, week)).map(([n, l]) => [n, l.map(s => s.id)]));
+  const asked = S.unsureShinies(b, "Ana").map(s => s.id);
+  assert.deepStrictEqual([asked, ids(b), ids(b, "2026-12-14")], [["shiny_box_a", "shiny_box_b", "shiny_box_c"], { Ana: ["hand"] }, { Ana: ["shiny_box_old"] }]);
+  const after = S.confirmDates(b, asked, ["shiny_box_b"], s => s.id === "shiny_box_c" ? "2026-10-05" : "");
+  assert.deepStrictEqual(after.shinyLog.map(s => s.date), ["", "2027-01-01", "2026-10-05", "2026-12-20", "2027-01-01", "2026-12-29"]);
+  assert.deepStrictEqual([S.unsureShinies(after, "Ana"), S.unsureShinies(after, "Ben").length, ids(after)], [[], 1, { Ana: ["hand", "shiny_box_b"] }]);
+  // The Board's own cleaning keeps what isn't an object, and older versions do too
+  assert.strictEqual(after.shinyLog[1].sure, true);
+  // One typed by hand keeps its day when it's found in the Box
+  const linked = S.relinkShinies(b, [{ entry: b.shinyLog[5], pokemon: { id: "e", species: "Eevee" } }]);
+  assert.strictEqual(S.unsureShinies(linked, "Ana").length, 3);
+});
+
 test("the Box's shinies that aren't in the log are offered once", () => {
   assert.deepStrictEqual(waiting(shinyBoard()), ["p1", "p2"]);
   // Eevee typed by hand is this Vaporeon; Ben's Pikachu isn't Ana's

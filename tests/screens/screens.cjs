@@ -773,6 +773,81 @@ test("History: a square for each week opens how it ended, Back closes it, and re
   });
 });
 
+test("Shinies of the week: on the Board beside each player, and in the week opened from History", async t => {
+  const entry = (id, player, species, date) => ({ id, player, species, date, note: "" });
+  const log = [entry("w1", "Ana", "Shuckle", "2026-12-29"), ...["Eevee", "Pichu", "Ralts", "Gastly", "Togepi", "Slowpoke"].map((s, i) => entry("m" + i, "Cai", s, "2026-12-30")), entry("o1", "Ben", "Togepi", "2026-12-23"), entry("o2", "Dan", "Ditto", "2026-12-24")];
+  for (const size of ["phone, light", "small phone, dark", "computer, light", "computer, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.evaluate(log => localStorage.setItem("test_shinies", JSON.stringify(log)), log);
+    await page.reload();
+    await enter(page);
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    const week = page.locator(".card", { has: page.locator("#my-power") }), row = name => week.locator(".race > li").nth(["Ben", "Ana", "Cai"].indexOf(name)); // highest number first
+    await row("Ana").getByRole("img", { name: "Shinies: Shuckle", exact: true }).waitFor();
+    assert.strictEqual(await row("Cai").locator(".week-shinies > span").count(), 6);
+    assert.strictEqual(await row("Ben").locator(".week-shinies").count(), 0);
+    await looksRight(page);
+    if (process.env.SHOTS) await week.screenshot({ path: `${process.env.SHOTS}/board-${size.replace(/\W+/g, "-")}.png` });
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.locator(".map-year button").last().click();
+    const summary = page.getByRole("dialog");
+    await summary.locator(".race > li").first().getByRole("img", { name: "Shinies: Togepi" }).waitFor();
+    await summary.locator(".other-shinies").getByText("Dan").waitFor(); // found one and posted no number
+    assert.strictEqual(await summary.locator(".week-shinies").count(), 2);
+    await looksRight(page);
+    if (process.env.SHOTS) await summary.screenshot({ path: `${process.env.SHOTS}/week-${size.replace(/\W+/g, "-")}.png` });
+  });
+});
+
+test("Shinies with the day they were logged: their player says which are right, and a new one asks", async t => {
+  const auto = (i, player, species) => ({ id: "shiny_box_" + player + i, player, species, date: "2026-12-29", note: "" });
+  const kinds = ["Squirtle", "Ampharos", "Quaxly", "Combusken", "Togepi", "Igglybuff", "Blaziken", "Magnezone", "Shuckle"];
+  const log = [...kinds.map((s, i) => auto(i, "Ana", s)), ...Array.from({ length: 16 }, (_, i) => auto(i, "Ben", kinds[i % 9]))];
+  const box = BOX.map(p => ({ ...p, isShiny: false }));
+  for (const size of ["phone, light", "small phone, dark", "computer, light"]) await open(t, { size, signedIn: true, box }, async page => {
+    await page.evaluate(log => localStorage.setItem("test_shinies", JSON.stringify(log)), log);
+    await page.reload();
+    await enter(page);
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    const card = page.locator(".shiny-dates"), shown = page.locator(".week-shinies > span");
+    await card.getByText("Which ones did you find that day?").waitFor();
+    await page.locator("#my-power").waitFor();
+    assert.deepStrictEqual([await card.locator(".shiny-tile").count(), await shown.count()], [9, 0]); // only their own, and nobody's until they answer
+    await card.getByRole("button", { name: /Shuckle/ }).click();
+    await looksRight(page);
+    await card.getByRole("button", { name: "1 right · 8 without a date" }).click();
+    await card.waitFor({ state: "detached" });
+    await page.getByRole("img", { name: "Shinies: Shuckle", exact: true }).waitFor();
+    assert.strictEqual(await shown.count(), 1);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await card.waitFor();
+    await card.getByRole("button", { name: /Shuckle/ }).click();
+    await card.getByRole("button", { name: "1 right · 8 without a date" }).click();
+    await card.waitFor({ state: "detached" });
+    // Marked shiny in the Box, it asks
+    for (const [who, answer] of [[box[0], "No, another day"], [box[1], "Yes, today"]]) {
+      await page.evaluate(() => { location.hash = "board"; });
+      await page.locator("#my-power").waitFor();
+      await page.evaluate(() => { location.hash = "roster"; });
+      await page.getByRole("searchbox").first().fill(who.name);
+      await page.locator("main").getByText(who.name, { exact: true }).first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      const shiny = page.getByRole("checkbox", { name: "It's shiny" }), more = page.locator("summary", { hasText: "More details" });
+      await more.waitFor();
+      if (!await shiny.isVisible()) await more.click();
+      await shiny.check();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      const ask = page.getByRole("dialog", { name: `Did you find ${who.species} today?` });
+      await ask.waitFor();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ask-${size.replace(/\W+/g, "-")}.png` });
+      await ask.getByRole("button", { name: answer }).click();
+      await ask.waitFor({ state: "detached" });
+    }
+    await page.evaluate(() => { location.hash = "board"; });
+    await page.getByRole("img", { name: `Shinies: Shuckle, ${box[1].species}`, exact: true }).waitFor();
+    assert.deepStrictEqual([await card.count(), await shown.count()], [0, 2]);
+  });
+});
+
 test("Seeds: the warning, the best for the team apart, and ten more at a time", async t => {
   const box = Array.from({ length: 3 }, (_, k) => BOX.map(p => ({ ...p, id: p.id + "-" + k }))).flat();
   await open(t, { at: "#seeds", box }, async page => {
@@ -822,6 +897,7 @@ test("Board: each player's Pokémon has the face for their place, and who has no
   for (const size of Object.keys(SIZES)) await open(t, { size, signedIn: true }, async page => {
     const faces = async list => { await list.locator(".player-face").first().waitFor(); return list.locator("li").evaluateAll(all => all.map(li => li.querySelector(".player-face")?.dataset.mood || "medal")); };
     await page.evaluate(() => { Object.assign(window.DishArt.PLAYERS, { Ana: "Drowzee", Ben: "Indeedee", Cai: "Whismur" }); location.hash = "board"; });
+    await page.locator(".race").first().locator("[data-first]").waitFor(); // the numbers come after the names
     assert.deepStrictEqual(await faces(page.locator(".race").first()), ["first", "mid", "last"]);
     assert.deepStrictEqual(await page.locator(".race").first().locator(".medal").allInnerTexts(), ["1", "2", "3"]);
     assert.deepStrictEqual(await faces(page.locator(".race").nth(1)), ["party", "mid", "last"]); // last week, with its winner celebrating
