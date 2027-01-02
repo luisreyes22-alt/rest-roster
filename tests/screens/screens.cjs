@@ -92,7 +92,7 @@ async function visitAll(page) {
   const hasBoard = await page.evaluate(() => window.Cloud.ready);
   if (hasBoard) await page.getByRole("button", { name: "Open the Board" }).waitFor();
   for (const [screen, its] of Object.entries(SCREENS)) try {
-    const title = screen === "board" && !hasBoard ? SCREENS.home : its;
+    const title = screen === "board" && !hasBoard ? SCREENS.home : screen === "home" && hasBoard ? "My week" : its;
     await page.evaluate(to => { location.hash = to; }, screen);
     await page.waitForFunction(t => document.title.replace(/ · DrowsyCraft$/, "") === t, title, { timeout: 5000 });
     await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 5000 });
@@ -366,6 +366,7 @@ test("Board: on Monday it gives no pace, and it opens on the last season with we
     await page.getByText(/Your pace shows from Tuesday/).waitFor();
     assert.strictEqual(await page.getByText("At your pace").count(), 0);
     assert.strictEqual(await page.getByText(/^About .* a day$/).count(), 0);
+    await page.getByRole("button", { name: "Season", exact: true }).click();
     assert.strictEqual(await page.getByRole("button", { name: "2026", exact: true }).getAttribute("aria-pressed"), "true");
     await looksRight(page);
   });
@@ -562,16 +563,37 @@ test("A mint is asked about first: Cancel changes nothing, yes takes the Nature'
   });
 });
 
-test("A phone's bar has the Board; More has the rest, and Back closes it", async t => {
+test("Opened by itself, the app starts on the Board, and who has none on Home; a link still goes to its screen", async t => {
+  const at = (page, hash) => page.waitForFunction(h => location.hash === h, hash);
+  await open(t, { at: "", signedIn: true }, async page => {
+    await page.getByLabel("Your Drowsy Power today").waitFor();
+    await at(page, "#board");
+    // Where things are is said once
+    await page.getByRole("button", { name: "Got it" }).click();
+    await page.getByRole("button", { name: "See what to do this week" }).click();
+    await at(page, "#home");
+    await page.getByRole("heading", { name: "My week" }).waitFor();
+    await page.getByRole("button", { name: "DrowsyCraft, go to the Board" }).click();
+    await at(page, "#board");
+    assert.strictEqual(await page.getByRole("button", { name: "Got it" }).count(), 0);
+    await page.reload(); await enter(page);
+    assert.strictEqual(await page.getByRole("button", { name: "Got it" }).count(), 0);
+  });
+  await open(t, { at: "" }, page => at(page, "#home"));
+  await open(t, { at: "#home", signedIn: true }, async page => { await page.getByRole("button", { name: "Open the Board" }).waitFor(); await at(page, "#home"); });
+});
+
+test("A phone's bar has the Board; Menu has the rest, and Back closes it", async t => {
   for (const size of ["phone, light", "small phone, dark"]) await open(t, { size, signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).waitFor();
-    const sheet = page.getByRole("dialog", { name: "More screens" }), more = page.getByRole("button", { name: "More", exact: true });
+    const sheet = page.getByRole("dialog", { name: "Menu" }), more = page.getByRole("button", { name: "Menu", exact: true });
     const title = its => page.waitForFunction(t => document.title.startsWith(t), its);
     await more.click();
     await sheet.getByRole("link", { name: "Missing" }).waitFor();
     assert.strictEqual(await sheet.getByRole("link", { name: "Board" }).count(), 0);
-    // Every screen there has its own drawing
-    const art = await sheet.locator("a .screen-art").evaluateAll(all => all.map(e => e.style.backgroundPosition));
+    // Every screen there has its own drawing and says what it's for
+    assert.strictEqual(await sheet.locator("a small:not(:empty)").count(), await sheet.getByRole("link").count());
+    const art = await sheet.locator("a .screen-art, a .bar-art").evaluateAll(all => all.map(e => e.style.backgroundPosition));
     assert.strictEqual(art.length, await sheet.getByRole("link").count());
     assert.strictEqual(new Set(art).size, art.length);
     await page.goBack();
@@ -581,7 +603,7 @@ test("A phone's bar has the Board; More has the rest, and Back closes it", async
     await title("Seeds & Mints");
     await looksRight(page);
     await page.goBack();
-    await title("DrowsyCraft"); // one step, not two
+    await title("My week"); // one step, not two
     await page.locator(".app-nav .tabs").getByRole("link", { name: "Board" }).click();
     await title("Board");
     await page.getByLabel("Your Drowsy Power today").waitFor();
@@ -592,7 +614,7 @@ test("Both bars have their drawings, which change at night, and sounds off looks
   await open(t, { signedIn: true }, async page => {
     const art = page.locator(".app-nav .tabs .bar-art");
     assert.strictEqual(await art.count(), 5);
-    assert.strictEqual(await page.locator("header .bar-art").count(), 3);
+    assert.strictEqual(await page.locator("header .bar-art").count(), 2);
     const row = () => art.first().evaluate(e => getComputedStyle(e).backgroundPositionY), day = await row();
     await page.getByRole("button", { name: "Switch to dark theme" }).click();
     assert.notStrictEqual(await row(), day);
@@ -602,7 +624,7 @@ test("Both bars have their drawings, which change at night, and sounds off looks
   });
 });
 
-test("The screens in More open with their own drawing", async t => {
+test("The screens in Menu open with their own drawing", async t => {
   const seen = new Set();
   for (const at of ["events", "plan", "dishes", "missing", "compare", "seeds", "go", "nap", "settings"]) await open(t, { at: "#" + at }, async page => {
     const art = page.locator(".page-head[data-art] .screen-art");
@@ -688,7 +710,7 @@ test("Medals: who leads each count, a player's own from History too, and only to
     await looksRight(page);
     assert.deepStrictEqual(await page.locator(".medal-scroll").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
     assert.deepStrictEqual(await page.locator(".board-tabs .chip").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).length), 0);
-    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.getByRole("button", { name: "Season", exact: true }).click();
     await page.locator(".medal-players").getByRole("button", { name: /Ben/ }).click();
     const profile = page.getByRole("dialog", { name: "Ben's medals" });
     await profile.getByText("Master Shiny Hunter").waitFor();
@@ -744,7 +766,7 @@ test("Match Point: hidden until its link is opened; in words, with not spending 
 test("History: a square for each week opens how it ended, Back closes it, and removing one is behind Edit", async t => {
   await open(t, { signedIn: true }, async page => {
     await page.getByRole("button", { name: "Open the Board" }).click();
-    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.getByRole("button", { name: "Season", exact: true }).click();
     const cards = page.locator(".week-card"), squares = page.locator(".map-year button");
     await cards.first().waitFor();
     assert.strictEqual(await squares.count(), await cards.count());
@@ -787,7 +809,7 @@ test("Shinies of the week: on the Board beside each player, and in the week open
     assert.strictEqual(await row("Ben").locator(".week-shinies").count(), 0);
     await looksRight(page);
     if (process.env.SHOTS) await week.screenshot({ path: `${process.env.SHOTS}/board-${size.replace(/\W+/g, "-")}.png` });
-    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.getByRole("button", { name: "Season", exact: true }).click();
     await page.locator(".map-year button").last().click();
     const summary = page.getByRole("dialog");
     await summary.locator(".race > li").first().getByRole("img", { name: "Shinies: Togepi" }).waitFor();

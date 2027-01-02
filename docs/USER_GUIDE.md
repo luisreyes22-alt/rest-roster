@@ -7,12 +7,17 @@ once installed (Add to Home Screen).
 **RP** is the number you see in the game. **Power** is DrowsyCraft's: it starts from the game's RP
 formula but leaves out bonuses that don't help your team, like Sleep EXP or Dream Shards.
 
-## Home
+## Finding your way
 
-What to do next. With an empty Box it walks you through the first steps; after that, from the top: this week's island, how the
-**Board** stands (if you play in it), what to do this week, your last Dream Team, events, and your strongest Pokemon (tap "in your Box"
-to open it). The bar at the bottom has Home, Box, Add, Dream Team and Board; **More**, at the top, has every other screen, each with its drawing. On a
-computer the menu on the left has them all. The phone's Back button goes back one screen. **Open Pokémon Sleep** opens the game on
+If you play in the Board, the app opens there; if not, it opens on Home. The bar at the bottom has that screen, Box, Add, Dream Team and
+**Menu**, which lists every other screen with what it's for. On a computer the menu on the left has them all. Tapping DrowsyCraft, at the
+top, takes you back to where the app opens.
+
+## Home, or My week
+
+With a Board, Home is called **My week** and is in Menu; the Board's **See what to do this week** opens it too. With an empty Box it walks
+you through the first steps; after that, from the top: this week's island, what to do this week, how the **Board** stands (if you play in
+it), your last Dream Team, events, and your strongest Pokemon (tap "in your Box" to open it). The phone's Back button goes back one screen. **Open Pokémon Sleep** opens the game on
 Android; on iPhone, where there's no way to open it directly, it's **Pokémon Sleep in the App Store**. Computers don't show it.
 The speaker button at the top turns on soft sounds (off at first): saving, a scan finishing, changing screens and
 bells on a full moon night. They follow the phone's media volume, and on iPhone the silent switch.
@@ -81,7 +86,7 @@ Removing, bringing in a copy and adding a scan show **Undo** for 8 seconds.
 
 ### Compare
 
-Open it from the Box or More. Tap a species you own more than once and choose which copies, or search
+Open it from the Box or Menu. Tap a species you own more than once and choose which copies, or search
 for any Pokemon. With no repeats, your 8 strongest are listed to pick from. The menu changes the order
 (copies, Power, A to Z, Pokedex number) or groups them. Pick at least two; your search stays while you pick.
 
@@ -104,7 +109,7 @@ Ingredients and Main Skill side by side, best of each marked; tap a name to jump
 
 ## Settings
 
-In **More**, or at the end of the computer's menu:
+In **Menu**, or at the end of the computer's menu:
 
 - **Save a copy**: downloads your Box as a `.json` file, as a backup or to move to another device.
 - **Bring in a saved copy**: adds the Pokemon from a file. It asks before updating ones you already have,
@@ -252,7 +257,7 @@ When you've done it in the game, tap **I used candies** or **It grew by sleeping
 unlock, and the candies and Dream Shards go down if you typed yours. **Did it change?**, below, does the same after an evolution, a
 seed or a mint. Dream Team's **Who to raise** has **I did it** on each step. **Undo** puts everything back.
 
-**Nap Island** (in More) lists who to send so your teams get stronger: only Pokémon on your strongest team on some island, or
+**Nap Island** (in Menu) lists who to send so your teams get stronger: only Pokémon on your strongest team on some island, or
 that would get on one within a few levels. Each says on which islands you'd use it and how far a week takes it. The ones that
 add the most strength over all your islands go first. Whoever is on this week's team is folded below, because a Pokémon on
 Nap Island can't be on your team. **No ticket** / **With a ticket** at the top is for a Relaxing Nap Ticket, and counts both for
@@ -319,7 +324,7 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   the Shiny Log by their date, so there's nothing else to note, and changing a date or removing a shiny there changes its week too.
 - **Last week**: the week closes Monday at 4 a.m., like the game's day, and goes into the Board with its winner.
   A tie shares the week (half a point each). A number posted late still counts and rewrites the week.
-- **Seasons**: each year starts from zero. Standings and History show this year's season, or the last one until the new one has its first week; tap another year or
+- **Seasons**: each year starts from zero. **Season** shows this year's season, or the last one until the new one has its first week; tap another year or
   **All time** to see the rest. A week counts for the year it ends in, so the week of Dec 28 opens the new season.
   **Champions** lists the winner of each finished year.
 - **Season recap**: when a season ends, the Board shows who won it, by how much and since when they led, and each player's best
@@ -330,11 +335,11 @@ most Drowsy Power wins. Signed in with Google (see Sync between devices), the Bo
   sit in a second column beside the standings.
 - **Medals**: everyone's numbers side by side, with a medal for whoever leads each one: most shinies, most Pokémon, most with 2,000 RP or
   more, most at Lv. 50, most with a gold sub skill, most weeks won, and one for each type, shiny or not. A tie shares it, and it changes hands when
-  someone passes. Tap a player there or in History to see their medals and their **milestones** (bronze, silver, gold and master), which don't depend on
+  someone passes. Tap a player there or in Season to see their medals and their **milestones** (bronze, silver, gold and master), which don't depend on
   anyone else. Shiny Log has **Shinies by type** too. Your group sees the totals of your Box, never which Pokémon are in it; each player's
   arrive the first time they open the app. Shinies are counted from the Shiny Log.
 - A copy of the whole Board (weeks and shinies) is in **Settings**.
-- **Who won each week** (in History) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island,
+- **Who won each week** (in Season) has a square for each week with the winner's Pokémon. Tap one to see how it ended: each player's final Drowsy Power, island,
   kind of dish and shinies found that week. Weeks from before this was kept show only what was noted. **Edit** on a week has the button to remove it.
 
 Your Board name is the "name" of your account in Firebase's allowed list, so it must match the name used in the
@@ -361,6 +366,7 @@ then set both in Dream Team.
 
 ## Session log
 
+- **2027-01-02 (easier to find)**: The app opens on the Board. Menu, in the bar at the bottom, lists every other screen and what it's for. Home is now My week, and the Board keeps this week apart from the season.
 - **2027-01-01 (shinies of the week)**: The Board shows the shinies each player found this week, and History the ones of every week. Once, it asks which dates are right, and a new shiny asks if you found it today.
 - **2027-01-01 (Shiny Log and Box)**: The Shiny Log finds its repeats by comparing itself with your Box, and you can date or remove several shinies at once.
 - **2027-01-01 (my team)**: Dream Team has **My team**: put in the five you're using, change them when you want, and see how they do and which changes help. The recommended teams are now one line each, easier to compare.
