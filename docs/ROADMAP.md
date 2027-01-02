@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v142 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v143 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -946,3 +946,7 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   without the player's tap, since it can also be a shiny they sent away. Several can be dated or removed at once.
   Also fixed: on a slow device "Who to raise" could vanish from Dream Team until the app was reopened, because a search stopped while its file was
   still loading reported an error, and that was kept as the answer (`stopWorker`).
+- 2027-01-01 (v143): The Board shows the shinies each player found this week, and a week opened in History the ones of that week (Luis). They're read from the
+  Shiny Log by date (`weekShinies`) instead of being copied into the week when it closes: the log already stays and is shared, so weeks from before have
+  theirs too, and a wrong date or a repeat taken out of the log doesn't stay in a closed week. A shiny logged from the Box takes its Date Met if it's known, and
+  until 4 a.m. counts for the day before, like the numbers, so one from Sunday night goes in the week that is closing.

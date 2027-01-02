@@ -3627,7 +3627,7 @@ function Race({rows, me, up}) {
         <li key={r.name} data-me={r.name === me || undefined} data-first={r.place === 1 || undefined} data-won={r.won || undefined}>
           <span className="race-top">
             <PlaceFace name={r.name} place={r.place} mood={r.won ? "party" : window.DishArt.moodOf(r.place, rows.map(x => x.place))} won={r.won}/>
-            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}{r.gap && <small>{r.gap}</small>}</span>
+            <span className="race-name">{r.name}{r.where && <small>{r.where}</small>}{r.dish && <small>{r.dish}</small>}<WeekShinies list={r.shinies}/>{r.gap && <small>{r.gap}</small>}</span>
             <span className="race-value">{r.value}{r.rank}</span>
           </span>
           {r.place > 0 && <span className="race-bar" aria-hidden="true"><span style={{width:`${Math.round(Math.min(1, r.share || 0) * 1000) / 10}%`}}/></span>}
@@ -3638,6 +3638,9 @@ function Race({rows, me, up}) {
     </ol>
   );
 }
+// The shinies someone found in a week, as pictures; nothing if there were none
+const WeekShinies = ({list}) => list?.length ? <span className="week-shinies" role="img" aria-label={`Shinies: ${list.map(s => s.species).join(", ")}`}>
+  {list.map(s => <span key={s.id} title={s.species}><PokemonSprite species={s.species} size={34} isShiny/></span>)}</span> : null;
 // "Taupe Hollow +55%": the island someone plays on and their area bonus there
 // short: only the picture and the bonus, where the name would take three lines
 const PlaceName = ({place, short}) => place ? <span className="place"><IslandPicture name={place.island} size={22} named={short}/>{short ? place.bonus !== null && `+${place.bonus}%` : placeText(place)}</span> : null;
@@ -5729,7 +5732,7 @@ function LogAndBox({match, twins, before, onTidy}) {
 }
 // By hand: for whoever doesn't keep their Box here
 function ShinyLogForm({board, me, onAdd}) {
-  const empty = () => ({...EMPTY_SHINY_FORM, player: me || "", date: window.Sync.groupDay(new Date())});
+  const empty = () => ({...EMPTY_SHINY_FORM, player: me || "", date: window.Sync.boardDay(new Date())});
   const [form, setForm] = useState(empty);
   function set(k,v){ setForm(prev=>({...prev,[k]:v})); }
   const valid = form.player && form.species;
@@ -6114,7 +6117,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   const postedBy = name => posted.find(p => p.name === name);
   const powerOfPlayer = name => { const s = scores.find(x => x.name === name); return s ? s.power : null; };
   const myRank = rankOn(here?.island, mine);
-  const pace = chaseText(scores, shared.name), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
+  const pace = chaseText(scores, shared.name), shinies = S.weekShinies(fullBoard, week), prevShinies = S.weekShinies(fullBoard, prev), fair = S.fairScores(meta, scores), prevFair = S.fairScores(prevMeta, prevScores || []);
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
@@ -6142,7 +6145,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         <Race me={shared.name} rows={players.map(name => {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
-            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet",
+            value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet", shinies: shinies[name],
             left: p ? `Updated ${when(p.at)}` : "Not posted yet", right: power > 0 && S.hasPace(score, week) && <StrengthADay about n={S.paceOf(score, week)}/>, fair: fair[name]};
         })}/>
         {pace && <PaceNote>{pace}</PaceNote>}
@@ -6183,7 +6186,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         {prevScores === null ? <p className="hint" style={{marginTop:8}}>Loading…</p>
           : !sorted.length ? <p className="hint" style={{marginTop:8}}>Nobody posted a number.</p> : (
           <Race me={shared.name} rows={sorted.map(s => ({name: s.name, won: winners.includes(s.name), place: sorted.filter(x => x.power > s.power).length + 1,
-            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
+            share: s.power / Math.max(1, sorted[0].power), gap: winners.length > 1 && winners.includes(s.name) ? "Tie" : gapText(sorted, s.name), value: powerText(s.power), where: S.placeOf(prevMeta, s.name) && <PlaceName place={S.placeOf(prevMeta, s.name)}/>, dish: S.dishOf(prevMeta, s.name) && <DishType type={S.dishOf(prevMeta, s.name)}/>, shinies: prevShinies[s.name], rank: <Rank island={S.islandIn(prevMeta, s.name)} power={s.power}/>, fair: prevFair[s.name]}))}/>
         )}
         {prevMeta.island && !prevMeta.places && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}</p>}
       </section>
@@ -6290,10 +6293,11 @@ function WeekCard({w, onRemove}) {
   );
 }
 // A finished week over the screen: who won it and, for each player, their last number, their island and their kind of dish
-function WeekSummary({w, me, onRemove, onClose}) {
+function WeekSummary({w, board, me, onRemove, onClose}) {
   const S = window.Sync, frame = useRef(), leave = useBackCloses(onClose), onKey = useOverScreen(frame, () => leave()), [editing, setEditing] = useState(false);
   const places = S.weekPlaces(w), scores = Object.entries(w.scores || {}).map(([name, power]) => ({name, power})).sort((a, b) => b.power - a.power);
-  const place = n => places?.[n]?.island ? places[n] : null;
+  const place = n => places?.[n]?.island ? places[n] : null, shinies = S.weekShinies(board, S.mondayOfWeek(w));
+  const others = Object.keys(shinies).filter(n => !(n in (w.scores || {}))); // who found one without posting a number, or whose number wasn't noted
   return (
     <div className="ask week-summary" onClick={e=>{ if (e.target === e.currentTarget) leave(); }}>
       <div ref={frame} role="dialog" aria-modal="true" aria-label={`Week of ${weekName(w)}`} tabIndex={-1} onKeyDown={onKey}>
@@ -6306,8 +6310,9 @@ function WeekSummary({w, me, onRemove, onClose}) {
         </WeekWinner>
         {scores.length ? <Race me={me} rows={scores.map(s => ({name: s.name, won: w.winners.includes(s.name), place: scores.filter(x => x.power > s.power).length + 1, share: s.power / Math.max(1, scores[0].power),
           gap: w.winners.length > 1 && w.winners.includes(s.name) ? "Tie" : gapText(scores, s.name), value: powerText(s.power), rank: <Rank island={playedOn(w, places, s.name)} power={s.power}/>,
-          where: places && (place(s.name) ? <PlaceName place={place(s.name)}/> : "Island not noted"), dish: places && (places[s.name]?.dishType ? <DishType type={places[s.name].dishType}/> : "Dish not noted")}))}/>
+          where: places && (place(s.name) ? <PlaceName place={place(s.name)}/> : "Island not noted"), dish: places && (places[s.name]?.dishType ? <DishType type={places[s.name].dishType}/> : "Dish not noted"), shinies: shinies[s.name]}))}/>
           : !w.winnerRP && <p className="hint">{notNoted("Numbers not noted")}</p>}
+        {others.length > 0 && <ul className="other-shinies">{others.map(n => <li key={n}><b>{n}</b><WeekShinies list={shinies[n]}/></li>)}</ul>}
         {w.note && <p className="hint">{w.note}</p>}
         {editing && <RemoveButton className="btn danger wide" onRemove={()=>leave(() => { onRemove(); onClose(); })}/>}
         <button className="btn wide" onClick={()=>leave()}>Close</button>
@@ -6643,7 +6648,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
             <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
           ) : (<React.Fragment>
             <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
-            {seenWeek && <WeekSummary w={seenWeek} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
+            {seenWeek && <WeekSummary w={seenWeek} board={fullBoard} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
             <div className="card-grid">
               {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
             </div></React.Fragment>
@@ -6891,7 +6896,7 @@ function App() {
   }
 
   // ── Shiny Log from the Box ──
-  // Shinies that just came into the Box, with today's date; one the log had under another id keeps its place and day.
+  // Shinies that just came into the Box, with their Date Met or today's date (until 4 a.m. it's still the day before, like the week); one the log had under another id keeps its place and day.
   // gone: ids leaving the Box in the same save. Returns {count, undo}, or null if none was new to the log or this
   // person isn't on the shared Board (then the Shiny Log offers them later).
   function logNew(list, gone = new Set()) {
@@ -6901,7 +6906,7 @@ function App() {
     const pairs = match.pairs.filter(x => ids.has(x.pokemon.id) && (x.sure || !String(x.entry.id).startsWith("shiny_box_")));
     const had = new Set([...match.linked, ...pairs].map(x => x.pokemon.id)), news = list.filter(p => p.isShiny && !had.has(p.id));
     if (!news.length && !pairs.length) return null;
-    setBoard(prev => S.logShinies(S.relinkShinies(prev, pairs, markOf), me, news, S.groupDay(new Date()), [], markOf));
+    setBoard(prev => S.logShinies(S.relinkShinies(prev, pairs, markOf), me, news, S.boardDay(new Date()), [], markOf));
     return news.length ? {count: news.length, undo: () => setBoard(prev => S.undoLog(prev, old, me))} : null;
   }
   function tidyLog(match, choice) {

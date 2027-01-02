@@ -435,6 +435,14 @@
   // A shiny logged from someone's Box gets its Pokémon's id, so no two devices log it twice and evolving it
   // doesn't make it new.
   const shinyId = pokemonId => "shiny_box_" + pokemonId;
+  // Who found which shinies in a week: {name: [entry]}, oldest first. It's read from the log by each one's date and
+  // not copied into the week, so correcting a date or taking a repeat out corrects its week too, closed or not.
+  function weekShinies(board, week) {
+    const last = week && addDays(week, 6), out = {};
+    const found = !week ? [] : (board.shinyLog || []).filter(s => /^\d{4}-\d\d-\d\d$/.test(s.date || "") && s.date >= week && s.date <= last);
+    for (const s of found.sort((a, b) => a.date.localeCompare(b.date))) (Object.hasOwn(out, s.player) ? out[s.player] : out[s.player] = []).push(s);
+    return out;
+  }
   // A player's log against the shinies in their Box, one by one: several of the same species are several. An entry
   // is its Pokémon's by id; after that Pokémon came back with another id (scanned again), by its mark (markOf: line,
   // nature and sub skills, kept in the entry), or else by species and then line, each entry standing for only one.
@@ -495,11 +503,11 @@
     const marks = [...new Set([...before, ...(removed || []).filter(r => !touched.has(r))])];
     return { ...rest, ...(marks.length ? { removed: marks } : {}), shinyLog: [...board.shinyLog.filter(s => s.player !== player), ...of(old)], shinyBaseCounts: old.shinyBaseCounts };
   }
-  // The Board with those Pokémon in the player's log. date: the day they were found, "" if it isn't known;
+  // The Board with those Pokémon in the player's log. date: the day they were found, "" if it isn't known (a Date Met goes first);
   // then they come out of the count "before the log", which already had them. skip: ones not to offer again.
   function logShinies(board, player, list, date, skip = [], markOf = () => null) {
     const log = board.shinyLog || [], ids = new Set(list.map(p => shinyId(p.id)));
-    const news = list.filter(p => !log.some(s => s.id === shinyId(p.id))).map(p => ({ id: shinyId(p.id), player, species: p.species, date, note: "", ...(markOf(p) ? { mark: markOf(p) } : {}) }));
+    const news = list.filter(p => !log.some(s => s.id === shinyId(p.id))).map(p => ({ id: shinyId(p.id), player, species: p.species, date: p.metOn || date, note: "", ...(markOf(p) ? { mark: markOf(p) } : {}) }));
     const { removed: before, ...rest } = board, had = (board.shinyBaseCounts || {})[player] || 0;
     const removed = [...new Set([...(before || []).filter(r => !ids.has(r)), ...skip.map(p => shinyId(p.id))])];
     return { ...rest, shinyLog: [...log, ...news], ...(removed.length ? { removed } : {}),
@@ -526,7 +534,7 @@
     return { kind, number, name: `${kind} ${number}`, next: i + 1 < ranks.length ? { name: rankName(i + 1).join(" "), left: ranks[i + 1] - strength } : null };
   }
 
-  root.Sync = { shinyId, matchLog, relinkShinies, tidyLog, undoLog, logShinies, removeShiny, restoreShiny, rankOf,
+  root.Sync = { shinyId, weekShinies, matchLog, relinkShinies, tidyLog, undoLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
     postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, weekPlaces, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };

@@ -1747,3 +1747,4 @@ At Lv. 50 or more = En Lv. 50 o más
 With a gold sub skill = Con una subhabilidad dorada
 Weeks won = Semanas ganadas
 All Pokémon = Todos los Pokémon
+Shinies: {} = Shinies: {}
