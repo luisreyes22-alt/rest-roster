@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Working plan; update it as decisions change instead o
 
 ## Where we are (checkpoint)
 
-- **Live**: v145 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
+- **Live**: v146 on GitHub Pages, https://luisreyes22-alt.github.io/rest-roster/. Screens: Home, Box, Dream Team, Add (with
   scanning), What you're missing, Compare, Seeds & Mints, Who can go, Island plan, Nap Island, Events, Board. All but the two newest had a design review (v67 to v81).
 - **Architecture**: app.jsx built to app.js with esbuild, pure logic in tested modules, cache-first sw.js. See AGENTS.md.
 - **Data**: localStorage on each device, plus optional Google sync (Firebase) for accounts in the `allowed` list.
@@ -953,3 +953,6 @@ Open the repo folder in the coding agent (Codex or Claude Code). The rules for w
   corrects its week. Only with a date that can be trusted: one from the Box dated since v98 is asked about once (`unsureShinies`), each player answers for
   their own, and the ones not found that day stay without a date. A new one asks if it was found today, unless Scan read its Date Met. Phones on an older
   version still log the day by themselves, and those are asked about too. Until 4 a.m. a shiny counts for the day before, like the numbers.
+- 2027-01-02 (v146): A player said they got lost in the app. It opens on the Board (Luis), and only there: for who has one, Home is "My week", in Menu, so there
+  aren't two starts. More was a button at the top with names only; now it's Menu, in the phone's bar where Home was, with a line saying what each screen is for. The
+  Board's first part has just this week and the last one; the standings, seasons and stats joined History as Season. A link to a screen still opens that screen.

@@ -37,6 +37,7 @@ const REGIONS = [
 ];
 function viewFromAddress() {
   if (window.location.hash === "#matchpoint") { store.set(MATCH_ON, "1"); return VIEWS.BOARD; } // turns the trial on, on this device
+  if (!window.location.hash) return VIEWS.BOARD; // the app opens on the Board; App() sends whoever has none to Home
   return knownView(window.location.hash.slice(1));
 }
 // Old links and history can name a screen that's gone: the Pokédex is now What you're missing
@@ -962,21 +963,31 @@ function Ask({title, children, details, actions, onClose}) {
   );
 }
 
-// On a phone, every screen that isn't in the tab bar, in the sidebar's own groups. go: closes it and opens the screen
-function MoreSheet({groups, view, go, onClose}) {
+// What each screen in Menu is for
+const MENU_WORDS = {
+  home: "What to do now, and your team", events: "Full moons and what's on in the game", plan: "Your best team on each island",
+  dishes: "The best team for each dish", missing: "Who to raise or look for next", nap: "Who is there, and who to send",
+  compare: "See several side by side", seeds: "Who gets the most from them", go: "Who you can let go",
+  settings: "Language, sounds and copies",
+};
+// On a phone, every screen that isn't in the tab bar, in the sidebar's own groups, saying what each is for. go: closes it and opens the screen
+function MenuSheet({groups, view, go, onClose}) {
   const frame = useRef(), onKey = useOverScreen(frame, onClose);
   return (
     <div className="ask more-sheet" onClick={e=>{ if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={frame} role="dialog" aria-modal="true" aria-label="More screens" tabIndex={-1} onKeyDown={onKey}>
+      <div ref={frame} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} onKeyDown={onKey}>
         {groups.map(([title, list]) => (
-          <section key={title} aria-label={title} data-one={list.length === 1 || undefined}>
+          <section key={title} aria-label={title}>
             <h2>{title}</h2>
-            <div>{list.map(n => (
-              <ScreenLink key={n.id} to={n.id} onGo={go} aria-current={view === n.id ? "page" : undefined}>{hasArt(n.id) ? <ScreenArt of={n.id}/> : <span><Icon name={n.icon} size={24}/></span>}{n.label}</ScreenLink>
-            ))}</div>
+            {list.map(n => (
+              <ScreenLink key={n.id} to={n.id} onGo={go} aria-label={n.label} aria-current={view === n.id ? "page" : undefined}>
+                {hasArt(n.id) ? <ScreenArt of={n.id}/> : BAR_ART.includes(n.id) ? <BarArt of={n.id}/> : <Icon name={n.icon} size={24}/>}
+                <span><b>{n.label}</b><small>{MENU_WORDS[n.id]}</small></span><Icon name="caret-right" size={14}/>
+              </ScreenLink>
+            ))}
           </section>
         ))}
-        <button className="btn quiet wide" onClick={onClose}>Close</button>
+        <div className="more-foot"><button className="btn quiet wide" onClick={onClose}>Close</button></div>
       </div>
     </div>
   );
@@ -3733,7 +3744,8 @@ function useMovedUp(week, place) {
   }, [week, place]);
   return up;
 }
-// The competition, first on Home
+const MovedUp = ({place}) => <p className="tag best moved-up" role="status"><Icon name="arrow-fat-up" size={14}/>You moved up to {placeWord(place)}</p>;
+// The competition, on Home
 function HomeBoard({shared, now, board, onGo}) {
   const S = window.Sync, {scores, meta, ranked, at, top, text, daysLeft} = now, pace = scores && chaseText(scores, shared.name);
   const place = s => ranked.findIndex(x => x.power === s.power) + 1, up = useMovedUp(S.postingWeek(new Date()), at >= 0 ? place(ranked[at]) : 0);
@@ -3741,7 +3753,7 @@ function HomeBoard({shared, now, board, onGo}) {
   return (
     <section className="card home-board">
       <h2 className="card-title" style={{marginBottom:2,display:"flex",alignItems:"center",gap:8}}><Icon name="poke-trophy" size={22}/> This week<span className="tag" style={{marginLeft:"auto"}}>{daysLeftText(daysLeft)}</span></h2>
-      {up && <p className="tag best moved-up" role="status"><Icon name="arrow-fat-up" size={14}/>You moved up to {placeWord(place(ranked[at]))}</p>}
+      {up && <MovedUp place={place(ranked[at])}/>}
       <p style={{fontSize:15,color:"var(--text-secondary)"}}>{text}</p>
       {ranked.length > 0 && <Race up={up} me={shared.name} rows={ranked.map(s => ({name: s.name, place: place(s), share: s.power / top.power, value: powerText(s.power), where: S.placeOf(meta, s.name) && <PlaceName short place={S.placeOf(meta, s.name)}/>, rank: <Rank island={S.placeOf(meta, s.name)?.island} power={s.power} short/>}))}/>}
       {pace && <PaceNote>{pace}</PaceNote>}
@@ -3762,7 +3774,7 @@ function HomeTeam({week, roster}) {
     </div>
   );
 }
-function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) {
+function HomeView({onBack, roster, board, onGo, onImport, onSignIn, signingIn, shared}) {
   const fileRef = useRef();
   const onBoard = !!(shared && shared.name); // in the competition: it goes first
   const now = useBoardNow(shared);
@@ -3823,6 +3835,7 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
 
   return (
     <div className={"narrow home-page" + (onBoard ? " with-board" : "")}>
+      {onBack && <PageHead title="My week" onBack={onBack}/>}
       <header className="hero">
         <span className="tag"><Icon name="calendar-blank" size={14}/>{window.Sync.weekLabel(window.Sync.postingWeek(new Date()))}</span>
         <h1>{week.island && <IslandPicture name={week.island} size={36}/>}<span>{week.island || "Your week"}</span></h1>
@@ -3831,8 +3844,8 @@ function HomeView({roster, board, onGo, onImport, onSignIn, signingIn, shared}) 
       </header>
 
       <div className="home-col">
-      {onBoard && <div className="home-rank"><HomeChampion shared={shared}/><HomeBoard shared={shared} now={now} board={board} onGo={onGo}/></div>}
       <WeekTodo roster={roster} onGo={onGo}/>
+      {onBoard && <div className="home-rank"><HomeChampion shared={shared}/><HomeBoard shared={shared} now={now} board={board} onGo={onGo}/></div>}
       </div>
 
       <div className="home-col">
@@ -6155,6 +6168,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   // Highest number first; who hasn't posted yet goes last
   const players = [...board.players, ...posted.map(p => p.name).filter(n => !board.players.includes(n))]
     .sort((a, b) => (powerOfPlayer(b) ?? -1) - (powerOfPlayer(a) ?? -1));
+  const myPower = powerOfPlayer(shared.name), myPlace = myPower > 0 ? scores.filter(x => x.power > myPower).length + 1 : 0, up = useMovedUp(week, myPlace);
   const sorted = prevScores ? [...prevScores].sort((a, b) => b.power - a.power) : [];
   const winners = S.winnersOf(sorted);
   const when = at => new Date(at).toLocaleString("en-US", {weekday: "short", hour: "numeric", minute: "2-digit"});
@@ -6162,6 +6176,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
   return (
     <React.Fragment>
       <Champion week={prev} scores={prevScores} meta={prevMeta} me={shared.name}/>
+      <div className="board-cols"><div>
       <section className="card" style={{marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
           <h2 className="card-title" style={{marginBottom:0}}>This week</h2>
@@ -6176,7 +6191,8 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           </div>
           <p className="hint">Snorlax's strength right now. The week closes {revealWords(reveal)}, and whoever is ahead then wins it.</p>
         </div>
-        <Race me={shared.name} rows={players.map(name => {
+        {up && <MovedUp place={myPlace}/>}
+        <Race up={up} me={shared.name} rows={players.map(name => {
           const p = postedBy(name), place = S.placeOf(meta, name), power = powerOfPlayer(name), score = scores.find(x => x.name === name);
           return {name, place: power > 0 ? scores.filter(x => x.power > power).length + 1 : 0, share: power / Math.max(1, ...scores.map(x => x.power)), gap: gapText(scores, name),
             value: power != null ? powerText(power) : "–", rank: <Rank island={place?.island} power={power}/>, where: place ? <PlaceName place={place}/> : "Island not chosen yet", dish: S.dishOf(meta, name) ? <DishType type={S.dishOf(meta, name)}/> : "Dish not chosen yet", shinies: shinies[name],
@@ -6209,6 +6225,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
           : mine > 0 && !here && <p className="hint" style={{fontSize:13,marginTop:6}}>Choose your island to see your rank.</p>}
         <WeekGoal roster={roster} score={scores.find(s => s.name === shared.name)} island={here?.island} week={week} onRaises={setRaises}/>
       </section>
+      </div><div>
       {match && <MatchCard shared={shared} scores={scores} week={week} weeks={fullBoard.weeks} players={players} team={known && raises ? raises.total * by : 0}
         step={raised ? {...raise, gain: raise.gain * by, pokemon: raised, price: candyPrice(raised, raise)} : null} onHide={()=>{ store.remove(MATCH_ON); setMatch(false); notify("Match Point is hidden on this device"); }}/>}
 
@@ -6224,6 +6241,7 @@ function BoardWeek({shared, board, fullBoard, setBoard, notify, roster}) {
         )}
         {prevMeta.island && !prevMeta.places && <p className="hint" style={{fontSize:13,marginTop:8}}>{prevMeta.island}</p>}
       </section>
+      </div></div>
     </React.Fragment>
   );
 }
@@ -6512,8 +6530,8 @@ function PlayerProfile({player: p, medals, onClose}) {
   );
 }
 
-function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, shared, cloud, setBoard, notify}) {
-  const [tab, setTab] = useState("standings");
+function BoardView({onGo, board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, shared, cloud, setBoard, notify}) {
+  const [tab, setTab] = useState("week");
   // Each year is a season that starts from zero; "all" is every week ever
   const S = window.Sync, current = S.seasonNow();
   const [picked, setSeason] = useState(null);
@@ -6546,8 +6564,8 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
     .sort((a, b) => Math.max(...b.wins) - Math.max(...a.wins) || b.wins.reduce((x, y) => x + y, 0) - a.wins.reduce((x, y) => x + y, 0));
 
   const TABS = [
-    { key: "standings", label: "Standings", icon: "medal" },
-    { key: "history",   label: "History",   icon: "list" },
+    { key: "week",      label: "This week", icon: "calendar-blank" },
+    { key: "season",    label: "Season",    icon: "medal" },
     { key: "shiny",     label: "Shiny Log", icon: "sparkle" },
     { key: "medals",    label: "Medals",    icon: "trophy" },
   ];
@@ -6566,17 +6584,23 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
         ))}
       </div>
 
-      {tab === "standings" && (
-        <div className="board-cols">
+      {tab === "week" && (
+        <div>
+          {roster.length > 0 && <section className="card board-todo"><HomeRow icon="list" onClick={()=>onGo(VIEWS.HOME)}>See what to do this week</HomeRow></section>}
+          {unsure.length > 0 && <ShinyDates entries={unsure} onConfirm={shiny.onConfirm}/>}
+          {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
+            : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
+            : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
+            : <BoardJoin cloud={cloud}/>}
+        </div>
+      )}
+
+      {tab === "season" && (
+        <div>
+          {fullBoard.weeks.length > 0 && <MedalPlayers medals={medals} onPick={setProfile}/>}
+          {seasonPicker}
+          <div className="board-cols">
           <div>
-            {unsure.length > 0 && <ShinyDates entries={unsure} onConfirm={shiny.onConfirm}/>}
-            {shared && shared.broken ? <Notice tone="warn" title="The shared Board can't be read" actions={[]}>It was left as it is so nothing is lost, and what you log here stays on this device for now. Tell whoever set up DrowsyCraft.</Notice>
-              : shared && shared.name ? <BoardWeek shared={shared} board={board} fullBoard={fullBoard} setBoard={setBoard} notify={notify} roster={roster}/>
-              : shared ? <Notice tone="warn" title="Your account has no Board name yet" actions={[]}>Ask whoever set up DrowsyCraft to add a name to your account, then open the Board again.</Notice>
-              : <BoardJoin cloud={cloud}/>}
-          </div>
-          <div>
-            {seasonPicker}
             <section className="card" style={{marginBottom:16}}>
               <h2 className="card-title">
                 {season === "all" ? "All-time standings" : season === current ? `${season} season` : `${season} season${closed ? ", final" : ""}`}</h2>
@@ -6589,9 +6613,6 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
                   {season === current && fullBoard.weeks.length ? `The ${season} season starts from zero: no weeks yet.` : "No weeks logged yet."}</p>
               )}
             </section>
-
-            {/* A finished season, or the last one while the new one has no weeks yet */}
-            {season !== "all" && (season < current || board.weeks.length === 0) && <SeasonRecap board={fullBoard} year={season < current ? season : current - 1}/>}
 
             {champions.length > 0 && (
               <section className="card" style={{marginBottom:16}}>
@@ -6612,7 +6633,23 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
               <WeekEntryForm board={board} onAdd={onAddWeek}/>
             </details>
           </div>
+          <div>
+            {/* A finished season, or the last one while the new one has no weeks yet */}
+            {season !== "all" && (season < current || board.weeks.length === 0) && <SeasonRecap board={fullBoard} year={season < current ? season : current - 1}/>}
 
+          </div>
+          </div>
+          {recentWeeks.length === 0 ? (
+            <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
+          ) : (<React.Fragment>
+            <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
+            {seenWeek && <WeekSummary w={seenWeek} board={fullBoard} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
+            <div className="card-grid">
+              {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
+            </div></React.Fragment>
+          )}
+          {shownWeeks.length < recentWeeks.length && <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>setWeeksShown(n => n + WEEKS_SHOWN)}>Show {Math.min(WEEKS_SHOWN, recentWeeks.length - shownWeeks.length)} more weeks</button>}
+          <div className="board-stats">
           <div className="board-more">
             <section className="card" style={{marginBottom:16}}>
               <h2 className="card-title">Streaks</h2>
@@ -6673,23 +6710,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
               </section>
             )}
           </div>
-        </div>
-      )}
-
-      {tab === "history" && (
-        <div>
-          {fullBoard.weeks.length > 0 && <MedalPlayers medals={medals} onPick={setProfile}/>}
-          {seasonPicker}
-          {recentWeeks.length === 0 ? (
-            <Empty title="No weeks here yet">When a week closes, it goes into this list with who won it.</Empty>
-          ) : (<React.Fragment>
-            <YearMap years={season === "all" ? seasons : [season]} board={fullBoard} me={shared && shared.name} onPick={setSeen}/>
-            {seenWeek && <WeekSummary w={seenWeek} board={fullBoard} me={shared && shared.name} onRemove={()=>onRemoveWeek(seen)} onClose={()=>setSeen(null)}/>}
-            <div className="card-grid">
-              {shownWeeks.map(w => <WeekCard key={w.id} w={w} onRemove={()=>onRemoveWeek(w.id)}/>)}
-            </div></React.Fragment>
-          )}
-          {shownWeeks.length < recentWeeks.length && <button className="btn quiet wide" style={{marginTop:14}} onClick={()=>setWeeksShown(n => n + WEEKS_SHOWN)}>Show {Math.min(WEEKS_SHOWN, recentWeeks.length - shownWeeks.length)} more weeks</button>}
+          </div>
         </div>
       )}
 
@@ -6702,6 +6723,7 @@ function BoardView({board: fullBoard, onAddWeek, onRemoveWeek, shiny, roster, sh
 }
 
 // ── Main App ──────────────────────────────────────────────────────────────────
+const MENU_KNOWN = "pks_menu_known"; // they've read, once, where everything is
 function App() {
   const [gameLoaded, setGameLoaded] = useState(false);
   const [gameError, setGameError]   = useState(false);
@@ -6709,6 +6731,7 @@ function App() {
   const [splashFading, setSplashFading]       = useState(false);
   const [, forceRerender]           = useState(0);
   const [view, setView]             = useState(viewFromAddress);
+  const openedPlain = useRef(!window.location.hash); // opened by itself, not by a link to one of its screens
   const [sheet, setSheet]           = useState(null); // id of the Pokémon open in the Box
   const [addOpened, setAddOpened]   = useState(false); // Add stays alive in the background, so a draft or a scan isn't lost
   const [addTab, setAddTab]         = useState("scan"); // "scan" or "manual"
@@ -6749,6 +6772,7 @@ function App() {
   // Every step is in the browser's history, so the phone's Back button works. `sheet` is the
   // Pokémon open in the Box, and `deep` tells whether there's somewhere inside the app to go back to.
   const scrolls = useRef({});
+  const [menuKnown, setMenuKnown] = useState(() => store.get(MENU_KNOWN) === "1");
   const [more, setMore] = useState(false); // the list of the other screens, on a phone; Back closes it
   function openMore() {
     const state = window.history.state || {};
@@ -7232,6 +7256,12 @@ function App() {
             {cloud.refused} isn't one of DrowsyCraft's invited players. Ask whoever invited you to add it, or sign in with another Google account.
           </Notice>
         )}
+        {calm && !updateReady && view === VIEWS.BOARD && !menuKnown && (
+          <div role="status" className="notice-line phone-only">
+            <span>The app opens here, on the Board. What you use most is in the bar below, and the rest in Menu.</span>
+            <button className="btn quiet" onClick={()=>{ store.set(MENU_KNOWN, "1"); setMenuKnown(true); }}>Got it</button>
+          </div>
+        )}
         {calm && updateReady && (
           <div role="status" className="notice-line">
             <span>A new version of DrowsyCraft is ready</span>
@@ -7252,31 +7282,36 @@ function App() {
 
   // The Board belongs to the group: shown once someone signs in or has weeks logged
   const showBoard = !!(cloud.user || shared || board.weeks.length || board.shinyLog.length);
+  // The screen the app opens on, which the name at the top goes back to. With a Board, Home is "My week", so there's only one start
+  const START = showBoard ? VIEWS.BOARD : VIEWS.HOME;
   useEffect(() => {
-    if (view === VIEWS.BOARD && !showBoard) { window.history.replaceState({view: VIEWS.HOME}, "", "#home"); setView(VIEWS.HOME); }
+    const swap = to => { window.history.replaceState({view: to, deep: 0}, "", "#" + to); setView(to); };
+    if (view === VIEWS.BOARD && !showBoard) swap(VIEWS.HOME);
+    // On a new device the account can take a moment: while the welcome is still up, the Board is back in time
+    else if (view === VIEWS.HOME && showBoard && openedPlain.current && !splashDismissed) swap(VIEWS.BOARD);
   }, [view, showBoard]);
   useEffect(() => {
-    document.title = window.Spanish.say(SCREEN_TITLES[view] ? `${SCREEN_TITLES[view]} · DrowsyCraft` : "DrowsyCraft · Pokémon Sleep companion");
+    const name = view === VIEWS.HOME && showBoard ? "My week" : SCREEN_TITLES[view];
+    document.title = window.Spanish.say(name ? `${name} · DrowsyCraft` : "DrowsyCraft · Pokémon Sleep companion");
     document.body.dataset.view = view;
-  }, [view, gameLoaded]);
-  // Every screen has one name and one place: these groups are the sidebar on a computer, and More on a phone
+  }, [view, gameLoaded, showBoard]);
+  // Every screen has one name and one place: these groups are the sidebar on a computer, and Menu on a phone
   const SCREENS = {
     [VIEWS.HOME]: "poke-home", [VIEWS.BOARD]: "poke-trophy", [VIEWS.TEAM]: "poke-dream", [VIEWS.EVENTS]: "moon-stars", [VIEWS.PLAN]: "map-trifold", [VIEWS.DISHES]: "cooking-pot",
     [VIEWS.ROSTER]: "poke-roster", [VIEWS.ADD]: "poke-add", [VIEWS.MISSING]: "poke-search", [VIEWS.COMPARE]: "poke-compare", [VIEWS.SEEDS]: "plant", [VIEWS.GO]: "hand-waving", [VIEWS.NAP]: "island", [VIEWS.SETTINGS]: "gear-six",
   };
-  const screen = id => ({id, icon: SCREENS[id], label: id === VIEWS.HOME ? "Home" : SCREEN_TITLES[id]});
+  const screen = id => ({id, icon: SCREENS[id], label: id === VIEWS.HOME ? (showBoard ? "My week" : "Home") : SCREEN_TITLES[id]});
   const GROUPS = [
-    ["This week", [...(showBoard ? [VIEWS.BOARD] : []), VIEWS.TEAM, VIEWS.EVENTS, VIEWS.PLAN, VIEWS.DISHES]],
-    ["My Box", [VIEWS.ROSTER, VIEWS.ADD, VIEWS.MISSING]],
-    ["Decide", [VIEWS.COMPARE, VIEWS.SEEDS, VIEWS.GO, VIEWS.NAP]],
+    ["This week", [...(showBoard ? [VIEWS.BOARD] : []), VIEWS.HOME, VIEWS.TEAM, VIEWS.EVENTS, VIEWS.PLAN, VIEWS.DISHES]],
+    ["My Box", [VIEWS.ROSTER, VIEWS.ADD, VIEWS.MISSING, VIEWS.NAP]],
+    ["Help me choose", [VIEWS.COMPARE, VIEWS.SEEDS, VIEWS.GO]],
     ["App", [VIEWS.SETTINGS]],
   ].map(([title, ids]) => [title, ids.map(screen)]);
-  // The phone's bar: the Board is what's opened most, so it has a place; for who has none, Missing does
-  const TABS = [VIEWS.HOME, VIEWS.ROSTER, VIEWS.ADD, VIEWS.TEAM, showBoard ? VIEWS.BOARD : VIEWS.MISSING].map(id => ({...screen(id), main: id === VIEWS.ADD}));
-  // In More, the groups with a single screen go last, side by side, so it all fits without scrolling
-  const MORE = GROUPS.map(([title, list]) => [title, list.filter(n => !TABS.some(t => t.id === n.id))]).filter(([, list]) => list.length).sort((a, b) => (a[1].length === 1) - (b[1].length === 1));
+  // The phone's bar: where the app opens, the three used most, and Menu, which has the rest
+  const TABS = [START, VIEWS.ROSTER, VIEWS.ADD, VIEWS.TEAM].map(id => ({...screen(id), main: id === VIEWS.ADD}));
+  const MENU = GROUPS.map(([title, list]) => [title, list.filter(n => !TABS.some(t => t.id === n.id))]).filter(([, list]) => list.length);
   // Editing starts from the Box, so that's the one lit up
-  const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view, inMore = !TABS.some(t => t.id === lit);
+  const lit = view === VIEWS.ADD && editTarget ? VIEWS.ROSTER : view, inMenu = !TABS.some(t => t.id === lit);
   if (gameError) return (
     <main className="load-error">
       <Empty title="DrowsyCraft couldn't load" action="Try again" onAction={()=>window.location.reload()}>Check your internet connection. Your saved Pokémon are safe on this device.</Empty>
@@ -7303,7 +7338,7 @@ function App() {
         </Ask>
       )}
       {minting && <MintAsk pokemon={minting[0]} change={minting[1]} onClose={()=>setMinting(null)} onYes={()=>{ applyIt(...minting); setMinting(null); }}/>}
-      {more && <MoreSheet groups={MORE} view={view} go={go} onClose={()=>window.history.back()}/>}
+      {more && <MenuSheet groups={MENU} view={view} go={go} onClose={()=>window.history.back()}/>}
       {newShiny && <ShinyMoment key={newShiny.id} species={newShiny.species} onEnd={()=>setNewShiny(null)}/>}
       {!newShiny && shared?.name && <FoundToday entries={window.Sync.unsureShinies(board, shared.name).filter(s => dayAsked.includes(s.id))} onConfirm={confirmShinies} onClose={()=>setDayAsked([])}/>}
       {toast && <Toast msg={toast.msg} onUndo={toast.undo} bad={toast.bad}/>}
@@ -7312,7 +7347,7 @@ function App() {
       <header style={{background:"var(--surface)",borderBottom:"1px solid var(--border)",
         padding:"8px 16px",
         display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-        <button onClick={()=>go(VIEWS.HOME)} aria-label="DrowsyCraft, go to Home" style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800,color:"var(--text-primary)",background:"none",border:"none",minHeight:44}}>
+        <button onClick={()=>go(START)} aria-label={showBoard ? "DrowsyCraft, go to the Board" : "DrowsyCraft, go to Home"} style={{display:"flex",alignItems:"center",gap:8,fontSize:18,fontWeight:800,color:"var(--text-primary)",background:"none",border:"none",minHeight:44}}>
           <img src="./icon-header.png" alt="" width={32} height={32} style={{borderRadius:"50%"}}/> <span className="brand">DrowsyCraft</span>
         </button>
         <div style={{display:"flex",alignItems:"center",gap:6}}>
@@ -7324,7 +7359,6 @@ function App() {
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
             <BarArt of="theme"/>
           </button>
-          <button className="more-button" aria-haspopup="dialog" data-active={inMore || undefined} onClick={openMore}><BarArt of="more"/> More</button>
         </div>
       </header>
       {(view !== VIEWS.ADD || editTarget || addTab !== "scan") && <ScanBar onOpen={() => { setAddTab("scan"); if (view !== VIEWS.ADD || editTarget) go(VIEWS.ADD); }}/>}
@@ -7336,11 +7370,13 @@ function App() {
             <span>{BAR_ART.includes(n.id) ? <BarArt of={n.id}/> : <ScreenArt of={n.id}/>}</span>
             <span>{n.id === VIEWS.ADD ? "Add" : n.label}</span>
           </ScreenLink>
-        ))}</div>
+        ))}
+          <button className="tab-menu" aria-haspopup="dialog" data-active={inMenu} onClick={openMore}><span><BarArt of="more"/></span><span>Menu</span></button>
+        </div>
         <div className="side">
-          {[["", [screen(VIEWS.HOME)]], ...GROUPS].map(([title, list]) => (
-            <div key={title} role="group" aria-label={title || "Home"}>
-              {title && <p aria-hidden="true">{title}</p>}
+          {GROUPS.map(([title, list]) => (
+            <div key={title} role="group" aria-label={title}>
+              <p aria-hidden="true">{title}</p>
               {list.map(n => (
                 <ScreenLink key={n.id} to={n.id} onGo={go} data-active={lit === n.id} aria-current={lit === n.id ? "page" : undefined}>
                   <span>{BAR_ART.includes(n.id) ? <BarArt of={n.id}/> : <ScreenArt of={n.id}/>}</span>
@@ -7357,7 +7393,7 @@ function App() {
         {dataNotices()}
         <ErrorGuard key={view}>
         {(view === VIEWS.SETTINGS || delivery) && scannerPanel()}
-        {view === VIEWS.HOME && <HomeView roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared} board={board}/>}
+        {view === VIEWS.HOME && <HomeView onBack={showBoard ? ()=>goBack(START) : null} roster={roster} onGo={go} onImport={importRoster} onSignIn={cloud.ready && !cloud.user ? cloud.signIn : null} signingIn={cloud.status === "starting"} shared={shared} board={board}/>}
         {view === VIEWS.ADD && editTarget && (
           <AddView key={editTarget.id} onSave={saveToRoster} editTarget={editTarget} roster={roster} onDoneEdit={() => goBack(VIEWS.ROSTER)}/>
         )}
@@ -7366,8 +7402,8 @@ function App() {
             rosterIds={rosterIds} onClear={()=>{ const before = compared; setCompared([]); showToast("Comparison cleared", () => setCompared(before)); }}
             onGoAdd={()=>go(VIEWS.ADD)}/>
         )}
-        {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
-        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(VIEWS.HOME)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={showToast}/>}
+        {view === VIEWS.EVENTS && <EventsView roster={roster} onBack={()=>goBack(START)} onGo={go} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
+        {view === VIEWS.NAP && <NapIslandView roster={roster} onBack={()=>goBack(START)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)} notify={showToast}/>}
         {view === VIEWS.SEEDS && <SeedsView roster={roster} onBack={()=>goBack(VIEWS.ROSTER)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.PLAN && <IslandPlanView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.DISHES && <DishesView roster={roster} onBack={()=>goBack(VIEWS.TEAM)} onChangeWeek={()=>{ changeWeekFirst = true; go(VIEWS.TEAM); }} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
@@ -7379,17 +7415,17 @@ function App() {
             onUpdateIngredient={updateIngredient} onUpdateField={updateRosterField} onDone={didIt}/>
         )}
         {view === VIEWS.SETTINGS && (
-          <SettingsView onBack={()=>goBack(VIEWS.HOME)} cloud={cloud} roster={roster} savedAt={backup.at} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster} onExportPhotos={exportPhotos}
+          <SettingsView onBack={()=>goBack(START)} cloud={cloud} roster={roster} savedAt={backup.at} onExport={()=>{ exportRoster(); showToast("Copy saved to your downloads"); }} onImport={importRoster} onExportPhotos={exportPhotos}
             showBoard={showBoard} shared={shared} notify={showToast} onExportBoard={()=>{ exportBoard(); showToast("Copy saved to your downloads"); }} onImportBoard={importBoard}
             theme={theme} onTheme={()=>setTheme(t => t === "dark" ? "light" : "dark")} sound={soundOn} onSound={()=>{ window.Sound.setOn(!soundOn); setSoundOn(!soundOn); }}
             onScan={toggleScan} scanning={scan !== "off"}/>
         )}
-        {view === VIEWS.MISSING && <MissingView onBack={showBoard ? ()=>goBack(VIEWS.HOME) : undefined} roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
+        {view === VIEWS.MISSING && <MissingView onBack={()=>goBack(START)} roster={roster} onGoAdd={()=>go(VIEWS.ADD)} onOpen={id=>go(VIEWS.ROSTER, id)}/>}
         {view === VIEWS.TEAM && (
           <DreamTeamView roster={roster} group={group} onDone={didIt} onOpen={id=>go(VIEWS.ROSTER, id)} onGoAdd={()=>go(VIEWS.ADD)} onGoPlan={()=>go(VIEWS.PLAN)} onGoDishes={()=>go(VIEWS.DISHES)}/>
         )}
         {view === VIEWS.BOARD && (
-          <BoardView board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
+          <BoardView onGo={go} board={board} onAddWeek={addWeek} onRemoveWeek={removeWeek}
             shiny={{onAdd: addShiny, onTidy: tidyLog, onDate: dateShinies, onConfirm: confirmShinies, onRemove: removeShinies}} roster={roster}
             shared={shared} cloud={cloud} setBoard={setBoard} notify={showToast}/>
         )}
