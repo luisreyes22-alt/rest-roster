@@ -773,6 +773,31 @@ test("History: a square for each week opens how it ended, Back closes it, and re
   });
 });
 
+test("Shinies of the week: on the Board beside each player, and in the week opened from History", async t => {
+  const entry = (id, player, species, date) => ({ id, player, species, date, note: "" });
+  const log = [entry("w1", "Ana", "Shuckle", "2026-12-29"), ...["Eevee", "Pichu", "Ralts", "Gastly", "Togepi", "Slowpoke"].map((s, i) => entry("m" + i, "Cai", s, "2026-12-30")), entry("o1", "Ben", "Togepi", "2026-12-23"), entry("o2", "Dan", "Ditto", "2026-12-24")];
+  for (const size of ["phone, light", "small phone, dark", "computer, light", "computer, dark"]) await open(t, { size, signedIn: true }, async page => {
+    await page.evaluate(log => localStorage.setItem("test_shinies", JSON.stringify(log)), log);
+    await page.reload();
+    await enter(page);
+    await page.getByRole("button", { name: "Open the Board" }).click();
+    const week = page.locator(".card", { has: page.locator("#my-power") }), row = name => week.locator(".race > li").nth(["Ben", "Ana", "Cai"].indexOf(name)); // highest number first
+    await row("Ana").getByRole("img", { name: "Shinies: Shuckle", exact: true }).waitFor();
+    assert.strictEqual(await row("Cai").locator(".week-shinies > span").count(), 6);
+    assert.strictEqual(await row("Ben").locator(".week-shinies").count(), 0);
+    await looksRight(page);
+    if (process.env.SHOTS) await week.screenshot({ path: `${process.env.SHOTS}/board-${size.replace(/\W+/g, "-")}.png` });
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.locator(".map-year button").last().click();
+    const summary = page.getByRole("dialog");
+    await summary.locator(".race > li").first().getByRole("img", { name: "Shinies: Togepi" }).waitFor();
+    await summary.locator(".other-shinies").getByText("Dan").waitFor(); // found one and posted no number
+    assert.strictEqual(await summary.locator(".week-shinies").count(), 2);
+    await looksRight(page);
+    if (process.env.SHOTS) await summary.screenshot({ path: `${process.env.SHOTS}/week-${size.replace(/\W+/g, "-")}.png` });
+  });
+});
+
 test("Seeds: the warning, the best for the team apart, and ten more at a time", async t => {
   const box = Array.from({ length: 3 }, (_, k) => BOX.map(p => ({ ...p, id: p.id + "-" + k }))).flat();
   await open(t, { at: "#seeds", box }, async page => {
