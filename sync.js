@@ -205,6 +205,14 @@
     }
     return { weeks: weeks.length, champions, since: since && since !== weeks[0] ? mondayOfWeek(since) : null, island: most(weeks, w => w.island), players };
   }
+  // Each player's points after each week, adding up, in the order the weeks were played. A tied week is shared
+  function pointsByWeek(weeks, players) {
+    const sum = Object.fromEntries(players.map(p => [p, 0]));
+    return weeks.filter(w => w.winners.length).map(w => {
+      for (const n of w.winners) if (n in sum) sum[n] += 1 / w.winners.length;
+      return { week: w, points: Object.fromEntries(players.map(p => [p, Math.round(sum[p] * 10) / 10])) };
+    });
+  }
   // Puts a week where it goes by date, oldest first: streaks and History count on that order.
   // One without a date goes by its season, and what can't be told stays where it was.
   function insertWeek(weeks, week) {
@@ -255,6 +263,11 @@
     const all = weekDays(week), known = all.filter(d => (score.days || {})[d] > 0);
     const day = known.length ? known[known.length - 1] : boardDay(new Date(score.at || Date.now()));
     return day < all[0] ? 1 : Math.min(7, all.filter(d => d <= day).length);
+  }
+  // Whose number is from an earlier day than the newest one, so they aren't compared as equals: {name: its day}
+  function olderNumbers(scores, week) {
+    const day = s => weekDays(week)[dayNumber(s, week) - 1], real = scores.filter(s => s.power > 0), newest = real.map(day).sort().pop();
+    return Object.fromEntries(real.filter(s => day(s) < newest).map(s => [s.name, day(s)]));
   }
   const paceOf = (score, week) => score.power / dayNumber(score, week);
   // Monday's number says too little about the week: the day isn't over and the first meals are small
@@ -546,6 +559,6 @@
 
   root.Sync = { shinyId, weekShinies, unsureShinies, confirmDates, matchLog, relinkShinies, tidyLog, undoLog, logShinies, removeShiny, restoreShiny, rankOf,
     canon, hash, diffRoster, applyRemote, mergeRosters, choiceLosses, firstStep, reconcile, accountEmptied, baseOf,
-    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, weekPlaces, groupDay, boardDay, weekDays, paceOf, hasPace, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
+    postingWeek, revealAt, weekLabel, winnersOf, gapAbove, placeOf, dishOf, fairScores, islandIn, weekPlaces, groupDay, boardDay, weekDays, paceOf, hasPace, olderNumbers, pointsByWeek, chase, weekEnd, closeWeek, hasWeek, insertWeek, removeWeek, restoreWeek, mondayOfWeek, seasonFor,
     mergeBoards, mergeChanges, boardIds, catchUp, fromBoard, removePlayer, addDays, seasonOf, seasonNow, seasonRecap, weekPower };
 })(typeof self !== "undefined" ? self : globalThis);

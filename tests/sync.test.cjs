@@ -497,3 +497,17 @@ test("everyone's own kind of dish: another player's, or the group's old one, is 
   assert.strictEqual(won({ dishType: "Salads" }, 9, 5), "Salads"); // before v124
   assert.strictEqual(close(close(board, meta, 9, 5), meta, 9, 5, 10).weeks[0].dishType, ""); // a late number changes who won
 });
+
+test("a number from an earlier day than the newest one is told apart", () => {
+  const week = "2026-12-28", at = (name, days) => ({ name, power: 5, at: Date.parse("2026-12-30T20:00:00-04:00"), days });
+  const wed = { "2026-12-29": 3, "2026-12-30": 5 }, tue = { "2026-12-29": 5 };
+  assert.deepStrictEqual(Sync.olderNumbers([at("Ana", wed), at("Ben", tue), { name: "Cai", power: 0 }], week), { Ben: "2026-12-29" });
+  assert.deepStrictEqual(Sync.olderNumbers([at("Ana", tue), at("Ben", tue)], week), {}); // nobody has a newer one
+  assert.deepStrictEqual(Sync.olderNumbers([], week), {});
+});
+
+test("a season's points add up week by week, and a tie is shared", () => {
+  const weeks = [["Ana"], [], ["Ana", "Ben"], ["Ana", "Ben", "Cai"]].map((winners, id) => ({ id, winners }));
+  assert.deepStrictEqual(Sync.pointsByWeek(weeks, ["Ana", "Ben", "Cai"]).map(s => [s.week.id, s.points]),
+    [[0, { Ana: 1, Ben: 0, Cai: 0 }], [2, { Ana: 1.5, Ben: 0.5, Cai: 0 }], [3, { Ana: 1.8, Ben: 0.8, Cai: 0.3 }]]);
+});
